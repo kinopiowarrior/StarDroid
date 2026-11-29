@@ -1,0 +1,1144 @@
+diff --git a/app/src/main/java/org/openbw/androidtest/CampaignProgress.java b/app/src/main/java/org/openbw/androidtest/CampaignProgress.java
+index dd3ce7992af05e275cba1d92ea946b9f362684e1..670470916968954f4508e81b2c6a0a71939e05d9 100644
+--- a/app/src/main/java/org/openbw/androidtest/CampaignProgress.java
++++ b/app/src/main/java/org/openbw/androidtest/CampaignProgress.java
+@@ -129,6 +129,15 @@ final class CampaignProgress {
+       for(String variant:STAGES[campaign][i].split("\\|"))if(variant.equals(mission))return i;
+     return -1;
+   }
++  /** The stock scripts use SET NEXT SCENARIO to choose another variant of
++   * the next stage, and to unlock Dark Origin after The Reckoning. */
++  static boolean nextVariant(String current,String canonical,String candidate) {
++    if (candidate.equals(canonical)) return true;
++    if (current.equals("expzerg09") && candidate.equals("expbonus")) return true;
++    int c=campaignIndex(campaignKey(canonical));
++    return c>=0 && stage(c,canonical)>=0 && stage(c,candidate)==stage(c,canonical);
++  }
++
+   static String previousCampaign(String key) {
+     int i=campaignIndex(key);return i<=0||i==3?"":CAMPAIGNS[i-1];
+   }
+diff --git a/app/src/main/java/org/openbw/androidtest/CampaignTitles192.java b/app/src/main/java/org/openbw/androidtest/CampaignTitles192.java
+index 6e7c96854ba6bc3974c7a4e89c950970b34af8c8..9213d170f9875cd72b41c9f597f248de9129cf71 100644
+--- a/app/src/main/java/org/openbw/androidtest/CampaignTitles192.java
++++ b/app/src/main/java/org/openbw/androidtest/CampaignTitles192.java
+@@ -41,6 +41,19 @@ final class CampaignTitles192 {
+     return 0;
+   }
+ 
++  private static String historyKey(int row) {
++    if (row <= 11) return "histTERRAN_" + (row - 1);
++    if (row >= 17 && row <= 26) return "histPROTOSS_" + (row - 16);
++    if (row >= 32 && row <= 41) return "histZERG_" + (row - 31);
++    if (row >= 57 && row <= 64) return "histEXPPROTOSS_" + (row - 56);
++    if (row >= 65 && row <= 73) {
++      if (row == 69 || row == 70) return row == 69 ? "histEXPTERRAN_5a" : "histEXPTERRAN_5b";
++      return "histEXPTERRAN_" + (row <= 68 ? row - 64 : row - 65);
++    }
++    if (row >= 74 && row <= 82) return "histEXPZERG_" + (row - 73);
++    return row == 84 ? "histEXPZERG_10" : "";
++  }
++
+   private final Map<String, org.json.JSONArray> histories = new LinkedHashMap<>();
+   String historyTitle(File source, int row) {
+     if (row < 1 || source.length() > 2 * 1024 * 1024) return "";
+@@ -57,7 +70,19 @@ final class CampaignTitles192 {
+       if (histories.size() >= 12) histories.clear();
+       histories.put(key, rows);
+     }
+-    org.json.JSONObject entry = rows.optJSONObject(row - 1);
++    String expected = historyKey(row);
++    boolean keyed = false;
++    org.json.JSONObject entry = null;
++    for (int i = 0; i < rows.length(); i++) {
++      org.json.JSONObject item = rows.optJSONObject(i);
++      if (item == null) continue;
++      String id = item.optString("Key", item.optString("id"));
++      if (id.isEmpty()) continue;
++      keyed = true;
++      if (id.equalsIgnoreCase(expected)) { entry = item; break; }
++    }
++    // Some older exports stripped every key but retained the original row order.
++    if (!keyed) entry = rows.optJSONObject(row - 1);
+     if (entry == null || !(entry.opt("Value") instanceof String)) return "";
+     String title = StockText143.stockValue149(entry.optString("Value"));
+     return title.length() <= 256 ? title : "";
+diff --git a/app/src/main/java/org/openbw/androidtest/GameLocales149.java b/app/src/main/java/org/openbw/androidtest/GameLocales149.java
+index 4bfe3956b065ab3299ba9b3840434fcaeb82c5a5..cdcfdd11e9d82108a3ff507ac38de0601b09a51c 100644
+--- a/app/src/main/java/org/openbw/androidtest/GameLocales149.java
++++ b/app/src/main/java/org/openbw/androidtest/GameLocales149.java
+@@ -596,28 +596,65 @@ final class GameLocales149 {
+       // base maps into an unrelated localized overlay after an English choice.
+       if(original.isFile()&&!current.equals(requested)
+           &&(requested.equals(base)||current.equals(base)))break;
+-      File candidate=regular(s.generation,"locales/"+locale+"/game/"+filename);
+-      File binding=regular(s.generation,"locales/"+locale+"/game/"+filename+".base-sha256");
+-      if(candidate!=null&&binding!=null&&binding.length()<=80&&original.isFile())try {
+-        String expected=new String(Files.readAllBytes(binding.toPath()),StandardCharsets.US_ASCII).trim();
+-        if(expected.matches("[0-9a-f]{64}")&&expected.equals(hash(original))) {
+-          if(isCampaign(filename)) {
+-            // Some packs supply new voices but retain the original map text.
+-            // The audio locale must never become that map's legacy codepage.
+-            campaignLanguage=s.campaignBaseLanguage.isEmpty()?"en":s.campaignBaseLanguage;
+-            File encoding=regular(s.generation,"locales/"+locale+"/game/"+filename+".text-language149");
+-            if(encoding!=null&&encoding.length()<=32) {
+-              String actual=code(new String(Files.readAllBytes(encoding.toPath()),StandardCharsets.US_ASCII).trim());
+-              if(!actual.isEmpty()&&!actual.equals("auto"))campaignLanguage=actual;
+-            }
+-          }
+-          return candidate;
+-        }
+-      }catch(IOException ignored){ }
++      File candidate=boundCampaignSource(s,original,filename,locale);
++      if(candidate!=null)return candidate;
+     }
+-    if(s!=null&&isCampaign(filename))campaignLanguage=s.campaignBaseLanguage.isEmpty()?"en":s.campaignBaseLanguage;
++    if(s!=null&&isCampaign(filename))campaignLanguage=campaignBaseCode192();
+     return original;
+   }
++
++  private static File boundCampaignSource(Selection s,File original,String filename,String locale) {
++    String directory="locales/"+locale+"/game/";
++    File candidate=regular(s.generation,directory+filename);
++    File binding=regular(s.generation,directory+filename+".base-sha256");
++    if(candidate==null||binding==null||binding.length()>80||!original.isFile())return null;
++    try {
++      String expected=new String(Files.readAllBytes(binding.toPath()),StandardCharsets.US_ASCII).trim();
++      if(!expected.matches("[0-9a-f]{64}")||!expected.equals(hash(original)))return null;
++      if(isCampaign(filename)) {
++        // A voice-only projection still uses the baseline map's text encoding.
++        campaignLanguage=campaignBaseCode192();
++        File encoding=regular(s.generation,directory+filename+".text-language149");
++        if(encoding!=null&&encoding.length()<=32) {
++          String actual=code(new String(Files.readAllBytes(encoding.toPath()),StandardCharsets.US_ASCII).trim());
++          if(!actual.isEmpty()&&!actual.equals("auto"))campaignLanguage=actual;
++        }
++      }
++      return candidate;
++    } catch(IOException unavailable){return null;}
++  }
++
++  interface CampaignLoader { void load(File source,boolean rebuild) throws Exception; }
++
++  static void loadCampaign(File game,int mission,CampaignLoader loader) throws Exception {
++    String filename=CampaignData.filename(CampaignCatalog.id(mission));
++    File original=ProjectFiles.existing(game,filename);
++    File selected=campaignSource(game,filename);
++    IllegalStateException failure;
++    try {loader.load(selected,false);return;}
++    catch(IllegalStateException e) {if(!missingCampaignChunk(e))throw e;failure=e;}
++    // A stale compact cache may survive an interrupted write on an SD card.
++    // Rebuild it from the installed mission before trying another translation.
++    try {loader.load(selected,true);return;}
++    catch(IllegalStateException e) {if(!missingCampaignChunk(e))throw e;failure=e;}
++    if(!selected.equals(original)&&original.isFile()) {
++      campaignLanguage=campaignBaseCode192();
++      try {loader.load(original,false);return;}
++      catch(IllegalStateException e) {if(!missingCampaignChunk(e))throw e;failure.addSuppressed(e);}
++    }
++    Selection s=active;
++    if(s!=null&&s.generation!=null)for(String locale:TAGS) {
++      File candidate=boundCampaignSource(s,original,filename,locale);
++      if(candidate==null||candidate.equals(selected))continue;
++      try {loader.load(candidate,false);return;}
++      catch(IllegalStateException e) {if(!missingCampaignChunk(e))throw e;failure.addSuppressed(e);}
++    }
++    throw new IllegalStateException(CampaignCatalog.title(mission)+"\n"+failure.getMessage(),failure);
++  }
++
++  private static boolean missingCampaignChunk(IllegalStateException error) {
++    return error.getMessage()!=null&&error.getMessage().startsWith("map is missing required chunk");
++  }
+   // A verified localized projection has already been checked against the
+   // original bundle by campaignSource. A stale binding identifies a changed
+   // original. Older installations may have only loose recordings.
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeSurface.java b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+index 9da2f7d00ca9d3ef334eefc022bb51ab45d47860..0967bbf71e70aae38dcf8091cd99db4fa0e05586 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeSurface.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+@@ -1428,7 +1428,8 @@ final class NativeSurface extends SurfaceView
+       hud = null;
+     }
+     modal = "error";
+-    hint = failure;
++    // Keep the full exception in diagnostics. Show the cause first in the game dialog.
++    hint = e.getMessage() == null || e.getMessage().isEmpty() ? failure : e.getMessage();
+   }
+ 
+   private void playIntroduction() {
+@@ -6341,14 +6342,16 @@ final class NativeSurface extends SurfaceView
+       missionRace = mission.getInt("race");
+       expansion = mission.optString("game").equals("broodwar");
+       String filename = CampaignData.filename(mission.getString("id"));
+-      File source = GameLocales149.campaignSource(gameFiles, filename);
+-      File mpq = NativeData.prepare(source, cache, "mission");
+-      campaignAudioBinding193 = GameLocales149.stockAudioBinding(ProjectFiles.existing(gameFiles,filename), source);
+-      NativeBridge.open(3, mpq.getPath());
+-      NativeBridge.setCampaignAudioBinding193(campaignAudioBinding193);
+-      releaseSavedMap(); activeMapSource = mpq;
+-      prepareBattlefield204();
+-      NativeBridge.init(640, 480, missionCode, missionRace);
++      GameLocales149.loadCampaign(gameFiles,missionCode,(source,rebuild)->{
++        if(rebuild)NativeData.discard(cache,"mission");
++        File mpq=NativeData.prepare(source,cache,"mission");
++        campaignAudioBinding193=GameLocales149.stockAudioBinding(ProjectFiles.existing(gameFiles,filename),source);
++        NativeBridge.open(3,mpq.getPath());
++        NativeBridge.setCampaignAudioBinding193(campaignAudioBinding193);
++        releaseSavedMap(); activeMapSource=mpq;
++        prepareBattlefield204();
++        NativeBridge.init(640,480,missionCode,missionRace);
++      });
+       replayGame=false;multiplayerGame=false;multiplayerSaves=false;
+       beginPlayerStatistics195(owner,PlayerStatistics195.CAMPAIGN);
+       activeGame = true;
+@@ -6689,9 +6692,11 @@ final class NativeSurface extends SurfaceView
+     next=next.replace('\\','/').toLowerCase(Locale.ROOT);
+     String basename=next.substring(next.lastIndexOf('/')+1).replaceAll("\\.(scm|scx)$", "");
+     int code=currentMission.optInt("next");
++    String canonical=CampaignCatalog.supported(code)?CampaignCatalog.id(code):"";
+     for(int i=0;i<missions.length();i++) {
+       JSONObject m=missions.optJSONObject(i);String[] parts=m.optString("prefix").split("/");
+-      if(m.optString("game").equals(currentMission.optString("game"))
++      if(CampaignProgress.nextVariant(currentMission.optString("id"),canonical,m.optString("id"))
++          &&m.optString("game").equals(currentMission.optString("game"))
+           &&!m.optString("id").equals(currentMission.optString("id"))
+           &&parts.length>0&&parts[parts.length-1].equals(basename)) {code=m.optInt("code");break;}
+     }
+diff --git a/native/classic_gpu_backend169.h b/native/classic_gpu_backend169.h
+index f427ee0ecdf668ab4df847043b1f23faace05316..e2f7541c923835c2934d317a42415c262bf6f969 100644
+--- a/native/classic_gpu_backend169.h
++++ b/native/classic_gpu_backend169.h
+@@ -6,7 +6,7 @@ class ClassicGpu169 {
+   struct Program {
+     GLuint id=0; GLint rect=-1,target=-1,source=-1,flipped=-1,effect=-1,remap=-1,
+       rows=-1,threshold=-1,phase=-1,zero=-1,origin=-1,limit=-1;
+-  } sprite,patch,resolve,fog,batch;
++  } sprite,fetchSprite210,patch,resolve,fog,batch;
+   GLuint quadVao=0,batchVao=0,batchBuffer=0,batchTexture=0;
+   std::vector<float> vertices;
+   std::array<uint32_t,256> batchRemap{};bool batchZero=false;
+@@ -20,12 +20,16 @@ class ClassicGpu169 {
+   std::array<uint8_t, 8192> darkBytes198{};
+   int fogWidth198 = 0, fogHeight198 = 0;
+   bool darkValid198 = false;
++  std::array<uint8_t,256> effectRow210{};
++  bool effectRowValid210=false;
+   static constexpr size_t budget=32u<<20;
+   static constexpr const char* head=R"GLSL(#version 300 es
+ precision highp float;precision highp int;
+ )GLSL";
+-  static Program make(const std::string& body,const char* vertexCode=vertex) {
+-    Program p;p.id=program((std::string(head)+body).c_str(),vertexCode);
++  static Program make(const std::string& body,const char* vertexCode=vertex,bool fetch=false) {
++    std::string source=std::string(head)+body;
++    if (fetch) source=fetch_source210(std::move(source));
++    Program p;p.id=program(source.c_str(),vertexCode);
+     p.rect=glGetUniformLocation(p.id,"rect");p.target=glGetUniformLocation(p.id,"target");
+     p.source=glGetUniformLocation(p.id,"source");p.flipped=glGetUniformLocation(p.id,"flipped");
+     p.effect=glGetUniformLocation(p.id,"effect");p.remap=glGetUniformLocation(p.id,"remap[0]");
+@@ -39,24 +43,35 @@ precision highp float;precision highp int;
+   }
+   void init() {
+     if(sprite.id)return;
+-    sprite=make(R"GLSL(
++    const std::string spriteSource=R"GLSL(
+ uniform highp usampler2D inputTex,backgroundTex,tableTex,selectorTex;
+ uniform ivec4 source,limit;uniform ivec4 origin;uniform bool flipped,zeroTransparent;
+ uniform int effect,rows,threshold,phase;uniform uvec4 remap[64];
++#ifdef FETCH_DESTINATION210
++layout(location=0)inout highp uint outputIndex;
++#define CURRENT_INDEX210 outputIndex
++#else
+ layout(location=0)out highp uint outputIndex;
++#define CURRENT_INDEX210 texelFetch(backgroundTex,dst,0).r
++#endif
+ uint mapped(uint x){return remap[int(x)/4][int(x)%4];}
+ uint alphaIndex(uint x,uint old){uint row=(x+255u)&255u;return row>=uint(rows)?0u:texelFetch(tableTex,ivec2(int(old),int(row)),0).r;}
+ void main(){ivec2 dst=ivec2(gl_FragCoord.xy);ivec2 p=dst-source.xy;if(flipped)p.x=source.z-1-p.x;
+ uvec2 sampleValue=texelFetch(inputTex,p+origin.xy,0).rg;if(sampleValue.g==0u||(zeroTransparent&&sampleValue.r==0u))discard;
+ uint raw=sampleValue.r,value=mapped(raw);
+-if(effect!=0){uint old=texelFetch(backgroundTex,dst,0).r;
++if(effect!=0){uint old=CURRENT_INDEX210;
+  if(effect==1)value=texelFetch(tableTex,ivec2(int(old),0),0).r;
+  else if(effect==2)value=alphaIndex(value,old);
+  else if(effect==3){value=alphaIndex(value,old);if(int(texelFetch(selectorTex,ivec2(int(raw),0),0).r)>threshold)value=mapped(raw);}
+  else if(effect==4){int shifts[4]=int[4](1,2,-1,-2);int key=(phase/4+dst.y/3+int(texelFetch(selectorTex,ivec2(int(raw),0),0).r))&3;
+  value=texelFetch(backgroundTex,ivec2(clamp(dst.x+shifts[key],limit.x,limit.z-1),dst.y),0).r;}}
+ outputIndex=value;}
+-)GLSL");
++)GLSL";
++    sprite=make(spriteSource);
++    if (supports_framebuffer_fetch210()) {
++      try { fetchSprite210=make(spriteSource,vertex,true); }
++      catch (const Error&) { fetchSprite210={}; }
++    }
+     const char* batchVertex=R"GLSL(#version 300 es
+ precision highp float;layout(location=0)in vec4 vertexData;uniform vec2 target;out vec2 sourcePixel;
+ void main(){sourcePixel=vertexData.zw;gl_Position=vec4(vertexData.xy/target*2.-1.,0.,1.);}
+@@ -194,16 +209,31 @@ public:
+     }
+     int sampleLeft=l,sampleRight=r;
+     if(o.effect==4){sampleLeft=std::max(0,o.x-2);sampleRight=std::min(width,o.right+2);}
+-    if(o.effect)copy(sampleLeft,t,sampleRight,b,count);
++    const bool fetch = fetchSprite210.id && o.effect != 4;
++    if (fetch) submit(count);
++    else copy(sampleLeft,t,sampleRight,b,count);
+     target();bind(found->second.texture,0);bind(background,1);bind(table,2);bind(selector,3);
+     glPixelStorei(GL_UNPACK_ALIGNMENT,1);glPixelStorei(GL_UNPACK_ROW_LENGTH,0);
+-    if(o.table){darkValid198=false;bind(table,2);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,256,GLsizei(o.table_size/256),GL_RED_INTEGER,GL_UNSIGNED_BYTE,o.table);++count.uploads;count.uploaded_bytes+=o.table_size;}
++    if (o.table) {
++      // Unit shadows repeatedly use the same 256-byte imported dark row.
++      // Compare contents so a mutable map palette cannot inherit an old row.
++      const bool single = o.table_size == effectRow210.size();
++      if (!single || !effectRowValid210 || std::memcmp(effectRow210.data(),o.table,effectRow210.size())) {
++        darkValid198=false;
++        bind(table,2);
++        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,256,GLsizei(o.table_size/256),GL_RED_INTEGER,GL_UNSIGNED_BYTE,o.table);
++        ++count.uploads;count.uploaded_bytes+=o.table_size;
++        effectRowValid210=single;
++        if (single) std::copy_n(o.table,effectRow210.size(),effectRow210.begin());
++      }
++    }
+     if(o.selector){bind(selector,3);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,256,1,GL_RED_INTEGER,GL_UNSIGNED_BYTE,o.selector);++count.uploads;count.uploaded_bytes+=256;}
+-    glUseProgram(sprite.id);glUniform4i(sprite.source,o.x,o.y,image.width,image.height);glUniform1i(sprite.flipped,o.flipped);
+-    glUniform4i(sprite.origin,entry.x,entry.y,0,0);
+-    glUniform1i(sprite.effect,o.effect);glUniform1i(sprite.rows,GLint(o.table_size/256));glUniform1i(sprite.threshold,o.threshold);
+-    glUniform1i(sprite.phase,o.phase);glUniform1i(sprite.zero,o.zero_transparent);glUniform4i(sprite.limit,sampleLeft,t,sampleRight,b);
+-    glUniform4uiv(sprite.remap,64,o.remap.data());quad(sprite,l,t,r,b,count);
++    auto& drawProgram=fetch ? fetchSprite210 : sprite;
++    glUseProgram(drawProgram.id);glUniform4i(drawProgram.source,o.x,o.y,image.width,image.height);glUniform1i(drawProgram.flipped,o.flipped);
++    glUniform4i(drawProgram.origin,entry.x,entry.y,0,0);
++    glUniform1i(drawProgram.effect,o.effect);glUniform1i(drawProgram.rows,GLint(o.table_size/256));glUniform1i(drawProgram.threshold,o.threshold);
++    glUniform1i(drawProgram.phase,o.phase);glUniform1i(drawProgram.zero,o.zero_transparent);glUniform4i(drawProgram.limit,sampleLeft,t,sampleRight,b);
++    glUniform4uiv(drawProgram.remap,64,o.remap.data());quad(drawProgram,l,t,r,b,count);
+     changed=true;++count.classic_draws;count.classic_pixels+=uint64_t(r-l)*(b-t);return true;
+   }
+   bool fogGrid(const FogGrid165& g,Statistics& count){
+@@ -220,6 +250,7 @@ public:
+     if (!darkValid198 || std::memcmp(darkBytes198.data(), g.dark, darkBytes198.size())) {
+       glTexSubImage2D(GL_TEXTURE_2D,0,0,0,256,32,GL_RED_INTEGER,GL_UNSIGNED_BYTE,g.dark);
+       std::memcpy(darkBytes198.data(), g.dark, darkBytes198.size());
++      effectRowValid210=false;
+       darkValid198 = true; ++count.uploads; count.uploaded_bytes += darkBytes198.size();
+     }
+     glUseProgram(fog.id);glUniform4i(fog.origin,g.camera_x,g.camera_y,g.base_tile_x,g.base_tile_y);glUniform4i(fog.source,g.width,g.height,0,0);
+@@ -241,7 +272,7 @@ public:
+   size_t memory()const{return bytes+size_t(width)*height*2+(table?65536:0)+(selector?256:0)+(grid?65536:0);}
+   void destroy(bool context){
+     if(context){clearCache();GLuint tex[]={indices,background,table,selector,grid};glDeleteTextures(5,tex);if(framebuffer)glDeleteFramebuffers(1,&framebuffer);
+-      for(auto* p:{&sprite,&patch,&resolve,&fog,&batch})if(p->id){locations.erase(p->id);glDeleteProgram(p->id);}
++      for(auto* p:{&sprite,&fetchSprite210,&patch,&resolve,&fog,&batch})if(p->id){locations.erase(p->id);glDeleteProgram(p->id);}
+       if(quadVao)glDeleteVertexArrays(1,&quadVao);if(batchVao)glDeleteVertexArrays(1,&batchVao);if(batchBuffer)glDeleteBuffers(1,&batchBuffer);}
+     *this=ClassicGpu169{};
+   }
+diff --git a/native/gpu_renderer.cpp b/native/gpu_renderer.cpp
+index 17de28efde6be91155cc09b742ba3e016f38eaa2..c319495e103ab614aa932f83a0a6b5aa54700829 100644
+--- a/native/gpu_renderer.cpp
++++ b/native/gpu_renderer.cpp
+@@ -41,13 +41,38 @@ uniform int density;uniform bool hasCoverage;
+ )GLSL" STARDROID_WORLD_OUTPUTS204(3) R"GLSL(
+ void main(){glow204=vec4(0.,0.,0.,1.);ivec2 p=ivec2(gl_FragCoord.xy)/density;uint d=texelFetch(dirty,p,0).r;if(d==0u)discard;if(d==1u&&hasCoverage){ivec2 b=p*density;float own=0.;for(int y=0;y<2;++y)for(int x=0;x<2;++x)if(x<density&&y<density)own+=texelFetch(coverage,b+ivec2(x,y),0).r>.75?1.:0.;if(own>0.)discard;}uint i=texelFetch(indices,p,0).r;color=vec4(texelFetch(palette,ivec2(int(i),0),0).rgb,1.);owned=vec4(0.,0.,0.,1.);}
+ )GLSL";
++// Coherent framebuffer fetch supplies the same destination sample directly on
++// tile-based GLES GPUs. Neighbor-sampling effects still use a separate copy.
++bool supports_framebuffer_fetch210() {
++  GLint count = 0;
++  glGetIntegerv(GL_NUM_EXTENSIONS,&count);
++  for (GLint i=0; i<count; ++i) {
++    const char* name=reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS,i));
++    if (name && std::strcmp(name,"GL_EXT_shader_framebuffer_fetch")==0) return true;
++  }
++  return false;
++}
++std::string fetch_source210(std::string source) {
++  source.insert(source.find('\n')+1,
++    "#extension GL_EXT_shader_framebuffer_fetch : require\n#define FETCH_DESTINATION210 1\n");
++  return source;
++}
+ constexpr const char *sprite_shader = R"GLSL(#version 300 es
+ precision highp float;precision highp int;
+ uniform sampler2D diffuseTex;uniform sampler2D auxiliaryTex;uniform sampler2D brightTex;uniform sampler2D specTex;uniform sampler2D emitTex;
+ uniform sampler2D warpTex179;uniform vec2 warpOrigin179;uniform sampler2D background;uniform highp usampler2D cells;uniform sampler2D lights;uniform sampler2D curves;
+ uniform vec2 sourceOrigin;uniform ivec2 sourceSize;uniform vec3 tint;uniform vec3 solid;uniform bool flipped;uniform bool material;uniform bool lighting;uniform bool terrain;uniform bool shadow;
+ uniform float sampleScale;uniform int effect;uniform int phase;uniform float opacity;uniform ivec2 cellSize;uniform vec2 world;uniform vec3 baseHalf;
++#ifdef FETCH_DESTINATION210
++layout(location=0)inout vec4 worldOutputs[3];
++#define color worldOutputs[0]
++#define owned worldOutputs[1]
++#define glow204 worldOutputs[2]
++#define CURRENT_DESTINATION210 color.rgb
++#else
+ )GLSL" STARDROID_WORLD_OUTPUTS204(3) R"GLSL(
++#define CURRENT_DESTINATION210 texelFetch(background,ivec2(gl_FragCoord.xy),0).rgb
++#endif
+ float power16(float p){p=clamp(p,0.,1.);p*=p;p*=p;p*=p;return p*p;}
+ vec3 byteRound(vec3 p){return floor(clamp(p,0.,255.)+.5);}
+ void main(){ivec2 dst=ivec2(gl_FragCoord.xy*sampleScale);ivec2 p=dst-ivec2(sourceOrigin);if(flipped)p.x=sourceSize.x-1-p.x;
+@@ -83,8 +108,8 @@ if(effect==4){ivec2 q=clamp(dst-ivec2(warpOrigin179),ivec2(0),textureSize(warpTe
+ if(effect==2){uvec3 c=uvec3(rgb);uint l=(c.r*77u+c.g*151u+c.b*28u+128u)/256u;rgb=vec3(l*3u/4u,min(255u,l*9u/8u),min(255u,l*265u/100u));}
+ if(effect==3){int shift=(((dst.y/6)+(phase/4))&1)!=0?3:-3;ivec2 q=ivec2(clamp(dst.x+shift,0,int(world.x)-1),dst.y);rgb=floor(texelFetch(background,ivec2(vec2(q)/sampleScale),0).rgb*255.+.5);}
+ if(alpha<.5)discard;
+-if(effect==1){vec3 old=floor(texelFetch(background,ivec2(gl_FragCoord.xy),0).rgb*255.+.5);rgb=min(vec3(255.),old+floor((rgb*alpha+127.)/255.));}
+-else if(alpha<255.){vec3 old=floor(texelFetch(background,ivec2(gl_FragCoord.xy),0).rgb*255.+.5);rgb=floor((rgb*alpha+old*(255.-alpha)+127.)/255.);}
++if(effect==1){vec3 old=floor(CURRENT_DESTINATION210*255.+.5);rgb=min(vec3(255.),old+floor((rgb*alpha+127.)/255.));}
++else if(alpha<255.){vec3 old=floor(CURRENT_DESTINATION210*255.+.5);rgb=floor((rgb*alpha+old*(255.-alpha)+127.)/255.);}
+ glow204=vec4(((effect==0||effect==1)&&!shadow?emission204:vec3(0.))*alpha/255.,effect==1?0.:alpha/255.);
+ color=vec4(rgb/255.,1.);
+ owned=vec4(1.,0.,0.,1.);
+@@ -111,7 +136,7 @@ fieldX=vec4(x,total);fieldY=vec4(y,0.);fieldZ=vec4(z,0.);}
+ )GLSL";
+ std::string field_sprite_shader163() {
+   std::string source(sprite_shader);
+-  const std::string marker=STARDROID_WORLD_OUTPUTS204(3);
++  const std::string marker="#ifdef FETCH_DESTINATION210";
+   const auto decl=source.find(marker);
+   if(decl==std::string::npos)throw Error("Lighting shader declaration is missing");
+   source.insert(decl,"uniform sampler2D fieldXTex;uniform sampler2D fieldYTex;uniform sampler2D fieldZTex;uniform vec2 fieldExtent;uniform bool fieldPresent;\n");
+@@ -331,7 +356,7 @@ GLuint compile(GLenum kind, const char *source) {
+   }
+   return s;
+ }
+-GLuint program(const char *fragment,const char *vertexSource=vertex,bool fieldSprite=false,bool waterSprite=false,bool foliageSprite=false,bool gridFog=false) {
++GLuint program(const char *fragment,const char *vertexSource=vertex,bool fieldSprite=false,bool waterSprite=false,bool foliageSprite=false,bool gridFog=false,bool spriteSamplers=false) {
+   GLuint v = compile(GL_VERTEX_SHADER, vertexSource), f = 0, p = 0;
+   try {
+     f = compile(GL_FRAGMENT_SHADER, fragment);
+@@ -382,7 +407,7 @@ GLuint program(const char *fragment,const char *vertexSource=vertex,bool fieldSp
+     set(Uniform::dirty, 1);
+     set(Uniform::palette, 2);
+     set(Uniform::coverage, 3);
+-  } else if (fragment == sprite_shader || fieldSprite || waterSprite || foliageSprite) {
++  } else if (fragment == sprite_shader || fieldSprite || waterSprite || foliageSprite || spriteSamplers) {
+     set(Uniform::diffuseTex, 0);
+     set(Uniform::auxiliaryTex, 1);
+     set(Uniform::brightTex, 2);
+@@ -456,7 +481,7 @@ class Renderer final : public SceneSink {
+          indexTex = 0, dirtyTex = 0, paletteTex = 0, levelTex = 0, darkTex = 0,
+          nearestTex = 0;
+   GLuint lightsTex = 0, cellsTex = 0, curvesTex = 0, vao = 0, patchProgram = 0,
+-         spriteProgram = 0, fogProgram = 0, solidProgram = 0;
++         spriteProgram = 0, fetchSprite210 = 0, fogProgram = 0, solidProgram = 0;
+   GLuint waterProgram164=0,waterFieldProgram164=0;
+   GLuint heatProgram165=0,heatFieldProgram165=0,foliageProgram165=0,foliageFieldProgram165=0;
+   bool waterUnavailable164=false;
+@@ -474,7 +499,7 @@ class Renderer final : public SceneSink {
+   bool lightingTest163=false,fieldUnavailable163=false,fieldBudgetExceeded163=false;
+   bool starUnavailable166=false,waterFieldUnavailable166=false;
+   bool heatFieldUnavailable166=false,foliageFieldUnavailable166=false;
+-  GLuint fieldFbo163=0,fieldProgram163=0,fieldSpriteProgram163=0;
++  GLuint fieldFbo163=0,fieldProgram163=0,fieldSpriteProgram163=0,fetchFieldSprite210=0;
+   std::array<GLuint,3> fieldTex163{};
+   int fieldWidth163=0,fieldHeight163=0;
+   uint64_t lightRevision163=1,fieldRevision163=0;
+@@ -768,6 +793,15 @@ class Renderer final : public SceneSink {
+     }
+     if (hd && !spriteProgram) {
+       spriteProgram = program(sprite_shader);
++      if (supports_framebuffer_fetch210()) {
++        try {
++          auto source=fetch_source210(sprite_shader);
++          fetchSprite210=program(source.c_str(),vertex,false,false,false,false,true);
++        } catch (const Error&) {
++          // GLSL support for the active render targets also varies by driver.
++          fetchSprite210=0;
++        }
++      }
+       fogProgram = program(fog_shader.c_str());
+       darkTex = texture(GL_R8UI, 256, 32, GL_RED_INTEGER, GL_UNSIGNED_BYTE);
+       nearestTex = texture(GL_R8UI, 256, 128, GL_RED_INTEGER, GL_UNSIGNED_BYTE);
+@@ -967,7 +1001,7 @@ class Renderer final : public SceneSink {
+     glDeleteTextures(3,fieldTex163.data());fieldTex163={};fieldFbo163=0;
+     fieldWidth163=fieldHeight163=fieldWorldWidth163=fieldWorldHeight163=0;
+     fieldRevision163=0;
+-    if(programs)for(GLuint* p:{&fieldProgram163,&fieldSpriteProgram163})if(*p){locations.erase(*p);glDeleteProgram(*p);*p=0;}
++    if(programs)for(GLuint* p:{&fieldProgram163,&fieldSpriteProgram163,&fetchFieldSprite210})if(*p){locations.erase(*p);glDeleteProgram(*p);*p=0;}
+   }
+   bool prepareField163(const LightingFrame* light) {
+     if(!lightingTest163||fieldUnavailable163||!light)return false;
+@@ -988,7 +1022,14 @@ class Renderer final : public SceneSink {
+     }
+     check("before lighting field");
+     try {
+-      if(!fieldSpriteProgram163){const auto source=field_sprite_shader163();fieldSpriteProgram163=program(source.c_str(),vertex,true);}
++      if(!fieldSpriteProgram163){
++        const auto source=field_sprite_shader163();
++        fieldSpriteProgram163=program(source.c_str(),vertex,true);
++        if(fetchSprite210) {
++          try { fetchFieldSprite210=program(fetch_source210(source).c_str(),vertex,true); }
++          catch (const Error&) { fetchFieldSprite210=0; }
++        }
++      }
+       if(light->gpu_points().empty())return true; // Exact static material branch.
+       if(!fieldProgram163)fieldProgram163=program(light_field_shader163);
+       if(!fieldFbo163||fieldWidth163!=fw||fieldHeight163!=fh){
+@@ -1326,19 +1367,29 @@ public:
+     uploadLights(lit ? light : nullptr);
+     bool fieldLit=lit&&effectFieldAvailable166()&&prepareField163(light);
+     if(fieldLit)fieldLit=prepareEffectField166();
+-    const GLuint drawProgram=activeWater164?(activeWater164->heat165?(fieldLit?heatFieldProgram165:heatProgram165):(fieldLit?waterFieldProgram164:waterProgram164)):
++    GLuint drawProgram=activeWater164?(activeWater164->heat165?(fieldLit?heatFieldProgram165:heatProgram165):(fieldLit?waterFieldProgram164:waterProgram164)):
+       activeFoliage165?(fieldLit?foliageFieldProgram165:foliageProgram165):(fieldLit?fieldSpriteProgram163:spriteProgram);
+     if(lit){
+       const uint64_t samples=uint64_t(std::max(0,std::min(w*2,right)-std::max(0,left)))*std::max(0,std::min(visible*2,bottom)-std::max(0,top))*density*density/4;
+       counts.lighting_fragment_samples+=samples;
+       if(!fieldLit&&!light->gpu_points().empty())counts.lighting_fragment_light_evaluations+=samples*8;
+     }
+-    if (cached.partialAlpha || shadow || options.opacity < 255 ||
+-        options.effect == SpriteEffect::Additive ||
+-        options.effect == SpriteEffect::Cloak ||
+-        options.effect == SpriteEffect::Warp)
+-      copyBackground(int(std::floor((left - 4)*density*.5f)),int(std::floor(top*density*.5f)),
+-                     int(std::ceil((right + 4)*density*.5f)),int(std::ceil(bottom*density*.5f)));
++    const bool readsDestination = cached.partialAlpha || shadow || options.opacity < 255 ||
++        options.effect == SpriteEffect::Additive || options.effect == SpriteEffect::Cloak ||
++        options.effect == SpriteEffect::Warp;
++    if (readsDestination) {
++      const bool neighbor = options.effect == SpriteEffect::Cloak || activeWater164 || activeFoliage165;
++      const GLuint fetch = drawProgram == spriteProgram ? fetchSprite210 :
++                           drawProgram == fieldSpriteProgram163 ? fetchFieldSprite210 : 0;
++      if (!neighbor && fetch) drawProgram=fetch;
++      else {
++        // Local alpha, warp and additive blends sample precisely gl_FragCoord.
++        const int padLeft=neighbor ? 4 : 0;
++        const int padRight=padLeft;
++        copyBackground(int(std::floor((left-padLeft)*density*.5f)),int(std::floor(top*density*.5f)),
++                       int(std::ceil((right+padRight)*density*.5f)),int(std::ceil(bottom*density*.5f)));
++      }
++    }
+     target();
+     glUseProgram(drawProgram);
+     const Uniform names[] = {Uniform::diffuseTex, Uniform::auxiliaryTex,
+@@ -1756,7 +1807,7 @@ public:
+     // program so a paused game does not keep the HD shader allocation alive.
+     if (spriteProgram || fogProgram)
+       glUseProgram(patchProgram);
+-    for (GLuint *p : {&spriteProgram, &fogProgram, &starProgram162, &waterProgram164, &waterFieldProgram164,
++    for (GLuint *p : {&spriteProgram, &fetchSprite210, &fogProgram, &starProgram162, &waterProgram164, &waterFieldProgram164,
+                      &heatProgram165,&heatFieldProgram165,&foliageProgram165,&foliageFieldProgram165,&fogGridProgram165}) {
+       if (*p) {
+         locations.erase(*p);
+@@ -1800,7 +1851,7 @@ public:
+         glDeleteVertexArrays(1, &vao);
+       if(starVao162)glDeleteVertexArrays(1,&starVao162);
+       if(starBuffer162)glDeleteBuffers(1,&starBuffer162);
+-      for (GLuint p : {patchProgram, spriteProgram, fogProgram, solidProgram,starProgram162,waterProgram164,waterFieldProgram164,
++      for (GLuint p : {patchProgram, spriteProgram, fetchSprite210, fogProgram, solidProgram,starProgram162,waterProgram164,waterFieldProgram164,
+                        heatProgram165,heatFieldProgram165,foliageProgram165,foliageFieldProgram165,fogGridProgram165})
+         if (p)
+           glDeleteProgram(p);
+diff --git a/patches/native-crowd-path210.patch b/patches/native-crowd-path210.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..84419e2947f8e6149004a1a99433791c13a2e104
+--- /dev/null
++++ b/patches/native-crowd-path210.patch
+@@ -0,0 +1,35 @@
++--- a/bwgame.h
+++++ b/bwgame.h
++@@ -10082,6 +10082,9 @@
++ 		static_vector<node_t*, 150> open;
++ 
++ 		static_vector<node_t, 250> all_nodes;
+++		// all_nodes only grows. Index zero is the start node, which the original
+++		// duplicate search excludes. The table never changes heap or traversal order.
+++		std::array<uint8_t, 512> node_index{};
++ 		all_nodes.emplace_back();
++ 		node_t* start_node = &all_nodes.back();
++ 		start_node->pos = pf.source;
++@@ -10991,14 +10994,17 @@
++ 					cost *= 2;
++ 				}
++ 				fp8 total_cost = cur->total_cost + cost;
+++				uint32_t key = (uint32_t(v.pos.x) * 0x9e3779b1u) ^ (uint32_t(v.pos.y) * 0x85ebca77u);
+++				size_t slot = key >> 23;
++ 				node_t* n = nullptr;
++-				for (auto i = std::next(all_nodes.begin()); i != all_nodes.end(); ++i) {
++-					if (i->pos == v.pos) {
++-						n = &*i;
++-						break;
++-					}
+++				while (node_index[slot]) {
+++					n = &all_nodes[node_index[slot]];
+++					if (n->pos == v.pos) break;
+++					n = nullptr;
+++					slot = (slot + 1) & (node_index.size() - 1);
++ 				}
++ 				if (!n) {
+++					node_index[slot] = static_cast<uint8_t>(all_nodes.size());
++ 					all_nodes.emplace_back();
++ 					n = &all_nodes.back();
++ 					n->prev = cur;
+diff --git a/scripts/prepare_native.py b/scripts/prepare_native.py
+index a607f217e9f843abfe4e91b3d9cdfe5b6675e6e6..0bcc4756b1ec493d76ad03ac3cb3f09fa11b23f8 100644
+--- a/scripts/prepare_native.py
++++ b/scripts/prepare_native.py
+@@ -160,6 +160,7 @@ with tempfile.TemporaryDirectory(prefix='openbw-native-source-') as temp:
+     apply_source_patch(fresh, 'native-rule-hooks204.patch')
+     apply_source_patch(fresh, 'native-ai207.patch')
+     apply_source_patch(fresh, 'native-campaign-areas208.patch')
++    apply_source_patch(fresh, 'native-crowd-path210.patch')
+     for header in (ROOT/'native/rules').glob('*.h'):
+         shutil.copyfile(header, fresh/header.name)
+     for source in fresh.rglob('*'):
+diff --git a/tests/CampaignProgress152Test.java.in b/tests/CampaignProgress152Test.java.in
+index 1a72c815a98a676216d4cd02f24d3e7605ab07b4..0812007075dfff8a0168a79ce3665e6ecbd11a1f 100644
+--- a/tests/CampaignProgress152Test.java.in
++++ b/tests/CampaignProgress152Test.java.in
+@@ -125,6 +125,14 @@ public class CampaignProgress152Test {
+     check(f.campaignProgress.missionUnlocked("Alice","expbonus")&&!f.campaignProgress.completed("Alice","expbonus"),"Production secret unlock confused with win");
+     Flow ordinary=new Flow(missions);ordinary.currentMission=ordinary.missionById152("expzerg09");ordinary.recordCampaignCompletion(1);
+     check(!ordinary.campaignProgress.missionUnlocked("Alice","expbonus")&&ordinary.nextCampaignMission152().optString("id").equals("expzerg10"),"Fallback mission9 path incorrectly unlocked secret");
++    for (String episode:new String[]{"protoss","expprotoss"}) {
++      Flow localized=new Flow(missions);
++      localized.currentMission=localized.missionById152(episode+"06");
++      for (String stale:new String[]{"terran07.scx","protoss08.scx","zerg01.scm","Миссия 07.scx",""}) {
++        localized.campaign.next=stale;
++        check(localized.nextCampaignMission152().optString("id").equals(episode+"07"),"Localized route changed Protoss stage: "+stale);
++      }
++    }
+     Flow orphan=new Flow(missions);orphan.campaignProfile="";orphan.currentMission=orphan.missionById152("expzerg09");orphan.campaign.next="bonus.scx";
+     String before=orphan.campaignProgress.serialize();orphan.recordCampaignCompletion(1);
+     check(before.equals(orphan.campaignProgress.serialize())&&orphan.writes==0,"Orphan save awarded current profile");
+diff --git a/tests/CampaignTitles192Test.java.in b/tests/CampaignTitles192Test.java.in
+index 5f4b57e642f702b10d99154b0fd8add685c73495..3d57135e2b1c48dbf88637528d1f44e60237c1ad 100644
+--- a/tests/CampaignTitles192Test.java.in
++++ b/tests/CampaignTitles192Test.java.in
+@@ -34,6 +34,13 @@ public final class CampaignTitles192Test {
+     put(historyPack,"locales/enus/assets/rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));
+     GameLocales149.configure(game,historyPack,"en","ru");
+     check(surface.localizedMissionTitle192(mission).equals(imported),"Localized history row lost to fallback title card");
++    File reordered=put(historyPack,"keyed-gluhist.json",new JSONArray()
++        .put(new JSONObject().put("Key","histEXPPROTOSS_7").put("Value","Мятежник"))
++        .put(new JSONObject().put("id","histPROTOSS_7").put("Value","Родина"))
++        .put(new JSONObject().put("Key","histPROTOSS_6").put("Value","Во тьму")).toString().getBytes(StandardCharsets.UTF_8));
++    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(207)).equals("Родина"),"Reordered original campaign titles lost their IDs");
++    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(307)).equals("Мятежник"),"Expansion mission matched the original campaign's ID");
++    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(201)).isEmpty(),"Invented title for missing localized mission");
+     GameLocales149.clear();
+     if(args.length>0){File owned=new File(args[0]);GameLocales149.configure(game,owned,"en","en");JSONArray missions=new JSONArray(new String(Files.readAllBytes(Paths.get(args[1])),StandardCharsets.UTF_8));surface.campaignTitles192.clear();for(int i=0;i<missions.length();i++){JSONObject m=missions.getJSONObject(i);String opening=m.optString("id").equals("expbonus")?"rez/estz09bx.txt":m.optString("opening");List<File> files=GameLocales149.storyFiles151(opening,false);check(!files.isEmpty(),"Owned titlecard missing "+m.optString("id"));String extracted=CampaignTitles192.storyTitle(Files.readAllBytes(files.get(0).toPath()),GameLanguage.WESTERN);check(extracted.equalsIgnoreCase(m.optString("title")),"Owned authored title disagrees with formal mission caption: "+m.optString("id")+" = "+extracted);check(surface.localizedMissionTitle192(m).equals(m.optString("title")),"English formal caption regressed "+m.optString("id"));ownedCaptions++;}}
+     System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"ownedCaptions\":"+ownedCaptions+"}");
+diff --git a/tests/LocaleAvailability150Test.java b/tests/LocaleAvailability150Test.java
+index 7f3fde965f7de54a35b1a7d7113a9a6e231e13ed..3008b05c7555196c0bb9c17fedf209fe10416ddd 100644
+--- a/tests/LocaleAvailability150Test.java
++++ b/tests/LocaleAvailability150Test.java
+@@ -83,6 +83,32 @@ public final class LocaleAvailability150Test {
+     Files.delete(new File(partial,path("ru","sound/terran/marine/tmawht00.wav")).toPath());s=GameLocales149.inspectFresh150(empty,partial);ok(!s.capabilities150("ru").hasAnyMedia(),"Finalguard seesdeletednestedvoice despiteunchangedmanifest");
+     File audioOnly=dir(out,"audio-only");language(audioOnly,"ru","Russian");bind(game,audioOnly,"ru",campaign,"base");for(String voice:voices(campaign))put(audioOnly,path("ru",voice),audio());s=GameLocales149.inspectFresh150(game,audioOnly);ru=s.capabilities150("ru");eq(ru.campaignTextMissions,0,"Audioonlybundle nottranslatedcampaigntext");eq(ru.campaignVoiceMissions,1,"Audioonlybundle retainsmissionvoicecategory");
+     GameLocales149.configure(game,audioOnly,"en","ru");GameLocales149.campaignSource(game,CampaignData.filename("terran01"));eq(GameLocales149.campaignCode(),"en","Audioonlycampaignkeepsbasetextcharset");
++    // A damaged compact cache or localized projection must not make intact installed gameplay unreachable.
++    File baseline=new File(game,CampaignData.filename("terran01"));
++    File projected=GameLocales149.campaignSource(game,baseline.getName());
++    List<File> opened=new ArrayList<>();List<Boolean> rebuilds=new ArrayList<>();
++    GameLocales149.loadCampaign(game,1,(file,rebuild)->{
++      opened.add(file);rebuilds.add(rebuild);
++      if(file.equals(projected))throw new IllegalStateException("map is missing required chunk 'MTXM'");
++    });
++    eq(opened,Arrays.asList(projected,projected,baseline),"Bound projection recovery uses the same original mission");
++    eq(rebuilds,Arrays.asList(false,true,false),"Derived cache gets one clean retry");
++    eq(GameLocales149.campaignCode(),GameLocales149.campaignBaseCode192(),"Original fallback uses original text encoding");
++    opened.clear();
++    GameLocales149.loadCampaign(game,1,(file,rebuild)->{
++      opened.add(file);
++      if(!rebuild)throw new IllegalStateException("map is missing required chunk 'VER '");
++    });
++    eq(opened,Arrays.asList(projected,projected),"Single-copy stale cache recovered without switching missions");
++    try {
++      GameLocales149.loadCampaign(game,1,(file,rebuild)->{throw new IllegalStateException("unrelated engine failure");});
++      throw new AssertionError("Unrelated failure was swallowed");
++    } catch(IllegalStateException expected) {eq(expected.getMessage(),"unrelated engine failure","Unexpected error remains actionable");}
++    GameLocales149.clear();
++    try {
++      GameLocales149.loadCampaign(game,1,(file,rebuild)->{throw new IllegalStateException("map is missing required chunk 'UNIT'");});
++      throw new AssertionError("Incomplete single-source campaign reported success");
++    } catch(IllegalStateException expected) {ok(expected.getMessage().contains("Wasteland")&&expected.getMessage().contains("UNIT"),"Unrecoverable error names mission and missing gameplay");}
+     File changed=new File(game,CampaignData.filename("terran01"));File replacement=new File(game,"replacement.zip");rewriteZip(changed,replacement,"Changed authored mission");Files.move(replacement.toPath(),changed.toPath(),StandardCopyOption.REPLACE_EXISTING);s=GameLocales149.inspectFresh150(game,audioOnly);eq(s.capabilities150("ru").campaignVoiceMissions,0,"Valid replaced rootZIP with differenthash invalidates overlaycapability");
+     eq(LocaleAvailability150.file(audioOnly,"bad\0path.wav"),null,"Malformedfilename doesnotcrashcapabilityinspection");
+     GameLocales149.clear();System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("fixtureLocales",codes.length).put("ownedLocales",new JSONArray(real.mediaCodes())).put("averageFreshInspectionMs",average));
+diff --git a/tests/native_crowd210.cpp b/tests/native_crowd210.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ab90eb84c9482109025bc021d115c81fc521295
+--- /dev/null
++++ b/tests/native_crowd210.cpp
+@@ -0,0 +1,117 @@
++// Production simulation benchmark. Pass the three retail MPQs via their containing directory,
++// a generated gameplay113-stopped.scx, a unit count, frame count and battle/choke/march.
++#include "runtime.cpp"
++#include <algorithm>
++#include <cmath>
++#include <ctime>
++#include <fstream>
++#include <iomanip>
++#include <iostream>
++
++using namespace bwgame;
++
++static double thread_milliseconds() {
++    timespec now;
++    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
++    return now.tv_sec * 1000.0 + now.tv_nsec / 1000000.0;
++}
++
++static void print_times(const char* stage, std::vector<double> samples) {
++    std::sort(samples.begin(), samples.end());
++    double total = 0;
++    for (double sample : samples) total += sample;
++    std::cout << stage << "_mean_p95_max " << total / samples.size() << " "
++              << samples[samples.size() * 95 / 100] << " " << samples.back() << " ";
++}
++
++static uint64_t fingerprint() {
++    const auto& state = g_ui->st;
++    uint64_t h = 14695981039346656037ull;
++    auto add = [&](uint32_t value) { h = (h ^ value) * 1099511628211ull; };
++    // Check the PC LAN sync data and additionally the full path of every moving unit.
++    add(retail_lan200::resources(state));
++    add(retail_lan200::units(state));
++    add(retail_lan200::tile_row(state, unsigned(state.current_frame)));
++    for (auto* unit : ptr(state.visible_units)) {
++        add(g_ui->get_unit_id(unit).raw_value);
++        add(uint32_t(unit->order_type->id));
++        add(unit->hp.raw_value);
++        add(unit->move_target.pos.x);
++        add(unit->move_target.pos.y);
++        add(unit->movement_state);
++        if (unit->path) {
++            const auto& path = *unit->path;
++            add(path.current_short_path_index);
++            add(path.current_long_path_index);
++            add(path.state_flags);
++            add(path.delay);
++            for (size_t index = 0; index < path.short_path.size(); ++index) {
++                auto point = path.short_path[index];
++                add(point.x);
++                add(point.y);
++            }
++        }
++    }
++    return h;
++}
++
++int main(int argc, char** argv) {
++    if (argc != 7) return 1;
++    std::string dir = argv[1], scenario = argv[5];
++    int count = std::stoi(argv[3]), frames = std::stoi(argv[4]);
++    if (count < 2 || count > 1000 || frames <= 0 ||
++        (scenario != "battle" && scenario != "choke" && scenario != "march")) return 1;
++    std::ofstream trace(argv[6]);
++    if (!trace) return 1;
++    open_archive(0, dir + "/StarDat.mpq");
++    open_archive(1, dir + "/BrooDat.mpq");
++    open_archive(2, dir + "/patch_rt.mpq");
++    open_archive(3, argv[2]);
++    int races[8] = {1, 1}, slots[8] = {1, 2};
++    configured_init(640, 480, 0, races, slots, 2, true, false, false, nullptr, false, false, true);
++    g_ui->competitive = false;
++    if (scenario != "battle") g_ui->st.lcg_rand_state = scenario == "choke" ? 12345678 : 0x7182ab;
++    for (int i = 0; i < 12; ++i) native_step();
++    g_ui->st.alliances[0][1] = g_ui->st.alliances[1][0] = 0;
++    if (scenario == "choke") {
++        // A wall crossing the armies' line of march with a narrow middle opening.
++        for (int y = 568; y < 1420; y += 64) {
++            if (y >= 940 && y <= 1040) continue;
++            if (!g_ui->create_completed_unit(g_ui->get_unit_type(UnitTypes::Terran_Supply_Depot), {1024, y}, 11)) return 2;
++        }
++    }
++    int rows = std::max(2, int(std::sqrt(count / 2)));
++    for (int side = 0; side < 2; ++side) {
++        for (int i = 0; i < count / 2; ++i) {
++            xy position = {side ? 1100 + (i / rows) * 19 : 950 - (i / rows) * 19, 768 + (i % rows) * 22};
++            auto* unit = g_ui->create_completed_unit(g_ui->get_unit_type(UnitTypes::Terran_Marine), position, side);
++            if (!unit) return 2;
++            xy destination = {side ? 700 : 1350, scenario == "march" ? 1024 : position.y};
++            auto order = scenario == "march" ? Orders::Move : Orders::AttackMove;
++            g_ui->set_unit_order(unit, g_ui->get_order_type(order), destination);
++            if (!side && i < 12) g_ui->current_selection_add(unit);
++        }
++    }
++    g_ui->sync_selection();
++    std::vector<double> sim, card, events;
++    int initial_frame = g_ui->st.current_frame;
++    for (int i = 0; i < frames; ++i) {
++        double start = thread_milliseconds();
++        native_step();
++        double simulated = thread_milliseconds();
++        g_ui->refresh_card();
++        double command_card = thread_milliseconds();
++        g_ui->poll_events();
++        double polled = thread_milliseconds();
++        sim.push_back(simulated - start);
++        card.push_back(command_card - simulated);
++        events.push_back(polled - command_card);
++        if (g_ui->st.current_frame != initial_frame + i + 1) return 3;
++        trace << std::hex << fingerprint() << '\n';
++    }
++    std::cout << std::fixed << std::setprecision(4) << scenario << " " << count << " units " << frames << " frames ";
++    print_times("sim", sim);
++    print_times("card", card);
++    print_times("events", events);
++    std::cout << '\n';
++}
+diff --git a/tests/native_gpu_crowd210.cpp b/tests/native_gpu_crowd210.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..f8edc313110c0884decc6051d55aba9638613041
+--- /dev/null
++++ b/tests/native_gpu_crowd210.cpp
+@@ -0,0 +1,154 @@
++// Measure completed GLES frames with imported Marine / Firebat bodies and shadows.
++// See run_gpu_crowd210.py for asset extraction and the old/new/fallback comparison.
++#include "gpu132_egl.h"
++#include "gpu_renderer.h"
++#include "remastered/compositor.h"
++#include <chrono>
++#include <fstream>
++#include <iostream>
++
++namespace hd = stardroid::remastered::live;
++namespace gpu = stardroid::gpu;
++using Clock = std::chrono::steady_clock;
++constexpr int width = 480, height = 272;
++using Palette = std::array<uint8_t,1024>;
++
++struct AnimationFrame {
++    int x, y;
++    std::vector<uint8_t> pixels;
++    hd::ClassicBitmap169 classic;
++    std::shared_ptr<const hd::Sprite> hd;
++};
++
++using Army = std::array<std::array<AnimationFrame,8>,4>;
++
++void read_exact(std::istream& input, void* dst, size_t size) {
++    if (!input.read(static_cast<char*>(dst),size)) throw std::runtime_error("Short benchmark input");
++}
++
++void load_army(Army& army, const hd::Pack& pack, const std::string& directory) {
++    const unsigned ids[]{226,227,239,240};
++    for (unsigned i=0; i<army.size(); ++i) {
++        std::ifstream input(directory+"/"+std::to_string(ids[i])+".mask",std::ios::binary);
++        for (unsigned j=0; j<army[i].size(); ++j) {
++            auto& frame=army[i][j];
++            std::array<int32_t,4> bounds;
++            read_exact(input,bounds.data(),sizeof(bounds));
++            frame.x=bounds[0]; frame.y=bounds[1];
++            int w=bounds[2],h=bounds[3];
++            if (w<=0 || h<=0 || w>255 || h>255) throw std::runtime_error("Invalid GRP bounds");
++            frame.pixels.resize(size_t(w)*h*2);
++            read_exact(input,frame.pixels.data(),frame.pixels.size());
++            frame.classic={100+i*8+j,w,h,frame.pixels.data()};
++            frame.hd=pack.get(ids[i],j,true);
++            if (!frame.hd || frame.hd->poses.empty()) throw std::runtime_error("Missing HD animation");
++        }
++    }
++}
++
++std::array<uint8_t,256> shadow_table(const Palette& palette) {
++    std::array<uint8_t,256> dark{};
++    for (int c=0;c<256;++c) {
++        int best=std::numeric_limits<int>::max();
++        for (int candidate=0;candidate<256;++candidate) {
++            int error=0;
++            for (int k=0;k<3;++k) {
++                int d=int(palette[c*4+k])*6/10-palette[candidate*4+k];
++                error+=d*d;
++            }
++            if (error<best) { best=error; dark[c]=uint8_t(candidate); }
++        }
++    }
++    return dark;
++}
++
++uint64_t texture_hash() {
++    auto pixels=gpu132_read_texture(gpu::world_texture(),gpu::world_width(),gpu::world_height());
++    uint64_t h=1469598103934665603ull;
++    for (uint8_t v:pixels) h=(h^v)*1099511628211ull;
++    return h;
++}
++
++void classic_draw(const AnimationFrame& f,int x,int y,bool flip,bool shadow,int team,
++                  const std::array<uint8_t,256>& dark) {
++    hd::ClassicDraw169 o;
++    o.x=x+f.x; o.y=y+f.y;
++    o.left=std::max(0,o.x); o.right=std::min(width,o.x+f.classic.width);
++    o.top=std::max(0,o.y); o.bottom=std::min(height,o.y+f.classic.height);
++    o.flipped=flip;
++    if (shadow) {
++        o.effect=1; o.table=dark.data(); o.table_size=dark.size();
++    } else {
++        for (int k=8;k<16;++k) o.remap[k]=team ? k : 120+k;
++    }
++    if (!gpu::scene().classic_draw169(f.classic,o)) throw std::runtime_error("Classic GPU fallback");
++}
++
++void measure(const Army& army,const Palette& palette,const hd::Palette& quant,
++             const std::array<uint8_t,256>& dark,const hd::LightingFrame& lights,
++             std::vector<uint8_t>& base,bool remastered,int units) {
++    const uint8_t red[]{244,4,4},blue[]{12,72,204};
++    std::vector<double> samples;
++    uint64_t digest=0,copies=0,draws=0,uploads=0,bytes=0,copiedPixels=0;
++    for (int sample=0;sample<16;++sample) {
++        auto before=gpu::statistics();
++        auto start=Clock::now();
++        hd::SceneScope scene(&gpu::scene());
++        hd::DetailPlane plane;
++        if (!plane.begin(remastered,base.data(),width,width,height,height,palette.data()))
++            throw std::runtime_error("GPU scene unavailable");
++        if (!remastered && !gpu::scene().classic_enable169(210,false))
++            throw std::runtime_error("Classic GPU disabled");
++        hd::LightingScope lighting(&lights);
++        for (int i=0;i<units;++i) {
++            int x=12+(i*97+sample%4*3)%(width-24);
++            int y=9+(i*57+sample%4)%(height-18);
++            int frame=(i+sample%4)%8;
++            int unit=(i%5) ? 2 : 0;
++            for (int layer:{1,0}) {
++                const auto& f=army[unit+layer][frame];
++                if (remastered) {
++                    if (!plane.draw(f.hd->poses[0],x,y,i%3==0,(i%2)?blue:red,quant,
++                                    palette.data(),base.data(),layer==1))
++                        throw std::runtime_error("HD GPU fallback");
++                } else classic_draw(f,x,y,i%3==0,layer==1,i%2,dark);
++            }
++        }
++        plane.finish_gpu(); glFinish();
++        auto end=Clock::now();
++        if (sample>=4) samples.push_back(std::chrono::duration<double,std::milli>(end-start).count());
++        if (sample>=12) digest=digest*31+texture_hash();
++        auto after=gpu::statistics();
++        copies+=after.copies-before.copies; copiedPixels+=after.copied_pixels-before.copied_pixels;
++        draws+=after.draws-before.draws; uploads+=after.uploads-before.uploads;
++        bytes+=after.uploaded_bytes-before.uploaded_bytes;
++    }
++    std::sort(samples.begin(),samples.end());
++    std::cout<<(remastered?"HD":"Classic")<<" "<<units<<" median="<<(samples[5]+samples[6])/2
++             <<" p90="<<samples[10]<<" copies="<<copies/16<<" draws="<<draws/16
++             <<" uploads="<<uploads/16<<" bytes="<<bytes/16<<" copiedPixels="<<copiedPixels/16
++             <<" hash="<<std::hex<<digest<<std::dec<<std::endl;
++}
++
++int main(int argc,char** argv) {
++    try {
++        if (argc!=4) throw std::runtime_error("Expected HD pack, GRP masks and WPE palette");
++        Gpu132Egl egl;
++        hd::set_memory_profile133(hd::BASE133);
++        auto pack=hd::read_pack(argv[1]);
++        Army army; load_army(army,*pack,argv[2]);
++        Palette palette{}; std::ifstream input(argv[3],std::ios::binary);
++        read_exact(input,palette.data(),palette.size());
++        auto dark=shadow_table(palette); hd::Palette quant; quant.prepare(palette.data());
++        std::vector<uint8_t> base(width*height);
++        for(int y=0;y<height;++y) for(int x=0;x<width;++x) base[y*width+x]=32+(x/7+y/13)%32;
++        hd::LightingFrame lights;lights.reset(width*2,height*2);
++        for(int i=0;i<4;++i) lights.add({float(60+i*210),float(80+i%3*150),110.f,.35f,.5f,.3f,.8f});
++        std::cout<<egl.renderer()<<std::endl;
++        for (bool mode:{false,true}) for (int n:{16,128,320})
++            measure(army,palette,quant,dark,lights,base,mode,n);
++        gpu::release();
++    } catch (const std::exception& e) {
++        std::cerr<<e.what()<<'\n';return 1;
++    }
++}
+diff --git a/tests/run_crowd210.py b/tests/run_crowd210.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..21299a5e2be867a7beec3ab3b2792f3811ef72e2
+--- /dev/null
++++ b/tests/run_crowd210.py
+@@ -0,0 +1,71 @@
++#!/usr/bin/env python3
++"""Compare the production simulation with and without the crowd pathfinding optimization."""
++import argparse
++from pathlib import Path
++import os
++import shutil
++import statistics
++import subprocess
++import tempfile
++
++ROOT = Path(__file__).resolve().parents[1]
++CASES = ((24, 160, 'battle'), (192, 220, 'battle'), (600, 220, 'battle'),
++         (192, 300, 'march'), (192, 300, 'choke'), (600, 220, 'choke'))
++
++
++def run(*args, **kwargs):
++    return subprocess.run(args, check=True, **kwargs)
++
++
++def compare(data, work, repeat):
++    current = ROOT / 'native-engine'
++    if not current.is_dir():
++        run('python3', ROOT / 'scripts/prepare_native.py')
++    original = work / 'baseline-engine'
++    shutil.copytree(current, original)
++    # The prepared UI headers refer to native/ using its sibling path.
++    (work / 'native').symlink_to(ROOT / 'native', target_is_directory=True)
++    run('patch', '--batch', '-R', '-p1', '-i', ROOT / 'patches/native-crowd-path210.patch', cwd=original)
++    run('python3', ROOT / 'tests/create_gameplay113.py', '--output-dir', work)
++    run('cc', '-O1', '-c', ROOT / 'vendor/libsmacker/smacker.c', '-o', work / 'smacker.o')
++    compiler = os.environ.get('CXX', 'g++')
++    for label, engine in (('baseline', original), ('optimized', current)):
++        run(compiler, '-O1', '-g0', '-std=c++17', '-pthread', '-DOPENBW_ENABLE_UI',
++            '-DOPENBW_NO_SDL_IMAGE', '-DOPENBW_NO_SDL_MIXER', '-I', ROOT / 'native',
++            '-I', engine, '-I', engine / 'ui', '-I', engine / 'web',
++            ROOT / 'tests/native_crowd210.cpp', ROOT / 'native/generated/wasm_backend.cpp',
++            work / 'smacker.o', '-o', work / label)
++    for count, frames, scenario in CASES:
++        expected = None
++        times = {'baseline': [], 'optimized': []}
++        for i in range(repeat):
++            for label in (('baseline', 'optimized') if i % 2 == 0 else ('optimized', 'baseline')):
++                trace = work / (label + '.trace')
++                result = run(work / label, data, work / 'gameplay113-stopped.scx',
++                             str(count), str(frames), scenario, trace, capture_output=True, text=True)
++                measured = trace.read_bytes().splitlines()
++                if len(measured) != frames:
++                    raise RuntimeError(f'{label} stopped early at frame {len(measured)}')
++                if expected is None:
++                    expected = measured
++                elif measured != expected:
++                    frame = next(n for n in range(frames) if measured[n] != expected[n])
++                    raise RuntimeError(f'{label} {scenario} {count} differs at battle frame {frame + 1}')
++                parts = result.stdout.strip().splitlines()[-1].split()
++                start = parts.index('sim_mean_p95_max') + 1
++                times[label].append([float(x) for x in parts[start:start + 3]])
++        for label, runs in times.items():
++            mean, p95, worst = map(statistics.median, zip(*runs))
++            print(f'{scenario}, {count} units, {frames} identical frames, {label}: '
++                  f'mean {mean:.4f} ms, p95 {p95:.4f} ms, worst {worst:.4f} ms', flush=True)
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('data', type=Path, help='directory containing the three original MPQs')
++    parser.add_argument('--repeat', type=int, default=3)
++    args = parser.parse_args()
++    if args.repeat < 1:
++        parser.error('--repeat must be at least 1')
++    with tempfile.TemporaryDirectory(prefix='stardroid-crowd210-') as folder:
++        compare(args.data.resolve(), Path(folder), args.repeat)
+diff --git a/tests/run_gpu_crowd210.py b/tests/run_gpu_crowd210.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b66456dfeca0c643e64236ca626229791d737b32
+--- /dev/null
++++ b/tests/run_gpu_crowd210.py
+@@ -0,0 +1,123 @@
++"""Benchmark the production GLES renderer with locally owned Marine and Firebat graphics.
++
++The --baseline argument is an optional older checkout containing native/gpu_renderer.cpp.
++Do not include an HD pack or extracted MPQ art in the published source or report.
++"""
++import argparse
++import json
++import os
++from pathlib import Path
++import re
++import statistics
++import struct
++import subprocess
++import tempfile
++
++ROOT = Path(__file__).resolve().parents[1]
++SPRITES = {226: "firebat.grp", 227: "tfbShad.grp", 239: "marine.grp", 240: "tmaShad.grp"}
++
++
++def decode_grp(data):
++    frames, width, height = struct.unpack_from("<3H", data)
++    if frames < 8:
++        raise ValueError("Original GRP has fewer than eight frames")
++    output = bytearray()
++    for frame in range(8):
++        x, y, w, h, top = struct.unpack_from("<4BI", data, 6 + frame * 8)
++        pixels = bytearray(2 * w * h)
++        for row in range(h):
++            pos = top + struct.unpack_from("<H", data, top + 2 * row)[0]
++            column = 0
++            while column < w:
++                command = data[pos]
++                pos += 1
++                count = command & (127 if command & 128 else 63)
++                if not count or column + count > w:
++                    raise ValueError("Invalid GRP row")
++                if command & 128:
++                    column += count
++                    continue
++                if command & 64:
++                    values = bytes([data[pos]]) * count
++                    pos += 1
++                else:
++                    values = data[pos:pos+count]
++                    pos += count
++                for value in values:
++                    at = (row * w + column) * 2
++                    pixels[at:at+2] = bytes([value, 255])
++                    column += 1
++        output += struct.pack("<4i", x-width//2, y-height//2, w, h) + pixels
++    return output
++
++
++def prepare_art(mpq_dir, work):
++    archives = {p.name.lower(): p for p in mpq_dir.iterdir()}
++    tool = work / "mpq-member"
++    cxx = os.environ.get("CXX", "c++")
++    subprocess.run([cxx, "-std=c++17", "-O2", "-I", ROOT / "native-engine",
++                    ROOT / "tests/native_mission_extract.cpp", "-o", tool], check=True)
++    for image, name in SPRITES.items():
++        tmp = work / "original.grp"
++        subprocess.run([tool, archives["stardat.mpq"], "unit/terran/"+name, tmp], check=True)
++        (work / f"{image}.mask").write_bytes(decode_grp(tmp.read_bytes()))
++    subprocess.run([tool, archives["broodat.mpq"], "tileset/twilight.wpe", work / "twilight.wpe"], check=True)
++
++
++def build(tree, work, name, include):
++    binary = work / name
++    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2", "-g0", "-pthread",
++                    "-DUSE_OZONE", "-I", include, "-I", tree / "native", "-I", ROOT / "tests",
++                    ROOT / "tests/native_gpu_crowd210.cpp", tree / "native/gpu_renderer.cpp",
++                    "-l:libGL.so.1", "-l:libEGL.so.1", "-o", binary], check=True)
++    return binary
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mpq-dir", type=Path, required=True)
++    p.add_argument("--pack", type=Path, required=True)
++    p.add_argument("--gles-include", type=Path, required=True)
++    p.add_argument("--baseline", type=Path)
++    p.add_argument("--report", type=Path, required=True)
++    args = p.parse_args()
++    records = {}
++    with tempfile.TemporaryDirectory(prefix="crowded-battle-") as temporary:
++        work = Path(temporary)
++        prepare_art(args.mpq_dir, work)
++        current = build(ROOT, work, "current", args.gles_include)
++        programs = {"current": current, "fallback": current}
++        if args.baseline:
++            programs["previous"] = build(args.baseline, work, "previous", args.gles_include)
++        modes = list(programs)
++        for trial in range(3):
++            for mode in modes[trial % len(modes):] + modes[:trial % len(modes)]:
++                env = dict(os.environ, LIBGL_ALWAYS_SOFTWARE="1", LP_NUM_THREADS="2")
++                if mode == "fallback":
++                    env["MESA_EXTENSION_OVERRIDE"] = "-GL_EXT_shader_framebuffer_fetch"
++                out = subprocess.check_output([programs[mode], args.pack, work, work / "twilight.wpe"],
++                                              text=True, env=env)
++                for line in out.splitlines():
++                    match = re.match(r"^(Classic|HD) (\d+) (.*)$", line)
++                    if match:
++                        row = dict(item.split("=") for item in match[3].split())
++                        case = f"{match[1]} {match[2]}"
++                        records.setdefault(case, {}).setdefault(mode, []).append(row)
++    expected_cases = {f"{style} {count}" for style in ("Classic", "HD") for count in (16, 128, 320)}
++    if set(records) != expected_cases:
++        raise AssertionError(f"Incomplete scene coverage: {sorted(records)}")
++    summary = {}
++    for case, modes in records.items():
++        if set(modes) != set(programs) or any(len(runs) != 3 for runs in modes.values()):
++            raise AssertionError(f"Incomplete modes or trials for {case}")
++        hashes = {row["hash"] for runs in modes.values() for row in runs}
++        if len(hashes) != 1:
++            raise AssertionError(f"{case} produced different frames")
++        summary[case] = {mode: statistics.median(float(row["median"]) for row in runs)
++                         for mode, runs in modes.items()}
++    args.report.write_text(json.dumps({"medianCompletedFrameMs": summary, "records": records}, indent=2)+"\n")
++    print(json.dumps(summary, indent=2))
++
++
++if __name__ == "__main__":
++    main()
