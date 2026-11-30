@@ -4,20 +4,26 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release: 1.9.27 (build 208) · Android 8.0+ · ARM64 and x86-64**
+**Latest release: 1.9.33 (build 214) · Android 8.0+ · ARM64 and x86-64**
 
-See [1.9.27 changes](docs/CHANGES-1.9.27.md) and [build instructions](BUILD-1.9.27.txt).
+See [1.9.33 changes](docs/CHANGES-1.9.33.md) and the [command-card fix](patches/native-morphing-larva214.patch).
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.27) · [Developer source](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.33) · [Fix source](patches/native-morphing-larva214.patch) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-## What's new in 1.9.27
+## What's new in 1.9.33
+
+**Select Larva** stays on the command card while a Hatchery morphs into a Lair or a Lair morphs into a Hive. Tap it to select larvae while the building keeps morphing. Rally and Cancel are still available.
+
+Under **App Options → Graphics**, you can choose imported console and building skins and turn on order and rally lines. **Installed content** shows which skins and animated water were imported and flags anything that needs a fresh Remastered import.
+
+## Included from 1.9.27
 
 **Fury of the Swarm** now plays through correctly. The enemy Zerg retake lost outposts, Duran announces the new objective, and killing all 30 UED scientists wins the mission. If an older save is already stuck, restart this mission with your existing game data.
 
-### Highlights since 1.9.13, the previous public release
+### Other changes between 1.9.13 and 1.9.27
 
 - **PC multiplayer over Wi-Fi LAN.** Join a human-only StarCraft: Remastered game hosted on PC in Melee, Free For All or Top vs Bottom. The lobby can transfer a missing map when the host enables sharing. In-game chat and shared pause work across devices. [PC LAN setup](docs/remastered-pc-lan.md)
-- **StarDroid multiplayer.** Discover nearby Wi-Fi rooms or join an Internet room by host address or a configured directory. StarDroid hosts can offer up to eight player slots and four observer slots.
+- **StarDroid multiplayer.** Find nearby games over Bluetooth or join a room on the same Wi-Fi LAN. StarDroid hosts can offer up to eight player slots and four observer slots.
 - **Startup and updates.** The imported title art and music play while the menu loads. Repeat launches reuse campaign voice checks. Find new releases under **App Options → Check for updates**.
 - **Remastered imports.** The folder picker recognizes installations with hidden build metadata. Selecting an SD card puts new graphics and temporary import files on the card.
 - **Skirmish and controls.** Normal opponents regroup between attack waves, and Terran mixed waves use fewer Firebats. Flying buildings follow the latest landing order and draw in the correct order when they overlap. Simultaneous upgrades play one announcement.
@@ -29,7 +35,7 @@ See [1.9.27 changes](docs/CHANGES-1.9.27.md) and [build instructions](BUILD-1.9.
 - Classic, Remastered and Carbot artwork for supported battlefield and interface graphics.
 - CPU/GPU rendering options, zoom, widescreen menus, enlarged group icons and an optional FPS overlay.
 - Custom games with computer opponents, optional Hero Mode and local non-UMS observers.
-- Android multiplayer over Bluetooth, Wi-Fi Direct, Wi-Fi LAN and Internet rooms. [PC LAN setup](docs/remastered-pc-lan.md) explains how to join a supported StarCraft: Remastered PC match.
+- Android multiplayer over Bluetooth, Wi-Fi Direct, and Wi-Fi LAN. [PC LAN setup](docs/remastered-pc-lan.md) explains how to join a supported StarCraft: Remastered PC match.
 - **UMS support and common EUD support.** EUD compatibility is partial; not every map or Windows-specific extension works.
 - Touch, mouse, keyboard and gamepad controls, with guides in the Controls menu.
 - Nine built-in interface languages, additional text and voices from installed language packs, map filtering, and ZIP/RAR imports.
@@ -133,8 +139,8 @@ In **App Options**, Classic / Remastered choices appear only when Remastered gra
 
 ## Install
 
-1. Install **[StarDroid-1.9.27.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27.apk)**. To update, install over the existing app **without uninstalling**.
-2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Data already imported for 1.9 does not need another import.
+1. Install **[StarDroid-1.9.33.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33.apk)**. To update, install over the existing app **without uninstalling**.
+2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Existing game data carries over. If **Installed content** flags missing skins or animated water, re-import your Remastered installation to add them.
 3. Import maps as `.scm`, `.scx`, ZIP or RAR files. Use the same app version on every multiplayer device.
 
 **Use your installed StarCraft game files.** The StarDroid developer source ZIP and GitHub “Source code” downloads contain app code, not playable game data. Do not import them into the app.
@@ -149,11 +155,11 @@ A fresh Remastered import creates the compatible Classic `patch_rt.mpq` from the
 
 **Game data is not included.** This is an unofficial fan project, not affiliated with Blizzard Entertainment.
 
-[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
+[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
 
 ## Development
 
-Download **[StarDroid-1.9.27-source.zip](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27-source.zip)** for the matching complete app source, build instructions and validation records. GitHub's automatic “Source code” archives contain the older repository code snapshot; use the attached source ZIP to build 1.9.27. This is for developers; it does not supply game data.
+The 1.9.33 [command-card patch](patches/native-morphing-larva214.patch) and [regression test](tests/native_larva214.cpp) cover both Zerg base morphs. The [complete public 1.9.27 source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27-source.zip) includes the earlier app source and build instructions.
 
 ## Credits
 

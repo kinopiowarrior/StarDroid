@@ -1,0 +1,16 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1937,7 +1937,12 @@
+     bool scenario_command_visible114(const unit_t* u, const cmd_t& c) const {
+         if (!u || c.eud_slot95 >= 0) return true;
+         using U = UnitTypes; using T = TechTypes;
+-        if (ut_building(u) && !u_completed(u)) return c.act == C_CANCEL || c.act == C_RALLY;
++        if (ut_building(u) && !u_completed(u)) {
++            // A Hatchery or Lair keeps its larvae while morphing to the next tier.
++            if (c.act == C_SELECT && c.ut == U::Zerg_Larva)
++                return unit_is_hatchery(u) && unit_is_morphing_building(u);
++            return c.act == C_CANCEL || c.act == C_RALLY;
++        }
+         switch (c.act) {
+         case C_STIM: return player_tech_available(u->owner, T::Stim_Packs);
+         case C_SIEGE: return player_tech_available(u->owner, T::Tank_Siege_Mode);
