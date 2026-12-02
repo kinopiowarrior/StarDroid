@@ -1,0 +1,12 @@
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeSaves.java b/app/src/main/java/org/openbw/androidtest/NativeSaves.java
+index 2c4b180..af190d4 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeSaves.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeSaves.java
+@@ -72,6 +72,7 @@ final class NativeSaves {
+       if(!digest(state).equals(m.getString("stateSha256")))throw new IOException("Saved game is damaged");
+       boolean sparse=m.getInt("format")==2;
+       ZipEntry entry=zip.getEntry(sparse?"map.sparse":"map.mpq");if(entry==null||entry.getSize()<32||entry.getSize()>MAP_LIMIT)throw new IOException("Saved map is damaged");
++      java.nio.file.Files.createDirectories(cache.toPath());
+       map=File.createTempFile("saved-map-",".mpq",cache);MessageDigest h=sha();long size=0;
+       if(sparse) {
+         try(InputStream in=new DigestInputStream(zip.getInputStream(entry),h)) {

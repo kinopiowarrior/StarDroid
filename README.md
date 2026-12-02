@@ -10,6 +10,10 @@ See [1.9.33 changes](docs/CHANGES-1.9.33.md) and the [command-card fix](patches/
 
 [Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.33) · [Fix source](patches/native-morphing-larva214.patch) · [Discord](https://discord.gg/F2FnjUrtQ)
 
+## Upcoming in 1.9.36
+
+Build 217 adds a campaign-only **Hard campaign AI** setting, updates Terran and Zerg skirmish tactics, and fixes building commands, mixed-unit selection and custom-match saves. The signed APK is awaiting publication. [All changes since 1.9.33](docs/CHANGES-1.9.36.md) · [Custom-match save fix](patches/custom-match-save-cache215.patch)
+
 ## What's new in 1.9.33
 
 **Select Larva** stays on the command card while a Hatchery morphs into a Lair or a Lair morphs into a Hive. Tap it to select larvae while the building keeps morphing. Rally and Cancel are still available.
