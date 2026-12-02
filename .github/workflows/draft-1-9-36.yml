@@ -2,7 +2,7 @@ name: Prepare StarDroid 1.9.36 draft
 on:
   push:
     branches: ['release-notes/v1.9.36']
-    paths: ['release-note-input/1.9.36-SHA256SUMS.txt']
+    paths: ['release-note-input/1.9.36-SHA256SUMS.txt', '.github/workflows/draft-1-9-36.yml']
 permissions:
   contents: write
 jobs:
@@ -18,7 +18,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          target=$(git rev-parse HEAD^ 2>/dev/null || cat release-note-input/target.txt)
-          test "$target" = "$(cat release-note-input/target.txt)"
+          target=$(cat release-note-input/target.txt)
+          gh api "repos/$GITHUB_REPOSITORY/commits/$target" --jq .sha | grep -Fx "$target"
           cp release-note-input/1.9.36-SHA256SUMS.txt StarDroid-1.9.36-SHA256SUMS.txt
           gh release create v1.9.36 --repo "$GITHUB_REPOSITORY" --target "$target" --title "StarDroid 1.9.36" --notes-file release-note-input/notes.md --draft StarDroid-1.9.36-SHA256SUMS.txt
