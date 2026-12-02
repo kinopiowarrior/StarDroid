@@ -1,0 +1,884 @@
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeCampaign.java b/app/src/main/java/org/openbw/androidtest/NativeCampaign.java
+index c972fc1..119549a 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeCampaign.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeCampaign.java
+@@ -6,6 +6,12 @@ import org.json.*;
+ 
+ /** The original CHK owns briefing text, portrait assignments, and voice timing. */
+ final class NativeCampaign {
++  interface PausedVoiceListener {
++    void finished(int textId, int wavId);
++  }
++
++  private final PausedVoiceListener pausedVoiceListener;
++
+   static final class Action {
+     int type, text, sound, duration, slot, adjustment, unit, modifier;
+   }
+@@ -23,6 +29,10 @@ final class NativeCampaign {
+   int spokenLength;
+   int missionVoice;
+   int missionText;
++  // The current voice owns only its own caption rows and portrait. Display Text
++  // and Talking Portrait actions can arrive independently while it is playing.
++  private int voiceCaptionFirst, voiceCaptionEnd;
++  private boolean voiceOwnsPortrait, voiceCrossedPause, voicePlayingAtLastPoll;
+   boolean transmission,portraitSpeaking;
+   final double[] briefingTalk140 = new double[4];
+   boolean runtimeText96;
+@@ -39,6 +49,11 @@ final class NativeCampaign {
+   }
+ 
+   NativeCampaign(byte[] chk, int player, boolean customMap) {
++    this(chk,player,customMap,null);
++  }
++
++  NativeCampaign(byte[] chk, int player, boolean customMap, PausedVoiceListener listener) {
++    pausedVoiceListener=listener;
+     if(player<0||player>=12)throw new IllegalArgumentException("Invalid scenario player");
+     NativeMapInfo.Scan scan;
+     try{scan=NativeMapInfo.scan(chk);}catch(java.io.IOException invalid){throw new IllegalArgumentException(invalid.getMessage(),invalid);}
+@@ -106,6 +121,7 @@ final class NativeCampaign {
+     missionVoice = 0;
+     missionText = 0;
+     pendingSpeech.clear();
++    forgetVoicePresentation();
+     messages.clear();
+     messageEnds.clear();
+     runtimeHint96=runtimeStatus96="";
+@@ -203,6 +219,8 @@ final class NativeCampaign {
+     j.put("talking",talking);j.put("messageUntil",messageUntil);j.put("portraits",new JSONArray(portraits));
+     j.put("portraitSpeaking",portraitSpeaking);
+     j.put("messages",new JSONArray(messages));j.put("messageEnds",new JSONArray(messageEnds));
++    j.put("voiceCaptionFirst",voiceCaptionFirst);j.put("voiceCaptionEnd",voiceCaptionEnd);
++    j.put("voiceOwnsPortrait",voiceOwnsPortrait);j.put("voiceCrossedPause",voiceCrossedPause);
+     j.put("voice",missionVoice);j.put("voiceText",missionText);j.put("voicePosition",NativeBridge.value(19,62));
+     JSONArray pending = new JSONArray();
+     for (Action a : pendingSpeech) pending.put(new JSONArray(new int[]{a.text,a.sound,a.duration,a.unit}));
+@@ -223,7 +241,25 @@ final class NativeCampaign {
+     }
+     message=String.join("\n",messages);
+     missionVoice=j.optInt("voice");missionText=j.optInt("voiceText");int position=j.optInt("voicePosition",-1);
+-    if(missionVoice!=0&&position>=0){NativeBridge.campaignSound(missionVoice);NativeBridge.seekSound(62,position);}
++    boolean hasRecording=missionVoice!=0 && position>=0 && NativeBridge.campaignSound(missionVoice)>0;
++    if(hasRecording)NativeBridge.seekSound(62,position);
++    voicePlayingAtLastPoll=hasRecording;
++    if(j.has("voiceCaptionFirst")) {
++      int first=j.getInt("voiceCaptionFirst"), end=j.getInt("voiceCaptionEnd");
++      if(first<0 || end<first || end>messages.size())throw new JSONException("Invalid saved voice captions");
++      voiceCaptionFirst=first;voiceCaptionEnd=end;
++      voiceOwnsPortrait=j.optBoolean("voiceOwnsPortrait") && talking>=0;
++      voiceCrossedPause=j.optBoolean("voiceCrossedPause");
++    } else if(hasRecording) {
++      // Older saves carry the voice's text ID, but no row ownership. Recover
++      // only an unambiguous match so identical independent text survives.
++      List<String> voiceLines=Arrays.asList(messageLines(text(missionText)).split("\n",-1));
++      int start=Collections.indexOfSubList(messages,voiceLines);
++      if(missionText!=0 && start>=0 && start==Collections.lastIndexOfSubList(messages,voiceLines)) {
++        voiceCaptionFirst=start;voiceCaptionEnd=start+voiceLines.size();
++      }
++      voiceOwnsPortrait=talking>=0 && !portraitSpeaking;
++    }
+     JSONArray pending=j.optJSONArray("pendingSpeech");
+     if(pending!=null) {
+       if(pending.length()>128)throw new JSONException("Too many queued transmissions");
+@@ -241,12 +277,26 @@ final class NativeCampaign {
+     return value.replace("\r", "").replace('\f', '\n');
+   }
+ 
++  private void removeMessage(int index) {
++    messages.remove(index);messageEnds.remove(index);
++    if(index<voiceCaptionFirst)voiceCaptionFirst--;
++    if(index<voiceCaptionEnd)voiceCaptionEnd--;
++  }
++
+   void appendMessage(String value, double end) {
++    appendMessage(value,end,false);
++  }
++
++  private void appendMessage(String value, double end, boolean belongsToVoice) {
+     String[] lines=messageLines(value).split("\n",-1);
+     int from=Math.max(0,lines.length-MAX_MESSAGE_LINES);
+     for(int i=from;i<lines.length;i++) {
+       messages.add(lines[i]);messageEnds.add(end);
+-      if(messages.size()>MAX_MESSAGE_LINES){messages.remove(0);messageEnds.remove(0);}
++      if(messages.size()>MAX_MESSAGE_LINES)removeMessage(0);
++    }
++    if(belongsToVoice) {
++      voiceCaptionEnd=messages.size();
++      voiceCaptionFirst=voiceCaptionEnd-(lines.length-from);
+     }
+   }
+ 
+@@ -270,15 +320,43 @@ final class NativeCampaign {
+     return name.equals("trescue.wav") || name.equals("zrescue.wav") || name.equals("prescue.wav");
+   }
+ 
++  void observeMissionPause() {
++    // Channel 62 advances in the audio mixer even when simulation frames stop.
++    // Include a final audio block that drained after the last running frame
++    // but before the game thread processed the pause input.
++    if((voiceOwnsPortrait || voiceCaptionFirst<voiceCaptionEnd)
++        && (voicePlayingAtLastPoll || NativeBridge.playing(62)))
++      voiceCrossedPause=true;
++  }
++
++  private void forgetVoicePresentation() {
++    voiceCaptionFirst=voiceCaptionEnd=0;
++    voiceOwnsPortrait=voiceCrossedPause=voicePlayingAtLastPoll=false;
++  }
++
++  private void finishPausedVoice() {
++    if(pausedVoiceListener!=null)pausedVoiceListener.finished(missionText,missionVoice);
++    for(int i=voiceCaptionEnd-1;i>=voiceCaptionFirst;i--)removeMessage(i);
++    if(voiceOwnsPortrait)talking=-1;
++    forgetVoicePresentation();
++  }
++
+   private void present(Action a, int frame) {
+     portraitSpeaking=false;
+     int length=0;
+-    if(a.sound!=0){missionVoice=a.sound;missionText=a.text;length=NativeBridge.campaignSound(a.sound);}
++    if(a.sound!=0) {
++      // A queued voice can start just as the audio thread finishes the last
++      // sample. Retire the previous owner before recording the new one.
++      if(voiceCrossedPause)finishPausedVoice();
++      forgetVoicePresentation();
++      missionVoice=a.sound;missionText=a.text;length=NativeBridge.campaignSound(a.sound);
++    }
++    voiceOwnsPortrait=length>0;
+     portraits[0]=a.unit;talking=0;
+     int duration=Math.max(length,Math.max(0,a.duration));
+     String value=text(a.text);
+     if(!runtimeText96&&!value.isEmpty()) {
+-      appendMessage(value,frame+Math.max(duration,displayTextDuration(value))/42.);
++      appendMessage(value,frame+Math.max(duration,displayTextDuration(value))/42.,length>0);
+     }
+     messageUntil=frame+Math.max(duration,3000)/42.;
+   }
+@@ -299,9 +377,10 @@ final class NativeCampaign {
+   }
+ 
+   void poll() {
++    if(voiceCrossedPause && !NativeBridge.playing(62))finishPausedVoice();
+     int frame = NativeBridge.value(8, 0);
+     runtimeText96=NativeBridge.value(41,0)==1;
+-    if(runtimeText96){messages.clear();messageEnds.clear();}
++    if(runtimeText96){messages.clear();messageEnds.clear();voiceCaptionFirst=voiceCaptionEnd=0;}
+     for (String row : NativeBridge.text(5).split("\n")) {
+       String[] a = row.split("\t");
+       if (a.length < 5) continue;
+@@ -315,7 +394,7 @@ final class NativeCampaign {
+       if (type == 216) {
+         // Ordered native Escape skip: discard current and queued cinematic
+         // speech/text before any later events from the resumed trigger.
+-        pendingSpeech.clear();messages.clear();messageEnds.clear();
++        pendingSpeech.clear();messages.clear();messageEnds.clear();forgetVoicePresentation();
+         missionVoice=missionText=0;talking=-1;portraitSpeaking=false;
+         transmission=false;remaining=textRemaining=messageUntil=0;
+         transmissionPosition=transmissionDuration=0;
+@@ -358,6 +437,7 @@ final class NativeCampaign {
+         }
+       }
+       if(type==29) {
++        voiceOwnsPortrait=false;
+         portraits[0]=unit;talking=unit>=0&&unit<228?0:-1;portraitSpeaking=talking>=0;
+         messageUntil=frame+Math.max(0,duration)/42.;
+       }
+@@ -365,7 +445,7 @@ final class NativeCampaign {
+     if(!NativeBridge.playing(62)&&!pendingSpeech.isEmpty())present(pendingSpeech.removeFirst(),frame);
+     for (int i = messages.size() - 1; i >= 0; i--) if (frame > messageEnds.get(i)) {
+       if (NativeBridge.playing(62) && spokenLine(messages.get(i))) continue;
+-      messages.remove(i); messageEnds.remove(i);
++      removeMessage(i);
+     }
+     if(runtimeText96){
+       String[] rows=runtimeRows96(NativeBridge.text(16),textCharset);
+@@ -375,6 +455,7 @@ final class NativeCampaign {
+     if (frame >= messageUntil && (portraitSpeaking||!NativeBridge.playing(62))) {
+       talking = -1;portraitSpeaking=false;
+     }
++    voicePlayingAtLastPoll=NativeBridge.playing(62);
+     String[] status = NativeBridge.text(6).split("\t");
+     if (status.length > 0) {
+       try{int i=Integer.parseInt(status[0]);if(i!=0)objectives=text(i);}catch(NumberFormatException ignored){}
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeSurface.java b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+index 1ea36f4..17e4705 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeSurface.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+@@ -2449,6 +2449,7 @@ final class NativeSurface extends SurfaceView
+       double replayBase100=ReplayPacing100.baseInterval(replaySpeed100);
+       double replayRate100=ReplayPacing100.rate(replaySpeed100,replayMultiplier100);
+       boolean paused = scrClient200!=null ? NativeBridge.value(54,0)!=0 : (gameModalPauses151() || replayGame && NativeBridge.value(46,0)!=0 || !replayGame && NativeBridge.value(54,0)!=0);
++      if(paused)observeCampaignPause219();
+       NativeBridge.command(6, paused ? 1 : 0, 0, 0, 0);
+       try {
+         int steps = 0;
+@@ -5765,7 +5766,18 @@ final class NativeSurface extends SurfaceView
+     }
+   }
+ 
++  private NativeCampaign campaignMissionDialogue219(int player) {
++    return new NativeCampaign(NativeBridge.chk(),player,false,
++        (textId,wavId)->NativeBridge.command(53,textId,wavId,0,0));
++  }
++
++  private void observeCampaignPause219() {
++    if(missionCode>0 && campaign!=null && !multiplayerGame && !replayGame)
++      campaign.observeMissionPause();
++  }
++
+   private void openMenu() {
++    observeCampaignPause219();
+     clearEudInput95();
+     cancelGesture();
+     modal = "menu";
+@@ -6159,7 +6171,6 @@ final class NativeSurface extends SurfaceView
+   private void gamepadSettingsBack() {
+     resetGamepad();
+     if (modal.equals("gamepad-action")) modal = "gamepad-bindings";
+-    else if (modal.equals("gamepad-wheel-button") || modal.equals("gamepad-lock-button")) modal = "gamepad-shortcuts";
+     else if (!modal.equals("gamepad")) modal = "gamepad";
+     else {
+       modal = gamepadReturnModal;
+@@ -6252,59 +6263,35 @@ final class NativeSurface extends SurfaceView
+     float x = (logicalWidth - 440) / 2f, y = 40;
+     dimBackground134(c, 0x80000000);
+     panel(c, x, y, 440, 400);
+-    boolean wheelBinding = modal.equals("gamepad-wheel-button");
+-    boolean shortcutBinding = wheelBinding || modal.equals("gamepad-lock-button");
+-    int shortcutAction = wheelBinding ? GamepadControls.COMMAND_WHEEL : GamepadControls.CENTER_LOCK;
+-    String title = shortcutBinding ? GamepadControls.ACTION_LABELS[shortcutAction]
+-        : modal.equals("gamepad-shortcuts") ? "Selection and commands"
+-        : modal.equals("gamepad-bindings") ? "Button assignments"
++    String title = modal.equals("gamepad-bindings") ? "Button assignments"
+         : modal.equals("gamepad-action") ? GamepadControls.BUTTON_LABELS[gamepadBinding]
+         : modal.equals("gamepad-reset") ? "Reset to defaults" : "Gamepad controls";
+     text(c, title, x + 12, y + 12, 416, 1, 2);
+     if (modal.equals("gamepad")) {
+-      gamepadToggle(c, "Enable gamepad", gamepad.enabled, x + 24, y + 52,
++      gamepadToggle(c, "Enable gamepad", gamepad.enabled, x + 24, y + 38,
+           () -> changeGamepad(() -> gamepad.enabled = !gamepad.enabled));
+-      gamepadToggle(c, "Swap pointer and camera sticks", gamepad.swapSticks, x + 24, y + 90,
++      gamepadToggle(c, "Swap pointer and camera sticks", gamepad.swapSticks, x + 24, y + 74,
+           () -> changeGamepad(() -> gamepad.swapSticks = !gamepad.swapSticks));
+-      gamepadSlider(c, "Pointer speed", Math.round(gamepad.pointerSpeed * 100), 25, 300, x + 24, y + 132,
++      gamepadToggle(c, "Hold to expand selection", gamepad.expandingSelection, x + 24, y + 110,
++          () -> changeGamepad(() -> gamepad.expandingSelection = !gamepad.expandingSelection));
++      gamepadToggle(c, "D-pad unit selection", gamepad.dpadSelection, x + 24, y + 146,
++          () -> changeGamepad(() -> gamepad.dpadSelection = !gamepad.dpadSelection));
++      gamepadSlider(c, "Pointer speed", Math.round(gamepad.pointerSpeed * 100), 25, 300, x + 24, y + 183,
+           value -> { gamepad.pointerSpeed = value / 100f; gamepad.save(prefs); });
+-      gamepadSlider(c, "Camera speed", Math.round(gamepad.cameraSpeed * 100), 25, 300, x + 24, y + 172,
++      gamepadSlider(c, "Camera speed", Math.round(gamepad.cameraSpeed * 100), 25, 300, x + 24, y + 221,
+           value -> { gamepad.cameraSpeed = value / 100f; gamepad.save(prefs); });
+-      gamepadSlider(c, "Stick dead zone", Math.round(gamepad.deadZone * 100), 5, 50, x + 24, y + 212,
++      gamepadSlider(c, "Stick dead zone", Math.round(gamepad.deadZone * 100), 5, 50, x + 24, y + 259,
+           value -> { gamepad.deadZone = value / 100f; gamepad.save(prefs); });
+       gamepadOption(c, "Button assignments", null, x + 24, y + 300, 192, 32, false,
+           () -> modal = "gamepad-bindings");
+       gamepadOption(c, "Reset to defaults", null, x + 224, y + 300, 192, 32, false,
+           () -> modal = "gamepad-reset");
+-      gamepadOption(c, "Selection and commands", null, x + 24, y + 258, 392, 32, false,
+-          () -> modal = "gamepad-shortcuts");
+-    } else if (modal.equals("gamepad-shortcuts")) {
+-      gamepadToggle(c, "Hold to expand selection", gamepad.expandingSelection, x + 24, y + 46,
+-          () -> changeGamepad(() -> gamepad.expandingSelection = !gamepad.expandingSelection));
+-      gamepadToggle(c, "D-pad unit selection", gamepad.dpadSelection, x + 24, y + 84,
+-          () -> changeGamepad(() -> gamepad.dpadSelection = !gamepad.dpadSelection));
+-      body(c, GamepadSettings.SELECTION_GUIDE, x + 24, y + 124, 392, 80);
+-      gamepadOption(c, "Command wheel", null, x + 24, y + 212, 192, 38, false,
+-          () -> modal = "gamepad-wheel-button");
+-      gamepadOption(c, "Center cursor lock", null, x + 224, y + 212, 192, 38, false,
+-          () -> modal = "gamepad-lock-button");
+-      body(c, GamepadSettings.WHEEL_GUIDE, x + 24, y + 260, 392, 84);
+-    } else if (modal.equals("gamepad-bindings") || shortcutBinding) {
+-      if (shortcutBinding) gamepadLine(c, "Choose a button to assign", x + 24, y + 36, 392, 22, 1, 2);
++    } else if (modal.equals("gamepad-bindings")) {
+       for (int i = 0; i < GamepadControls.BUTTONS.length; i++) {
+         final int binding = i;
+         gamepadOption(c, GamepadControls.BUTTON_LABELS[i], GamepadControls.ACTION_LABELS[gamepad.bindings[i]],
+-            x + 24 + (i % 2) * 200, y + (shortcutBinding ? 62 : 46) + (i / 2) * 46, 192, 42,
+-            shortcutBinding && gamepad.bindings[i] == shortcutAction,
+-            () -> {
+-              if (shortcutBinding) {
+-                changeGamepad(() -> gamepad.bindings[binding] = shortcutAction);
+-                modal = "gamepad-shortcuts";
+-              } else {
+-                gamepadBinding = binding;
+-                modal = "gamepad-action";
+-              }
+-            });
++            x + 24 + (i % 2) * 200, y + 46 + (i / 2) * 46, 192, 42, false,
++            () -> { gamepadBinding = binding; modal = "gamepad-action"; });
+       }
+     } else if (modal.equals("gamepad-action")) {
+       for (int i = 0; i < GamepadControls.ACTION_LABELS.length; i++) {
+@@ -6532,7 +6519,7 @@ final class NativeSurface extends SurfaceView
+       resizeWorld();
+       renderWorld132(world, 0, clock);
+       hud = createHud(missionRace);
+-      campaign = new NativeCampaign(NativeBridge.chk(), mission.getInt("player"));
++      campaign = campaignMissionDialogue219(mission.getInt("player"));
+       lastOutcome = 0;
+       nextScenario = "";
+       errorSeq = -1;
+@@ -7069,7 +7056,11 @@ final class NativeSurface extends SurfaceView
+       info.put("speed",speed);info.put("zoom",zoom);info.put("instant",instant);
+       if(missionCode==0){info.put("setup",customSetup.json());info.put("sourceMap112",activeMapName112);}
+       if(currentMission!=null)info.put("mission",currentMission);
+-      if(campaign!=null)info.put("dialogue",campaign.save());
++      if(campaign!=null) {
++        JSONObject dialogue=campaign.save();
++        if(missionCode>0)dialogue.put("voiceMuteScope",NativeBridge.value(76,0));
++        info.put("dialogue",dialogue);
++      }
+       saveStore().write(slot,info,NativeBridge.saveState(),activeMapSource);
+       // Recover/read back the committed manifest before reporting success.
+       saveStore().info(slot);saveMessage="Game saved in Slot "+(slot+1)+".";modal="save-done";hint="";
+@@ -7119,8 +7110,16 @@ final class NativeSurface extends SurfaceView
+       restorePlayerStatistics195(info);
+       releaseSavedMap();activeMapSource=saved.map;
+       activeMapName112=info.optString("sourceMap112","");if(activeMapName112.isEmpty()&&missionCode==0&&customSetup.useMapSettings)activeMapName112=NativeMaps.savedSourceName112(gameFiles,saved.map);
+-      campaign=missionCode>0?new NativeCampaign(NativeBridge.chk(),currentMission.getInt("player")):customSetup.useMapSettings?new NativeCampaign(NativeBridge.chk(),customSetup.firstHumanSlot(),true):null;
+-      if(campaign!=null){if(info.has("dialogue"))campaign.restore(info.getJSONObject("dialogue"));else campaign.enterMission();}
++      campaign=missionCode>0?campaignMissionDialogue219(currentMission.getInt("player")):customSetup.useMapSettings?new NativeCampaign(NativeBridge.chk(),customSetup.firstHumanSlot(),true):null;
++      if(campaign!=null) {
++        if(info.has("dialogue")) {
++          JSONObject dialogue=info.getJSONObject("dialogue");
++          campaign.restore(dialogue);
++          int scope=dialogue.optInt("voiceMuteScope");
++          if(missionCode>0 && (scope==1 || scope==2))
++            NativeBridge.command(54,scope,campaign.missionText,campaign.missionVoice,0);
++        } else campaign.enterMission();
++      }
+       customName=info.optString("name","Custom Game");instant=info.optBoolean("instant");
+       speed=Math.max(2.625,Math.min(167,info.optDouble("speed",42)));zoom=zoomRange.limit((float)info.optDouble("zoom",1));
+       hud=createHud(missionRace);activeGame=true;page="game";modal="menu";startupTips=false;
+diff --git a/docs/PLAYER-GUIDE.md b/docs/PLAYER-GUIDE.md
+index d09657b..eec0563 100644
+--- a/docs/PLAYER-GUIDE.md
++++ b/docs/PLAYER-GUIDE.md
+@@ -124,6 +124,8 @@ Typing a player name or chat message does not issue game commands. Losing focus
+ 
+ Open **Controls → Gamepad controls** in the in-game menu. By default, the left stick moves the pointer, the right stick/D-pad pans the camera, A/Cross selects, B/Circle issues right-click orders, X/Square targets an attack, and Y/Triangle cancels. Hold A/Cross while moving the pointer to box-select. Left shoulder slows the pointer for precision; triggers choose a control group, right shoulder recalls it, and left-stick press assigns it. Start opens the game menu.
+ 
++Turn on **Hold to expand selection** to grow a selection box while holding Select. Turn on **D-pad unit selection** to highlight a member of a group, then press Select to pick it. Both checkboxes are on the Gamepad controls screen. To assign **Command wheel** or **Center cursor lock**, open **Button assignments** and choose a controller button.
++
+ The settings use the same original game panels and fonts as the other settings. You can reassign all buttons, swap sticks, change speeds and adjust the dead zone. Touch controls remain available, including when the gamepad is disabled. See [all defaults and alternatives](CHANGES-1.0.10.md#control-groups-and-controllers).
+ 
+ ### Cache storage
+diff --git a/native/runtime.cpp b/native/runtime.cpp
+index b5654ec..e6af793 100644
+--- a/native/runtime.cpp
++++ b/native/runtime.cpp
+@@ -217,6 +217,7 @@ static void restore_game(std::vector<uint8_t>& bytes) {
+  native_save::check(!native_replay::is_active(),"Cannot load a saved game during replay playback.");
+  native_save::check(g_ui!=nullptr,"No game is running");native_save::check(!net_active,"Save/load is unavailable during nearby multiplayer");
+  auto host=native_save::restore(*g_ui,g_campaign,bytes);
++ if(g_campaign){g_campaign->scoped_voice_mute219=nullptr;g_campaign->scoped_voice_finished219=false;}
+  local_apm198.reset();
+  g_ui->set_test_invincible(false);
+  g_ui->set_test_unlimited_supply(false);
+@@ -310,6 +311,7 @@ static bool hard_campaign_available217() {
+         && !g_campaign->spectator && !g_campaign->observer159 && !native_replay::is_active();
+ }
+ static int value_query(int id,int n){
++ if(id==76)return hard_campaign_available217()?g_campaign->voice_mute_scope219():0;
+  if(id==75)return hard_campaign_available217()?int(g_campaign->hard_campaign_ai217):-1;
+  if(id==74){
+   if(!g_ui||n<0||n>=8)return 0;
+@@ -362,6 +364,8 @@ static void minimap_action(int x,int y,bool right){
+  else g_ui->center_on(p);
+ }
+ static void command(int op,int a,int b,int c,int d){
++ if(op==53){if(hard_campaign_available217()&&!naudio::playing(62))g_campaign->finish_paused_voice219(a,b);return;}
++ if(op==54){if(hard_campaign_available217())g_campaign->restore_voice_mute219(a,b,c);return;}
+  if(op==52){if(hard_campaign_available217())g_campaign->hard_campaign_ai217=a!=0;return;}
+  if(op==51){net_observe_defeat169();return;}
+  // Cursor and viewport-only operations are already represented by the exact
+diff --git a/patches/native-campaign-voice-mute219.patch b/patches/native-campaign-voice-mute219.patch
+new file mode 100644
+index 0000000..80e72fe
+--- /dev/null
++++ b/patches/native-campaign-voice-mute219.patch
+@@ -0,0 +1,141 @@
++diff --git a/web/campaign.h b/web/campaign.h
++index f1a5cf6..33d7059 100644
++--- a/web/campaign.h
+++++ b/web/campaign.h
++@@ -22,6 +22,62 @@ struct campaign_ui : campaign_ai {
++     int scenario_presentation_viewer() const {
++         return playback100.active ? scenario_view_player : my_player;
++     }
+++    // Only a Mute/Transmission/Unmute sequence with no other active mute
+++    // can lend its audio gate to the recording. Never change the trigger wait.
+++    const trigger::action* scoped_voice_mute219 = nullptr;
+++    bool scoped_voice_finished219 = false;
+++    bool adjacent_voice_mute219(const trigger& t, size_t n) const {
+++        if (n == 0 || n >= t.actions.size() - 1) return false;
+++        const auto& mute = t.actions[n - 1];
+++        const auto& speech = t.actions[n];
+++        const auto& unmute = t.actions[n + 1];
+++        return mute.type == 30 && speech.type == 7 && speech.sound_index && unmute.type == 31
+++            && !((mute.flags | speech.flags | unmute.flags) & 2);
+++    }
+++    void observe_speech_mute219(int owner, const trigger::action& a) {
+++        if (owner != my_player || !presentation_mission || playback100.active || use_map_settings || network_scenario) return;
+++        scoped_voice_mute219 = nullptr;
+++        scoped_voice_finished219 = false;
+++        if (a.type != 30 || scenario_speech_muted[owner]) return;
+++        for (const auto& rt : st.running_triggers[owner]) {
+++            if (!rt.t) continue;
+++            for (size_t n = 1; n + 1 < rt.t->actions.size(); ++n) {
+++                if (&rt.t->actions[n - 1] == &a && adjacent_voice_mute219(*rt.t, n)) {
+++                    scoped_voice_mute219 = &rt.t->actions[n];
+++                    return;
+++                }
+++            }
+++        }
+++    }
+++    const trigger::action* waiting_voice219() const {
+++        if (my_player < 0 || my_player >= 8 || !scenario_speech_muted[my_player]
+++            || !st.trigger_waiting[my_player] || st.trigger_wait_timers[my_player] <= 0) return nullptr;
+++        for (const auto& rt : st.running_triggers[my_player]) {
+++            size_t n = rt.current_action_index;
+++            if ((rt.flags & 9) == 1 && rt.t && adjacent_voice_mute219(*rt.t, n) && (rt.actions[n].flags & 1))
+++                return &rt.t->actions[n];
+++        }
+++        return nullptr;
+++    }
+++    int voice_mute_scope219() const {
+++        if (!scoped_voice_mute219 || waiting_voice219() != scoped_voice_mute219) return 0;
+++        return scoped_voice_finished219 ? 2 : 1;
+++    }
+++    bool unit_speech_muted() const override {
+++        return campaign_speech_muted && !(scoped_voice_finished219 && voice_mute_scope219() == 2);
+++    }
+++    void finish_paused_voice219(int text, int sound) {
+++        const auto* a = waiting_voice219();
+++        if (a && a == scoped_voice_mute219 && a->string_index == text && a->sound_index == sound)
+++            scoped_voice_finished219 = true;
+++    }
+++    void restore_voice_mute219(int scope, int text, int sound) {
+++        const auto* a = waiting_voice219();
+++        if ((scope == 1 || scope == 2) && a && a->string_index == text && a->sound_index == sound) {
+++            scoped_voice_mute219 = a;
+++            scoped_voice_finished219 = scope == 2;
+++        }
+++    }
++     int score_cpu_difficulty117(int owner) const override {
++         if(!melee_ai||use_map_settings||presentation_mission||
++            !valid_ai_difficulty112(melee_ai_level)||!score_player_visible(owner))return -1;
++@@ -616,6 +672,7 @@ struct campaign_ui : campaign_ai {
++             return 0;
++         }
++         if(a.type==12)scenario_objectives[owner]=a.string_index;
+++        if(a.type==30||a.type==31)observe_speech_mute219(owner,a);
++         if(a.type==30)scenario_speech_muted[owner]=true;
++         if(a.type==31)scenario_speech_muted[owner]=false;
++         // Pause Game is single-player only. Its simulation state must not
++diff --git a/web/sandbox.h b/web/sandbox.h
++index df7944a..4d1acd0 100644
++--- a/web/sandbox.h
+++++ b/web/sandbox.h
++@@ -306,6 +306,7 @@ struct play_ui : ui_functions {
++ 	bool targeting = false;                       // an order awaiting a target click
++ 	bool campaign_control_lock = false;
++ 	bool campaign_speech_muted = false;
+++    virtual bool unit_speech_muted() const { return campaign_speech_muted; }
++ 	bool paused = false;                          // frozen: ignore game input (camera still ok)
++     replay_controls100 playback100;
++ 	bool paused_replay_inspection = false;         // host enables only for read-only replay playback
++@@ -402,7 +403,7 @@ struct play_ui : ui_functions {
++     struct ready_notice151 { int sound, type, frame; };
++     a_vector<ready_notice151> ready_queue151;
++     void queue_ready151(int sound, const unit_type_t* type) {
++-        if (sound < 0 || size_t(sound) >= sound_filenames.size() || spectator || campaign_speech_muted || global_volume == 0) return;
+++        if (sound < 0 || size_t(sound) >= sound_filenames.size() || spectator || unit_speech_muted() || global_volume == 0) return;
++         // A simultaneous batch of the same unit gets one line. Different unit
++         // types can wait briefly without losing their voice to SCV selection.
++         if (notification_playing151(ready_sound_channel151)
++@@ -411,7 +412,7 @@ struct play_ui : ui_functions {
++         if (ready_queue151.size() < 16) ready_queue151.push_back({sound, int(type->id), st.current_frame});
++     }
++     void poll_ready151() {
++-        if (spectator || campaign_speech_muted || global_volume == 0) {ready_queue151.clear();return;}
+++        if (spectator || unit_speech_muted() || global_volume == 0) {ready_queue151.clear();return;}
++         if (notification_playing151(ready_sound_channel151)) return;
++         while (!ready_queue151.empty()) {
++             auto notice = ready_queue151.front();ready_queue151.erase(ready_queue151.begin());
++@@ -794,7 +795,7 @@ struct play_ui : ui_functions {
++     }
++ 
++     void on_addon_order_accepted(unit_t* builder, const unit_type_t* addon) override {
++-        if (!builder || builder->owner != my_player || spectator || campaign_speech_muted
+++        if (!builder || builder->owner != my_player || spectator || unit_speech_muted()
++             || st.players[builder->owner].controller != player_t::controller_occupied) return;
++         // Use the same original race construction cue as worker placement.
++         play_sound(4 + int(unit_race(addon)), xy(), nullptr, false);
++@@ -803,7 +804,7 @@ struct play_ui : ui_functions {
++ 	// Play one of a unit's voice-ack sounds (first..last inclusive), the way the
++ 	// original game client did on select/order — the sim never plays these.
++     bool play_unit_ack(unit_t* u, int first, int last) {
++-        if (spectator || campaign_speech_muted || !u || first <= 0 || last <= 0) return false;
+++        if (spectator || unit_speech_muted() || !u || first <= 0 || last <= 0) return false;
++         if (last < first) std::swap(first, last);
++         sound_rotation = sound_rotation * 1664525u + 1013904223u;
++         int id = first + ((sound_rotation >> 8) % (last - first + 1));
++@@ -2739,7 +2740,7 @@ struct play_ui : ui_functions {
++         advisor_queue.push_back(upgrade ? ~sound : sound);
++     }
++     void poll_advisor() {
++-        if (advisor_queue.empty() || campaign_speech_muted || advisor_playing200()) return;
+++        if (advisor_queue.empty() || unit_speech_muted() || advisor_playing200()) return;
++         const int entry = advisor_queue.front();
++         advisor_queue.erase(advisor_queue.begin());
++         const auto before = sound_play_serial;
++@@ -3052,7 +3053,7 @@ struct play_ui : ui_functions {
++ 		++rescue_notifications;
++         // Drop rescue events while the original cue is playing. Never queue a
++         // base's individual ownership changes or restart/stack their clips.
++-        if (!campaign_speech_muted) play_notification151(last_rescue_sound, rescue_sound_channel151);
+++        if (!unit_speech_muted()) play_notification151(last_rescue_sound, rescue_sound_channel151);
++ 	}
++ 
++ 	// Campaigns use their original trigger text instead of melee elimination notices.
+diff --git a/scripts/prepare_native.py b/scripts/prepare_native.py
+index 7255388..55d0e33 100644
+--- a/scripts/prepare_native.py
++++ b/scripts/prepare_native.py
+@@ -179,6 +179,7 @@ with tempfile.TemporaryDirectory(prefix='openbw-native-source-') as temp:
+     apply_source_patch(fresh, 'native-terran-ai217.patch')
+     apply_source_patch(fresh, 'native-zerg-ai217.patch')
+     apply_source_patch(fresh, 'native-hard-campaign217.patch')
++    apply_source_patch(fresh, 'native-campaign-voice-mute219.patch')
+     for header in (ROOT/'native/rules').glob('*.h'):
+         shutil.copyfile(header, fresh/header.name)
+     for source in fresh.rglob('*'):
+diff --git a/tests/GamepadSettings215Test.java.in b/tests/GamepadSettings215Test.java.in
+index 173b4b7..cba69f5 100644
+--- a/tests/GamepadSettings215Test.java.in
++++ b/tests/GamepadSettings215Test.java.in
+@@ -61,16 +61,20 @@ public class GamepadSettings215Test {
+     stored="{\"enabled\":true,\"bindings\":[4,5]}";
+     gamepad.load(prefs);
+     check(gamepad.bindings[0]==4 && gamepad.bindings[1]==5 && !gamepad.expandingSelection && !gamepad.dpadSelection,"Legacy preferences");
+-    press("Selection and commands");
++    show();
++    check(!buttons.containsKey("Selection and commands") && !buttons.containsKey("Command wheel")
++        && !buttons.containsKey("Center cursor lock"), "Redundant shortcuts on gamepad menu");
+     press("Hold to expand selection"); press("D-pad unit selection");
+-    press("Command wheel"); press("Left stick press");
+-    press("Center cursor lock"); press("Right stick press");
++    check(modal.equals("gamepad"),"Selection options should stay on the Gamepad controls page");
++    press("Button assignments");
++    press("Left stick press"); press("Command wheel");
++    press("Right stick press"); press("Center cursor lock");
+     GamepadControls restored=new GamepadControls();
+     restored.load(prefs);
+     check(restored.expandingSelection && restored.dpadSelection && restored.bindings[10]==16 && restored.bindings[11]==17,"Lost features");
+     check(restored.bindings[0]==4 && restored.bindings[1]==5,"Unrelated bindings changed");
+-    press("Command wheel"); press("Previous");
+-    check(modal.equals("gamepad-shortcuts"),"Shortcut back");
++    press("Left stick press"); press("Previous");
++    check(modal.equals("gamepad-bindings"),"Back from action picker");
+     press("Previous"); press("Button assignments"); press("Left stick press");
+     show();check(buttons.size()==GamepadControls.ACTION_LABELS.length+1,"Missing action");
+     padOverlay.centered=true;
+diff --git a/tests/PausedTransmission219Test.java b/tests/PausedTransmission219Test.java
+new file mode 100644
+index 0000000..eb1f75a
+--- /dev/null
++++ b/tests/PausedTransmission219Test.java
+@@ -0,0 +1,143 @@
++package org.openbw.androidtest;
++
++import java.io.ByteArrayOutputStream;
++import java.util.Locale;
++import org.json.JSONObject;
++
++public final class PausedTransmission219Test {
++  private static final String[] STRINGS={
++    "Raszagal\fBring the crystals", "staredit\\wav\\P8M00RAS.wav", "Orders", "Next", "staredit\\wav\\next.wav"
++  };
++  private static int checks, releasedText, releasedWav, releases;
++
++  private static void check(boolean value,String reason) {
++    checks++;
++    if(!value)throw new AssertionError(reason);
++  }
++
++  private static NativeCampaign mission() throws Exception {
++    ByteArrayOutputStream data=new ByteArrayOutputStream();
++    int offset=2+2*STRINGS.length;
++    data.write(STRINGS.length);data.write(0);
++    for(String s:STRINGS){data.write(offset);data.write(offset>>8);offset+=s.length()+1;}
++    for(String s:STRINGS){data.write(s.getBytes("US-ASCII"));data.write(0);}
++    ByteArrayOutputStream chk=new ByteArrayOutputStream();
++    chk.write("STR ".getBytes("US-ASCII"));for(int i=0;i<4;i++)chk.write(data.size()>>(8*i));
++    data.writeTo(chk);
++    releases=0;
++    NativeCampaign c=new NativeCampaign(chk.toByteArray(),0,false,(text,wav)->{
++      releases++;releasedText=text;releasedWav=wav;
++    });
++    c.enterMission();NativeBridge.frame=5;NativeBridge.events="";NativeBridge.missing=false;
++    return c;
++  }
++
++  private static void run(NativeCampaign c,String events) {
++    NativeBridge.events=events;
++    c.poll();
++  }
++
++  private static final String RASZAGAL="7\t1\t2\t10957\t98";
++  private static final String ORDERS="9\t3\t0\t0\t0";
++  private static final String SAME_CAPTION="9\t1\t0\t0\t0";
++  private static final String NEXT="7\t4\t5\t3000\t16";
++
++  public static void main(String[] args) throws Exception {
++    NativeCampaign c=mission();
++    run(c,ORDERS+"\n"+RASZAGAL+"\n"+SAME_CAPTION);
++    check(c.messages.size()==5 && c.portraits[c.talking]==98,"starting portrait and caption");
++    c.observeMissionPause();
++    NativeBridge.finishVoice();
++    check(c.talking==0 && c.messages.size()==5,"presentation stays intact until resume");
++    c.poll();
++    check(releases==1 && releasedText==1 && releasedWav==2,"exact IDs forwarded once to game audio");
++    check(c.talking==-1 && c.message.equals("Orders\nRaszagal\nBring the crystals"),"finished voice clears only its own rows/portrait");
++
++    c=mission();run(c,RASZAGAL);c.observeMissionPause();c.poll();
++    check(releases==0,"early resume keeps scripted speech suppression");
++    check(c.talking==0 && c.messages.size()==2,"early resume keeps the actual speaking portrait and both lines");
++    c.observeMissionPause();c.poll();NativeBridge.finishVoice();c.poll();
++    check(c.talking==-1 && c.message.isEmpty(),"early resume then audio completion retires the same line");
++
++    c=mission();run(c,RASZAGAL);NativeBridge.finishVoice();c.observeMissionPause();c.poll();
++    check(c.talking==-1 && c.message.isEmpty(),"final block between pause input and first paused draw");
++    c=mission();run(c,RASZAGAL);NativeBridge.finishVoice();c.poll();c.observeMissionPause();c.poll();
++    check(c.talking==0 && c.messages.size()==2,"already-observed unpaused completion retains authored display time");
++    NativeBridge.frame=500;c.poll();
++    check(c.talking==-1 && c.message.isEmpty(),"normal authored expiry");
++
++    c=mission();run(c,RASZAGAL+"\n"+NEXT);c.observeMissionPause();
++    check(c.pendingSpeech.size()==1,"queued successor during the active recording");
++    NativeBridge.finishVoice();c.poll();
++    check(releases==1 && releasedText==1 && releasedWav==2,"queue handoff releases the former voice");
++    check(c.message.equals("Next") && c.portraits[c.talking]==16 && NativeBridge.voice==5,"queued successor on first resume frame");
++    NativeBridge.finishVoice();c.poll();
++    check(c.message.equals("Next") && c.talking==0,"finished predecessor cannot retire the successor");
++
++    c=mission();run(c,RASZAGAL+"\n29\t0\t0\t20000\t9");c.observeMissionPause();
++    NativeBridge.finishVoice();c.poll();
++    check(c.message.isEmpty() && c.talking==0 && c.portraitSpeaking && c.portraits[0]==9,"independent Talking Portrait survives");
++
++    c=mission();run(c,RASZAGAL+"\n7\t3\t0\t10000\t7");c.observeMissionPause();
++    NativeBridge.finishVoice();c.poll();
++    check(c.message.equals("Orders") && c.talking==0 && c.portraits[0]==7,"unvoiced Transmission keeps its caption and portrait");
++
++    c=mission();NativeBridge.missing=true;run(c,RASZAGAL);c.observeMissionPause();c.poll();
++    check(releases==0,"missing audio cannot release a scripted mute");
++    check(c.talking==0 && c.messages.size()==2,"missing WAV keeps its reading time");
++
++    c=mission();run(c,ORDERS+"\n"+RASZAGAL);
++    for(int i=0;i<10;i++)run(c,ORDERS);
++    check(c.messages.size()==11 && c.messages.get(0).equals("Bring the crystals"),"capacity evicts only the first voice row");
++    c.observeMissionPause();NativeBridge.finishVoice();c.poll();
++    check(c.talking==-1 && c.messages.size()==10 && !c.message.contains("crystals"),"capacity eviction preserves ownership");
++
++    c=mission();run(c,RASZAGAL);c.observeMissionPause();NativeBridge.finishVoice();
++    JSONObject completed=c.save();c=mission();c.restore(completed);c.poll();
++    check(c.message.isEmpty() && c.talking==-1,"save made after paused completion");
++    c=mission();run(c,RASZAGAL);c.observeMissionPause();NativeBridge.position=420;
++    JSONObject partial=c.save();c=mission();c.restore(partial);c.poll();
++    check(c.messages.size()==2 && c.talking==0 && NativeBridge.position==420,"partial saved voice resumes at its mixer position");
++    NativeBridge.finishVoice();c.poll();
++    check(c.message.isEmpty() && c.talking==-1,"restored paused voice cleans up at its end");
++
++    for(String field:new String[]{"voiceCaptionFirst","voiceCaptionEnd","voiceOwnsPortrait","voiceCrossedPause"})partial.remove(field);
++    c=mission();c.restore(partial);c.observeMissionPause();NativeBridge.finishVoice();c.poll();
++    check(c.message.isEmpty() && c.talking==-1,"legacy save with identifiable voice caption");
++
++    c=mission();run(c,RASZAGAL);c.observeMissionPause();run(c,"216\t0\t0\t0\t0\n"+NEXT);
++    NativeBridge.finishVoice();c.poll();
++    check(c.message.equals("Next") && c.talking==0,"Escape and replacement dialogue reset ownership");
++    System.out.println("PASS "+checks+" campaign pause presentation checks");
++  }
++}
++
++final class NativeArt {
++  static String normal(String path){return path.replace('\\','/').toLowerCase(Locale.ROOT);}
++}
++final class GameLocales149 {static String campaignCode(){return "en";} static String code(String s){return s;}}
++final class NativeBridge {
++  static String events="";
++  static int frame, voice, position=-1;
++  static boolean missing;
++  static void finishVoice(){voice=0;position=-1;}
++  static int value(int q,int arg){return q==8?frame:q==19?position:0;}
++  static String text(int q) {
++    if(q==5){String result=events;events="";return result;}
++    return "0\t0";
++  }
++  static boolean playing(int channel){return channel==62 && position>=0;}
++  static int campaignSound(int sound) {
++    finishVoice();if(missing)return 0;
++    voice=sound;position=0;return 1000;
++  }
++  static void campaignEffect(int sound){}
++  static void sound(byte[] bytes,int channel,boolean loop){if(channel==62)finishVoice();}
++  static void seekSound(int channel,int ms){if(channel==62)position=ms;}
++  static byte[] archiveText(String path){return null;}
++}
++
++final class LaunchTiming205 {
++  static long begin(String a,String b){return 0;}
++  static void end(String a,String b,long start){}
++}
+diff --git a/tests/run_campaign_voice_mute219.py b/tests/run_campaign_voice_mute219.py
+new file mode 100644
+index 0000000..8176927
+--- /dev/null
++++ b/tests/run_campaign_voice_mute219.py
+@@ -0,0 +1,114 @@
++#!/usr/bin/env python3
++"""Exercise the actual campaign/UI mute ownership methods without game data."""
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++
++root = Path(__file__).resolve().parents[1]
++engine = root / 'native-engine/web'
++if not (engine / 'campaign.h').exists():
++    subprocess.run(['python3', str(root / 'scripts/prepare_native.py')], check=True)
++campaign = (engine / 'campaign.h').read_text()
++start = campaign.index('    const trigger::action* scoped_voice_mute219')
++end = campaign.index('    int score_cpu_difficulty117', start)
++methods = campaign[start:end]
++sandbox = (engine / 'sandbox.h').read_text()
++assert sandbox.count('campaign_speech_muted') == 2, 'Audio path bypasses the effective mute gate'
++assert 'if(a.type==30||a.type==31)observe_speech_mute219(owner,a);' in campaign
++preamble = r'''
++#include <array>
++#include <vector>
++#include <cassert>
++#include <iostream>
++#include <limits>
++using std::size_t;
++struct trigger {
++    struct action {int type=0,flags=0,string_index=0,sound_index=0;};
++    std::array<action,64> actions{};
++};
++struct running_trigger {
++    struct action {int flags=0;};
++    std::array<action,64> actions{};
++    const trigger* t=nullptr;
++    size_t current_action_index=0;
++    int flags=0;
++};
++struct sandbox {bool campaign_speech_muted=false; virtual bool unit_speech_muted()const{return campaign_speech_muted;}};
++struct campaign_fixture : sandbox {
++    int my_player=0, presentation_mission=308;
++    bool use_map_settings=false,network_scenario=false;
++    struct {bool active=false;} playback100;
++    std::array<bool,8> scenario_speech_muted{};
++    struct {
++        std::array<std::vector<running_trigger>,8> running_triggers;
++        std::array<bool,8> trigger_waiting{};
++        std::array<int,8> trigger_wait_timers{};
++    } st;
++'''
++test = r'''
++    void gate(const trigger::action& action,int owner=0) {
++        observe_speech_mute219(owner,action);
++        scenario_speech_muted[owner] = action.type == 30;
++        if(owner==my_player)campaign_speech_muted=scenario_speech_muted[owner];
++    }
++};
++int main() {
++    trigger t{};
++    t.actions[0].type=30;
++    t.actions[1].type=7;t.actions[1].string_index=20;t.actions[1].sound_index=72;
++    t.actions[2].type=31;
++    const auto base=[&] {
++        campaign_fixture c;
++        c.st.running_triggers[0].emplace_back();
++        auto& rt=c.st.running_triggers[0][0];rt.t=&t;rt.current_action_index=1;rt.flags=1;rt.actions[1].flags=1;
++        c.st.trigger_waiting[0]=true;c.st.trigger_wait_timers[0]=9924;
++        return c;
++    };
++    const auto setup=[&] {auto c=base();c.gate(t.actions[0]);return c;};
++    auto c=setup();
++    assert(c.unit_speech_muted() && c.voice_mute_scope219()==1);
++    c.finish_paused_voice219(21,72);c.finish_paused_voice219(20,71);
++    assert(c.voice_mute_scope219()==1 && c.unit_speech_muted());
++    c.finish_paused_voice219(20,72);
++    assert(c.voice_mute_scope219()==2 && !c.unit_speech_muted());
++    assert(c.campaign_speech_muted && c.scenario_speech_muted[0] && c.st.trigger_wait_timers[0]==9924);
++    c.gate(t.actions[0],1);assert(c.voice_mute_scope219()==2);
++    trigger::action separate_mute{};separate_mute.type=30;
++    c.gate(separate_mute);assert(c.voice_mute_scope219()==0 && c.unit_speech_muted());
++    c.finish_paused_voice219(20,72);assert(c.unit_speech_muted());
++    c=base();c.gate(separate_mute);c.gate(t.actions[0]);c.finish_paused_voice219(20,72);
++    assert(c.unit_speech_muted() && c.voice_mute_scope219()==0);
++    c=setup();c.finish_paused_voice219(20,72);c.st.trigger_waiting[0]=false;
++    assert(c.unit_speech_muted() && c.voice_mute_scope219()==0);
++    c.gate(t.actions[2]);assert(!c.campaign_speech_muted && !c.unit_speech_muted());
++    for(int snapshot : {1,2}) {
++        c=base();c.scenario_speech_muted[0]=c.campaign_speech_muted=true;
++        c.restore_voice_mute219(snapshot,20,73);assert(c.voice_mute_scope219()==0 && c.unit_speech_muted());
++        c.restore_voice_mute219(snapshot,20,72);
++        assert(c.voice_mute_scope219()==snapshot && c.unit_speech_muted()==(snapshot==1));
++        c.gate(separate_mute);assert(c.unit_speech_muted() && c.voice_mute_scope219()==0);
++    }
++    for(int slot=0;slot<3;++slot) {
++        t.actions[slot].flags=2;c=setup();c.finish_paused_voice219(20,72);assert(c.voice_mute_scope219()==0 && c.unit_speech_muted());
++        t.actions[slot].flags=0;
++    }
++    t.actions[1].sound_index=0;c=setup();c.finish_paused_voice219(20,0);assert(c.voice_mute_scope219()==0 && c.unit_speech_muted());t.actions[1].sound_index=72;
++    t.actions[2].type=4;c=setup();c.finish_paused_voice219(20,72);assert(c.voice_mute_scope219()==0 && c.unit_speech_muted());t.actions[2].type=31;
++    c=setup();c.st.running_triggers[0][0].current_action_index=64;c.finish_paused_voice219(20,72);assert(c.unit_speech_muted());
++    c=setup();c.st.running_triggers[0][0].current_action_index=std::numeric_limits<size_t>::max();c.finish_paused_voice219(20,72);assert(c.unit_speech_muted());
++    c=setup();c.st.trigger_wait_timers[0]=0;c.finish_paused_voice219(20,72);assert(c.unit_speech_muted());
++    for(int mode=0;mode<4;++mode){
++        c=base();c.use_map_settings=mode==0;c.network_scenario=mode==1;c.playback100.active=mode==2;c.presentation_mission=mode==3?0:308;
++        c.gate(t.actions[0]);c.finish_paused_voice219(20,72);assert(c.unit_speech_muted() && c.voice_mute_scope219()==0);
++    }
++    std::cout<<"PASS campaign voice-mute ownership, script timing, playback identity, overlapping and disabled actions, restore, and noncampaign modes\n";
++}
++'''
++with tempfile.TemporaryDirectory() as directory:
++    path = Path(directory)
++    source = path / 'test.cpp'
++    source.write_text(preamble + methods + test)
++    executable = path / 'test'
++    subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', str(source), '-o', str(executable)], check=True)
++    subprocess.run([str(executable)], check=True)
+diff --git a/tests/run_paused_transmission219.py b/tests/run_paused_transmission219.py
+new file mode 100644
+index 0000000..51e7dd9
+--- /dev/null
++++ b/tests/run_paused_transmission219.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++"""Exercise campaign pause/resume presentation, save ownership and queue handling."""
++import argparse
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++
++parser = argparse.ArgumentParser(description=__doc__)
++parser.add_argument("--java-home", type=Path, required=True)
++parser.add_argument("--json-jar", type=Path, required=True)
++args = parser.parse_args()
++root = Path(__file__).resolve().parents[1]
++src = root / "app/src/main/java/org/openbw/androidtest"
++classes = ["NativeCampaign", "NativeMapInfo", "NativeScenarioText", "MapExpansion116", "GameLanguage"]
++with tempfile.TemporaryDirectory() as out:
++    subprocess.run([args.java_home / "bin/javac", "--release", "8", "-encoding", "UTF-8",
++                    "-cp", args.json_jar, "-d", out, *[src / (name + ".java") for name in classes],
++                    root / "tests/PausedTransmission219Test.java"], check=True)
++    subprocess.run([args.java_home / "bin/java", "-cp", out + os.pathsep + str(args.json_jar),
++                    "org.openbw.androidtest.PausedTransmission219Test"], check=True)

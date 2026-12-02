@@ -4,11 +4,18 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release · 1.9.37 (build 218) · Android 8.0+ · ARM64 and x86-64**
+**Latest release · 1.9.38 (build 219) · Android 8.0+ · ARM64 and x86-64**
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.37) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.38) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-## What’s new in 1.9.37
+## What’s new in 1.9.38
+
+- **Gamepad controls** now shows **Hold to expand selection** and **D-pad unit selection** directly. Use **Button assignments** to bind **Command wheel** or **Center cursor lock**.
+- When campaign dialogue finishes during a pause, resuming clears its portrait and caption. If the speaker is still talking, the portrait and caption stay with the line. In missions such as *Countdown*, unit voices also return on resume when that line was the reason they were muted.
+
+[All changes in 1.9.38](docs/CHANGES-1.9.38.md)
+
+## Included from 1.9.37
 
 Unit voices now follow the language of the imported recordings. This fixes a case where Marines spoke German with English selected even though the English clips were installed. If a language is missing recordings, **App Options → Campaign and voices** identifies the missing unit voices. [1.9.37 changes](docs/CHANGES-1.9.37.md)
 
@@ -149,7 +156,7 @@ In **App Options**, Classic / Remastered choices appear only when Remastered gra
 
 ## Install
 
-1. Install **[StarDroid-1.9.37.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37.apk)**. To update, install over the existing app **without uninstalling**.
+1. Install **[StarDroid-1.9.38.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38.apk)**. To update, install over the existing app **without uninstalling**.
 2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Existing game data carries over. If **Installed content** flags missing skins or animated water, re-import your Remastered installation to add them.
 3. Import maps as `.scm`, `.scx`, ZIP or RAR files. Use the same app version on every multiplayer device.
 
@@ -165,11 +172,11 @@ A fresh Remastered import creates the compatible Classic `patch_rt.mpq` from the
 
 **Game data is not included.** This is an unofficial fan project, not affiliated with Blizzard Entertainment.
 
-[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
+[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
 
 ## Development
 
-The [complete 1.9.37 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
+The [complete 1.9.38 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
 
 ## Credits
 

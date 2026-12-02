@@ -124,6 +124,8 @@ Typing a player name or chat message does not issue game commands. Losing focus 
 
 Open **Controls → Gamepad controls** in the in-game menu. By default, the left stick moves the pointer, the right stick/D-pad pans the camera, A/Cross selects, B/Circle issues right-click orders, X/Square targets an attack, and Y/Triangle cancels. Hold A/Cross while moving the pointer to box-select. Left shoulder slows the pointer for precision; triggers choose a control group, right shoulder recalls it, and left-stick press assigns it. Start opens the game menu.
 
+Turn on **Hold to expand selection** to grow a selection box while holding Select. Turn on **D-pad unit selection** to highlight a member of a group, then press Select to pick it. Both checkboxes are on the Gamepad controls screen. To assign **Command wheel** or **Center cursor lock**, open **Button assignments** and choose a controller button.
+
 The settings use the same original game panels and fonts as the other settings. You can reassign all buttons, swap sticks, change speeds and adjust the dead zone. Touch controls remain available, including when the gamepad is disabled. See [all defaults and alternatives](CHANGES-1.0.10.md#control-groups-and-controllers).
 
 ### Cache storage
