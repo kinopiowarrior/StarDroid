@@ -4,21 +4,23 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release: 1.9.33 (build 214) · Android 8.0+ · ARM64 and x86-64**
+**Latest release · 1.9.36 (build 217) · Android 8.0+ · ARM64 and x86-64**
 
-See [1.9.33 changes](docs/CHANGES-1.9.33.md) and the [command-card fix](patches/native-morphing-larva214.patch).
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.36) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.33) · [Fix source](patches/native-morphing-larva214.patch) · [Discord](https://discord.gg/F2FnjUrtQ)
+## What's new since 1.9.33
 
-## Upcoming in 1.9.36
+- **Hard campaign AI** is an optional setting under **Game Options → Miscellaneous** during StarCraft and Brood War campaign missions. Enemy bases can send spare combat units on extra attacks and respond sooner to nearby threats. It defaults to off.
+- **Skirmish AI** uses Spider Mines, repositions Siege Tanks and Lurkers under pressure, and adjusts the Zerg air force to enemies it can see. Zerg can mass Devourers against a fleet, bring more Guardians against ground forces and wait for reinforcements before launching a small wave.
+- **Selection and commands** follow the original PC rules for mixed groups, hero portraits, crowded drag selections and building buttons. This includes when a Science Facility can research during add-on construction.
+- **Classic graphics** fix the idle Nexus lights and the gray patch around the doodad in *Countdown*. Custom-match saves load when their cache directory needs to be recreated.
+- **Controls and settings** add four gamepad options, keep your place in App Options and move FPS and order/rally lines into in-game Video Options. Remastered artwork and skins now have their own section.
 
-Build 217 adds a campaign-only **Hard campaign AI** setting, updates Terran and Zerg skirmish tactics, and fixes building commands, mixed-unit selection and custom-match saves. The signed APK is awaiting publication. [All changes since 1.9.33](docs/CHANGES-1.9.36.md) · [Custom-match save fix](patches/custom-match-save-cache215.patch)
+[All changes since 1.9.33](docs/CHANGES-1.9.36.md)
 
-## What's new in 1.9.33
+## Included from 1.9.33
 
-**Select Larva** stays on the command card while a Hatchery morphs into a Lair or a Lair morphs into a Hive. Tap it to select larvae while the building keeps morphing. Rally and Cancel are still available.
-
-Under **App Options → Graphics**, you can choose imported console and building skins and turn on order and rally lines. **Installed content** shows which skins and animated water were imported and flags anything that needs a fresh Remastered import.
+Select Larva stays available during Hatchery and Lair upgrades. Installed content lists console skins, building skins and animated water, with re-import guidance for older Remastered imports. [1.9.33 changes](docs/CHANGES-1.9.33.md)
 
 ## Included from 1.9.27
 
@@ -143,7 +145,7 @@ In **App Options**, Classic / Remastered choices appear only when Remastered gra
 
 ## Install
 
-1. Install **[StarDroid-1.9.33.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33.apk)**. To update, install over the existing app **without uninstalling**.
+1. Install **[StarDroid-1.9.36.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36.apk)**. To update, install over the existing app **without uninstalling**.
 2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Existing game data carries over. If **Installed content** flags missing skins or animated water, re-import your Remastered installation to add them.
 3. Import maps as `.scm`, `.scx`, ZIP or RAR files. Use the same app version on every multiplayer device.
 
@@ -159,11 +161,11 @@ A fresh Remastered import creates the compatible Classic `patch_rt.mpq` from the
 
 **Game data is not included.** This is an unofficial fan project, not affiliated with Blizzard Entertainment.
 
-[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.33/StarDroid-1.9.33-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
+[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
 
 ## Development
 
-The 1.9.33 [command-card patch](patches/native-morphing-larva214.patch) and [regression test](tests/native_larva214.cpp) cover both Zerg base morphs. The [complete public 1.9.27 source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.27/StarDroid-1.9.27-source.zip) includes the earlier app source and build instructions.
+The [complete 1.9.36 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
 
 ## Credits
 
