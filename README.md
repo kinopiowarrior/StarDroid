@@ -4,11 +4,15 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release · 1.9.36 (build 217) · Android 8.0+ · ARM64 and x86-64**
+**Latest release · 1.9.37 (build 218) · Android 8.0+ · ARM64 and x86-64**
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.36) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.37) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-## What's new since 1.9.33
+## What’s new in 1.9.37
+
+Unit voices now follow the language of the imported recordings. This fixes a case where Marines spoke German with English selected even though the English clips were installed. If a language is missing recordings, **App Options → Campaign and voices** identifies the missing unit voices. [1.9.37 changes](docs/CHANGES-1.9.37.md)
+
+## Included from 1.9.36
 
 - **Hard campaign AI** is an optional setting under **Game Options → Miscellaneous** during StarCraft and Brood War campaign missions. Enemy bases can send spare combat units on extra attacks and respond sooner to nearby threats. It defaults to off.
 - **Skirmish AI** uses Spider Mines, repositions Siege Tanks and Lurkers under pressure, and adjusts the Zerg air force to enemies it can see. Zerg can mass Devourers against a fleet, bring more Guardians against ground forces and wait for reinforcements before launching a small wave.
@@ -16,7 +20,7 @@
 - **Classic graphics** fix the idle Nexus lights and the gray patch around the doodad in *Countdown*. Custom-match saves load when their cache directory needs to be recreated.
 - **Controls and settings** add four gamepad options, keep your place in App Options and move FPS and order/rally lines into in-game Video Options. Remastered artwork and skins now have their own section.
 
-[All changes since 1.9.33](docs/CHANGES-1.9.36.md)
+[All changes in 1.9.36](docs/CHANGES-1.9.36.md)
 
 ## Included from 1.9.33
 
@@ -145,7 +149,7 @@ In **App Options**, Classic / Remastered choices appear only when Remastered gra
 
 ## Install
 
-1. Install **[StarDroid-1.9.36.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36.apk)**. To update, install over the existing app **without uninstalling**.
+1. Install **[StarDroid-1.9.37.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37.apk)**. To update, install over the existing app **without uninstalling**.
 2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Existing game data carries over. If **Installed content** flags missing skins or animated water, re-import your Remastered installation to add them.
 3. Import maps as `.scm`, `.scx`, ZIP or RAR files. Use the same app version on every multiplayer device.
 
@@ -161,11 +165,11 @@ A fresh Remastered import creates the compatible Classic `patch_rt.mpq` from the
 
 **Game data is not included.** This is an unofficial fan project, not affiliated with Blizzard Entertainment.
 
-[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
+[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
 
 ## Development
 
-The [complete 1.9.36 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.36/StarDroid-1.9.36-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
+The [complete 1.9.37 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.37/StarDroid-1.9.37-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
 
 ## Credits
 

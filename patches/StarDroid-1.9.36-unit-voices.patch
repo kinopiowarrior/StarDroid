@@ -1,0 +1,1828 @@
+diff --git a/app/src/main/java/org/openbw/androidtest/ContentImportTransaction.java b/app/src/main/java/org/openbw/androidtest/ContentImportTransaction.java
+index 89fa266..31d06b2 100644
+--- a/app/src/main/java/org/openbw/androidtest/ContentImportTransaction.java
++++ b/app/src/main/java/org/openbw/androidtest/ContentImportTransaction.java
+@@ -18,6 +18,7 @@ final class ContentImportTransaction implements AutoCloseable {
+       });
+   private static final Set<File> deleting = new HashSet<>();
+   private static final Set<String> ACTIVE = new HashSet<String>();
++  interface Finalizer { void finish(File root) throws IOException; }
+   interface Moves { void move(File source, File target) throws IOException; }
+   private static final Moves ATOMIC = (source, target) -> Files.move(source.toPath(), target.toPath(),
+       StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+@@ -109,7 +110,9 @@ final class ContentImportTransaction implements AutoCloseable {
+   }
+ 
+   void commit() throws IOException { commit(ATOMIC); }
+-  void commit(Moves moves) throws IOException {
++  void commitWithFinalizer(Finalizer finish) throws IOException { commit(ATOMIC,finish); }
++  void commit(Moves moves) throws IOException { commit(moves,null); }
++  private void commit(Moves moves,Finalizer finish) throws IOException {
+     if (closed) throw new IOException("The game-data import is already closed.");
+     List<String> names = new ArrayList<String>(); collect(output, "", names);
+     if (names.isEmpty() || names.size() > MAX_FILES) throw new IOException("No supported game data was found.");
+@@ -128,6 +131,7 @@ final class ContentImportTransaction implements AutoCloseable {
+         if (record.previous) moves.move(destination, new File(backups, Integer.toString(i)));
+         moves.move(new File(output, record.name), destination);
+       }
++      if(finish!=null)finish.finish(root);
+       File marker = new File(work, "committed.tmp");
+       writeMarker(marker);
+       ATOMIC.move(marker, new File(work, "committed"));
+@@ -150,7 +154,7 @@ final class ContentImportTransaction implements AutoCloseable {
+     }
+   }
+   private static boolean allowed(String name) {
+-    if (name.equals(CoreImport175.RECEIPT) || name.equals("hd2-unit-sprites/current")) return true;
++    if (name.equals(CoreImport175.RECEIPT) || name.equals("mpq/stardroid-unit-voices.tsv") || name.equals("hd2-unit-sprites/current")) return true;
+     if (name.equals("mpq/STARDAT.MPQ") || name.equals("mpq/BROODAT.MPQ") || name.equals("mpq/patch_rt.mpq")) return true;
+     if (name.matches("StarDroid-(?:Music|Story|Cinematics)(?:-BroodWar)?\\.zip") || name.equals("StarDroid-Interface.zip")) return true;
+     for (Object[] row : CampaignCatalog.ALL) {
+diff --git a/app/src/main/java/org/openbw/androidtest/GameLocales149.java b/app/src/main/java/org/openbw/androidtest/GameLocales149.java
+index 3a991ce..cdb5486 100644
+--- a/app/src/main/java/org/openbw/androidtest/GameLocales149.java
++++ b/app/src/main/java/org/openbw/androidtest/GameLocales149.java
+@@ -84,10 +84,11 @@ final class GameLocales149 {
+     final String baseLanguage,campaignBaseLanguage,preferredText,preferredAudio;
+     private final Set<String> text,media;
+     private final Map<String,Capability> capabilities;
+-    Selection(File game,File pack,String base,String campaignBase,String preferredText,String preferredAudio,Set<String> text,Set<String> media,Map<String,Capability> capabilities) {
++    private final Map<String,String> coreVoices;
++    Selection(File game,File pack,String base,String campaignBase,String preferredText,String preferredAudio,Set<String> text,Set<String> media,Map<String,Capability> capabilities,Map<String,String> coreVoices) {
+       this.gameDirectory=game;this.generation=pack;this.baseLanguage=base;this.campaignBaseLanguage=campaignBase;
+       this.preferredText=preferredText;this.preferredAudio=preferredAudio;
+-      this.text=Collections.unmodifiableSet(new LinkedHashSet<>(text));this.media=Collections.unmodifiableSet(new LinkedHashSet<>(media));this.capabilities=capabilities;
++      this.text=Collections.unmodifiableSet(new LinkedHashSet<>(text));this.media=Collections.unmodifiableSet(new LinkedHashSet<>(media));this.capabilities=capabilities;this.coreVoices=Collections.unmodifiableMap(coreVoices);
+     }
+     Capability capabilities150(String requested) {
+       String c=code(requested);if(c.isEmpty()||c.equals("auto"))c=resolveMedia(requested);
+@@ -116,6 +117,13 @@ final class GameLocales149 {
+       // just because that user's separate campaign pack is English-only.
+       return !text.contains(preferred)&&Arrays.asList(BUILTIN).contains(preferred)?new String[0]:chain(preferred,text);
+     }
++    String[] preferredCoreUnitFiles(String requested) {
++      String code=resolveMedia(requested);
++      ArrayList<String> paths=new ArrayList<>();
++      for(Map.Entry<String,String> voice:coreVoices.entrySet())
++        if(code.equals(voice.getValue()))paths.add(voice.getKey());
++      return paths.toArray(new String[0]);
++    }
+     String[] mediaLocales(String requested) {
+       String selected=resolveMedia(requested);
+       LinkedHashSet<String> order=new LinkedHashSet<>();
+@@ -217,17 +225,18 @@ final class GameLocales149 {
+       if(j.optInt("schema")==149){preferredText=code(j.optString("preferredText"));preferredAudio=code(j.optString("preferredAudio"));}
+     }catch(Exception unreadable){ /* Preferences are optional; file evidence decides availability. */ }
+     LaunchTiming205.end("Language inventory", "Read imported locale preferences", start);
+-    Map<String,Capability> capabilities=LocaleAvailability150.inspect(game,pack,campaignBase,bindings,cache,forceVoices,menuOnly);
+-    return selection(game,pack,base,campaignBase,preferredText,preferredAudio,capabilities);
++    Map<String,String> coreVoices=new LinkedHashMap<>();
++    Map<String,Capability> capabilities=LocaleAvailability150.inspect(game,pack,campaignBase,bindings,cache,forceVoices,menuOnly,coreVoices);
++    return selection(game,pack,base,campaignBase,preferredText,preferredAudio,capabilities,coreVoices);
+   }
+ 
+-  private static Selection selection(File game,File pack,String base,String campaignBase,String preferredText,String preferredAudio,Map<String,Capability> capabilities) {
++  private static Selection selection(File game,File pack,String base,String campaignBase,String preferredText,String preferredAudio,Map<String,Capability> capabilities,Map<String,String> coreVoices) {
+     LinkedHashSet<String> text=new LinkedHashSet<>(),media=new LinkedHashSet<>();
+     for(Map.Entry<String,Capability> entry:capabilities.entrySet()) {
+       Capability available=entry.getValue();if(available.gameText||available.menuText)text.add(entry.getKey());
+       if(available.hasAnyMedia())media.add(entry.getKey());
+     }
+-    return new Selection(game,pack,base,campaignBase,preferredText,preferredAudio,text,media,capabilities);
++    return new Selection(game,pack,base,campaignBase,preferredText,preferredAudio,text,media,capabilities,coreVoices);
+   }
+   /** Run on the I/O executor: exact campaign bindings can read large archives.
+    * Do not hold the catalogue monitor while hashing; main-thread labels stay responsive. */
+@@ -316,7 +325,7 @@ final class GameLocales149 {
+           for (File file : files) {
+             String name = file.getName(), lower = name.toLowerCase(Locale.ROOT);
+             if (folder.equals(game) ? !(name.startsWith("StarDroid-") && name.endsWith(".zip"))
+-                : !("stardat.mpq".equals(lower) || "broodat.mpq".equals(lower) || "patch_rt.mpq".equals(lower))) continue;
++                : !("stardat.mpq".equals(lower) || "broodat.mpq".equals(lower) || "patch_rt.mpq".equals(lower) || LocaleAvailability150.UNIT_VOICE_RECEIPT.equals(lower))) continue;
+             if (!names.add(lower)) return null;
+             Map<String,Object> attr = Files.readAttributes(file.toPath(),
+                 "unix:dev,ino,size,lastModifiedTime,ctime,isRegularFile", LinkOption.NOFOLLOW_LINKS);
+@@ -351,7 +360,7 @@ final class GameLocales149 {
+             in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt()));
+       }
+       if (in.read() != -1) return null; // Also verifies the gzip checksum.
+-      return selection(game, null, base, campaignBase, "", "", Collections.unmodifiableMap(caps));
++      return selection(game, null, base, campaignBase, "", "", Collections.unmodifiableMap(caps), Collections.emptyMap());
+     } catch (IOException | RuntimeException invalid) { return null; }
+   }
+ 
+diff --git a/app/src/main/java/org/openbw/androidtest/LocaleAvailability150.java b/app/src/main/java/org/openbw/androidtest/LocaleAvailability150.java
+index dbe7e0e..470cf37 100644
+--- a/app/src/main/java/org/openbw/androidtest/LocaleAvailability150.java
++++ b/app/src/main/java/org/openbw/androidtest/LocaleAvailability150.java
+@@ -231,18 +231,211 @@ final class LocaleAvailability150 {
+     }
+   }
+ 
+-  private static Set<String> mpqSpeech(File f) {
+-    if(f==null)return Collections.emptySet();
+-    String k=key(f,"mpqspeech");
++  static final String UNIT_VOICE_RECEIPT="stardroid-unit-voices.tsv";
++  private static final int MAX_MARKER_BYTES=1<<20;
++
++  private static String fingerprint(byte[] clip) {
++    try {
++      byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(clip);
++      return clip.length+":"+Base64.getEncoder().encodeToString(digest);
++    } catch(java.security.NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
++  }
++
++  // A replacement may keep its old size and timestamp. A strong identity is optional:
++  // on providers without inode/change time, re-read the three small acknowledgement clips.
++  private static String contentKey(File f,String purpose) {
++    try {
++      Map<String,Object> attr=Files.readAttributes(f.toPath(),"unix:dev,ino,ctime",LinkOption.NOFOLLOW_LINKS);
++      return key(f,purpose)+":"+attr.get("dev")+":"+attr.get("ino")+":"+attr.get("ctime");
++    } catch(IOException | RuntimeException unsupported) { return null; }
++  }
++
++  private static String clipFingerprint(File clip) throws IOException {
++    String key=contentKey(clip,"voice-digest");
++    if(key!=null)synchronized(cache){Object old=cache.get(key);if(old instanceof String)return (String)old;}
++    String digest=fingerprint(bytes(clip,MAX_MARKER_BYTES));
++    if(key!=null)synchronized(cache){cache.put(key,digest);}
++    return digest;
++  }
++
++  private static boolean hasMatchingClip(File assets,String marker,String signature) {
++    String sizePrefix=signature.substring(0,signature.indexOf(':'));
++    for(String prefix:new String[]{"sd/","","hd2/"}) {
++      for(String suffix:new String[]{".wav",".ogg"}) {
++        File candidate=file(assets,prefix+marker.substring(0,marker.length()-4)+suffix);
++        if(candidate==null || !Long.toString(candidate.length()).equals(sizePrefix) || !audio(candidate))continue;
++        try { if(signature.equals(clipFingerprint(candidate)))return true; }
++        catch(IOException unreadable) { /* Try other installed copies. */ }
++      }
++    }
++    return false;
++  }
++
++  private static String matchingLocale(File pack,String marker,String signature) {
++    String result="";
++    if(pack==null || signature.isEmpty())return result;
++    for(String code:GameLocales149.allCodes150()) {
++      String dir="locales/"+GameLocales149.tag(code)+"/assets";
++      File assets=new File(pack,dir);
++      if(!assets.isDirectory() || Files.isSymbolicLink(assets.toPath())
++          || Files.isSymbolicLink(assets.getParentFile().toPath()) || Files.isSymbolicLink(assets.getParentFile().getParentFile().toPath()))continue;
++      if(!hasMatchingClip(assets,marker,signature))continue;
++      if(!result.isEmpty())return ""; // Indistinguishable recordings prove no single locale.
++      result=code;
++    }
++    return result;
++  }
++
++  private static final int MAX_VOICE_INDEX=512*1024;
++
++  private static final java.util.regex.Pattern UNIT_VOICE_PATH=java.util.regex.Pattern.compile("sound/[a-z0-9_./-]+\\.wav");
++
++  private static boolean unitVoicePath(String path) {
++    return path.length()<=256 && UNIT_VOICE_PATH.matcher(path).matches() && !path.contains("..") && !path.contains("//");
++  }
++
++  private static Map<String,String> winningSources(File generation) {
++    Map<String,String> result=new HashMap<>();
++    File list=file(generation,"classic/stardroid-unit-voice-sources.tsv");
++    if(list==null || list.length()>(4<<20))return result;
++    try {
++      for(String row:new String(bytes(list,4<<20),StandardCharsets.US_ASCII).split("\n")) {
++        String[] fields=row.split("\t",-1);
++        if(fields.length!=2 || !unitVoicePath(fields[0]))continue;
++        String code=GameLocales149.code(fields[1]);
++        if(!code.isEmpty() && GameLocales149.tag(code).equals(fields[1]))result.put(fields[0],code);
++      }
++    } catch(IOException ignored) { /* Old imports have no winning-source index. */ }
++    return result;
++  }
++
++  // Find the original localized copy cheaply on filesystems which retain CASC hard links.
++  // Other imports use exact sample bytes and cannot infer a language from a filename.
++  private static boolean sameRecording(File generation,File clip,String path,String code) throws IOException {
++    if(code==null || clip==null || !audio(clip))return false;
++    String signature=null;
++    for(String prefix:new String[]{"sd/","","hd2/"})
++      for(String suffix:new String[]{".wav",".ogg"}) {
++        String name=path.substring(0,path.length()-4)+suffix;
++        File candidate=file(generation,"locales/"+GameLocales149.tag(code)+"/assets/"+prefix+name);
++        if(candidate==null || candidate.length()!=clip.length())continue;
++        try { if(Files.isSameFile(clip.toPath(),candidate.toPath()))return true; }
++        catch(IOException ignored) { /* Named copies can still match on filesystems without file keys. */ }
++        if(clip.length()>MAX_MARKER_BYTES)continue;
++        if(signature==null)signature=clipFingerprint(clip);
++        if(signature.equals(clipFingerprint(candidate)))return true;
++      }
++    return false;
++  }
++
++  // Only called for freshly converted archives. Only DAT-listed unit acknowledgement/ready
++  // sounds get playback precedence. Presentation effects, music and mission dialogue never do.
++  static void recordConvertedVoices(File generation,File stagedGame,Map<String,File> core,Set<String> unitFiles) throws IOException {
++    Map<String,String> sources=winningSources(generation);
++    Set<String> markers=new HashSet<>(Arrays.asList(UNIT_SPEECH));
++    TreeSet<String> dialogue=new TreeSet<>(unitFiles);
++    dialogue.addAll(markers);
++    List<String> rows=new ArrayList<>();
++    rows.add("#stardroid-unit-voices-v1");
++    for(String path:dialogue) {
++      File clip=core.get(path);
++      if(clip==null || !unitVoicePath(path) || !audio(clip))continue;
++      String winner=sources.get(path);
++      boolean hasWinner=sameRecording(generation,clip,path,winner);
++      String digest="";
++      if(clip.length()<=MAX_MARKER_BYTES && (!hasWinner || markers.contains(path)))digest=clipFingerprint(clip);
++      String locale=hasWinner?winner:matchingLocale(generation,path,digest);
++      if(locale.isEmpty())continue;
++      if(markers.contains(path) && !digest.isEmpty())rows.add(path+"\t"+digest+"\t"+locale);
++      else if(unitFiles.contains(path))rows.add(path+"\tcore\t"+locale);
++    }
++    File receipt=new File(stagedGame,"mpq/"+UNIT_VOICE_RECEIPT);
++    Files.createDirectories(receipt.getParentFile().toPath());
++    Files.write(receipt.toPath(),rows,StandardCharsets.US_ASCII,StandardOpenOption.CREATE_NEW);
++  }
++
++  private static String installedCoreIdentity(File game) {
++    if(game==null)return "";
++    StringBuilder stamp=new StringBuilder();boolean present=false;
++    for(String name:new String[]{"patch_rt.mpq","broodat.mpq","stardat.mpq"}) {
++      File f=archive(game,name);
++      stamp.append(name).append('=');
++      if(f!=null) {
++        String key=contentKey(f,"converted");
++        if(key==null)return "";
++        stamp.append(key);present=true;
++      }
++      stamp.append('\n');
++    }
++    return present?fingerprint(stamp.toString().getBytes(StandardCharsets.UTF_8)):"";
++  }
++
++  // Rename changes inode ctime. Bind after all final moves and before the transaction commit
++  // marker, so a crash rolls the receipt and its archives back together.
++  static void bindConvertedVoices(File game) throws IOException {
++    String identity=installedCoreIdentity(game);
++    if(identity.isEmpty())return;
++    File receipt=file(game,"mpq/"+UNIT_VOICE_RECEIPT);
++    if(receipt==null)return;
++    try(FileOutputStream out=new FileOutputStream(receipt,true)) {
++      out.write(("@core\t"+identity+"\n").getBytes(StandardCharsets.US_ASCII));
++      out.getFD().sync();
++    }
++  }
++
++  private static Map<String,String> recordedVoices(File game,Map<String,String> coreVoices) {
++    Map<String,String> result=new HashMap<>();
++    File receipt=file(game,"mpq/"+UNIT_VOICE_RECEIPT);
++    if(receipt==null || receipt.length()>MAX_VOICE_INDEX)return result;
++    try {
++      List<String> rows=Arrays.asList(new String(bytes(receipt,MAX_VOICE_INDEX),StandardCharsets.US_ASCII).split("\n"));
++      String identity=installedCoreIdentity(game);
++      boolean sameArchives=!identity.isEmpty() && rows.contains("@core\t"+identity);
++      Set<String> codes=new HashSet<>(Arrays.asList(GameLocales149.allCodes150()));
++      for(String row:rows) {
++        String[] fields=row.split("\t",-1);
++        if(fields.length!=3 || !codes.contains(fields[2]) || !unitVoicePath(fields[0]))continue;
++        if(fields[1].equals("core")) {
++          if(sameArchives && coreVoices.size()<2048)coreVoices.put(fields[0],fields[2]);
++        } else if(Arrays.asList(UNIT_SPEECH).contains(fields[0])) {
++          result.put(fields[0]+"\t"+fields[1],fields[2]);
++        }
++      }
++    } catch(IOException ignored) { /* Older or moved cores can use verified marker matches. */ }
++    return result;
++  }
++
++  // Old converted installations have no receipt. Identify the output of the uncompressed
++  // InstallationArchive140 writer before interpreting raw samples; foreign MPQs keep their
++  // original language handling. This does not require reading unrelated asset payloads.
++  private static boolean convertedLayout(byte[] header,byte[] table,long length,long hashes,long blocks) {
++    long slots=4;
++    while(slots<blocks*2)slots*=2;
++    long hashOffset=NativeData.u32(header,16),blockOffset=NativeData.u32(header,20);
++    if(hashes!=slots || NativeData.u32(header,4)!=32 || NativeData.u32(header,8)!=length ||
++        NativeData.u32(header,12)!=(3<<16) || blockOffset!=hashOffset+16*hashes || length!=blockOffset+16*blocks)return false;
++    long offset=32;
++    for(int entry=0;entry<table.length;entry+=16) {
++      long size=NativeData.u32(table,entry+8);
++      if(NativeData.u32(table,entry)!=offset || NativeData.u32(table,entry+4)!=size ||
++          NativeData.u32(table,entry+12)!=0x81000000L)return false;
++      offset+=size;
++    }
++    return offset==hashOffset;
++  }
++
++  private static Map<String,String> mpqSpeech(File f) {
++    if(f==null)return Collections.emptyMap();
++    String k=contentKey(f,"mpqspeech");
+     synchronized(cache) {
+       Object old=cache.get(k);
+       if(old!=null) {
+         LaunchTiming205.count("Language inventory", "MPQ voice index memory hits", 1);
+-        return (Set<String>)old;
++        return (Map<String,String>)old;
+       }
+     }
+     LaunchTiming205.count("Language inventory", "MPQ voice index memory misses", 1);
+-    Set<String> result=new HashSet<>();
++    Map<String,String> result=new HashMap<>();
+     try(RandomAccessFile in=new RandomAccessFile(f,"r")) {
+       byte[] h=new byte[32];
+       long length;
+@@ -255,6 +448,7 @@ final class LocaleAvailability150 {
+       if(NativeData.u32(h,0)!=0x1a51504dL||count<1||count>524288||blocks<1||blocks>524288||ht>length-count*16||bt>length-blocks*16)throw new IOException("Invalid archive");
+       byte[] hashes=voiceIndexTable(in,ht,(int)count*16,"(hash table)");
+       byte[] table=voiceIndexTable(in,bt,(int)blocks*16,"(block table)");
++      boolean converted=convertedLayout(h,table,length,count,blocks);
+       try (LaunchTiming205.Span timing=LaunchTiming205.span("Language inventory", "Find voice markers in decoded tables")) {
+         for(String path:UNIT_SPEECH) {
+           int one=NativeData.hash(path,1),two=NativeData.hash(path,2);
+@@ -264,12 +458,23 @@ final class LocaleAvailability150 {
+             if(block>=blocks)continue;
+             int p=(int)block*16;
+             long offset=NativeData.u32(table,p),packed=NativeData.u32(table,p+4),size=NativeData.u32(table,p+8),flags=NativeData.u32(table,p+12);
+-            if((flags&0x80000000L)!=0&&packed>0&&size>32&&offset<=length-packed)result.add(path);
++            if((flags&0x80000000L)==0 || packed<=0 || size<=32 || offset>length-packed)continue;
++            String signature="";
++            // InstallationArchive140 writes these uncompressed single-unit blocks in converted
++            // cores. Retail compressed, encrypted or duplicate-language entries keep their
++            // previous attribution whenever their contents cannot be independently identified.
++            if(converted && !result.containsKey(path) && size<=MAX_MARKER_BYTES) {
++              byte[] clip=new byte[(int)size];
++              in.seek(offset);
++              in.readFully(clip);
++              signature=fingerprint(clip);
++            }
++            result.put(path,signature);
+           }
+         }
+       }
+     }catch(IOException ignored){}
+-    Set<String> fixed=Collections.unmodifiableSet(result);synchronized(cache){cache.put(k,fixed);}return fixed;
++    Map<String,String> fixed=Collections.unmodifiableMap(result);if(k!=null)synchronized(cache){cache.put(k,fixed);}return fixed;
+   }
+   static final class Bundle {
+     final boolean valid;final List<String> voices;final int stories,movies;
+@@ -296,7 +501,7 @@ final class LocaleAvailability150 {
+     }catch(Exception ignored){}
+     if(k!=null)synchronized(cache){cache.put(k,result);}return result;
+   }
+-  static Map<String,GameLocales149.Capability> inspect(File game,File pack,String campaignBase,boolean verifyBindings,File cacheDir,boolean forceVoices,boolean menuOnly) {
++  static Map<String,GameLocales149.Capability> inspect(File game,File pack,String campaignBase,boolean verifyBindings,File cacheDir,boolean forceVoices,boolean menuOnly,Map<String,String> coreVoices) {
+     LinkedHashMap<String,GameLocales149.Capability> result=new LinkedHashMap<>();
+     LinkedHashMap<String,Bundle> roots=new LinkedHashMap<>();int expectedVoices=0;
+     long start=LaunchTiming205.begin("Language inventory", "Base campaign manifests");
+@@ -309,8 +514,11 @@ final class LocaleAvailability150 {
+     LaunchTiming205.end("Language inventory", "Base story and cinematic manifests", start);
+     start=LaunchTiming205.begin("Language inventory", "Core MPQ text and voice evidence");
+     Map<String,Set<String>> baseSpeech=new HashMap<>();Set<String> accounted=new HashSet<>(),baseText=new HashSet<>();
++    Map<String,String> receipt=recordedVoices(game,coreVoices);
+     for(String name:new String[]{"patch_rt.mpq","broodat.mpq","stardat.mpq"}) {
+-      File source=game==null?null:archive(game,name);String language=archiveLanguage(source);if(language.isEmpty())continue;baseText.add(language);
++      File source=game==null?null:archive(game,name);
++      String language=archiveLanguage(source);
++      if(!language.isEmpty())baseText.add(language);
+       // Files are in patch priority order. Each marker is credited only to its
+       // first supplier, so lower archives cannot add voices once all are known.
+       if (accounted.size()==UNIT_SPEECH.length) {
+@@ -318,7 +526,16 @@ final class LocaleAvailability150 {
+         continue;
+       }
+       long voiceStart=LaunchTiming205.begin("Language inventory", "Inspect MPQ voice indexes");
+-      for(String marker:mpqSpeech(source))if(accounted.add(marker))baseSpeech.computeIfAbsent(language,c->new HashSet<>()).add(marker);
++      for(Map.Entry<String,String> entry:mpqSpeech(source).entrySet()) {
++        String marker=entry.getKey(), signature=entry.getValue();
++        if(!accounted.add(marker))continue;
++        String spoken=receipt.get(marker+"\t"+signature);
++        if(spoken==null)spoken=matchingLocale(pack,marker,signature);
++        if(!spoken.isEmpty())coreVoices.put(marker,spoken);
++        else spoken=language;
++        if(spoken.isEmpty())continue;
++        baseSpeech.computeIfAbsent(spoken,c->new HashSet<>()).add(marker);
++      }
+       LaunchTiming205.end("Language inventory", "Inspect MPQ voice indexes", voiceStart);
+     }
+     LaunchTiming205.end("Language inventory", "Core MPQ text and voice evidence", start);
+@@ -328,7 +545,7 @@ final class LocaleAvailability150 {
+       String tag=GameLocales149.tag(code);
+       File locale=pack==null?null:new File(pack,"locales/"+tag);
+       boolean isBase=code.equals(campaignBase),text=baseText.contains(code),menus=isBase;
+-      int baseUnits=baseSpeech.containsKey(code)?baseSpeech.get(code).size():0;
++      int baseUnits=baseSpeech.containsKey(code)?baseSpeech.get(code).size():(coreVoices.containsValue(code)?1:0);
+       if (locale==null || !locale.isDirectory()) {
+         // No overlay for this language. Everything available comes from the base archives.
+         result.put(code, new GameLocales149.Capability(GameLocales149.builtin150(code), text, menus, isBase,
+@@ -347,13 +564,18 @@ final class LocaleAvailability150 {
+         if(menu(candidate))menus=true;
+       LaunchTiming205.end("Language inventory", "Loose text and menu tables", start);
+       start=LaunchTiming205.begin("Language inventory", "Loose unit and campaign speech markers");
+-      int unit=0;for(String marker:UNIT_SPEECH)if(speech(assets,marker))unit++;
+-      if (unit == 0) unit = otherUnitSpeech(assets);
+-      boolean speechPack=unit>0, campaignMarker=false;
++      Set<String> installedMarkers=new HashSet<>(baseSpeech.getOrDefault(code,Collections.emptySet()));
++      int looseMarkers=0;
++      for(String marker:UNIT_SPEECH)if(speech(assets,marker)) {
++        looseMarkers++;
++        installedMarkers.add(marker);
++      }
++      int looseUnits=looseMarkers==0?otherUnitSpeech(assets):looseMarkers;
++      int unit=Math.max(baseUnits,Math.max(installedMarkers.size(),looseUnits));
++      boolean speechPack=looseUnits>0, campaignMarker=false;
+       boolean campaignFolder=assets!=null && (new File(assets,"campaign").isDirectory()
+           || new File(assets,"sd/campaign").isDirectory() || new File(assets,"hd2/campaign").isDirectory());
+       if(campaignFolder)for(String marker:MISSION_SPEECH)if(speech(assets,marker)){speechPack=true;campaignMarker=true;break;}
+-      unit=Math.max(unit,baseUnits);
+       LaunchTiming205.end("Language inventory", "Loose unit and campaign speech markers", start);
+       int translated = isBase ? roots.size() : 0;
+       int voiceMissions = isBase ? expectedVoices : 0, completeVoices = voiceMissions;
+diff --git a/app/src/main/java/org/openbw/androidtest/MainActivity.java b/app/src/main/java/org/openbw/androidtest/MainActivity.java
+index f5d6f02..abffa87 100644
+--- a/app/src/main/java/org/openbw/androidtest/MainActivity.java
++++ b/app/src/main/java/org/openbw/androidtest/MainActivity.java
+@@ -798,8 +798,13 @@ public final class MainActivity extends Activity {
+     String preference = languagePreference149(textLanguage);
+     String effective = textLanguage ? languages.resolveText(preference) : languages.resolveMedia(preference);
+     String label = GameLocales149.languageName(effective);
+-    if ("auto".equals(preference)) return PortText.text("Automatic") + " · " + label;
+-    return preference.equals(effective) ? label : GameLocales149.languageName(preference) + " → " + label;
++    if ("auto".equals(preference)) label = PortText.text("Automatic") + " · " + label;
++    else if (!preference.equals(effective)) label = GameLocales149.languageName(preference) + " → " + label;
++    if (!textLanguage && languages.capabilities150(effective).hasAnyMedia()) {
++      int voices = languages.capabilities150(effective).unitVoiceFiles;
++      if (voices < 3) label += " (" + PortText.text("Unit voices") + " · " + PortText.text(voices == 0 ? "Not installed" : "Partial") + ")";
++    }
++    return label;
+   }
+ 
+   private String languageChoiceLabel150(GameLocales149.Selection languages, String code, boolean textLanguage) {
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeBridge.java b/app/src/main/java/org/openbw/androidtest/NativeBridge.java
+index 6601ab2..f5def21 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeBridge.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeBridge.java
+@@ -10,7 +10,7 @@ final class NativeBridge {
+ 
+   static native void open(int slot, String path);
+   /** Local presentation overrides only; core MPQs and EUD data stay unchanged. */
+-  static native void setContentLanguages149(String generation,String[] textLocales,String[] mediaLocales);
++  static native void setContentLanguages149(String generation,String[] textLocales,String[] mediaLocales,String[] preferredCoreUnitFiles);
+ 
+   static native void setCampaignAudioBinding193(int binding);
+ 
+diff --git a/app/src/main/java/org/openbw/androidtest/NativeSurface.java b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+index e16c272..1ea36f4 100644
+--- a/app/src/main/java/org/openbw/androidtest/NativeSurface.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+@@ -1361,7 +1361,8 @@ final class NativeSurface extends SurfaceView
+       } else LaunchTiming205.note("Archives", "Renderer reused verified language availability");
+       languages149=GameLocales149.configure(gameFiles,generation149,textPreference149,mediaPreference149);
+       NativeBridge.setContentLanguages149(generation149==null?"":generation149.getAbsolutePath(),
+-          languages149.textLocales(textPreference149),languages149.mediaLocales(mediaPreference149));
++          languages149.textLocales(textPreference149),languages149.mediaLocales(mediaPreference149),
++          languages149.preferredCoreUnitFiles(mediaPreference149));
+     }
+     String[] core = {"STARDAT.MPQ", "BROODAT.MPQ", "patch_rt.mpq"};
+     for (int i = 0; i < core.length; i++) {
+diff --git a/app/src/main/java/org/openbw/androidtest/RemasteredClassic140.java b/app/src/main/java/org/openbw/androidtest/RemasteredClassic140.java
+index f5543dc..2bd2ce3 100644
+--- a/app/src/main/java/org/openbw/androidtest/RemasteredClassic140.java
++++ b/app/src/main/java/org/openbw/androidtest/RemasteredClassic140.java
+@@ -52,6 +52,7 @@ final class RemasteredClassic140 {
+       // Build the first archive in the transaction output. FAT/exFAT cannot hard-link
+       // the aliases and would otherwise hold a fourth full copy in scratch.
+       InstallationArchive140.write(archive, core, progress);
++      if (!namesToInstall.isEmpty()) LocaleAvailability150.recordConvertedVoices(generation, output, core, UnitDialogue218.paths(core));
+       for (int i = 1; i < namesToInstall.size(); i++) linkOrCopy(archive, new File(folder, namesToInstall.get(i)));
+       MissionBundle.Progress updates = value -> {
+         try { RemasteredPack.check(progress, value, 0, 0); }
+@@ -185,6 +186,7 @@ final class RemasteredClassic140 {
+       if (Files.isSymbolicLink(file.toPath())) throw new IOException("Classic installation paths cannot contain links.");
+       if (file.isDirectory()) { collect(root, file, core, media); continue; }
+       String name = RemasteredPack.safePath(root.toPath().relativize(file.toPath()).toString());
++      if (name.equals("stardroid-unit-voice-sources.tsv")) continue;
+       if (name.endsWith(".dds") || name.endsWith(".json") || name.endsWith(".xml")) continue;
+       if (name.startsWith("campaign/") || name.startsWith("music/") || name.startsWith("rez/") && name.endsWith(".txt")) media.put(name, file);
+       else core.put(name, file);
+@@ -217,7 +219,10 @@ final class RemasteredClassic140 {
+     public void commit() throws IOException {
+       if (transaction == null) return;
+       File[] entries = transaction.output().listFiles();
+-      if (entries != null && entries.length > 0) transaction.commit();
++      if (entries == null || entries.length == 0) return;
++      if (new File(transaction.output(),"mpq/"+LocaleAvailability150.UNIT_VOICE_RECEIPT).isFile())
++        transaction.commitWithFinalizer(LocaleAvailability150::bindConvertedVoices);
++      else transaction.commit();
+     }
+     public void close() throws IOException { if (transaction != null) transaction.close(); }
+   }
+diff --git a/app/src/main/java/org/openbw/androidtest/UnitDialogue218.java b/app/src/main/java/org/openbw/androidtest/UnitDialogue218.java
+new file mode 100644
+index 0000000..c5d8c7d
+--- /dev/null
++++ b/app/src/main/java/org/openbw/androidtest/UnitDialogue218.java
+@@ -0,0 +1,93 @@
++package org.openbw.androidtest;
++
++import java.io.File;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.LinkOption;
++import java.util.BitSet;
++import java.util.Collections;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import java.util.TreeSet;
++
++/** Read the mobile units' acknowledgement and ready sounds from the installed stock DAT/TBL tables. */
++final class UnitDialogue218 {
++  private static final int UNITS_BYTES = 19876, SOUND_COUNT = 1144, MOBILE_UNITS = 106;
++
++  // Byte offsets in OpenBW data_loading::load_units_dat. The two WHAT arrays
++  // have 228 entries on disk; the other arrays have just the 106 mobile rows.
++  private static final int READY = 9312, WHAT_FIRST = 9524, WHAT_LAST = 9980;
++  private static final int ANNOYED_FIRST = 10436, ANNOYED_LAST = 10648;
++  private static final int YES_FIRST = 10860, YES_LAST = 11072;
++
++  static Set<String> paths(Map<String, File> core) {
++    try {
++      byte[] units = read(core.get("arr/units.dat"), UNITS_BYTES);
++      byte[] sounds = read(core.get("arr/sfxdata.dat"), SOUND_COUNT * 9);
++      byte[] names = read(core.get("arr/sfxdata.tbl"), 128 * 1024);
++      if (units.length != UNITS_BYTES || sounds.length != SOUND_COUNT * 9 || names.length < 2)
++        return Collections.emptySet();
++      int nameCount = uint16(names, 0);
++      if (nameCount == 0 || nameCount > (names.length - 2) / 2) return Collections.emptySet();
++
++      BitSet ids = new BitSet(SOUND_COUNT);
++      for (int unit = 0; unit < MOBILE_UNITS; unit++) {
++        addRange(ids, units, unit, READY, READY);
++        addRange(ids, units, unit, WHAT_FIRST, WHAT_LAST);
++        addRange(ids, units, unit, ANNOYED_FIRST, ANNOYED_LAST);
++        addRange(ids, units, unit, YES_FIRST, YES_LAST);
++      }
++      Set<String> result = new TreeSet<>();
++      for (int id = ids.nextSetBit(1); id >= 0; id = ids.nextSetBit(id + 1)) {
++        // In sfxdata.dat the filename u32 array and priority u8 array precede
++        // the flags. This is the flag tested by openbw_portrait_talking.
++        if ((sounds[5 * SOUND_COUNT + id] & 2) == 0) continue;
++        long index = NativeData.u32(sounds, id * 4);
++        if (index < 1 || index > nameCount) continue;
++        int offset = uint16(names, (int) index * 2);
++        if (offset < 2 + 2 * nameCount || offset >= names.length) continue;
++        String path = filename(names, offset);
++        if (path != null) result.add(path);
++      }
++      return result;
++    } catch (IOException | SecurityException unavailable) {
++      return Collections.emptySet();
++    }
++  }
++
++  private static byte[] read(File file, int maximum) throws IOException {
++    if (file == null || !Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) ||
++        file.length() > maximum) throw new IOException("Missing or oversized sound table");
++    return NativeData.read(Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS), maximum);
++  }
++
++  private static int uint16(byte[] bytes, int at) {
++    return (bytes[at] & 255) | ((bytes[at + 1] & 255) << 8);
++  }
++
++  private static void addRange(BitSet ids, byte[] units, int unit, int firstColumn, int lastColumn) {
++    int first = uint16(units, firstColumn + 2 * unit);
++    int last = uint16(units, lastColumn + 2 * unit);
++    if (first > 0 && first < SOUND_COUNT && last > 0 && last < SOUND_COUNT)
++      ids.set(Math.min(first, last), Math.max(first, last) + 1); // The stock Ultralisk range descends.
++  }
++
++  private static String filename(byte[] names, int offset) {
++    int end = offset;
++    while (end < names.length && end - offset < 1024 && names[end] != 0) {
++      int c = names[end++] & 255;
++      if (c < 32 || c > 126 || c == ':') return null;
++    }
++    if (end == names.length || names[end] != 0) return null;
++    String path = new String(names, offset, end - offset, StandardCharsets.US_ASCII)
++        .replace('\\', '/').toLowerCase(Locale.ROOT);
++    if (!path.endsWith(".wav") && !path.endsWith(".ogg")) return null;
++    for (String part : path.split("/", -1))
++      if (part.isEmpty() || part.equals(".") || part.equals("..")) return null;
++    return "sound/" + path;
++  }
++
++  private UnitDialogue218() {}
++}
+diff --git a/native/content_languages149.h b/native/content_languages149.h
+index 3efbe1d..0d0b53b 100644
+--- a/native/content_languages149.h
++++ b/native/content_languages149.h
+@@ -18,7 +18,7 @@ inline constexpr const char* locales[] = {"enus", "ruru", "dede", "eses", "esmx"
+ 
+ struct Selection {
+     std::string generation;
+-    std::vector<std::string> text, media;
++    std::vector<std::string> text, media, preferred_core_unit_files;
+ };
+ static Selection selected;
+ 
+@@ -40,12 +40,15 @@ inline std::vector<std::string> canonical(const std::vector<std::string>& values
+ }
+ 
+ inline bool configure(std::string generation, const std::vector<std::string>& text,
+-                      const std::vector<std::string>& media) {
++                      const std::vector<std::string>& media,
++                      const std::vector<std::string>& preferred_core_unit_files = {}) {
+     while (!generation.empty() && generation.back() == '/') generation.pop_back();
+     if (!generation.empty() && (generation.front() != '/' || generation.find('\0') != std::string::npos))
+         generation.clear();
+-    Selection next{std::move(generation), canonical(text), canonical(media)};
+-    if (next.generation == selected.generation && next.text == selected.text && next.media == selected.media)
++    Selection next{std::move(generation), canonical(text), canonical(media), preferred_core_unit_files};
++    std::sort(next.preferred_core_unit_files.begin(),next.preferred_core_unit_files.end());
++    if (next.generation == selected.generation && next.text == selected.text && next.media == selected.media &&
++            next.preferred_core_unit_files == selected.preferred_core_unit_files)
+         return false;
+     selected = std::move(next);
+     return true;
+@@ -135,6 +138,11 @@ template<class Bytes> bool read_audio(const char* name, Bytes& out) {
+     const auto alternate = logical.substr(0, logical.size() - 4) +
+         (logical.compare(logical.size() - 4, 4, ".wav") == 0 ? ".ogg" : ".wav");
+     for (const auto& locale : selected.media) {
++        // The native loader searches the mounted MPQs next. For a core clip
++        // verified in the chosen language, only that locale's loose recording
++        // may override it. Campaign audio and unverified clips keep all fallbacks.
++        if (locale != selected.media.front() && logical.compare(0, 6, "sound/") == 0 &&
++                std::binary_search(selected.preferred_core_unit_files.begin(), selected.preferred_core_unit_files.end(),logical)) break;
+         const auto root = selected.generation + "/locales/" + locale + "/assets/";
+         for (const auto* prefix : {"sd/", "", "hd2/"})
+             for (const auto& path : {logical, alternate})
+diff --git a/native/remastered/casc_import.cpp b/native/remastered/casc_import.cpp
+index 3f1abb5..eff6351 100644
+--- a/native/remastered/casc_import.cpp
++++ b/native/remastered/casc_import.cpp
+@@ -287,6 +287,36 @@ std::string classic_path140(const std::string& name) {
+             && !ends(name, ".webm") && !ends(name, ".anim") && !ends(name, ".fol")) return "classic/" + name;
+     return {};
+ }
++// Only the final CASC winner can identify the spoken locale. A locale preference
++// alone says nothing about files taken from an unlocalized fallback.
++void write_classic_sound_sources(const fs::path& output, const std::map<std::string, ClassicEntry199>& selected) {
++    std::string rows;
++    for (const auto& item : selected) {
++        const auto& destination = item.first;
++        if (!starts(destination, "classic/sound/") || !ends(destination, ".wav")) continue;
++        std::string tag, tail;
++        if (!locale_parts149(lower_path(item.second.entry.source), tag, tail)) continue;
++        const std::string logical = destination.substr(8);
++        if (logical.find_first_of("\t\r\n") != std::string::npos || logical.find("//") != std::string::npos) continue;
++        // Optional metadata: very large non-stock catalogs retain ordinary audio import.
++        if (rows.size() + logical.size() + tag.size() + 2 > 4 * 1024 * 1024) return;
++        rows.append(logical).append("\t").append(tag).append("\n");
++    }
++    if (rows.empty()) return;
++    Output file;
++    file.fd = ::open((output / "classic/stardroid-unit-voice-sources.tsv").c_str(),
++                     O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
++    if (file.fd < 0) throw std::runtime_error("Could not save Classic sound sources");
++    size_t done = 0;
++    while (done < rows.size()) {
++        const auto n = ::write(file.fd, rows.data() + done, rows.size() - done);
++        if (n < 0 && errno == EINTR) continue;
++        if (n <= 0) throw std::runtime_error("Could not save Classic sound sources");
++        done += size_t(n);
++    }
++    if (::close(file.fd) != 0) { file.fd = -1; throw std::runtime_error("Could not finish saving Classic sound sources"); }
++    file.fd = -1;
++}
+ ImportResult failure(ImportResult r, const std::string& text) { r.error = text; return r; }
+ }
+ ImportResult import_installation(const std::string& input_root, const std::string& output_root, const ImportProgress& progress) {
+@@ -464,6 +494,7 @@ ImportResult import_installation(const std::string& input_root, const std::strin
+         }
+         if (progress && !progress(result.files, entries.size(), result.bytes, total_bytes, "Graphics imported")) { result.cancelled = true; return result; }
+         write_locales149(output, preferences, locale_evidence);
++        write_classic_sound_sources(output, classic_entries);
+         result.success = true;
+         return result;
+     } catch (const fs::filesystem_error&) {
+diff --git a/native/runtime.cpp b/native/runtime.cpp
+index 9096d0b..b5654ec 100644
+--- a/native/runtime.cpp
++++ b/native/runtime.cpp
+@@ -140,8 +140,9 @@ static void render_world_pixels(uint8_t* dst, size_t stride_bytes, unsigned widt
+ // Same engine-thread boundary as open()/init(). Retire decoded presentation
+ // caches only; an already playing clip owns its PCM until it finishes.
+ static void set_content_languages149(const std::string& generation,
+-        const std::vector<std::string>& text, const std::vector<std::string>& media) {
+-    if (content_languages149::configure(generation, text, media)) {
++        const std::vector<std::string>& text, const std::vector<std::string>& media,
++        const std::vector<std::string>& preferred_core_unit_files = {}) {
++    if (content_languages149::configure(generation, text, media, preferred_core_unit_files)) {
+         invalidate_render_caches165();
+         invalidate_scenario_audio102();
+         optional_audio102::clear();
+@@ -593,13 +594,13 @@ JNI(setRemasteredEffects) void JNICALL Java_org_openbw_androidtest_NativeBridge_
+     stardroid::remastered::live::enhanced_effects.store(enabled == JNI_TRUE, std::memory_order_relaxed);
+ }
+ JNI(setContentLanguages149) void JNICALL Java_org_openbw_androidtest_NativeBridge_setContentLanguages149(
+-    JNIEnv* e,jclass,jstring generation,jobjectArray text,jobjectArray media) {
++    JNIEnv* e,jclass,jstring generation,jobjectArray text,jobjectArray media,jobjectArray preferredCoreUnitFiles) {
+     try {
+-        auto values = [&](jobjectArray array) {
++        auto values = [&](jobjectArray array,jsize limit) {
+             std::vector<std::string> result;
+             if (!array) return result;
+             const jsize count=e->GetArrayLength(array);
+-            if(count>32)throw std::runtime_error("Too many content languages");
++            if(count>limit)throw std::runtime_error("Content selection exceeds limit");
+             for(jsize i=0;i<count;++i){
+                 auto value=static_cast<jstring>(e->GetObjectArrayElement(array,i));
+                 result.push_back(value?utf(e,value):std::string());
+@@ -609,7 +610,7 @@ JNI(setContentLanguages149) void JNICALL Java_org_openbw_androidtest_NativeBridg
+         };
+         auto root=generation?utf(e,generation):std::string();
+         if(root.size()>4096)throw std::runtime_error("Invalid content path");
+-        set_content_languages149(root,values(text),values(media));
++        set_content_languages149(root,values(text,32),values(media,32),values(preferredCoreUnitFiles,2048));
+     }catch(const std::exception& x){fail(e,x);}
+ }
+ JNI(open) void JNICALL Java_org_openbw_androidtest_NativeBridge_open(JNIEnv* e,jclass,jint i,jstring path){try{open_archive(i,utf(e,path));}catch(const std::exception& x){fail(e,x);}}
+diff --git a/tests/Issue24Transaction.java b/tests/Issue24Transaction.java
+new file mode 100644
+index 0000000..c708817
+--- /dev/null
++++ b/tests/Issue24Transaction.java
+@@ -0,0 +1,114 @@
++package org.openbw.androidtest;
++
++import java.io.File;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.*;
++import java.util.*;
++
++final class Issue24Transaction {
++  private static final String[] MPQS = {"STARDAT.MPQ", "BROODAT.MPQ", "patch_rt.mpq"};
++  private static final String RECEIPT = "mpq/" + LocaleAvailability150.UNIT_VOICE_RECEIPT;
++  private static final String MARKER = "sound/terran/marine/tmawht00.wav";
++  private static final String LINE = "sound/protoss/zealot/pzewht01.wav";
++  private static final class PowerCut extends Error {}
++  private static int checks;
++
++  private static void check(boolean value, String message) {
++    if (!value) throw new AssertionError(message);
++    checks++;
++  }
++
++  private static Map<String,File> clips(Path pack, String tag, int id) throws Exception {
++    Map<String,File> core = new TreeMap<>();
++    for (String name : Arrays.asList(MARKER, LINE)) {
++      Path file = pack.resolve("locales/" + tag + "/assets/" + name);
++      LanguageMatrix1913Test.write(file, LanguageMatrix1913Test.wave(id++));
++      core.put(name, file.toFile());
++    }
++    return core;
++  }
++
++  private static byte[] stage(ContentImportTransaction tx, Path game, Path pack, Map<String,File> clips)
++      throws Exception {
++    Path staged = tx.output().toPath(), folder = Files.createDirectories(staged.resolve("mpq"));
++    LocaleAvailability150.recordConvertedVoices(pack.toFile(), tx.output(), clips, Collections.singleton(LINE));
++    Path primary = folder.resolve(MPQS[0]);
++    InstallationArchive140.write(primary.toFile(), clips, null);
++    for (String name : MPQS) {
++      if (!name.equals(MPQS[0])) Files.createLink(folder.resolve(name), primary);
++      byte[] captions = LanguageMatrix1913Test.table("Terran Marine Firebat Ghost", GameLanguage.WESTERN);
++      NativeBridge.tables.put(game.resolve("mpq/" + name).toString(), captions);
++    }
++    check(!new String(Files.readAllBytes(staged.resolve(RECEIPT)), StandardCharsets.US_ASCII).contains("@core"),
++        "The staged receipt may only bind to the installed archives after moves");
++    return Files.readAllBytes(primary);
++  }
++
++  private static void allArchives(Path root, byte[] expected) throws IOException {
++    for (String name : MPQS) check(Arrays.equals(expected, Files.readAllBytes(root.resolve("mpq/" + name))),
++        "Unexpected installed or recovered archive " + name);
++  }
++
++  private static boolean hasLine(Path root, Path pack, String locale) {
++    GameLocales149.Selection data = GameLocales149.inspectFresh150(root.toFile(), pack.toFile());
++    return Arrays.asList(data.preferredCoreUnitFiles(locale)).contains(LINE);
++  }
++
++  static int run(Path root) throws Exception {
++    Files.createDirectories(root);
++    Path english = root.resolve("english"), german = root.resolve("german");
++    Map<String, File> enClips = clips(english,"enus",17), deClips = clips(german,"dede",44);
++    Path untouched = root.resolve("mpq/unrelated-data.txt");
++    LanguageMatrix1913Test.write(untouched, new byte[]{39});
++    byte[] original;
++    try (ContentImportTransaction tx = ContentImportTransaction.begin(root.toFile())) {
++      original = stage(tx, root, english, enClips);
++      tx.commitWithFinalizer(installed -> {
++        allArchives(installed.toPath(),original);
++        LocaleAvailability150.bindConvertedVoices(installed);
++      });
++    }
++    byte[] oldReceipt = Files.readAllBytes(root.resolve(RECEIPT));
++    check(new String(oldReceipt, StandardCharsets.US_ASCII).contains("@core"),"Receipt lacked its installed identity");
++    check(hasLine(root,german,"en"),"A newly committed English core did not override a later German clip");
++
++    for (boolean interruption : new boolean[]{false,true}) {
++      boolean failed = false;
++      try (ContentImportTransaction tx = ContentImportTransaction.begin(root.toFile())) {
++        byte[] newBytes = stage(tx,root,german,deClips);
++        check(!Arrays.equals(original,newBytes),"Source generations must be distinguishable");
++        tx.commitWithFinalizer(installed -> {
++          allArchives(installed.toPath(),newBytes);
++          LocaleAvailability150.bindConvertedVoices(installed);
++          if (interruption) throw new PowerCut();
++          throw new IOException("Test failure after binding new voices");
++        });
++      } catch (IOException e) {
++        if (interruption || !"Test failure after binding new voices".equals(e.getMessage())) throw e;
++        failed=true;
++      } catch (PowerCut e) {
++        if (!interruption) throw e;
++        check(Files.isRegularFile(root.resolve("content-import.pending/journal")),"Interrupted transaction lost its journal");
++        ContentImportTransaction.recover(root.toFile());
++        failed=true;
++      }
++      check(failed,"Failed transaction was committed");
++      allArchives(root,original);
++      check(Arrays.equals(oldReceipt, Files.readAllBytes(root.resolve(RECEIPT))),"Previous receipt bytes lost on rollback");
++      check(!hasLine(root,german,"de"),"Old MPQs received the failed import's German voice attribution");
++      check(Arrays.equals(new byte[]{39},Files.readAllBytes(untouched)),"Recovery altered unrelated content");
++    }
++    try (ContentImportTransaction tx = ContentImportTransaction.begin(root.toFile())) {
++      stage(tx,root,german,deClips);
++      tx.commitWithFinalizer(LocaleAvailability150::bindConvertedVoices);
++    }
++    check(hasLine(root,english,"de"),"Successful replacement did not prove the new German voice");
++    check(!hasLine(root,english,"en"),"Successful replacement retained the old English voice attribution");
++    return checks;
++  }
++
++  public static void main(String[] args) throws Exception {
++    System.out.println("PASS " + run(Paths.get(args[0])) + " converted voice transaction checks");
++  }
++}
+diff --git a/tests/Issue24UnitDialogue.java b/tests/Issue24UnitDialogue.java
+new file mode 100644
+index 0000000..a3af399
+--- /dev/null
++++ b/tests/Issue24UnitDialogue.java
+@@ -0,0 +1,161 @@
++package org.openbw.androidtest;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.attribute.FileTime;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.Arrays;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.Set;
++import java.util.TreeSet;
++
++/** Synthetic DAT/TBL data exercises the importer’s exact unit ID to filename mapping. */
++final class Issue24UnitDialogue {
++  private static int checks;
++  private static void check(boolean condition, String message) {
++    checks++;
++    if (!condition) throw new AssertionError(message);
++  }
++
++  private static void word(byte[] data, int offset, int value) {
++    data[offset] = (byte) value;
++    data[offset + 1] = (byte) (value >> 8);
++  }
++
++  private static byte[] tbl(String[] names) throws Exception {
++    int head = (names.length + 1) * 2;
++    byte[] offsets = new byte[head];
++    word(offsets, 0, names.length);
++    ByteArrayOutputStream values = new ByteArrayOutputStream();
++    for (int i = 0; i < names.length; i++) {
++      word(offsets, 2 + 2 * i, head + values.size());
++      values.write(names[i].getBytes(StandardCharsets.US_ASCII)); values.write(0);
++    }
++    ByteArrayOutputStream table = new ByteArrayOutputStream();
++    table.write(offsets); table.write(values.toByteArray()); return table.toByteArray();
++  }
++
++  private static void entry(byte[] sounds, int id, int string, boolean portraitVoice) {
++    word(sounds, id * 4, string);
++    sounds[1144 * 5 + id] = (byte) (portraitVoice ? 34 : 1);
++  }
++
++  private static void put(Map<String,File> core, Path dir, String key, byte[] value) throws Exception {
++    Path p = dir.resolve(key);
++    Files.createDirectories(p.getParent());
++    Files.write(p, value); core.put(key, p.toFile());
++  }
++
++  private static final String MARINE = "sound/terran/marine/tmawht03.wav";
++  private static final String SCV = "sound/terran/scv/tscyes02.wav";
++  private static final String EFFECT = "sound/bullet/impact.wav";
++
++  private static void stageClip(Map<String,File> core, Path classic, Path pack, String name,
++                                String tag, int sample) throws Exception {
++    byte[] wav = LanguageMatrix1913Test.wave(sample);
++    put(core, classic, name, wav);
++    LanguageMatrix1913Test.write(pack.resolve("locales/" + tag + "/assets/" + name), wav);
++  }
++
++  private static void index(Map<String,File> core, Path dir) throws Exception {
++    Path game = dir.resolve("game"), pack = dir.resolve("pack"), classic = dir.resolve("classic");
++    String what = "sound/terran/marine/tmawht00.wav", yes = "sound/terran/marine/tmayes00.wav";
++    stageClip(core, classic, pack, what, "enus", 10);
++    stageClip(core, classic, pack, yes, "dede", 11);
++    stageClip(core, classic, pack, MARINE, "enus", 70);
++    stageClip(core, classic, pack, SCV, "dede", 73);
++    stageClip(core, classic, pack, EFFECT, "dede", 90);
++    // The same Marine recording exists in two overlays. Only the actual CASC import
++    // choice, checked against the core bytes, can identify which overlay supplied it.
++    LanguageMatrix1913Test.write(pack.resolve("locales/dede/assets/" + MARINE), LanguageMatrix1913Test.wave(70));
++    // The TSV also contains a stale/wrong claim for the SCV and an ordinary
++    // effect. Neither can cause a wrong-language assignment.
++    LanguageMatrix1913Test.text(pack.resolve("classic/stardroid-unit-voice-sources.tsv"),
++        MARINE + "\tenus\n" + SCV + "\tenus\n" + EFFECT + "\tdede\n");
++    LanguageMatrix1913Test.write(pack.resolve("locales/enus/assets/" + SCV), LanguageMatrix1913Test.wave(80));
++    byte[] captions = LanguageMatrix1913Test.table("Terran Marine Firebat Ghost", GameLanguage.WESTERN);
++    put(core, classic, "rez/stat_txt.tbl", captions);
++    Set<String> roster = UnitDialogue218.paths(core);
++    LocaleAvailability150.recordConvertedVoices(pack.toFile(), game.toFile(), core, roster);
++    Path mpq = game.resolve("mpq/STARDAT.MPQ");
++    InstallationArchive140.write(mpq.toFile(), core, null);
++    NativeBridge.tables.put(mpq.toFile().getPath(), captions);
++    LocaleAvailability150.bindConvertedVoices(game.toFile());
++    Path later = dir.resolve("new-pack");
++    LanguageMatrix1913Test.write(later.resolve("locales/dede/assets/" + MARINE), LanguageMatrix1913Test.wave(88));
++    LanguageMatrix1913Test.write(later.resolve("locales/enus/assets/" + SCV), LanguageMatrix1913Test.wave(55));
++    GameLocales149.Selection s = GameLocales149.inspectFresh150(game.toFile(), later.toFile());
++    requirePaths(s, "en", what, MARINE);
++    requirePaths(s, "de", yes, SCV);
++
++    // Replacing the core with the same size/mtime and same three marker
++    // samples must invalidate non-marker playback preferences from its receipt.
++    FileTime oldTime = Files.getLastModifiedTime(mpq);
++    Files.delete(mpq);
++    put(core, classic, MARINE, LanguageMatrix1913Test.wave(108));
++    InstallationArchive140.write(mpq.toFile(), core, null);
++    Files.setLastModifiedTime(mpq, oldTime);
++    s = GameLocales149.inspectFresh150(game.toFile(), later.toFile());
++    requirePaths(s, "en", what);
++    requirePaths(s, "de", yes);
++  }
++
++  private static void requirePaths(GameLocales149.Selection selection, String language, String... expected) {
++    Set<String> actual = new TreeSet<>(Arrays.asList(selection.preferredCoreUnitFiles(language)));
++    check(new TreeSet<>(Arrays.asList(expected)).equals(actual), "Wrong " + language + " converted clip set: " + actual);
++  }
++
++  static int run(Path dir) throws Exception {
++    checks = 0;
++    byte[] units = new byte[19876], sounds = new byte[1144 * 9];
++    // Radioed Marine responses and SCV voice clips, plus a building, a UI sound,
++    // an unrelated weapon effect and an unsafe TBL row.
++    String[] names = {"Terran\\MARINE\\TMaWht03.WAV", "Terran/SCV/tscyes02.wav",
++        "Terran/SCV/tscwht01.wav", "misc/button.wav", "bullet/impact.wav",
++        "terran/bldg/tccwht00.wav", "../escape.wav", "terran/marine/tmardy00.wav"};
++    entry(sounds, 50, 1, true); entry(sounds, 70, 2, true); entry(sounds, 71, 3, true);
++    entry(sounds, 90, 4, false); entry(sounds, 91, 5, true); entry(sounds, 52, 6, true);
++    entry(sounds, 42, 7, true); entry(sounds, 33, 8, true);
++    word(units, 9312, 33);
++    word(units, 9524, 50); word(units, 9980, 50);
++    word(units, 10436, 90); word(units, 10648, 90);
++    word(units, 10860 + 7 * 2, 71); word(units, 11072 + 7 * 2, 70);
++    word(units, 9524 + 91 * 2, 42); word(units, 9980 + 91 * 2, 42);
++    word(units, 9524 + 106 * 2, 52); word(units, 9980 + 106 * 2, 52);
++    Map<String,File> core = new HashMap<>();
++    put(core, dir, "arr/units.dat", units); put(core, dir, "arr/sfxdata.dat", sounds);
++    byte[] table = tbl(names);
++    put(core, dir, "arr/sfxdata.tbl", table);
++    Set<String> expected = new TreeSet<>(Arrays.asList("sound/terran/marine/tmawht03.wav",
++        "sound/terran/scv/tscyes02.wav", "sound/terran/scv/tscwht01.wav",
++        "sound/terran/marine/tmardy00.wav"));
++    check(UnitDialogue218.paths(core).equals(expected), "Dialogue range mapping mismatch");
++    index(new HashMap<>(core), dir.resolve("installed"));
++    // Out-of-bounds filename index must not wrap around into the beginning of TBL.
++    sounds[4 * 33 + 3] = (byte) 0xff; put(core, dir, "arr/sfxdata.dat", sounds);
++    expected.remove("sound/terran/marine/tmardy00.wav");
++    check(UnitDialogue218.paths(core).equals(expected), "DWORD filename index wrapped");
++    word(units, 10860 + 7 * 2, 1144); put(core, dir, "arr/units.dat", units);
++    expected.remove("sound/terran/scv/tscyes02.wav"); expected.remove("sound/terran/scv/tscwht01.wav");
++    check(UnitDialogue218.paths(core).equals(expected), "Invalid response range accepted");
++    word(table, 2, 2); put(core, dir, "arr/sfxdata.tbl", table);
++    check(UnitDialogue218.paths(core).isEmpty(), "Header bytes accepted as a path");
++    put(core, dir, "arr/units.dat", Arrays.copyOf(units, 6000));
++    check(UnitDialogue218.paths(core).isEmpty(), "Truncated DAT accepted");
++    return checks;
++  }
++
++  /** Optional roster dump for comparison with the caller's installed PC tables. */
++  public static void main(String[] args) {
++    if (args.length != 3) throw new IllegalArgumentException("Pass units.dat, sfxdata.dat and sfxdata.tbl");
++    Map<String,File> core = new HashMap<>();
++    for (String name : args) {
++      File file = new File(name);
++      core.put("arr/" + file.getName(), file);
++    }
++    for (String path : new TreeSet<>(UnitDialogue218.paths(core))) System.out.println(path);
++  }
++}
+diff --git a/tests/Issue24UnitVoices.java b/tests/Issue24UnitVoices.java
+new file mode 100644
+index 0000000..850f9a7
+--- /dev/null
++++ b/tests/Issue24UnitVoices.java
+@@ -0,0 +1,305 @@
++package org.openbw.androidtest;
++
++import java.io.File;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.Paths;
++import java.util.Arrays;
++import java.util.Map;
++import java.util.TreeMap;
++import java.util.TreeSet;
++
++/** Locale sample IDs identify the originating fixture. No game speech is distributed. */
++public final class Issue24UnitVoices {
++  private static final String[] MARKERS = {"tmawht00", "tmayes00", "tmapss00"};
++  private static int checks;
++
++  private static void check(boolean pass, String description) {
++    checks++;
++    if (!pass) throw new AssertionError(description);
++  }
++
++  private static String logical(int marker) {
++    return "sound/terran/marine/" + MARKERS[marker] + ".wav";
++  }
++
++  private static void write(Path path, byte[] data) throws Exception {
++    Files.createDirectories(path.getParent());
++    Files.write(path, data);
++  }
++
++  private static void preferences(Path pack, String text, String speech) throws Exception {
++    String json = "{\"schema\":149,\"preferredText\":\"" + text +
++        "\",\"preferredAudio\":\"" + speech + "\"}";
++    write(pack.resolve("locale-info149.json"), json.getBytes(StandardCharsets.UTF_8));
++  }
++
++  private static void clip(Path pack, String tag, int marker, int sample) throws Exception {
++    String[] variants = {"", "sd/", "hd2/"};
++    Path path = pack.resolve("locales/" + tag + "/assets/" + variants[marker] + logical(marker));
++    write(path, LanguageMatrix1913Test.wave(sample));
++  }
++
++  private static void clips(Path pack, String tag, int firstSample, int count) throws Exception {
++    for (int i = 0; i < count; i++) clip(pack, tag, i, firstSample + i);
++  }
++
++  private static void convert(Path game, Path pack, String archive, String text,
++                              int firstSample, boolean record) throws Exception {
++    convert(game, pack, archive, text, new int[]{firstSample, firstSample + 1, firstSample + 2}, record);
++  }
++
++  private static void convert(Path game, Path pack, String archive, String text,
++                              int[] samples, boolean record) throws Exception {
++    convert(game, pack, archive, text, samples, record, false);
++  }
++
++  private static void convert(Path game, Path pack, String archive, String text,
++                              int[] samples, boolean record, boolean compressed) throws Exception {
++    Path classic = Files.createTempDirectory(game.getParent(), "decoded-classic-");
++    Map<String, File> entries = new TreeMap<>();
++    byte[] captions = LanguageMatrix1913Test.table(text, GameLanguage.WESTERN);
++    Path table = classic.resolve("rez/stat_txt.tbl");
++    write(table, captions);
++    entries.put("rez/stat_txt.tbl", table.toFile());
++    for (int i = 0; i < MARKERS.length; i++) {
++      if (samples[i] < 0) continue;
++      Path file = classic.resolve(logical(i));
++      write(file, LanguageMatrix1913Test.wave(samples[i]));
++      entries.put(logical(i), file.toFile());
++    }
++    Path mpq = game.resolve("mpq").resolve(archive);
++    Files.createDirectories(mpq.getParent());
++    if (record) LocaleAvailability150.recordConvertedVoices(pack.toFile(), game.toFile(), entries, UnitDialogue218.paths(entries));
++    InstallationArchive140.write(mpq.toFile(), entries, null, compressed);
++    // The host bridge supplies exactly the table used in this MPQ. Production code
++    // decrypts the hash and block tables and inspects the actual recording bytes.
++    NativeBridge.tables.put(mpq.toFile().getPath(), captions);
++    if (record) LocaleAvailability150.bindConvertedVoices(game.toFile());
++  }
++
++  private static GameLocales149.Selection inventory(Path game, Path pack) {
++    return GameLocales149.inspectFresh150(game.toFile(), pack == null ? null : pack.toFile());
++  }
++
++  private static void units(GameLocales149.Selection data, String language, int count,
++                            String description) {
++    int actual = data.capabilities150(language).unitVoiceFiles;
++    check(actual == count, description + " (" + language + " expected " + count + ", got " + actual + ")");
++  }
++
++  private static void preferredCore(GameLocales149.Selection data, String language, int... actualMarkers) {
++    String[] actual = data.preferredCoreUnitFiles(language);
++    TreeSet<String> expected = new TreeSet<>();
++    for (int marker : actualMarkers) expected.add(logical(marker));
++    check(actual.length == expected.size() && expected.equals(new TreeSet<>(Arrays.asList(actual))),
++        "Only proven " + language + " core samples may precede fallback overlays: wanted " +
++        expected + ", got " + Arrays.toString(actual));
++  }
++
++  private static void legacy(Path root) throws Exception {
++    Path game = root.resolve("legacy-game");
++    Path german = root.resolve("legacy-de");
++    preferences(german, "enus", "dede");
++    clips(german, "dede", 30, 3);
++    convert(game, german, "STARDAT.MPQ", "Terran Marine Firebat Ghost", 30, false);
++    GameLocales149.Selection data = inventory(game, german);
++    check(data.resolveText("en").equals("en"), "English game text still resolves separately");
++    units(data, "en", 0, "Matching German recordings do not grant English unit voices");
++    units(data, "de", 3, "Tagged German recordings supply all three unit voice markers");
++    preferredCore(data, "de", 0, 1, 2);
++    check(Arrays.asList(data.missing150("en", false)).contains("Unit voices"),
++        "The English voice selection reports the missing recordings");
++
++    clips(german, "enus", 90, 1);
++    data = inventory(game, german);
++    units(data, "en", 1, "A partial English reimport supplies only its own voice");
++    preferredCore(data, "en");
++    check(Arrays.asList(data.missing150("en", false)).contains("Unit voices"),
++        "A partial English pack preserves the missing-content warning");
++
++    Path ambiguous = root.resolve("shared-samples");
++    preferences(ambiguous, "enus", "dede");
++    clips(ambiguous, "dede", 30, 3);
++    clips(ambiguous, "frfr", 30, 3);
++    units(inventory(game, ambiguous), "en", 3,
++        "Identical samples in two tagged locales cannot establish a legacy archive language");
++    preferredCore(inventory(game, ambiguous), "en");
++
++    Path stalePack = root.resolve("different-generation");
++    preferences(stalePack, "enus", "dede");
++    clips(stalePack, "dede", 80, 3);
++    units(inventory(game, stalePack), "en", 3,
++        "Nonmatching clips with a German preference do not relabel a legacy core");
++    preferredCore(inventory(game, stalePack), "en");
++    units(inventory(game, null), "en", 3, "Opaque legacy MPQ without tagged evidence keeps original behavior");
++  }
++
++  private static void recorded(Path root) throws Exception {
++    Path game = root.resolve("recorded-game");
++    Path first = root.resolve("recorded-pack");
++    preferences(first, "enus", "dede");
++    clips(first, "dede", 34, 3);
++    convert(game, first, "STARDAT.MPQ", "Terran Marine Firebat Ghost", 34, true);
++    GameLocales149.Selection data = inventory(game, null);
++    units(data, "en", 0, "The conversion receipt survives removal of the graphics pack");
++    units(data, "de", 3, "The retained converted core owns its German recordings");
++    preferredCore(data, "de", 0, 1, 2);
++    check(data.resolveText("en").equals("en"), "Recording provenance preserves independently selected text");
++    check(data.resolveMedia("de").equals("de"), "Recorded German voices remain selectable without a loose pack");
++
++    Path replacement = root.resolve("replacement-pack");
++    preferences(replacement, "enus", "enus");
++    clips(replacement, "enus", 60, 1);
++    data = inventory(game, replacement);
++    units(data, "de", 3, "A later graphics-only import leaves retained German recordings available");
++    units(data, "en", 1, "New pack preferences cannot turn the retained German recording into English");
++    preferredCore(data, "en");
++    preferredCore(data, "de", 0, 1, 2);
++
++    // Simulate independently importing an English core later while the old
++    // provenance file remains. Two archives with the same path are not identical.
++    Files.delete(game.resolve("mpq/STARDAT.MPQ"));
++    convert(game, replacement, "STARDAT.MPQ", "Terran Marine Firebat Ghost", 90, false);
++    data = inventory(game, null);
++    units(data, "en", 3, "Replacing the MPQ invalidates the old receipt for its recordings");
++    units(data, "de", 0, "Stale German provenance is rejected after replacement");
++    preferredCore(data, "en");
++  }
++
++  private static void menuAndPicker(Path root) throws Exception {
++    Path game = root.resolve("menu-game"), pack = root.resolve("menu-pack");
++    File cache = Files.createDirectories(root.resolve("cache")).toFile();
++    preferences(pack, "enus", "dede");
++    clips(pack, "dede", 60, 3);
++    convert(game, pack, "STARDAT.MPQ", "Terran Marine Firebat Ghost", 60, false);
++    GameLocales149.Selection data = GameLocales149.inspectForMenu210(game.toFile(), pack.toFile(), cache);
++    units(data, "en", 0, "Menu shortcut and full inventory agree about foreign voice markers");
++
++    data = GameLocales149.refreshCampaignVoices207(game.toFile(), pack.toFile(), cache);
++    Issue24VoicePicker picker = new Issue24VoicePicker(data);
++    picker.select("en");
++    check("Language not installed".equals(picker.shown.title), "Absent English audio triggers installation guidance");
++    check(picker.preference.equals("de"), "Unavailable English voices cannot change the preference");
++
++    write(pack.resolve("locales/enus/assets/rez/estt01_hd.txt"),
++        "English mission introduction\n</PAGE>\n".getBytes(StandardCharsets.UTF_8));
++    data = GameLocales149.refreshCampaignVoices207(game.toFile(), pack.toFile(), cache);
++    check(data.capabilities150("en").hasAnyMedia(), "A story clip permits partial English media selection");
++    units(data, "en", 0, "An English mission introduction supplies no unit voices");
++    picker = new Issue24VoicePicker(data);
++    picker.select("en");
++    check("Some language files are missing".equals(picker.shown.title), "Partial English triggers warning");
++    check(picker.shown.message.contains("Unit voices"), "Warning names missing unit voices");
++    check("Cancel".equals(picker.shown.negativeLabel) && picker.shown.negative == null &&
++        picker.preference.equals("de"), "Dismissing the warning preserves the selected language");
++    check("Use available data".equals(picker.shown.positiveLabel), "Fallback requires an explicit action");
++    picker.shown.positive.onClick(picker.shown, -1);
++    check(picker.preference.equals("en") && picker.shown == null, "Explicit acceptance permits partial audio");
++
++    clips(pack, "enus", 90, 3);
++    data = GameLocales149.refreshCampaignVoices207(game.toFile(), pack.toFile(), cache);
++    units(data, "en", 3, "Importing all three English recordings clears missing voice status");
++    picker = new Issue24VoicePicker(data);
++    picker.select("en");
++    check(picker.preference.equals("en") && picker.shown == null, "Complete English voice data opens without a prompt");
++    GameLocales149.configure(game.toFile(), pack.toFile(), "en", "en");
++    for (int i = 0; i < MARKERS.length; i++) {
++      File selected = GameLocales149.mediaFile(logical(i));
++      check(selected != null && Arrays.equals(Files.readAllBytes(selected.toPath()), LanguageMatrix1913Test.wave(90 + i)),
++          "Selected English data belongs to the English source for marker " + i);
++    }
++    GameLocales149.clear();
++  }
++
++  private static void complementaryMarkers(Path root) throws Exception {
++    Path game = root.resolve("split-game"), first = root.resolve("split-original");
++    preferences(first, "frfr", "enus");
++    clips(first, "enus", 20, 2);
++    clip(first, "dede", 2, 70);
++    convert(game, first, "STARDAT.MPQ", "Fantôme Vautour Croiseur", new int[]{20, 21, 70}, true);
++    Path later = root.resolve("split-new");
++    preferences(later, "frfr", "enus");
++    clip(later, "enus", 2, 80);
++    GameLocales149.Selection data = inventory(game, later);
++    units(data, "en", 3, "Two retained English markers and a complementary loose marker cover all three");
++    units(data, "de", 1, "Mixed-language core retains attribution of its remaining German marker");
++    preferredCore(data, "en", 0, 1);
++    preferredCore(data, "de", 2);
++    check(!Arrays.asList(data.missing150("en", false)).contains("Unit voices"),
++        "Complementary English sources satisfy the voice check");
++  }
++
++  private static void onePreferredCoreMarker(Path root) throws Exception {
++    Path game = root.resolve("one-english-game"), first = root.resolve("one-english-original");
++    preferences(first, "enus", "dede");
++    clips(first, "dede", 50, 2);
++    clip(first, "enus", 2, 90);
++    convert(game, first, "STARDAT.MPQ", "Terran Marine Firebat Ghost", new int[]{50, 51, 90}, true);
++    Path later = root.resolve("one-english-later");
++    preferences(later, "enus", "enus");
++    clips(later, "dede", 70, 3);
++    GameLocales149.Selection data = inventory(game, later);
++    preferredCore(data, "en", 2);
++    preferredCore(data, "de", 0, 1);
++  }
++
++  private static void patchPriority(Path root) throws Exception {
++    Path game = root.resolve("layered-game"), first = root.resolve("layered-original");
++    preferences(first, "enus", "enus");
++    clips(first, "enus", 65, 3);
++    convert(game, first, "STARDAT.MPQ", "Terran Marine Firebat Ghost", 65, true);
++    Path later = root.resolve("layered-new");
++    preferences(later, "enus", "dede");
++    clip(later, "dede", 0, 99);
++    convert(game, later, "patch_rt.mpq", "Terran Marine Firebat Ghost", new int[]{99,-1,-1}, false);
++    GameLocales149.Selection data = inventory(game, later);
++    units(data, "en", 2, "An overridden marker in StarDat cannot count toward effective English audio");
++    units(data, "de", 1, "The higher-priority patch supplies the effective German marker");
++    preferredCore(data, "en", 1, 2);
++    preferredCore(data, "de", 0);
++  }
++
++  private static void opaqueArchive(Path root) throws Exception {
++    Path game = root.resolve("opaque-game"), pack = root.resolve("opaque-pack");
++    preferences(pack, "enus", "dede");
++    clips(pack, "dede", 37, 3);
++    // Compressed archives have a different layout from the normal converter's
++    // uncompressed cores. Their indexed marker payloads do not prove a locale.
++    convert(game, pack, "STARDAT.MPQ", "Terran Marine Firebat Ghost", new int[]{37,38,39}, false, true);
++    GameLocales149.Selection data = inventory(game, pack);
++    units(data, "en", 3, "A differently packed MPQ preserves its old text-based attribution");
++    units(data, "de", 3, "Tagged loose German clips remain available with an opaque archive");
++    preferredCore(data, "en");
++    preferredCore(data, "de");
++  }
++
++  private static void reverseLanguages(Path root) throws Exception {
++    Path game = root.resolve("reverse-game");
++    Path pack = root.resolve("reverse-pack");
++    preferences(pack, "dede", "enus");
++    clips(pack, "enus", 76, 3);
++    convert(game, pack, "STARDAT.MPQ", "Feuerfresser Kreuzer Drohne", 76, true);
++    GameLocales149.Selection data = inventory(game, null);
++    units(data, "en", 3, "English voice data paired with German text remains English");
++    units(data, "de", 0, "German text cannot grant German speech");
++    preferredCore(data, "en", 0, 1, 2);
++    check(data.resolveText("de").equals("de"), "German text remains selectable");
++  }
++
++  public static void main(String[] args) throws Exception {
++    Path root = Paths.get(args[0]);
++    checks += Issue24UnitDialogue.run(root.resolve("dialogue-definitions"));
++    legacy(root);
++    recorded(root);
++    complementaryMarkers(root);
++    onePreferredCoreMarker(root);
++    patchPriority(root);
++    opaqueArchive(root);
++    reverseLanguages(root);
++    menuAndPicker(root);
++    checks += Issue24Transaction.run(root.resolve("voice-transactions"));
++    System.out.println("PASS " + checks + " converted and legacy unit-voice assertions");
++  }
++}
+diff --git a/tests/Issue24VoicePicker.java.in b/tests/Issue24VoicePicker.java.in
+new file mode 100644
+index 0000000..9a4dab6
+--- /dev/null
++++ b/tests/Issue24VoicePicker.java.in
+@@ -0,0 +1,50 @@
++package org.openbw.androidtest;
++
++import java.util.ArrayList;
++
++/** Host adapter for the exact language-choice decision and its dialog callbacks. */
++final class Issue24VoicePicker {
++  private final GameLocales149.Selection inventory;
++  String preference = "de";
++  AlertDialog shown;
++
++  Issue24VoicePicker(GameLocales149.Selection inventory) {
++    this.inventory = inventory;
++  }
++
++  void select(String code) {
++    applyLanguage150(false, code, null);
++  }
++
++  private void applyLanguage150(boolean text, String code, String acceptedMissing) {
++    shown = null;
++    if (languageChoiceReady150(inventory, text, code, acceptedMissing)) preference = code;
++  }
++
++  /* LANGUAGE_CHOICE_READY */
++
++  static final class AlertDialog {
++    String title, message, positiveLabel, negativeLabel;
++    interface Click { void onClick(AlertDialog dialog, int button); }
++    Click positive, negative;
++
++    static final class Builder {
++      private final Issue24VoicePicker host;
++      private final AlertDialog dialog = new AlertDialog();
++      Builder(Issue24VoicePicker host) { this.host = host; }
++      Builder setTitle(String value) { dialog.title = value; return this; }
++      Builder setMessage(String value) { dialog.message = value; return this; }
++      Builder setPositiveButton(String value, Click action) {
++        dialog.positiveLabel = value;
++        dialog.positive = action;
++        return this;
++      }
++      Builder setNegativeButton(String value, Click action) {
++        dialog.negativeLabel = value;
++        dialog.negative = action;
++        return this;
++      }
++      void show() { host.shown = dialog; }
++    }
++  }
++}
+diff --git a/tests/casc_unit_voice_sources218.cpp b/tests/casc_unit_voice_sources218.cpp
+new file mode 100644
+index 0000000..4cea66d
+--- /dev/null
++++ b/tests/casc_unit_voice_sources218.cpp
+@@ -0,0 +1,43 @@
++// Use the actual CASC importer and its bounded synthetic storage provider.
++#define main original_casc_import_checks
++#include "casc_conflicts169.cpp"
++#undef main
++
++int main(int argc, char** argv) {
++    try {
++        if (argc != 2) throw std::runtime_error("expected temporary work directory");
++        const fs::path work = argv[1], output = work/"mixed", input = work/"input";
++        fs::create_directories(input);
++        std::ofstream(input/".build.info") << "Active!DEC:1|Tags!STRING:0\n1|enUS text deDE speech\n";
++        assets = base();
++        assets.insert(assets.end(), {
++            {"locales/enUS/assets/sound/terran/marine/tmawht03.wav", "english"},
++            {"Locales\\deDE\\Assets\\SD\\Sound\\Terran\\Marine\\TmaWht03.OGG", "german-sd"},
++            {"locales/deDE/assets/sound/terran/marine/tmawht03.wav", "german-modern"},
++            {"sd/sound/terran/marine/tmawht03.wav", "shared"},
++            {"locales/deDE/assets/hd2/sound/protoss/zealot/pzewht00.ogg", "german-zealot"},
++            {"sd/sound/terran/ghost/ghost.wav", "unlocalized-fallback"},
++            {"locales/deDE/assets/sound/terran/ghost/ghost.ogg", "unavailable", false},
++            {"locales/deDE/assets/campaign/terran/t1.wav", "story"},
++            {"locales/deDE/assets/sound/test\nrow.ogg", "invalid-tsv-row"},
++            {"locales/deDE/assets/sound/test\tcolumn.ogg", "invalid-tsv-column"}
++        });
++        const fs::path list = "classic/stardroid-unit-voice-sources.tsv";
++        auto successful = stardroid::remastered::import_installation(input.string(), output.string(), {});
++        check(successful.success, successful.error);
++        check(read(output/list) == "sound/protoss/zealot/pzewht00.wav\tdede\nsound/terran/marine/tmawht03.wav\tdede\n",
++              "only winners have provenance; sound paths are canonical and sorted");
++        check(read(output/"classic/sound/terran/marine/tmawht03.wav") == "german-sd", "German SD Ogg source won");
++        check(read(output/"classic/sound/protoss/zealot/pzewht00.wav") == "german-zealot", "German HD2 Ogg source won");
++        check(read(output/"classic/sound/terran/ghost/ghost.wav") == "unlocalized-fallback", "unlocalized winning fallback preserved");
++        check(read(output/"locales/enus/assets/sound/terran/marine/tmawht03.wav") == "english", "other-language loose source remains intact");
++        auto cancel = [](size_t, size_t, uint64_t, uint64_t, const std::string& name) { return name != "Graphics imported"; };
++        auto aborted = stardroid::remastered::import_installation(input.string(), (work/"cancel").string(), cancel);
++        check(aborted.cancelled && !fs::exists(work/"cancel"/list), "cancellation emits no source list");
++        assets.push_back({"locales/deDE/assets/sound/test2.ogg", "broken", true, false, false, 1});
++        auto failed = stardroid::remastered::import_installation(input.string(), (work/"corrupt").string(), {});
++        check(!failed.success && !fs::exists(work/"corrupt"/list), "damaged recording emits no source list");
++        std::cout << "PASS source provenance, fallback, path safety, cancellation and strict input verification\n";
++    } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
++    return 0;
++}
+diff --git a/tests/contracts198/interfaces.txt b/tests/contracts198/interfaces.txt
+index e83628e..52c61d5 100644
+--- a/tests/contracts198/interfaces.txt
++++ b/tests/contracts198/interfaces.txt
+@@ -293,7 +293,7 @@ JNI JAVA NativeBridge.scrInit201(String, int, int[], int[], int[], int[], int[],
+ JNI JAVA NativeBridge.scrLocalTurn200(int, int) -> byte[]
+ JNI JAVA NativeBridge.seekSound(int, int) -> void
+ JNI JAVA NativeBridge.setCampaignAudioBinding193(int) -> void
+-JNI JAVA NativeBridge.setContentLanguages149(String, String[], String[]) -> void
++JNI JAVA NativeBridge.setContentLanguages149(String, String[], String[], String[]) -> void
+ JNI JAVA NativeBridge.setGraphicsMemoryProfile(int) -> void
+ JNI JAVA NativeBridge.setHd2Sprites(String, boolean) -> int
+ JNI JAVA NativeBridge.setRemasteredEffects(boolean) -> void
+@@ -374,7 +374,7 @@ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrInit201(JNIEnv*, jclass,
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrLocalTurn200(JNIEnv*, jclass, jint, jint) -> jbyteArray
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_seekSound(JNIEnv*, jclass, jint, jint) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setCampaignAudioBinding193(JNIEnv*, jclass, jint) -> void
+-JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setContentLanguages149(JNIEnv*, jclass, jstring, jobjectArray, jobjectArray) -> void
++JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setContentLanguages149(JNIEnv*, jclass, jstring, jobjectArray, jobjectArray, jobjectArray) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setGraphicsMemoryProfile(JNIEnv*, jclass, jint) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setHd2Sprites(JNIEnv*, jclass, jstring, jboolean) -> jint
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setRemasteredEffects(JNIEnv*, jclass, jboolean) -> void
+diff --git a/tests/native_unit_dialogue218_oracle.cpp b/tests/native_unit_dialogue218_oracle.cpp
+new file mode 100644
+index 0000000..eedb115
+--- /dev/null
++++ b/tests/native_unit_dialogue218_oracle.cpp
+@@ -0,0 +1,47 @@
++// Optional check against the caller's installed data. Use the engine's parsers
++// and string-table lookup directly, independently of the Java importer's offsets.
++#include "bwgame.h"
++#include <fstream>
++#include <iostream>
++#include <iterator>
++#include <set>
++
++using namespace bwgame;
++
++static a_vector<uint8_t> read_file(const char* path) {
++    std::ifstream file(path, std::ios::binary);
++    if (!file) throw std::runtime_error("Could not open stock data table");
++    return {std::istreambuf_iterator<char>(file), {}};
++}
++
++int main(int argc, char** argv) {
++    if (argc != 4) return 2;
++    auto units = data_loading::load_units_dat(read_file(argv[1]));
++    auto sounds = data_loading::load_sfxdata_dat(read_file(argv[2]));
++    string_table_data names;
++    names.data = read_file(argv[3]);
++    std::set<std::string> result;
++    auto add = [&](int first, int last) {
++        if (first <= 0 || last <= 0) return;
++        for (int id = std::min(first, last); id <= std::max(first, last); ++id) {
++            const auto& sound = sounds.vec.at(id);
++            if (!(sound.flags & 2)) continue;
++            auto original = names[sound.filename_index];
++            if (original.empty()) continue;
++            std::string path(original.begin(), original.end());
++            for (char& ch : path) {
++                if (ch == '\\') ch = '/';
++                else if (ch >= 'A' && ch <= 'Z') ch += 'a' - 'A';
++            }
++            result.insert("sound/" + path);
++        }
++    };
++    for (int i = 0; i < 106; ++i) {
++        const auto& unit = units.vec.at(i);
++        add(unit.ready_sound, unit.ready_sound);
++        add(unit.first_what_sound, unit.last_what_sound);
++        add(unit.first_pissed_sound, unit.last_pissed_sound);
++        add(unit.first_yes_sound, unit.last_yes_sound);
++    }
++    for (const std::string& path : result) std::cout << path << "\n";
++}
+diff --git a/tests/native_unit_voice_priority218.cpp b/tests/native_unit_voice_priority218.cpp
+new file mode 100644
+index 0000000..940271b
+--- /dev/null
++++ b/tests/native_unit_voice_priority218.cpp
+@@ -0,0 +1,119 @@
++// Reuse the native game, audio mixer and hearing assertions from the localization suite.
++#define main retained_locale149_main
++#include "native_locales149.cpp"
++#undef main
++
++static void selection(const fs::path& root, const std::vector<std::string>& voices,
++                      const std::vector<std::string>& coreFiles) {
++#ifdef STARDROID_TEST_LEGACY_UNIT_ORDER
++    set_content_languages149(root.string(), {"dede"}, voices);
++#else
++    set_content_languages149(root.string(), {"dede"}, voices, coreFiles);
++#endif
++}
++
++static void expect_resource(const std::string& path, const a_vector<uint8_t>& expected,
++                            const char* reason) {
++    need(resource(path) == expected && read_asset(-1, path) == expected, reason);
++}
++
++int main(int argc, char** argv) {
++    try {
++        need(argc == 8, "Expected three core MPQs, a test map, locale root, and two WAV samples");
++        for (int slot = 0; slot < 4; ++slot) open_archive(slot, argv[slot + 1]);
++        int races[8] = {1,1,1,1,1,1,1,1}, slots[8] = {1,2,0,0,0,0,0,0};
++        configured_init(640,480,0,races,slots,0,true,false,false,nullptr,false,false,true);
++        need(g_ui && g_campaign && g_mission, "Native integration fixture did not start");
++        const int id = g_ui->get_unit_type(UnitTypes::Terran_Marine)->first_what_sound;
++        const std::string bark = content_languages149::audio_path(
++            (std::string("sound/") + g_ui->sound_filenames[id].c_str()).c_str());
++        const auto core = resource(bark), german = disk(argv[6]), english = disk(argv[7]);
++        need(!core.empty() && core != german && core != english && german != english,
++             "Core and both loose sound fixtures must be distinguishable");
++        const fs::path root = fs::absolute(argv[5]);
++        const auto germanRoot = root / "locales/dede/assets/sd";
++        const auto englishRoot = root / "locales/enus/assets";
++        write(germanRoot / bark, german);
++        const auto checksum = sim_checksum(g_ui->st);
++
++        selection(root, {"enus", "dede"}, {});
++        expect_resource(bark, german, "An unattributed core clip must retain normal German fallback");
++        mix_voice(unit_voice(id), german);
++        const auto before = g_mission_sound_revision102;
++        selection(root, {"enus", "dede"}, {bark});
++        expect_resource(bark, core, "Fallback German audio hid the available English recording in the core");
++        need(g_mission_sound_revision102 > before && !g_ui->has_loaded_sound[id],
++             "Changing only core provenance retained stale decoded speech");
++        mix_voice(unit_voice(id), core);
++
++        const std::string other = "sound/terran/marine/tmayes00.wav";
++        need(bark != other && read_asset(0, other) != german, "Secondary stock clip must distinguish loaders");
++        write(germanRoot / other, german);
++        expect_resource(other, german, "Core marker for another recording changed the fallback");
++        const std::string narration = "campaign/terran/terran01/staredit/wav/t1b00tad.wav";
++        write(germanRoot / narration, german);
++        expect_resource(narration, german, "Unit-voice attribution suppressed campaign narration");
++        const std::string effect = "sound/misc/impact218.wav";
++        write(germanRoot / effect, german);
++        expect_resource(effect, german, "Unit voice evidence changed a normal sound effect");
++
++        const auto* marine = g_ui->get_unit_type(UnitTypes::Terran_Marine);
++        const auto* zealot = g_ui->get_unit_type(UnitTypes::Protoss_Zealot);
++        need(marine->last_yes_sound != marine->first_yes_sound,
++             "Fixture requires a second distinct Marine acknowledgement");
++        const int moreVoices[] = {marine->last_yes_sound, zealot->first_what_sound};
++        std::vector<std::string> verified = {bark}, extraPaths;
++        std::vector<a_vector<uint8_t>> extraRecordings;
++        for (int otherId : moreVoices) {
++            const auto path = content_languages149::audio_path(
++                (std::string("sound/") + g_ui->sound_filenames[otherId].c_str()).c_str());
++            const auto original = read_asset(-1, path);
++            need(path != bark && path != other && !original.empty() && original != german,
++                 "Fixture requires distinct stock spoken recordings");
++            extraPaths.push_back(path);
++            extraRecordings.push_back(original);
++            verified.push_back(path);
++            write(germanRoot / path, german);
++        }
++        selection(root, {"enus", "dede"}, verified);
++        for (size_t i = 0; i < extraPaths.size(); ++i) {
++            expect_resource(extraPaths[i], extraRecordings[i],
++                            "Non-marker Marine or Protoss core voice incorrectly fell back to German");
++            mix_voice(unit_voice(moreVoices[i]), extraRecordings[i]);
++        }
++        expect_resource(other, german, "Unverified Marine clip lost its original fallback");
++        expect_resource(effect, german, "Expanding voice evidence suppressed unrelated sound effects");
++
++        const std::string authored = "sound/terran/marine/tmapss00.wav";
++        need(read_asset(3, authored) == english, "Authored map clip fixture missing");
++        write(germanRoot / authored, german);
++        selection(root, {"enus", "dede"}, {bark, authored});
++        expect_resource(authored, english, "Core attribution overrode an authored map recording");
++        selection(root, {"dede", "enus"}, {});
++        expect_resource(bark, german, "Requesting German ignored the available German overlay");
++        mix_voice(unit_voice(id), german);
++
++        write(englishRoot / bark, english);
++        selection(root, {"enus", "dede"}, {bark});
++        expect_resource(bark, english, "Matching-locale loose recording must outrank matching-locale core");
++        mix_voice(unit_voice(id), english);
++        need(read_asset(0, bark) == core, "An explicit core archive read was redirected");
++        auto oldArchive = g_ui->st.game->eud_archive95;
++        g_ui->st.game->eud_archive95 = eud_archive95::build_reader(g_mission->file, g_mission->mpq.archive_offset);
++        auto& eud = g_ui->st.eud95;
++        eud.archive_links101 = eud_archive_list101::make_links({{2,1,3,0}});
++        eud.archive_changed101 = true;
++        expect_resource(bark, core, "Locale/user preferences overrode an explicit EUD archive order");
++        eud.archive_links101 = {};
++        eud.archive_changed101 = false;
++        g_ui->st.game->eud_archive95 = oldArchive;
++        expect_resource(bark, english, "Presentation precedence did not resume after explicit EUD lookup");
++        need(sim_checksum(g_ui->st) == checksum, "Locale preference affected simulation state");
++        close_game();
++        std::cout << "PASS " << checks << " native unit voice checks, " << mixed << " PCM playback checks\n";
++        return 0;
++    } catch (const std::exception& e) {
++        std::cerr << "FAIL " << e.what() << '\n';
++        return 1;
++    }
++}
+diff --git a/tests/run_issue24_unit_voices.py b/tests/run_issue24_unit_voices.py
+new file mode 100755
+index 0000000..14d1228
+--- /dev/null
++++ b/tests/run_issue24_unit_voices.py
+@@ -0,0 +1,89 @@
++#!/usr/bin/env python3
++"""Exercise speech attribution against real MPQs produced by the normal importer."""
++import argparse
++import hashlib
++import importlib.util
++import os
++from pathlib import Path
++import subprocess
++import tempfile
++
++ROOT = Path(__file__).resolve().parents[1]
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--root", type=Path, default=ROOT)
++    parser.add_argument("--json-jar", type=Path)
++    parser.add_argument("--tables-dir", type=Path,
++                        help="optional directory with extracted stock units.dat, sfxdata.dat, and sfxdata.tbl")
++    args = parser.parse_args()
++    root = args.root.resolve()
++    jar = (args.json_jar or root / "build-native/test-deps/json.jar").resolve()
++    src = root / "app/src/main/java"
++    pkg = src / "org/openbw/androidtest"
++    java_home = os.environ.get("JAVA_HOME")
++    java_bin = Path(java_home) / "bin" if java_home else Path("")
++    # Only JNI text extraction, Android-facing progress/free-space checks and
++    # unrelated network/map entry points are replaced at this host boundary.
++    stubs = {
++        "NativeBridge": """
++          static final java.util.Map<String,byte[]> tables = new java.util.HashMap<>();
++          static byte[] archiveText(String path) { return tables.get(path); }
++        """,
++        "RemasteredPack": """
++          interface Progress {}
++          static String safePath(String p) { return p; }
++          static void requireSpace(java.io.File file,long bytes) {}
++          static void check(Progress p,String message,long bytes,long total) {}
++        """,
++        "NearbyProtocol": "static final int MAX_MAP = 64 * 1024 * 1024;",
++        "NativeMapArchive": """
++          static void inspect(java.io.File file,long max) { throw new AssertionError("unexpected map import"); }
++        """,
++    }
++    with tempfile.TemporaryDirectory() as work:
++        out = Path(work)
++        stub_pkg = out / "stubs/org/openbw/androidtest"
++        stub_pkg.mkdir(parents=True)
++        stub_files = []
++        for name, body in stubs.items():
++            stub = stub_pkg / (name + ".java")
++            stub.write_text("package org.openbw.androidtest;\nfinal class " + name + " {\n" +
++                            body + "\n}\n", encoding="utf-8")
++            stub_files.append(stub)
++        extractor_path = root / "tests/run_lobby_ui94.py"
++        spec = importlib.util.spec_from_file_location("method_extractor", extractor_path)
++        extractor = importlib.util.module_from_spec(spec)
++        spec.loader.exec_module(extractor)
++        activity = (pkg / "MainActivity.java").read_text(encoding="utf-8")
++        decision = extractor.method(activity, "languageChoiceReady150")
++        picker = out / "Issue24VoicePicker.java"
++        picker.write_text(Path(__file__).with_name("Issue24VoicePicker.java.in").read_text(encoding="utf-8")
++                          .replace("/* LANGUAGE_CHOICE_READY */", decision), encoding="utf-8")
++        sources = [picker, pkg / "InstallationArchive140.java", pkg / "LocaleAvailability150.java",
++                   pkg / "GameLocales149.java", pkg / "ContentImportTransaction.java"]
++        sources.extend(root / "tests" / name for name in (
++            "LanguageMatrix1913Test.java", "ContentImportTransaction128Harness.java",
++            "Issue24UnitDialogue.java", "Issue24UnitVoices.java", "Issue24Transaction.java"))
++        subprocess.run([java_bin / "javac", "--release", "8", "-encoding", "UTF-8",
++                        "-cp", jar, "-sourcepath", os.pathsep.join(map(str, [out / "stubs", src])),
++                        "-d", out, *stub_files, *sources], check=True)
++        subprocess.run([java_bin / "java", "-cp", os.pathsep.join(map(str, [out, jar])),
++                        "org.openbw.androidtest.Issue24UnitVoices", out], check=True)
++        subprocess.run([java_bin / "java", "-cp", os.pathsep.join(map(str, [out, jar])),
++                        "org.openbw.androidtest.ContentImportTransaction128Harness", out / "stock-transactions"], check=True)
++        if args.tables_dir:
++            inputs = [(args.tables_dir / name).resolve() for name in ("units.dat", "sfxdata.dat", "sfxdata.tbl")]
++            exe = out / "dialogue-oracle"
++            ref = Path(__file__).with_name("native_unit_dialogue218_oracle.cpp")
++            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O0", "-pthread",
++                            "-I", root / "native-engine", ref, "-o", exe], check=True)
++            expected = subprocess.check_output([exe, *inputs])
++            output = subprocess.check_output([java_bin / "java", "-cp", os.pathsep.join(map(str, [out, jar])),
++                                              "org.openbw.androidtest.Issue24UnitDialogue", *inputs])
++            if not expected or expected != output:
++                raise SystemExit("Unit-dialogue paths differ from the OpenBW DAT/TBL loader")
++            print(f"PASS {len(output.splitlines())} native OpenBW dialogue paths, SHA-256 {hashlib.sha256(output).hexdigest()}")
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/run_native_unit_voice_priority218.py b/tests/run_native_unit_voice_priority218.py
+new file mode 100644
+index 0000000..9852629
+--- /dev/null
++++ b/tests/run_native_unit_voice_priority218.py
+@@ -0,0 +1,71 @@
++"""Build and exercise the native MPQ, locale and mixer paths using caller-owned data."""
++import argparse
++import os
++from pathlib import Path
++import struct
++import subprocess
++import sys
++import tempfile
++import wave
++
++
++def make_tone(path, period):
++    with wave.open(str(path), "wb") as out:
++        out.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
++        out.writeframes(b"".join(struct.pack("<h", 8500 if (i // period) % 2 else -8500)
++                                 for i in range(8000)))
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
++    parser.add_argument("--engine", type=Path, help="Prepared engine matching the source release")
++    parser.add_argument("--core", type=Path, required=True, help="Directory containing the three game MPQs")
++    parser.add_argument("--legacy", action="store_true", help="Run against the original 3-argument locale API")
++    args = parser.parse_args()
++    root = args.root.resolve()
++    engine = (args.engine or root / "native-engine").resolve()
++    include_paths = [engine, engine / "ui", engine / "web", root / "tests"]
++    cxx = os.environ.get("CXX", "g++")
++    options = ["-std=c++17", "-O0", "-g0", "-ffunction-sections", "-fdata-sections",
++               "-pthread", "-DOPENBW_ENABLE_UI", "-DOPENBW_NO_SDL_IMAGE", "-DOPENBW_NO_SDL_MIXER"]
++    options += ["-I" + str(p) for p in include_paths]
++    if args.legacy:
++        options.append("-DSTARDROID_TEST_LEGACY_UNIT_ORDER")
++    sys.path.insert(0, str(root / "tests"))
++    from create_content_import128 import mpq
++    from create_ums_fixtures89 import chunk, scenario, unit
++    with tempfile.TemporaryDirectory() as td:
++        work = Path(td)
++        english, german = work / "english.wav", work / "german.wav"
++        make_tone(english, 19)
++        make_tone(german, 13)
++        raw = scenario("settings")
++        chunks, pos = {}, 0
++        while pos < len(raw):
++            name, size = struct.unpack_from("<4sI", raw, pos)
++            chunks[name], pos = raw[pos + 8:pos + 8 + size], pos + 8 + size
++        chunks[b"OWNR"] = bytes([6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7])
++        chunks[b"UNIT"] = unit(0, 0, 700, 700, 1)
++        chunks[b"TRIG"] = b""
++        game_map = work / "voices.scx"
++        game_map.write_bytes(mpq({
++            "staredit/scenario.chk": b"".join(chunk(key.decode(), content) for key, content in chunks.items()),
++            "sound/terran/marine/tmapss00.wav": english.read_bytes(),
++        }))
++        smacker = work / "smacker.o"
++        subprocess.run([os.environ.get("CC", "gcc"), "-O2", "-c", root / "vendor/libsmacker/smacker.c",
++                        "-o", smacker], check=True)
++        backend = root / "native/generated/wasm_backend.cpp"
++        test = Path(__file__).with_name("native_unit_voice_priority218.cpp")
++        binary = work / "voices"
++        subprocess.run([cxx, *options, test, backend, smacker, "-Wl,--gc-sections", "-o", binary], check=True)
++        data_dir = args.core / "mpq" if (args.core / "mpq").is_dir() else args.core
++        local_data = {f.name.lower(): f for f in data_dir.iterdir() if f.is_file()}
++        mpqs = [local_data[name] for name in ["stardat.mpq", "broodat.mpq", "patch_rt.mpq"]]
++        subprocess.run([binary, *mpqs, game_map, work / "locales-root", german, english],
++                       check=True, timeout=120)
++
++
++if __name__ == "__main__":
++    main()
