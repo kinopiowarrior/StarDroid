@@ -4,11 +4,19 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release · 1.9.39 (build 220) · Android 8.0+ · ARM64 and x86-64**
+**Latest release · 1.9.40 (build 221) · Android 8.0+ · ARM64 and x86-64**
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.39) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.40/StarDroid-1.9.40.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.40) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.40/StarDroid-1.9.40-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-## What’s new in 1.9.39
+## What’s new in 1.9.40
+
+- Mind Control inherits the previous owner’s research. Feedback appears on its target, and refreshing Defensive Matrix clears the barrier correctly when it ends.
+- The original campaign orders are restored for Dark Templars in *Eye for an Eye*, defenders in *Countdown*, and the simulated nuclear launch in *Emperor’s Fall (Ground Zero)*. Custom scenarios share these fixes.
+- Battlefield audio follows the camera in stereo. Nuclear launches have a text warning and the listener’s advisor. Disabled units, damaged Terran buildings and repeatedly selected critters use their original sounds or effects.
+
+[All changes in 1.9.40](docs/CHANGES-1.9.40.md)
+
+## Included from 1.9.39
 
 - Numbered control groups skip units disabled by Lockdown, Stasis or Maelstrom. Adding units respects the original selection rules for mines, eggs, critters and mission items.
 - Hallucinations, summoning Archons and groups led by Aldaris show the original commands. Burrowed Zerg, deployed Siege Tanks and Ghosts directing a nuclear strike also get the correct buttons.
@@ -164,7 +172,7 @@ In **App Options**, Classic / Remastered choices appear only when Remastered gra
 
 ## Install
 
-1. Install **[StarDroid-1.9.38.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38.apk)**. To update, install over the existing app **without uninstalling**.
+1. Install **[StarDroid-1.9.40.apk](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.40/StarDroid-1.9.40.apk)**. To update, install over the existing app **without uninstalling**.
 2. Import game data if prompted, through **App Options → Import game files**. Choose **Installation folder** or **Files or archives**. Existing game data carries over. If **Installed content** flags missing skins or animated water, re-import your Remastered installation to add them.
 3. Import maps as `.scm`, `.scx`, ZIP or RAR files. Use the same app version on every multiplayer device.
 
@@ -180,11 +188,11 @@ A fresh Remastered import creates the compatible Classic `patch_rt.mpq` from the
 
 **Game data is not included.** This is an unofficial fan project, not affiliated with Blizzard Entertainment.
 
-[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
+[Player guide](docs/PLAYER-GUIDE.md) · [1.9 changes](docs/CHANGES-1.9.md) · [Checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.40/StarDroid-1.9.40-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose)
 
 ## Development
 
-The [complete 1.9.38 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
+The [complete 1.9.40 developer source archive](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.40/StarDroid-1.9.40-source.zip) includes the Android source, engine patches, build instructions and regression tests used for this release.
 
 ## Credits
 

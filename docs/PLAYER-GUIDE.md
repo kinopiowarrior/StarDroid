@@ -20,6 +20,10 @@ Importing copies content into the selected app storage. Keep the original archiv
 
 Use **Import** in the custom-game or host map selector for `.scm`, `.scx`, ZIP and RAR map collections. Campaign bundles belong in **Import game files**. The replay browser also accepts `.rep` files, ZIPs and RARs. Select every part together for a split RAR. See [archive import instructions](IMPORTING-ARCHIVES.md). The included community map is **Weave**; additional game maps are not bundled.
 
+## Battlefield audio and warnings
+
+Sounds from the battlefield pan with the camera. A nuclear launch plays your race’s advisor and shows its warning for seven seconds. Selecting a unit held in Stasis, Lockdown or Maelstrom gives a click. Damaged Terran buildings have different selection sounds as the fire gets worse.
+
 ## Languages
 
 Open **App Options → Languages**. **App and game text** controls menus, settings and unit labels. Nine interface languages are built in: English, Russian, German, Spanish, French, Simplified Chinese, Traditional Chinese, Korean and Japanese. Additional installed game translations can supply their own labels; app-only labels fall back to English when no translation exists.
