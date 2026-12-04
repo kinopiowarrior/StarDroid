@@ -4,11 +4,19 @@
 
 **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
 
-**Latest release · 1.9.38 (build 219) · Android 8.0+ · ARM64 and x86-64**
+**Latest release · 1.9.39 (build 220) · Android 8.0+ · ARM64 and x86-64**
 
-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.38) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.39) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-## What’s new in 1.9.38
+## What’s new in 1.9.39
+
+- Numbered control groups skip units disabled by Lockdown, Stasis or Maelstrom. Adding units respects the original selection rules for mines, eggs, critters and mission items.
+- Hallucinations, summoning Archons and groups led by Aldaris show the original commands. Burrowed Zerg, deployed Siege Tanks and Ghosts directing a nuclear strike also get the correct buttons.
+- Workers and transports use the original Return Cargo and Load slots. The Probe’s build menus use the original building positions.
+
+[All changes in 1.9.39](docs/CHANGES-1.9.39.md)
+
+## Included from 1.9.38
 
 - **Gamepad controls** now shows **Hold to expand selection** and **D-pad unit selection** directly. Use **Button assignments** to bind **Command wheel** or **Center cursor lock**.
 - When campaign dialogue finishes during a pause, resuming clears its portrait and caption. If the speaker is still talking, the portrait and caption stay with the line. In missions such as *Countdown*, unit voices also return on resume when that line was the reason they were muted.

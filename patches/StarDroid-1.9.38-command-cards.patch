@@ -1,0 +1,3442 @@
+diff --git a/BUILD-1.9.39.txt b/BUILD-1.9.39.txt
+new file mode 100644
+index 0000000..c8dacc8
+--- /dev/null
++++ b/BUILD-1.9.39.txt
+@@ -0,0 +1,18 @@
++StarDroid 1.9.39 (build 220)
++Android 8.0 and later, ARM64 and x86-64
++
++Run the following commands from the extracted source directory on Linux with Python 3.12+, GNU make, patch, and a C/C++ build environment.
++
++1. Install the pinned Android SDK, NDK, and JDK:
++   python3 scripts/setup_toolchain161.py
++
++2. Build the native engine for both ABIs:
++   python3 scripts/build_test220.py --build-native
++
++3. Package and sign the APK using the external owner configuration:
++   python3 scripts/build_test220.py --config /external/signing.json --output /external/StarDroid-1.9.39.apk
++
++The source ZIP also includes the verified native libraries. Step 3 can use those libraries directly after step 1. Android requires the existing signing identity to install an update over a previous release. Game assets are imported separately from the player's installation.
++
++Regenerate the source archive after building and verifying the signed APK:
++   python3 scripts/seal_normal1939.py --base /external/StarDroid-1.9.38-source.zip --apk /external/StarDroid-1.9.39.apk --output /external/StarDroid-1.9.39-source.zip
+diff --git a/README.md b/README.md
+index 6cb0c9d..b69eb3c 100644
+--- a/README.md
++++ b/README.md
+@@ -4,11 +4,19 @@
+ 
+ **StarCraft and Brood War on Android, with Classic, Remastered and optional Carbot graphics.**
+ 
+-**Latest release · 1.9.38 (build 219) · Android 8.0+ · ARM64 and x86-64**
++**Latest release · 1.9.39 (build 220) · Android 8.0+ · ARM64 and x86-64**
+ 
+-[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.38) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.38/StarDroid-1.9.38-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
++[Download APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39.apk) · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.39) · [Developer source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.39/StarDroid-1.9.39-source.zip) · [Discord](https://discord.gg/F2FnjUrtQ)
+ 
+-## What’s new in 1.9.38
++## What’s new in 1.9.39
++
++- Numbered control groups skip units disabled by Lockdown, Stasis or Maelstrom. Adding units respects the original selection rules for mines, eggs, critters and mission items.
++- Hallucinations, summoning Archons and groups led by Aldaris show the original commands. Burrowed Zerg, deployed Siege Tanks and Ghosts directing a nuclear strike also get the correct buttons.
++- Workers and transports use the original Return Cargo and Load slots. The Probe’s build menus use the original building positions.
++
++[All changes in 1.9.39](docs/CHANGES-1.9.39.md)
++
++## Included from 1.9.38
+ 
+ - **Gamepad controls** now shows **Hold to expand selection** and **D-pad unit selection** directly. Use **Button assignments** to bind **Command wheel** or **Center cursor lock**.
+ - When campaign dialogue finishes during a pause, resuming clears its portrait and caption. If the speaker is still talking, the portrait and caption stay with the line. In missions such as *Countdown*, unit voices also return on resume when that line was the reason they were muted.
+diff --git a/app/build.gradle b/app/build.gradle
+index 3f837a1..6bfe395 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -11,7 +11,7 @@ android {
+     namespace 'org.openbw.androidtest'
+     compileSdk 35
+     buildToolsVersion '35.0.0'
+-    defaultConfig { applicationId 'org.openbw.androidtest'; minSdk 26; targetSdk 35; versionCode 219; versionName '1.9.38' }
++    defaultConfig { applicationId 'org.openbw.androidtest'; minSdk 26; targetSdk 35; versionCode 220; versionName '1.9.39' }
+     buildFeatures { buildConfig true }
+     signingConfigs {
+         if (releaseKeyPath) {
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 06d0d11..56b580a 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.openbw.androidtest" android:versionCode="219" android:versionName="1.9.38">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.openbw.androidtest" android:versionCode="220" android:versionName="1.9.39">
+     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+diff --git a/app/src/main/assets/native/commands.json b/app/src/main/assets/native/commands.json
+index 865311c..c836645 100644
+--- a/app/src/main/assets/native/commands.json
++++ b/app/src/main/assets/native/commands.json
+@@ -34,7 +34,7 @@
+     "Hold": 4,
+     "Hold Position": 4,
+     "Gather": 4,
+-    "Return Cargo": 4,
++    "Return Cargo": 5,
+     "Repair": 3,
+     "Build": 6,
+     "Advanced": 7,
+@@ -81,7 +81,7 @@
+     "Unload": 8,
+     "Scanner Sweep": 0,
+     "Build Nydus Exit": 0,
+-    "Load": 6,
++    "Load": 7,
+     "View Exit": 8,
+     "Recharge Shields": 0
+   },
+@@ -113,18 +113,18 @@
+     "155": 0,
+     "156": 1,
+     "157": 2,
+-    "159": 7,
++    "159": 6,
+     "160": 3,
+     "162": 5,
+     "163": 2,
+-    "164": 5,
+-    "165": 3,
++    "164": 6,
++    "165": 5,
+     "166": 4,
+     "167": 1,
+     "169": 4,
+     "170": 7,
+-    "171": 6,
+-    "172": 6
++    "171": 3,
++    "172": 7
+   },
+   "trainingSlots": {
+     "35": {
+diff --git a/app/src/main/java/org/openbw/androidtest/CommandSlots.java b/app/src/main/java/org/openbw/androidtest/CommandSlots.java
+index 537d1bd..a0419de 100644
+--- a/app/src/main/java/org/openbw/androidtest/CommandSlots.java
++++ b/app/src/main/java/org/openbw/androidtest/CommandSlots.java
+@@ -3,7 +3,6 @@ package org.openbw.androidtest;
+ /** Unit-specific positions that cannot be represented by one label-to-slot map. */
+ final class CommandSlots {
+   static int override(int type, String label, int normal) {
+-    if (type == 125 && label.equals("Load")) return 7;
+     if (type == 116) {
+       if (label.equals("Terran Covert Ops") || label.equals("Covert Ops")) return 6;
+       if (label.equals("Terran Physics Lab") || label.equals("Physics Lab")) return 7;
+@@ -14,7 +13,7 @@ final class CommandSlots {
+       if (label.equals("Lockdown")) return 7;
+     }
+ 
+-    if ((type == 46 || type == 52) && (label.equals("Burrow") || label.equals("Unburrow"))) return 5;
++    if ((type == 46 || type == 52) && label.equals("Consume")) return 5;
+     if (type == 51) {
+       if (cloak) return 6;
+       if (label.equals("Psionic Storm")) return 8;
+diff --git a/docs/CHANGES-1.9.39.md b/docs/CHANGES-1.9.39.md
+new file mode 100644
+index 0000000..46130c1
+--- /dev/null
++++ b/docs/CHANGES-1.9.39.md
+@@ -0,0 +1,11 @@
++# StarDroid 1.9.39
++
++Build 220 corrects command buttons and control groups in StarCraft and Brood War matches.
++
++- **Control groups.** A numbered group skips disabled members when recalled. If all its members are unavailable, the current selection stays in place. Recovered units can rejoin their saved group. Shift-selecting or appending a Spider Mine, egg, critter or mission pickup follows the original grouping rules.
++- **Hallucinations and Protoss heroes.** Copies have their original command cards, both alone and alongside a real unit in either selection order. This corrects worker construction, transport loading and spell buttons. Aldaris groups hide unavailable spells. Archons and Dark Archons still forming show the appropriate commands when grouped with one another or a finished unit.
++- **Burrowed Zerg.** Burrowed units lose orders they cannot perform. Lurkers retain Stop and Attack. Hydralisks can still morph when eligible. Defilers and Unclean Ones use the original Consume and Burrow slots, including when the active group member is underground. Infested Kerrigan and Infested Duran use the original English **U** hotkey for Consume.
++- **Terran orders.** Deployed Siege Tanks and Edmund Duke lose movement orders. A Ghost directing a nuclear strike shows only Cancel Nuclear Strike. Vultures show the correct mine controls for their research and ammunition, and units under an allied Arbiter’s cloak field hide their personal cloak controls.
++- **Workers, transports and scenario rules.** Return Cargo and Load occupy their original slots. The Probe’s basic and advanced menus use the original building order. Worker build menus, Templar merges and Nuclear Strike respect map restrictions. Owned Spider Mines and mission items with empty PC command cards no longer show movement orders.
++
++Install the APK over an existing StarDroid installation to keep your saves and imported data. The signed APK, developer source ZIP and checksums are on the [release page](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.39).
+diff --git a/docs/PLAYER-GUIDE.md b/docs/PLAYER-GUIDE.md
+index eec0563..5e87bbc 100644
+--- a/docs/PLAYER-GUIDE.md
++++ b/docs/PLAYER-GUIDE.md
+@@ -99,7 +99,7 @@ Turn **Build buttons follow placement** off for a fixed button position. **Comma
+ 
+ ### Control groups and interface size
+ 
+-Enable **Show control-group buttons** under **Selection settings**. Tap an empty numbered group to assign the current selection; hold any group for half a second to replace its assignment with your current selection. A short tap recalls the old group. Tap an assigned group to recall it, and double-tap to center the camera. The small number shows how many units are assigned. A physical keyboard can use Ctrl+number to assign and number to recall.
++Enable **Show control-group buttons** under **Selection settings**. Tap an empty numbered group to assign the current selection; hold any group for half a second to replace its assignment with your current selection. A short tap recalls the old group. Tap an assigned group to recall it, and double-tap to center the camera. The small number shows how many units the group can currently recall. On a physical keyboard, Ctrl+number assigns, Shift+number adds eligible units, and number recalls. In a multi-unit group, members disabled by Lockdown, Stasis or Maelstrom rejoin after recovery. Recalling a group with no available members keeps your current selection.
+ 
+ Interface-size options adjust resources, command buttons, control groups, descriptions, and selection/move controls. **Command buttons** and **Control groups** have separate size controls. **Video Options → Smooth graphics (game + UI)** controls filtering across the battlefield, menus, HUD, portraits and other game artwork. It defaults to ON for new installs; turn it off for sharp pixels throughout. Hover and held-command descriptions can appear alongside command errors or target prompts, with space between the two. Control-group buttons retain their current size on upgrade and can be adjusted from 75% to 150%. They wrap when necessary to avoid overlapping resources. Sound options retain mute and separate effects/music volume sliders. Set Music to **0** to turn music off. The former music-enable switch is removed; an existing disabled setting becomes volume 0 once. Main-menu music continues without restarting when you change expansions. Music follows your race automatically. **Next track** skips to the next in-game theme while music is audible; it does not interrupt title, briefing or victory/defeat music. There is no manual track picker or sound-preview control. With the original music imports available, Brood War campaigns, custom games, and Nearby matches play four themes for each race: the expansion theme and original first theme share one complete file, followed by the original second and third themes. Missing expansion music falls back to the imported original soundtrack. **Miscellaneous → Cheats** contains single-player controls including **Invincibility** and **Force victory (end match)**. Invincibility protects your units from combat damage, leaves scripted mission deaths intact, and resets after loading or starting a game.
+ 
+diff --git a/native/runtime.cpp b/native/runtime.cpp
+index e6af793..1ee4c0d 100644
+--- a/native/runtime.cpp
++++ b/native/runtime.cpp
+@@ -452,14 +452,15 @@ static void command(int op,int a,int b,int c,int d){
+  case 4:{
+   if(!d&&touch_beacon_move(a,b))break;
+   if (g_ui) if (auto* near=g_ui->touch_selection_near(a,b,std::max(0,int(touch_radius/std::max(.5,g_ui->minimap_scale))),d!=0)) {
+-   g_ui->current_selection_clear();
+-   if(c && near->owner==g_ui->my_player && !g_ui->ut_building(near)) {
++   bool shift=g_ui->key_shift();
++   if((c || g_ui->key_ctrl()) && near->owner==g_ui->my_player && !g_ui->ut_building(near)) {
++    if(!shift)g_ui->current_selection_clear();
+     bwgame::a_vector<bwgame::unit_t*> candidates;
+     for(auto* other:g_ui->find_units({g_ui->screen_pos,g_ui->screen_pos+bwgame::xy(g_ui->view_width,g_ui->view_height)}))
+      if(other!=near && other->owner==near->owner && other->unit_type==near->unit_type
+        && g_ui->unit_can_be_selected(other) && !g_ui->unit_hidden_by_fog(other))candidates.push_back(other);
+     g_ui->add_area_selection216(candidates,near);
+-   } else g_ui->current_selection_add(near);
++   } else g_ui->select_clicked_unit220(near,shift);
+    g_ui->on_selection(c!=0);break;
+   }
+   int action=d?0:openbw_touch_action(a,b);
+diff --git a/native/save_state.h b/native/save_state.h
+index c42fa3a..5d223ee 100644
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -368,7 +368,9 @@ struct Codec {
+         if(version>=18)io(v.unused_0x08c105);else if(reading)v.unused_0x08c105=0;
+         if(version>=27) {
+             io(v.eud_buttonset169);
+-            check(v.eud_buttonset169==0xffff || (st.eud_fields169 && st.game->eud_enabled95 && v.eud_buttonset169<250),
++            const bool illusion_card = v.unit_type && (v.status_flags & unit_t::status_flag_hallucination)
++                && (v.eud_buttonset169 == 244 || v.eud_buttonset169 == unsigned(v.unit_type->id));
++            check(v.eud_buttonset169==0xffff || illusion_card || (st.eud_fields169 && st.game->eud_enabled95 && v.eud_buttonset169<250),
+                 "Invalid saved per-unit button set");
+             check(!st.eud_fields169 || (v.unused_0x106>=0 && v.unused_0x106<=255),
+                 "Invalid saved CUnit scratch byte");
+diff --git a/patches/native-command-cards220.patch b/patches/native-command-cards220.patch
+new file mode 100644
+index 0000000..e0af1dd
+--- /dev/null
++++ b/patches/native-command-cards220.patch
+@@ -0,0 +1,505 @@
++--- a/bwgame.h
+++++ b/bwgame.h
++@@ -1139,6 +1139,7 @@
++ 
++ 	void disable_effect_end(unit_t* u, ImageTypes first, ImageTypes last) {
++ 		bool still_disabled = unit_is_disabled(u);
+++		if (!still_disabled && u_hallucination(u)) u->eud_buttonset169 = uint16_t(u->unit_type->id);
++ 		if (u->subunit && !still_disabled) {
++ 			u_unset_status_flag(u->subunit, unit_t::status_flag_disabled);
++ 			set_unit_order(u->subunit, u->subunit->unit_type->return_to_idle);
++@@ -4109,6 +4110,8 @@
++ 	}
++ 
++ 	void make_unit_hallucination(unit_t* u) {
+++		// Retail 0x4f6180 installs the mixed-unit card on a newly created copy.
+++		if (!unit_is_disabled(u) || ut_building(u)) u->eud_buttonset169 = 244;
++ 		increment_unit_counts(u, -1);
++ 		if (u_completed(u)) add_completed_unit(u, -1, true);
++ 		u_set_status_flag(u, unit_t::status_flag_hallucination);
++@@ -4123,6 +4126,7 @@
++ 			if (u->subunit) {
++ 				increment_unit_counts(u->subunit, -1);
++ 				add_completed_unit(u->subunit, -1, true);
+++				if (!unit_is_disabled(u->subunit)) u->subunit->eud_buttonset169 = 244;
++ 				u_set_status_flag(u->subunit, unit_t::status_flag_hallucination);
++ 				increment_unit_counts(u->subunit, 1);
++ 				add_completed_unit(u->subunit, 1, true);
++@@ -7675,6 +7679,7 @@
++ 				u->order_signal &= ~4;
++ 				u_set_status_flag(u, unit_t::status_flag_can_move);
++ 				reset_movement_state(u);
+++				u->eud_buttonset169 = 0xffff; // Fusion completion restores the Archon's card.
++ 				// todo: callback for sound
++ 				set_queued_order(u, false, u->unit_type->human_ai_idle, {});
++ 				u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
++@@ -19835,10 +19840,9 @@
++ 			if (!unit_is_ghost(u)) return false;
++ 			return true;
++ 		case TechTypes::Spider_Mines:
++-			if (!ut_hero(u) && !ignore_research && !player_has_researched(owner, TechTypes::Spider_Mines)) return false;
++-			if (unit_spider_mine_count(u) == 0) return false;
++ 			if (!unit_is_vulture(u)) return false;
++-			return true;
+++			if (!ut_hero(u) && !player_has_researched(owner, TechTypes::Spider_Mines)) return ignore_research;
+++			return unit_spider_mine_count(u) != 0;
++ 		case TechTypes::Scanner_Sweep:
++ 			if (!unit_is(u, UnitTypes::Terran_Comsat_Station)) return false;
++ 			return true;
++--- a/eud_unit95.h
+++++ b/eud_unit95.h
++@@ -9,6 +9,16 @@
++ // The campaign host resolves this from the synchronized selection of the
++ // executing trigger owner. Never expose the renderer's local selected index.
++ virtual int eud95_sprite_selection_index95(const sprite_t*) const { return -1; }
+++
+++bool archon_merging(const unit_t* u) const {
+++    if (!unit_is(u,UnitTypes::Protoss_Archon) && !unit_is(u,UnitTypes::Protoss_Dark_Archon)
+++        && !unit_is(u,UnitTypes::Hero_Tassadar_Zeratul_Archon)) return false;
+++    if (u->order_type->id == Orders::CompletingArchonSummon) return true;
+++    for (const auto& order : u->order_queue) {
+++        if (order.order_type->id == Orders::CompletingArchonSummon) return true;
+++    }
+++    return false;
+++}
++ 
++ // Shared simulation projection for CUnit+0x94 and selected button-set reads.
++ unsigned eud95_native_buttonset95(const unit_t* u,bool memory_record=false) const {
++@@ -24,12 +34,16 @@
++         // The original executable's initialization predicate is not emulated.
++         const bool rally=unit_is_factory(u);
++         if(unit_race(u)==race_t::zerg){
++-            if(unit_is_morphing_building(u)&&(unit_is(u,UnitTypes::Zerg_Hatchery)||unit_is(u,UnitTypes::Zerg_Lair)||unit_is(u,UnitTypes::Zerg_Hive)))return 236;
+++            if(unit_is_morphing_building(u))return 236;
++             return rally?234:233;
++         }
++         return rally?232:231;
++     }
++-    if(st.eud_fields169 && u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
+++    if(u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
+++    if(archon_merging(u)) return 228;
+++    // Older saves have no explicit card for spell-created copies. Raw EUD
+++    // writes to the hallucination status alone do not convert a real unit.
+++    if(u_hallucination(u) && u->secondary_order_type && u->secondary_order_type->id == Orders::Hallucination2) return 244;
++     // Egg/cocoon/lurker-egg morphs keep their actual unit-type card.
++     return unsigned(u->unit_type->id);
++ }
++--- a/ui/ui.h
+++++ b/ui/ui.h
++@@ -3186,6 +3186,17 @@
++ 		current_selection.push_back(uid);
++ 	}
++ 
+++    void select_clicked_unit220(unit_t* unit, bool shift) {
+++        if (!shift) {
+++            current_selection_clear();
+++            current_selection_add(unit);
+++        } else if (current_selection_is_selected(unit)) {
+++            current_selection_remove(unit);
+++        } else {
+++            add_area_selection216({unit});
+++        }
+++    }
+++
++ 	virtual void add_area_selection216(const a_vector<unit_t*>& candidates, unit_t* clicked = nullptr) {
++ 		if (clicked) current_selection_add(clicked);
++ 		for (auto* unit : candidates) current_selection_add(unit);
++@@ -3292,13 +3303,7 @@
++ 						}
++ 						add_area_selection216(candidates, u);
++ 					} else {
++-						if (shift) {
++-							if (current_selection_is_selected(u)) current_selection_remove(u);
++-							else current_selection_add(u);
++-						} else {
++-							current_selection_clear();
++-							current_selection_add(u);
++-						}
+++                        select_clicked_unit220(u, shift);
++ 					}
++ 				}
++ 			} else {
++--- a/web/eud_buttons95.h
+++++ b/web/eud_buttons95.h
++@@ -202,6 +202,28 @@
++     return unit_or_subunit_air_weapon(u)
++         ||(unit_or_subunit_ground_weapon(u)&&(!unit_is(u,UnitTypes::Zerg_Lurker)||u_burrowed(u)))
++         ||unit_interceptor_count(u)||unit_scarab_count(u);
+++}
+++// A building submenu is visible if it contains at least one visible building,
+++// including one dimmed because its prerequisite is missing.
+++bool worker_build_menu_available(const unit_t* worker, race_t race, bool advanced) const {
+++    if (current_selection.size() != 1) return false;
+++    const auto visible = [&](std::initializer_list<unsigned> buildings) {
+++        return std::any_of(buildings.begin(), buildings.end(), [&](unsigned id) {
+++            return eud97_button_build_state97(worker, id, my_player) >= 0;
+++        });
+++    };
+++    switch (race) {
+++    case race_t::terran:
+++        if (worker->order_type->id == Orders::ConstructingBuilding) return false;
+++        return advanced ? visible({113,114,116,123}) : visible({106,109,110,111,122,124,112,125});
+++    case race_t::protoss:
+++        return advanced ? visible({155,167,163,171,169,165,159,170}) : visible({154,156,157,160,166,162,164,172});
+++    case race_t::zerg:
+++        if (u_burrowed(worker)) return false;
+++        return advanced ? visible({134,141,138,140,136}) : visible({131,143,149,142,139,135});
+++    default:
+++        return false;
+++    }
++ }
++ int eud95_button_condition95(const eud95_button& b,unit_t* u){
++     auto any_selected=[&](auto&& predicate){
++@@ -245,31 +267,12 @@
++     case 0x428900:return unit_is_upgrading(u)?1:-1;
++     case 0x428920:return u_grounded_building(u)&&u->secondary_order_type->id==Orders::BuildAddon
++         &&u->current_build_unit&&!u_completed(u->current_build_unit)?1:-1;
++-    case 0x428990:
++-        if(current_selection.size()!=1||u->order_type->id==Orders::ConstructingBuilding)return -1;
++-        for(unsigned id:{113u,114u,116u,123u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
++-    case 0x428a10:
++-        if(current_selection.size()!=1||u->order_type->id==Orders::ConstructingBuilding)return -1;
++-        for(unsigned id:{106u,109u,110u,111u,122u,124u,112u,125u})
++-            if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
++-    case 0x428ad0:
++-        if(current_selection.size()!=1)return -1;
++-        for(unsigned id:{155u,167u,163u,171u,169u,165u,159u,170u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
++-    case 0x428b80:
++-        if(current_selection.size()!=1)return -1;
++-        for(unsigned id:{154u,156u,157u,160u,166u,162u,164u,172u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
++-    case 0x428c30:
++-        if(current_selection.size()!=1||u_burrowed(u))return -1;
++-        for(unsigned id:{134u,141u,138u,140u,136u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
++-    case 0x428cb0:
++-        if(current_selection.size()!=1||u_burrowed(u))return -1;
++-        for(unsigned id:{131u,143u,149u,142u,139u,135u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
++-        return -1;
+++    case 0x428990:case 0x428a10:
+++        return worker_build_menu_available(u,race_t::terran,b.requirement==0x428990)?1:-1;
+++    case 0x428ad0:case 0x428b80:
+++        return worker_build_menu_available(u,race_t::protoss,b.requirement==0x428ad0)?1:-1;
+++    case 0x428c30:case 0x428cb0:
+++        return worker_build_menu_available(u,race_t::zerg,b.requirement==0x428c30)?1:-1;
++     case 0x4284e0:return u_completed(u)?-1:1;
++     case 0x428440:return unit_is_disabled(u)?-1:1;
++     case 0x428810:
++@@ -371,9 +374,11 @@
++         }
++         return result;
++     }
++-    case 0x4294e0:
++-        if(!player_tech_available(u->owner,TechTypes(b.req_arg)))return -1;
++-        return unit_can_use_tech(u,get_tech_type(TechTypes(b.req_arg)))?1:0;
+++    case 0x4294e0: {
+++        const auto* tech = get_tech_type(TechTypes(b.req_arg));
+++        if (unit_can_use_tech(u, tech)) return 1;
+++        return unit_tech_available(u, tech, true) ? 0 : -1;
+++    }
++     case 0x429520:return u_grounded_building(u)&&unit_is_factory(u)?1:-1;
++     case 0x428530:return !u->build_queue.empty()?1:-1;
++     case 0x429370:case 0x4293e0:{
++@@ -408,15 +413,17 @@
++ }
++ bool custom_card95(unit_t* u) {
++     const bool authored=game_st.eud_enabled95 && st.eud95.initialized;
++-    const bool group=current_selection.size()>1 && !pending_build && !targeting && !menu
++-        && !playback100.active;
++-    if (!authored && !group) return false;
+++    const bool main_card = !pending_build && !targeting && !menu && !playback100.active;
+++    const bool group = main_card && current_selection.size()>1;
++     unsigned id=eud95_native_buttonset95(u);
+++    const bool stock_unit = main_card && (id == 237 || id == 244 || (ut_can_burrow(u) && u_burrowed(u))
+++        || (id < 250 && uint16_t(eud96_original_button_word96(eud95_buttons_base + id * 12)) == 0));
+++    if (!authored && !group && !stock_unit) return false;
++     bool larva_mode=false, merge_mode=false;
++     if (group) {
++         // Optional port mechanics intentionally offer a command that the PC
++         // group set omits. Authored maps still get their actual buttons.
++-        larva_mode=single_larva_morph && unit_is(u,UnitTypes::Zerg_Larva);
+++        larva_mode=single_larva_morph && unit_is(u,UnitTypes::Zerg_Larva) && !u_hallucination(u);
++         merge_mode=hero_merge_ready(u) && std::any_of(current_selection.begin(),current_selection.end(),
++             [&](unit_id source){return hero_merge_pair(u,get_unit(source));});
++         if (!larva_mode && !merge_mode)
++@@ -433,7 +440,7 @@
++     const bool authored_requirements111=!st.eud95.requirement_words.empty();
++     const bool per_unit169=st.eud_fields169&&u->eud_buttonset169!=0xffff;
++     const bool use_stock_group=group && !larva_mode && !merge_mode;
++-    if(id>=250||(!use_stock_group&&!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+++    if(id>=250||(!stock_unit&&!use_stock_group&&!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
++         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
++         return false;
++     }
++--- a/web/sandbox.h
+++++ b/web/sandbox.h
++@@ -532,6 +532,7 @@
++             if (current_selection.empty() && single) current_selection_add(single);
++             return;
++         }
+++        if (clicked && !current_selection.empty() && !area_groupable216(clicked)) return;
++         Group merged;
++         for (auto id : current_selection) {
++             auto* unit = get_unit(id);
++@@ -619,16 +620,45 @@
++ 		return selection;
++ 	}
++ 	bool eud109_native_groups109() const {return game_st.eud_enabled95&&my_player>=0&&my_player<8;}
+++    static_vector<unit_t*,12> local_group_selection220(int n) const {
+++        // The local PC hotkey preview (0x496B40) checks the saved count.
+++        // A temporarily disabled member can rejoin this group after recovery.
+++        const auto& group = groups[n];
+++        static_vector<unit_t*,12> selection;
+++        for (auto id : group) {
+++            if (selection.size() == 12) break;
+++            auto* unit = get_unit(id);
+++            if (!unit || !unit->sprite || unit_dying(unit) || us_hidden(unit) || unit->owner != my_player) continue;
+++            if (group.size() > 1 && !area_groupable216(unit)) continue;
+++            selection.push_back(unit);
+++        }
+++        return selection;
+++    }
+++
++ 	int group_count(int n) {
++ 		if (n < 0 || n >= 10) return 0;
++ 		if(eud109_native_groups109())return int(eud109_group_preview109(n).size());
++-		int count = 0;
++-		for (auto id : groups[n]) {
++-			auto* u = get_unit(id);
++-			if (u && !unit_dying(u) && u->owner == my_player) ++count;
++-		}
++-		return count;
++-	}
+++        return int(local_group_selection220(n).size());
+++	}
+++
+++    void store_current_group220(a_vector<unit_id>& group) {
+++        // A lone mine, building, critter or disabled unit may own a hotkey.
+++        // Once the group has a member, both sides must allow group selection.
+++        if (!group.empty()) {
+++            auto* first = get_unit(group.front());
+++            if (first && !action_functions(st,current_action_state).unit_can_be_multi_selected(first)) return;
+++        }
+++        for (auto id : current_selection) {
+++            if (group.size() >= 12) break;
+++            auto* unit = get_unit(id);
+++            if (!unit || unit->owner != my_player) break;
+++            if (us_hidden(unit)) continue;
+++            if (std::find(group.begin(), group.end(), id) != group.end()) continue;
+++            if (!group.empty() && !area_groupable216(unit)) continue;
+++            group.push_back(id);
+++            if (!area_groupable216(unit)) break;
+++        }
+++    }
++ 
++ 	void assign_group(int n) {
++ 		if (n < 0 || n >= 10) return;
++@@ -636,10 +666,7 @@
++ 		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(0,n);last_recalled_group=-1;return;}
++ 		auto& g = groups[n];
++ 		g.clear();
++-		for (auto uid : current_selection) {
++-			unit_t* u = get_unit(uid);
++-			if (u && u->owner == my_player) g.push_back(uid);
++-		}
+++        store_current_group220(g);
++ 		last_recalled_group = -1;   // next tap of n selects, not centers
++ 	}
++ 
++@@ -648,16 +675,7 @@
++ 		prune_selection();
++ 		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(2,n);last_recalled_group=-1;return;}
++ 		auto& group = groups[n];
++-		group.erase(std::remove_if(group.begin(), group.end(), [&](unit_id id) {
++-			auto* u = get_unit(id);
++-			return !u || unit_dying(u) || u_loaded(u) || u->owner != my_player;
++-		}), group.end());
++-		for (auto id : current_selection) {
++-			if (group.size() >= 12) break;
++-			auto* u = get_unit(id);
++-			if (u && u->owner == my_player && std::find(group.begin(), group.end(), id) == group.end())
++-				group.push_back(id);
++-		}
+++        store_current_group220(group);
++ 		last_recalled_group = -1;
++ 	}
++ 
++@@ -689,11 +707,10 @@
++ 			if(current_selection.empty()){last_recalled_group=-1;on_selection(false);return;}
++ 			if(refocus)center_on_selection();else on_selection(false);last_recalled_group=n;return;
++ 		}
++-		current_selection_clear();
++-		for (auto uid : groups[n]) {
++-			unit_t* u = get_unit(uid);   // skips units that have since died
++-			if (u && !unit_dying(u) && !u_loaded(u) && u->owner == my_player) current_selection_add(u);
++-		}
+++        auto selection = local_group_selection220(n);
+++        if (selection.empty()) { last_recalled_group = -1; return; }
+++        current_selection_clear();
+++        for (auto* unit : selection) current_selection_add(unit);
++ 		if (current_selection.empty()) { last_recalled_group = -1; on_selection(false); return; }
++ 		if (refocus) center_on_selection();   // don't re-ack on a recenter
++ 		else on_selection(false);
++@@ -971,15 +988,18 @@
++         return unit_or_subunit_ground_weapon(u) || unit_air_weapon(u)
++             || unit_is_carrier(u) || unit_is_reaver(u);
++     }
++-    void add_move_orders() {
++-		card.push_back({'m', "Move", C_MOVE, UnitTypes::None});
+++    void add_move_orders(const unit_t* primary) {
+++        const bool deployed = unit_is_sieged_tank(primary);
+++        if (!deployed) card.push_back({'m', "Move", C_MOVE, UnitTypes::None});
++ 		card.push_back({'s', "Stop", C_STOP, UnitTypes::None});
++         bool armed = false;
++         for (auto id : current_selection) if (auto* u = get_unit(id))
++             if (u->owner == my_player && command_can_attack(u)) armed = true;
++         if (armed) card.push_back({'a', "Attack", C_ATTACK, UnitTypes::None});
++-		card.push_back({'h', "Hold", C_HOLD, UnitTypes::None});
++-		card.push_back({'p', "Patrol", C_PATROL, UnitTypes::None});
+++        if (!deployed) {
+++            card.push_back({'h', "Hold", C_HOLD, UnitTypes::None});
+++            card.push_back({'p', "Patrol", C_PATROL, UnitTypes::None});
+++        }
++ 	}
++ 
++ 	// Names from rez/stat_txt.tbl (loaded lazily), race prefix stripped — so labels read
++@@ -1503,6 +1523,7 @@
++ 		case C_DARCHON: return "Merges two Dark Templars into a Dark Archon.";
++ 		case C_CANCEL_MODE: return "Cancels the current placement or target.";
++ 		case C_CANCEL:
+++            if (c.unit == 46) return "Stops this Ghost from guiding the nuclear strike.";
++             if (c.unit == 52) return "Cancels construction of this add-on.";
++             if (c.unit == 32 && c.eud_cancel_slot96 == 254) return "Cancels the last item in the production queue.";
++             return "Cancels the current action or closes this command menu.";
++@@ -1901,21 +1922,15 @@
++         }
++ 		bool building = ut_building(u), worker = ut_worker(u);
++ 		// Movement orders for commandable mobile units (not buildings, larvae, eggs).
++-		if (!building && !unit_is(u, U::Zerg_Larva) && !unit_is_egg(u)) add_move_orders();
+++		if (!building && !unit_is(u, U::Zerg_Larva) && !unit_is_egg(u)) add_move_orders(u);
++ 		if (worker) {
++-			// Carrying minerals/gas swaps Gather for Return Cargo in the same slot, as in
++-			// the original.
+++			// A worker carrying minerals or gas offers Return Cargo.
++ 			if (u->carrying_flags & 3) card.push_back({'c', "Return Cargo", C_RETURN, U::None});
++ 			else card.push_back({'g', "Gather", C_GATHER, U::None});
++ 			if (id == U::Terran_SCV) card.push_back({'r', "Repair", C_REPAIR, U::None});
++-			card.push_back({'b', "Build", C_BUILDMENU, U::None});
++-			bool advanced = false;
++-			for (size_t n = 0; n != game_st.unit_types.vec.size(); ++n) {
++-				auto candidate = (UnitTypes)n;
++-				if (game_st.unit_type_allowed[u->owner][candidate] && bw_build_key(candidate) &&
++-				    bw_build_advanced(candidate) && unit_race(get_unit_type(candidate)) == unit_race(u)) { advanced = true; break; }
++-			}
++-			if (advanced) card.push_back({'v', "Advanced", C_ADVMENU, U::None});
+++            const auto race = unit_race(u);
+++            if (worker_build_menu_available(u, race, false)) card.push_back({'b', "Build", C_BUILDMENU, U::None});
+++            if (worker_build_menu_available(u, race, true)) card.push_back({'v', "Advanced", C_ADVMENU, U::None});
++ 		} else {
++ 			add_producible(u, false);   // train/morph units, upgrades, research
++ 		}
++@@ -1950,10 +1965,11 @@
++ 		// Unit abilities (not part of the build/upgrade/research enumeration).
++ 		if (unit_is_marine(u) || unit_is_firebat(u))
++ 			card.push_back({'t', "Stim Pack", C_STIM, U::None});
++-		else if (unit_is_unsieged_tank(u))
++-			card.push_back({'o', "Siege Mode", C_SIEGE, U::None});
++-		else if (unit_is_sieged_tank(u))
++-			card.push_back({'o', "Tank Mode", C_UNSIEGE, U::None});
+++		else if (unit_is_tank(u)) {
+++			if (unit_is_sieged_tank(u) && unit_can_use_tech(u, get_tech_type(TechTypes::Tank_Siege_Mode)))
+++				card.push_back({'o', "Tank Mode", C_UNSIEGE, U::None});
+++			else card.push_back({'o', "Siege Mode", C_SIEGE, U::None});
+++		}
++ 		// Burrow: Zerg ground units once Burrowing is researched (Lurkers innately).
++ 		if (ut_can_burrow(u) && unit_tech_available(u, get_tech_type(TechTypes::Burrowing), true)) {
++ 			if (u_burrowed(u)) card.push_back({'u', "Unburrow", C_UNBURROW, U::None});
++@@ -1963,9 +1979,12 @@
++         const auto* cloak = get_tech_type(unit_is_wraith(u)
++             ? TechTypes::Cloaking_Field : TechTypes::Personnel_Cloaking);
++         if (unit_tech_available(u, cloak, true)) {
++-            if (unit_cloak_active151(u)) card.push_back({'c', "Decloak", C_DECLOAK, U::None});
++-            else card.push_back({'c', "Cloak", C_CLOAK, U::None,
++-                unit_can_use_tech(u, cloak, my_player), cloak->id});
+++            const bool researched = unit_can_use_tech(u, cloak, my_player);
+++            if (!researched || !u_passively_cloaked(u) || u_burrowed(u)) {
+++                if (researched && unit_cloak_active151(u))
+++                    card.push_back({'c', "Decloak", C_DECLOAK, U::None});
+++                else card.push_back({'c', "Cloak", C_CLOAK, U::None, researched, cloak->id});
+++            }
++         }
++         // Count finished, deployed and queued ammunition against the DAT capacity.
++         if (unit_is_carrier(u) && selected_fighter_capacity(U::Protoss_Interceptor))
++@@ -1994,6 +2013,7 @@
++ 				researched = unit_can_use_tech(u, te, my_player);
++ 			}
++ 			char k = sp[i].key;
+++			if (sp[i].tech == TechTypes::Consume && (id == U::Hero_Infested_Kerrigan || id == U::Hero_Infested_Duran)) k = 'u';
++ 			for (auto& c : card) if (c.key == k) { k = 0; break; }
++ 			card.push_back({k ? k : pick_key(sp[i].label), sp[i].label, C_SPELL,
++ 			                U::None, researched, sp[i].tech});
++@@ -2001,9 +2021,7 @@
++ 		// The stock Esc button cancels the last queued unit. The status chips
++ 		// still allow cancelling an individual queue entry.
++ 		int cancel_op = 0;
++-		if (unit_is_ghost(u) && u->connected_unit && unit_is(u->connected_unit, U::Terran_Nuclear_Missile))
++-			cancel_op = 46;
++-		else if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
+++		if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
++ 		         && (unit_is_factory(u) || unit_is(u, U::Terran_Nuclear_Silo) || unit_is_reaver(u) || unit_is_carrier(u))) {
++ 			cmd_t cancel{'\x1b', "Cancel", C_CANCEL, U::None, true,
++ 			             TechTypes::None, UpgradeTypes::None, 32};
++@@ -2084,11 +2102,9 @@
++         case C_SIEGE: return player_tech_available(u->owner, T::Tank_Siege_Mode);
++         case C_ARCHON:
++             if (c.ut == U::Hero_Tassadar_Zeratul_Archon) return true;
++-            return game_st.unit_type_allowed[u->owner][U::Protoss_Archon]
++-                && player_tech_available(u->owner, T::Archon_Warp);
+++            return player_tech_available(u->owner, T::Archon_Warp);
++         case C_DARCHON:
++-            return game_st.unit_type_allowed[u->owner][U::Protoss_Dark_Archon]
++-                && player_tech_available(u->owner, T::Dark_Archon_Meld);
+++            return player_tech_available(u->owner, T::Dark_Archon_Meld);
++         case C_FIGHTER: case C_NYDUS:
++             return c.ut == U::None || game_st.unit_type_allowed[u->owner][c.ut];
++         case C_MORPH:
++@@ -2100,11 +2116,6 @@
++                 return game_st.eud_enabled95 && !st.eud95.requirement_words.empty()
++                     && eud95_requirement_program(st.eud95,0,unsigned(c.ut)).changed;
++             return true;
++-        case C_SPELL:
++-            // Nuclear Strike has no technology flag. Keep a supplied missile
++-            // usable even if the scenario forbids manufacturing replacements.
++-            return c.tech != T::None || has_ready_nuke(u->owner)
++-                || game_st.unit_type_allowed[u->owner][U::Terran_Nuclear_Missile];
++         default: return true;
++         }
++     }
++@@ -2374,19 +2385,14 @@
++ 		}
++ 	}
++ 
+++	const unit_t* status_addon198(const unit_t* u) const {
+++        if (!u || !u_grounded_building(u) || !u->secondary_order_type || u->secondary_order_type->id != Orders::BuildAddon) return nullptr;
+++        return u->current_build_unit && !u_completed(u->current_build_unit) ? u->current_build_unit : nullptr;
+++    }
+++
++ 	// Producer status for the JS overlay: "<progress%>\t<name>\t<name>…" (the first name
++ 	// is what's in progress), or empty if idle. Covers unit training and — since those
++ 	// live on a different field — tech research and upgrades.
++-	bool archon_merging(const unit_t* u) const {
++-        if (!unit_is(u, UnitTypes::Protoss_Archon) && !unit_is(u, UnitTypes::Protoss_Dark_Archon) && !unit_is(u,UnitTypes::Hero_Tassadar_Zeratul_Archon)) return false;
++-        if (u->order_type->id == Orders::CompletingArchonSummon) return true;
++-        for (const auto& order : u->order_queue) if (order.order_type->id == Orders::CompletingArchonSummon) return true;
++-        return false;
++-    }
++-	const unit_t* status_addon198(const unit_t* u) const {
++-        if (!u || !u_grounded_building(u) || !u->secondary_order_type || u->secondary_order_type->id != Orders::BuildAddon) return nullptr;
++-        return u->current_build_unit && !u_completed(u->current_build_unit) ? u->current_build_unit : nullptr;
++-    }
++     const char* build_status() {
++ 		status_text.clear();
++ 		unit_t* u = primary_selected();
+diff --git a/scripts/build_test220.py b/scripts/build_test220.py
+new file mode 100644
+index 0000000..b7dbf0f
+--- /dev/null
++++ b/scripts/build_test220.py
+@@ -0,0 +1,6 @@
++#!/usr/bin/env python3
++"""Build and sign the normal StarDroid 1.9.39 Android release."""
++from build_test215 import main
++
++if __name__ == '__main__':
++    main(version_code=220, version_name='1.9.39')
+diff --git a/scripts/prepare_native.py b/scripts/prepare_native.py
+index 55d0e33..c8bee54 100644
+--- a/scripts/prepare_native.py
++++ b/scripts/prepare_native.py
+@@ -180,6 +180,7 @@ with tempfile.TemporaryDirectory(prefix='openbw-native-source-') as temp:
+     apply_source_patch(fresh, 'native-zerg-ai217.patch')
+     apply_source_patch(fresh, 'native-hard-campaign217.patch')
+     apply_source_patch(fresh, 'native-campaign-voice-mute219.patch')
++    apply_source_patch(fresh, 'native-command-cards220.patch')
+     for header in (ROOT/'native/rules').glob('*.h'):
+         shutil.copyfile(header, fresh/header.name)
+     for source in fresh.rglob('*'):
+diff --git a/scripts/seal_normal1939.py b/scripts/seal_normal1939.py
+new file mode 100644
+index 0000000..6a483da
+--- /dev/null
++++ b/scripts/seal_normal1939.py
+@@ -0,0 +1,8 @@
++#!/usr/bin/env python3
++"""Verify and archive StarDroid 1.9.39 against its signed package and predecessor."""
++from seal_normal1934 import main
++
++if __name__ == '__main__':
++    main(version='1.9.39', build=220, previous_version='1.9.38', previous_build=219,
++         base_hash='444760fcd93bd2a614b5427fa634d12d2b9e15665ebc9231140f7aaeb970f167',
++         additions_tag='1939', engine_build=217, room_build=217, nearby_build=217, save_schema=35)
+diff --git a/scripts/source-additions1939.txt b/scripts/source-additions1939.txt
+new file mode 100644
+index 0000000..4400cc7
+--- /dev/null
++++ b/scripts/source-additions1939.txt
+@@ -0,0 +1,11 @@
++BUILD-1.9.39.txt
++docs/CHANGES-1.9.39.md
++patches/native-command-cards220.patch
++scripts/build_test220.py
++scripts/seal_normal1939.py
++scripts/source-additions1939.txt
++scripts/source-removals1939.txt
++tests/native_control_groups220.cpp
++validation/android-default220.json
++validation/android-native220.json
++validation/command-cards220.json
+diff --git a/scripts/source-removals1939.txt b/scripts/source-removals1939.txt
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/contracts198/interfaces.txt b/tests/contracts198/interfaces.txt
+index 52c61d5..33c8421 100644
+--- a/tests/contracts198/interfaces.txt
++++ b/tests/contracts198/interfaces.txt
+@@ -1,234 +1,252 @@
+ ANDROID COMMAND 000 static void command(int op,int a,int b,int c,int d){
+-ANDROID COMMAND 001 if(op==51){
+-ANDROID COMMAND 002 net_observe_defeat169();
++ANDROID COMMAND 001 if(op==53){
++ANDROID COMMAND 002 if(hard_campaign_available217()&&!naudio::playing(62))g_campaign->finish_paused_voice219(a,b);
+ ANDROID COMMAND 003 return;
+ ANDROID COMMAND 004 }
+-ANDROID COMMAND 005 if(op!=0&&op!=3&&op!=21&&op!=36&&op!=46&&op!=47&&op!=50)minimap_cache165.invalidate();
+-ANDROID COMMAND 006 if(op==50){
+-ANDROID COMMAND 007 native_diagnostics159::recorder().set_enabled(a!=0);
+-ANDROID COMMAND 008 native_diagnostics159::reset_game();
+-ANDROID COMMAND 009 return;
+-ANDROID COMMAND 010 }
+-ANDROID COMMAND 011 if(op==49){
+-ANDROID COMMAND 012 observer_set_view159(a);
+-ANDROID COMMAND 013 return;
+-ANDROID COMMAND 014 }
+-ANDROID COMMAND 015 if(op==14&&g_ui&&(g_ui->observer159||g_ui->defeated_observer169||native_replay::is_active())) {
+-ANDROID COMMAND 016 for(auto id:g_ui->current_selection)if(id.raw_value==uint32_t(a)) {
+-ANDROID COMMAND 017 auto* u=g_ui->get_unit(id);
+-ANDROID COMMAND 018 if(u&&!g_ui->unit_dying(u)&&!g_ui->unit_hidden_by_fog(u))openbw_debug_select(a,0);
+-ANDROID COMMAND 019 break;
+-ANDROID COMMAND 020 }
++ANDROID COMMAND 005 if(op==54){
++ANDROID COMMAND 006 if(hard_campaign_available217())g_campaign->restore_voice_mute219(a,b,c);
++ANDROID COMMAND 007 return;
++ANDROID COMMAND 008 }
++ANDROID COMMAND 009 if(op==52){
++ANDROID COMMAND 010 if(hard_campaign_available217())g_campaign->hard_campaign_ai217=a!=0;
++ANDROID COMMAND 011 return;
++ANDROID COMMAND 012 }
++ANDROID COMMAND 013 if(op==51){
++ANDROID COMMAND 014 net_observe_defeat169();
++ANDROID COMMAND 015 return;
++ANDROID COMMAND 016 }
++ANDROID COMMAND 017 if(op!=0&&op!=3&&op!=21&&op!=36&&op!=46&&op!=47&&op!=50)minimap_cache165.invalidate();
++ANDROID COMMAND 018 if(op==50){
++ANDROID COMMAND 019 native_diagnostics159::recorder().set_enabled(a!=0);
++ANDROID COMMAND 020 native_diagnostics159::reset_game();
+ ANDROID COMMAND 021 return;
+ ANDROID COMMAND 022 }
+-ANDROID COMMAND 023 if(g_ui&&(g_ui->observer159||g_ui->defeated_observer169)&&!native_replay::is_active()) {
+-ANDROID COMMAND 024 if(op==4)d=1;
+-ANDROID COMMAND 025 if(op==1&&b!=1)return;
+-ANDROID COMMAND 026 if(op==33&&b!=1)return;
+-ANDROID COMMAND 027 if(op==37&&c!=0)return;
+-ANDROID COMMAND 028 switch(op) {
+-ANDROID COMMAND 029 case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 8:case 19:case 21: case 22:case 26:case 32:case 33:case 34:case 36:case 37:case 46:case 47:break;
+-ANDROID COMMAND 030 default:return;
+-ANDROID COMMAND 031 }
++ANDROID COMMAND 023 if(op==49){
++ANDROID COMMAND 024 observer_set_view159(a);
++ANDROID COMMAND 025 return;
++ANDROID COMMAND 026 }
++ANDROID COMMAND 027 if(op==14&&g_ui&&(g_ui->observer159||g_ui->defeated_observer169||native_replay::is_active())) {
++ANDROID COMMAND 028 for(auto id:g_ui->current_selection)if(id.raw_value==uint32_t(a)) {
++ANDROID COMMAND 029 auto* u=g_ui->get_unit(id);
++ANDROID COMMAND 030 if(u&&!g_ui->unit_dying(u)&&!g_ui->unit_hidden_by_fog(u))openbw_debug_select(a,0);
++ANDROID COMMAND 031 break;
+ ANDROID COMMAND 032 }
+-ANDROID COMMAND 033 if(op==46||op==47){
+-ANDROID COMMAND 034 if(g_ui){
+-ANDROID COMMAND 035 if(op==46)g_ui->selection_occlusion113.clear();
+-ANDROID COMMAND 036 else if(c>a&&d>b&&g_ui->selection_occlusion113.size()<8192) g_ui->selection_occlusion113.push_back({
+-ANDROID COMMAND 037 bwgame::xy(a,b),bwgame::xy(c,d)}
+-ANDROID COMMAND 038 );
+-ANDROID COMMAND 039 }
+-ANDROID COMMAND 040 return;
+-ANDROID COMMAND 041 }
+-ANDROID COMMAND 042 if(native_replay::is_active()){
+-ANDROID COMMAND 043 if(op==31){
+-ANDROID COMMAND 044 native_replay::set_view(a);
+-ANDROID COMMAND 045 return;
+-ANDROID COMMAND 046 }
+-ANDROID COMMAND 047 if(op==35){
+-ANDROID COMMAND 048 if(!g_ui)return;
+-ANDROID COMMAND 049 g_ui->refresh_card();
+-ANDROID COMMAND 050 if(a<0||a>=int(g_ui->card.size()))return;
+-ANDROID COMMAND 051 const auto& entry=g_ui->card[a];
+-ANDROID COMMAND 052 if(g_ui->command_token(entry)!=b||(entry.act!=bwgame::play_ui::C_EUD_REPLAY100&&entry.act!=bwgame::play_ui::C_EUD_MENU95))return;
+-ANDROID COMMAND 053 g_ui->run_command(0,a);
+-ANDROID COMMAND 054 g_ui->refresh_card();
+-ANDROID COMMAND 055 return;
+-ANDROID COMMAND 056 }
+-ANDROID COMMAND 057 if(op==41){
+-ANDROID COMMAND 058 if(!g_ui)return;
+-ANDROID COMMAND 059 auto& control=g_ui->playback100;
+-ANDROID COMMAND 060 if(a==0){
+-ANDROID COMMAND 061 if(g_ui->st.current_frame<native_replay::playing.frames||native_replay::seeking)control.action(bwgame::replay_controls100::toggle);
+-ANDROID COMMAND 062 }
+-ANDROID COMMAND 063 else if(a==1)control.action(bwgame::replay_controls100::faster);
+-ANDROID COMMAND 064 else if(a==2)control.action(bwgame::replay_controls100::slower);
+-ANDROID COMMAND 065 else if(a==3)control.cycle();
+-ANDROID COMMAND 066 else if(a==4)control.pause_at_end();
++ANDROID COMMAND 033 return;
++ANDROID COMMAND 034 }
++ANDROID COMMAND 035 if(g_ui&&(g_ui->observer159||g_ui->defeated_observer169)&&!native_replay::is_active()) {
++ANDROID COMMAND 036 if(op==4)d=1;
++ANDROID COMMAND 037 if(op==1&&b!=1)return;
++ANDROID COMMAND 038 if(op==33&&b!=1)return;
++ANDROID COMMAND 039 if(op==37&&c!=0)return;
++ANDROID COMMAND 040 switch(op) {
++ANDROID COMMAND 041 case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 8:case 19:case 21: case 22:case 26:case 32:case 33:case 34:case 36:case 37:case 46:case 47:break;
++ANDROID COMMAND 042 default:return;
++ANDROID COMMAND 043 }
++ANDROID COMMAND 044 }
++ANDROID COMMAND 045 if(op==46||op==47){
++ANDROID COMMAND 046 if(g_ui){
++ANDROID COMMAND 047 if(op==46)g_ui->selection_occlusion113.clear();
++ANDROID COMMAND 048 else if(c>a&&d>b&&g_ui->selection_occlusion113.size()<8192) g_ui->selection_occlusion113.push_back({
++ANDROID COMMAND 049 bwgame::xy(a,b),bwgame::xy(c,d)}
++ANDROID COMMAND 050 );
++ANDROID COMMAND 051 }
++ANDROID COMMAND 052 return;
++ANDROID COMMAND 053 }
++ANDROID COMMAND 054 if(native_replay::is_active()){
++ANDROID COMMAND 055 if(op==31){
++ANDROID COMMAND 056 native_replay::set_view(a);
++ANDROID COMMAND 057 return;
++ANDROID COMMAND 058 }
++ANDROID COMMAND 059 if(op==35){
++ANDROID COMMAND 060 if(!g_ui)return;
++ANDROID COMMAND 061 g_ui->refresh_card();
++ANDROID COMMAND 062 if(a<0||a>=int(g_ui->card.size()))return;
++ANDROID COMMAND 063 const auto& entry=g_ui->card[a];
++ANDROID COMMAND 064 if(g_ui->command_token(entry)!=b||(entry.act!=bwgame::play_ui::C_EUD_REPLAY100&&entry.act!=bwgame::play_ui::C_EUD_MENU95))return;
++ANDROID COMMAND 065 g_ui->run_command(0,a);
++ANDROID COMMAND 066 g_ui->refresh_card();
+ ANDROID COMMAND 067 return;
+ ANDROID COMMAND 068 }
+-ANDROID COMMAND 069 if(op==4)d=1;
+-ANDROID COMMAND 070 if(op==1&&b!=1)return;
+-ANDROID COMMAND 071 if(op==33&&b!=1)return;
+-ANDROID COMMAND 072 if(op==37&&c!=0)return;
+-ANDROID COMMAND 073 if(op==32&&a&&c!=224&&c!=225&&c!=228&&c!=229&&c!=43&&c!=44)return;
+-ANDROID COMMAND 074 if(op!=0&&op!=1&&op!=3&&op!=4&&op!=5&&op!=6&&op!=8&&op!=19&&op!=21&&op!=22&&op!=26&&op!=27&&op!=28&&op!=32&&op!=33&&op!=34&&op!=36&&op!=37)return;
+-ANDROID COMMAND 075 }
+-ANDROID COMMAND 076 if(net_active && ((op>=9&&op<=18&&op!=12)||op==20||op==23||op==29||op==30))return;
+-ANDROID COMMAND 077 if(g_ui&&(op==9||op==11||op==13||op==15||op==16||op==17||op==18))g_ui->rep_on=false;
+-ANDROID COMMAND 078 switch(op){
+-ANDROID COMMAND 079 case 48:diplomacy_command151(unsigned(a),unsigned(b),unsigned(c),unsigned(d));
+-ANDROID COMMAND 080 break;
+-ANDROID COMMAND 081 case 0:openbw_mouse_move(a,b);
+-ANDROID COMMAND 082 break;
+-ANDROID COMMAND 083 case 1:openbw_mouse_button(a,b,c,d,1);
+-ANDROID COMMAND 084 break;
+-ANDROID COMMAND 085 case 2:openbw_key(1,a,b);
+-ANDROID COMMAND 086 openbw_key(0,a,b);
+-ANDROID COMMAND 087 break;
+-ANDROID COMMAND 088 case 3:openbw_pan(a,b);
+-ANDROID COMMAND 089 break;
+-ANDROID COMMAND 090 case 32:openbw_key(a!=0,b,c);
+-ANDROID COMMAND 091 break;
+-ANDROID COMMAND 092 case 33:if(g_ui&&(b==1||b==3)){
+-ANDROID COMMAND 093 int x,y;
+-ANDROID COMMAND 094 g_ui->wnd.get_cursor_pos(&x,&y);
+-ANDROID COMMAND 095 openbw_mouse_button(a!=0,b,x,y,c>=2?2:1);
+-ANDROID COMMAND 096 }
+-ANDROID COMMAND 097 break;
+-ANDROID COMMAND 098 case 34:openbw_reset_input();
+-ANDROID COMMAND 099 openbw_touch_cancel();
+-ANDROID COMMAND 100 if(g_ui)g_ui->is_moving_replay_slider=false;
++ANDROID COMMAND 069 if(op==41){
++ANDROID COMMAND 070 if(!g_ui)return;
++ANDROID COMMAND 071 auto& control=g_ui->playback100;
++ANDROID COMMAND 072 if(a==0){
++ANDROID COMMAND 073 if(g_ui->st.current_frame<native_replay::playing.frames||native_replay::seeking)control.action(bwgame::replay_controls100::toggle);
++ANDROID COMMAND 074 }
++ANDROID COMMAND 075 else if(a==1)control.action(bwgame::replay_controls100::faster);
++ANDROID COMMAND 076 else if(a==2)control.action(bwgame::replay_controls100::slower);
++ANDROID COMMAND 077 else if(a==3)control.cycle();
++ANDROID COMMAND 078 else if(a==4)control.pause_at_end();
++ANDROID COMMAND 079 return;
++ANDROID COMMAND 080 }
++ANDROID COMMAND 081 if(op==4)d=1;
++ANDROID COMMAND 082 if(op==1&&b!=1)return;
++ANDROID COMMAND 083 if(op==33&&b!=1)return;
++ANDROID COMMAND 084 if(op==37&&c!=0)return;
++ANDROID COMMAND 085 if(op==32&&a&&c!=224&&c!=225&&c!=228&&c!=229&&c!=43&&c!=44)return;
++ANDROID COMMAND 086 if(op!=0&&op!=1&&op!=3&&op!=4&&op!=5&&op!=6&&op!=8&&op!=19&&op!=21&&op!=22&&op!=26&&op!=27&&op!=28&&op!=32&&op!=33&&op!=34&&op!=36&&op!=37)return;
++ANDROID COMMAND 087 }
++ANDROID COMMAND 088 if(net_active && ((op>=9&&op<=18&&op!=12)||op==20||op==23||op==29||op==30))return;
++ANDROID COMMAND 089 if(g_ui&&(op==9||op==11||op==13||op==15||op==16||op==17||op==18))g_ui->rep_on=false;
++ANDROID COMMAND 090 switch(op){
++ANDROID COMMAND 091 case 48:diplomacy_command151(unsigned(a),unsigned(b),unsigned(c),unsigned(d));
++ANDROID COMMAND 092 break;
++ANDROID COMMAND 093 case 0:openbw_mouse_move(a,b);
++ANDROID COMMAND 094 break;
++ANDROID COMMAND 095 case 1:openbw_mouse_button(a,b,c,d,1);
++ANDROID COMMAND 096 break;
++ANDROID COMMAND 097 case 2:openbw_key(1,a,b);
++ANDROID COMMAND 098 openbw_key(0,a,b);
++ANDROID COMMAND 099 break;
++ANDROID COMMAND 100 case 3:openbw_pan(a,b);
+ ANDROID COMMAND 101 break;
+-ANDROID COMMAND 102 case 38:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
+-ANDROID COMMAND 103 collect_eud_camera95();
+-ANDROID COMMAND 104 g_ui->cmds.eud_key95(a,b!=0);
+-ANDROID COMMAND 105 }
+-ANDROID COMMAND 106 break;
+-ANDROID COMMAND 107 case 39:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
+-ANDROID COMMAND 108 collect_eud_camera95();
+-ANDROID COMMAND 109 g_ui->cmds.eud_pulse95(a);
+-ANDROID COMMAND 110 }
+-ANDROID COMMAND 111 break;
+-ANDROID COMMAND 112 case 40:clear_eud_input95();
++ANDROID COMMAND 102 case 32:openbw_key(a!=0,b,c);
++ANDROID COMMAND 103 break;
++ANDROID COMMAND 104 case 33:if(g_ui&&(b==1||b==3)){
++ANDROID COMMAND 105 int x,y;
++ANDROID COMMAND 106 g_ui->wnd.get_cursor_pos(&x,&y);
++ANDROID COMMAND 107 openbw_mouse_button(a!=0,b,x,y,c>=2?2:1);
++ANDROID COMMAND 108 }
++ANDROID COMMAND 109 break;
++ANDROID COMMAND 110 case 34:openbw_reset_input();
++ANDROID COMMAND 111 openbw_touch_cancel();
++ANDROID COMMAND 112 if(g_ui)g_ui->is_moving_replay_slider=false;
+ ANDROID COMMAND 113 break;
+-ANDROID COMMAND 114 case 43:if(g_ui&&g_campaign&&g_ui->game_st.eud_enabled95&&!native_replay::is_active())g_ui->cmds.bare(a?16:17);
+-ANDROID COMMAND 115 break;
+-ANDROID COMMAND 116 case 44:collect_eud_pointer105(unsigned(a),b,c,d!=0);
+-ANDROID COMMAND 117 break;
+-ANDROID COMMAND 118 case 45:if(g_ui&&g_campaign&&g_campaign->network_scenario)g_ui->cmd_eud_chat_recipients105(unsigned(a),unsigned(b));
+-ANDROID COMMAND 119 break;
+-ANDROID COMMAND 120 case 42:if(g_ui&&g_campaign)g_ui->cmd_eud_chat_mode101(a?(g_campaign->network_scenario?2u:1u):0u);
+-ANDROID COMMAND 121 break;
+-ANDROID COMMAND 122 case 35:openbw_command_button(a,b);
++ANDROID COMMAND 114 case 38:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
++ANDROID COMMAND 115 collect_eud_camera95();
++ANDROID COMMAND 116 g_ui->cmds.eud_key95(a,b!=0);
++ANDROID COMMAND 117 }
++ANDROID COMMAND 118 break;
++ANDROID COMMAND 119 case 39:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
++ANDROID COMMAND 120 collect_eud_camera95();
++ANDROID COMMAND 121 g_ui->cmds.eud_pulse95(a);
++ANDROID COMMAND 122 }
+ ANDROID COMMAND 123 break;
+-ANDROID COMMAND 124 case 37:minimap_action(a,b,c!=0);
++ANDROID COMMAND 124 case 40:clear_eud_input95();
+ ANDROID COMMAND 125 break;
+-ANDROID COMMAND 126 case 36:if(auto* u=selected_portrait_unit())if(a>0&&g_ui->get_unit_id(u).raw_value==uint32_t(a))g_ui->center_on(u->sprite->position);
+-ANDROID COMMAND 127 break;
+-ANDROID COMMAND 128 case 4:{
+-ANDROID COMMAND 129 if(!d&&touch_beacon_move(a,b))break;
+-ANDROID COMMAND 130 if (g_ui) if (auto* near=g_ui->touch_selection_near(a,b,std::max(0,int(touch_radius/std::max(.5,g_ui->minimap_scale))),d!=0)) {
+-ANDROID COMMAND 131 g_ui->current_selection_clear();
+-ANDROID COMMAND 132 g_ui->current_selection_add(near);
+-ANDROID COMMAND 133 if(c && near->owner==g_ui->my_player && !g_ui->ut_building(near)) for(auto* other:g_ui->find_units({
+-ANDROID COMMAND 134 g_ui->screen_pos,g_ui->screen_pos+bwgame::xy(g_ui->view_width,g_ui->view_height)}
+-ANDROID COMMAND 135 )) if(other!=near && other->owner==near->owner && other->unit_type==near->unit_type && g_ui->unit_can_be_selected(other) && !g_ui->unit_hidden_by_fog(other))g_ui->current_selection_add(other);
+-ANDROID COMMAND 136 g_ui->on_selection(c!=0);
+-ANDROID COMMAND 137 break;
+-ANDROID COMMAND 138 }
+-ANDROID COMMAND 139 int action=d?0:openbw_touch_action(a,b);
+-ANDROID COMMAND 140 if(g_ui && action!=2 && !touch_ground_orders) {
+-ANDROID COMMAND 141 auto* hit=g_ui->select_get_unit_at(g_ui->screen_to_map(a,b));
+-ANDROID COMMAND 142 if(!hit||g_ui->unit_hidden_by_fog(hit))action=0;
+-ANDROID COMMAND 143 }
+-ANDROID COMMAND 144 if(action==3 && touch_attack_move)openbw_touch_attack();
+-ANDROID COMMAND 145 int button=(action==1 || (action==3 && !touch_attack_move))?3:1;
+-ANDROID COMMAND 146 openbw_mouse_move(a,b);
+-ANDROID COMMAND 147 openbw_mouse_button(1,button,a,b,c?2:1);
+-ANDROID COMMAND 148 openbw_mouse_button(0,button,a,b,c?2:1);
+-ANDROID COMMAND 149 break;
+-ANDROID COMMAND 150 }
+-ANDROID COMMAND 151 case 22:touch_radius=std::max(0,std::min(40,a));
+-ANDROID COMMAND 152 touch_attack_move=b!=0;
+-ANDROID COMMAND 153 touch_ground_orders=c!=0;
+-ANDROID COMMAND 154 break;
+-ANDROID COMMAND 155 case 23:nearby_defenders=a!=0;
+-ANDROID COMMAND 156 if(g_campaign&&!g_campaign->use_map_settings&&g_campaign->base_defence_enabled!=nearby_defenders){
+-ANDROID COMMAND 157 g_campaign->base_defence_enabled=nearby_defenders;
+-ANDROID COMMAND 158 if(!nearby_defenders)g_campaign->defence_alerts={
+-ANDROID COMMAND 159 }
+-ANDROID COMMAND 160 ;
+-ANDROID COMMAND 161 if(g_ui->st.current_frame)g_ui->rep_on=false;
+-ANDROID COMMAND 162 else native_replay::begin();
+-ANDROID COMMAND 163 }
+-ANDROID COMMAND 164 break;
+-ANDROID COMMAND 165 case 26:if(g_ui)g_ui->host_controls_edge_scroll=a!=0;
+-ANDROID COMMAND 166 break;
+-ANDROID COMMAND 167 case 27:case 28:break;
+-ANDROID COMMAND 168 case 29:if(g_ui)g_ui->set_test_invincible(a!=0);
+-ANDROID COMMAND 169 break;
+-ANDROID COMMAND 170 case 30:if(g_ui)g_ui->set_test_unlimited_supply(a!=0);
+-ANDROID COMMAND 171 break;
+-ANDROID COMMAND 172 case 25:if(g_ui && !g_ui->paused && !g_ui->campaign_control_lock && a>=0 && a<10){
+-ANDROID COMMAND 173 g_ui->clear_pending();
+-ANDROID COMMAND 174 if(b)g_ui->assign_group(a);
+-ANDROID COMMAND 175 else g_ui->recall_group(a);
+-ANDROID COMMAND 176 }
+-ANDROID COMMAND 177 break;
+-ANDROID COMMAND 178 case 24:if(g_ui){
+-ANDROID COMMAND 179 g_ui->sync_selection();
+-ANDROID COMMAND 180 g_ui->cmds.unload(uint32_t(a));
++ANDROID COMMAND 126 case 43:if(retail_active200)retail_lan200::request_pause(a!=0);
++ANDROID COMMAND 127 else if(g_ui&&g_campaign&&g_ui->game_st.eud_enabled95&&!native_replay::is_active())g_ui->cmds.bare(a?16:17);
++ANDROID COMMAND 128 break;
++ANDROID COMMAND 129 case 44:collect_eud_pointer105(unsigned(a),b,c,d!=0);
++ANDROID COMMAND 130 break;
++ANDROID COMMAND 131 case 45:if(g_ui&&g_campaign&&g_campaign->network_scenario)g_ui->cmd_eud_chat_recipients105(unsigned(a),unsigned(b));
++ANDROID COMMAND 132 break;
++ANDROID COMMAND 133 case 42:if(g_ui&&g_campaign)g_ui->cmd_eud_chat_mode101(a?(g_campaign->network_scenario?2u:1u):0u);
++ANDROID COMMAND 134 break;
++ANDROID COMMAND 135 case 35:openbw_command_button(a,b);
++ANDROID COMMAND 136 break;
++ANDROID COMMAND 137 case 37:minimap_action(a,b,c!=0);
++ANDROID COMMAND 138 break;
++ANDROID COMMAND 139 case 36:if(auto* u=selected_portrait_unit())if(a>0&&g_ui->get_unit_id(u).raw_value==uint32_t(a))g_ui->center_on(u->sprite->position);
++ANDROID COMMAND 140 break;
++ANDROID COMMAND 141 case 4:{
++ANDROID COMMAND 142 if(!d&&touch_beacon_move(a,b))break;
++ANDROID COMMAND 143 if (g_ui) if (auto* near=g_ui->touch_selection_near(a,b,std::max(0,int(touch_radius/std::max(.5,g_ui->minimap_scale))),d!=0)) {
++ANDROID COMMAND 144 bool shift=g_ui->key_shift();
++ANDROID COMMAND 145 if((c || g_ui->key_ctrl()) && near->owner==g_ui->my_player && !g_ui->ut_building(near)) {
++ANDROID COMMAND 146 if(!shift)g_ui->current_selection_clear();
++ANDROID COMMAND 147 bwgame::a_vector<bwgame::unit_t*> candidates;
++ANDROID COMMAND 148 for(auto* other:g_ui->find_units({
++ANDROID COMMAND 149 g_ui->screen_pos,g_ui->screen_pos+bwgame::xy(g_ui->view_width,g_ui->view_height)}
++ANDROID COMMAND 150 )) if(other!=near && other->owner==near->owner && other->unit_type==near->unit_type && g_ui->unit_can_be_selected(other) && !g_ui->unit_hidden_by_fog(other))candidates.push_back(other);
++ANDROID COMMAND 151 g_ui->add_area_selection216(candidates,near);
++ANDROID COMMAND 152 }
++ANDROID COMMAND 153 else g_ui->select_clicked_unit220(near,shift);
++ANDROID COMMAND 154 g_ui->on_selection(c!=0);
++ANDROID COMMAND 155 break;
++ANDROID COMMAND 156 }
++ANDROID COMMAND 157 int action=d?0:openbw_touch_action(a,b);
++ANDROID COMMAND 158 if(g_ui && action!=2 && !touch_ground_orders) {
++ANDROID COMMAND 159 auto* hit=g_ui->select_get_unit_at(g_ui->screen_to_map(a,b));
++ANDROID COMMAND 160 if(!hit||g_ui->unit_hidden_by_fog(hit))action=0;
++ANDROID COMMAND 161 }
++ANDROID COMMAND 162 if(action==3 && touch_attack_move)openbw_touch_attack();
++ANDROID COMMAND 163 int button=(action==1 || (action==3 && !touch_attack_move))?3:1;
++ANDROID COMMAND 164 openbw_mouse_move(a,b);
++ANDROID COMMAND 165 openbw_mouse_button(1,button,a,b,c?2:1);
++ANDROID COMMAND 166 openbw_mouse_button(0,button,a,b,c?2:1);
++ANDROID COMMAND 167 break;
++ANDROID COMMAND 168 }
++ANDROID COMMAND 169 case 22:touch_radius=std::max(0,std::min(40,a));
++ANDROID COMMAND 170 touch_attack_move=b!=0;
++ANDROID COMMAND 171 touch_ground_orders=c!=0;
++ANDROID COMMAND 172 break;
++ANDROID COMMAND 173 case 23:nearby_defenders=a!=0;
++ANDROID COMMAND 174 if(g_campaign&&!g_campaign->use_map_settings&&g_campaign->base_defence_enabled!=nearby_defenders){
++ANDROID COMMAND 175 g_campaign->base_defence_enabled=nearby_defenders;
++ANDROID COMMAND 176 if(!nearby_defenders)g_campaign->defence_alerts={
++ANDROID COMMAND 177 }
++ANDROID COMMAND 178 ;
++ANDROID COMMAND 179 if(g_ui->st.current_frame)g_ui->rep_on=false;
++ANDROID COMMAND 180 else native_replay::begin();
+ ANDROID COMMAND 181 }
+ ANDROID COMMAND 182 break;
+-ANDROID COMMAND 183 case 5:openbw_touch_cancel();
++ANDROID COMMAND 183 case 26:if(g_ui)g_ui->host_controls_edge_scroll=a!=0;
+ ANDROID COMMAND 184 break;
+-ANDROID COMMAND 185 case 6:openbw_set_paused(a);
+-ANDROID COMMAND 186 break;
+-ANDROID COMMAND 187 case 7:openbw_cancel(a);
+-ANDROID COMMAND 188 break;
+-ANDROID COMMAND 189 case 8:openbw_set_minimap_terrain(a);
+-ANDROID COMMAND 190 break;
+-ANDROID COMMAND 191 case 9:openbw_test_money();
+-ANDROID COMMAND 192 break;
+-ANDROID COMMAND 193 case 10:openbw_test_instant(a);
+-ANDROID COMMAND 194 break;
+-ANDROID COMMAND 195 case 11:openbw_reveal_map();
+-ANDROID COMMAND 196 break;
+-ANDROID COMMAND 197 case 12:openbw_resign();
+-ANDROID COMMAND 198 break;
+-ANDROID COMMAND 199 case 13:openbw_debug_outcome(a);
++ANDROID COMMAND 185 case 27:case 28:break;
++ANDROID COMMAND 186 case 29:if(g_ui)g_ui->set_test_invincible(a!=0);
++ANDROID COMMAND 187 break;
++ANDROID COMMAND 188 case 30:if(g_ui)g_ui->set_test_unlimited_supply(a!=0);
++ANDROID COMMAND 189 break;
++ANDROID COMMAND 190 case 25:if(g_ui && !g_ui->paused && !g_ui->campaign_control_lock && a>=0 && a<10){
++ANDROID COMMAND 191 g_ui->clear_pending();
++ANDROID COMMAND 192 if(b)g_ui->assign_group(a);
++ANDROID COMMAND 193 else g_ui->recall_group(a);
++ANDROID COMMAND 194 }
++ANDROID COMMAND 195 break;
++ANDROID COMMAND 196 case 24:if(g_ui){
++ANDROID COMMAND 197 g_ui->sync_selection();
++ANDROID COMMAND 198 g_ui->cmds.unload(uint32_t(a));
++ANDROID COMMAND 199 }
+ ANDROID COMMAND 200 break;
+-ANDROID COMMAND 201 case 14:openbw_debug_select(a,b);
++ANDROID COMMAND 201 case 5:openbw_touch_cancel();
+ ANDROID COMMAND 202 break;
+-ANDROID COMMAND 203 case 15:openbw_debug_set_life(a,b,c);
++ANDROID COMMAND 203 case 6:openbw_set_paused(a);
+ ANDROID COMMAND 204 break;
+-ANDROID COMMAND 205 case 16:openbw_debug_kill(a);
++ANDROID COMMAND 205 case 7:openbw_cancel(a);
+ ANDROID COMMAND 206 break;
+-ANDROID COMMAND 207 case 17:openbw_debug_resources(a,b);
++ANDROID COMMAND 207 case 8:openbw_set_minimap_terrain(a);
+ ANDROID COMMAND 208 break;
+-ANDROID COMMAND 209 case 18:openbw_debug_warp(a,b,c);
++ANDROID COMMAND 209 case 9:openbw_test_money();
+ ANDROID COMMAND 210 break;
+-ANDROID COMMAND 211 case 19:openbw_set_order_lines(a);
++ANDROID COMMAND 211 case 10:openbw_test_instant(a);
+ ANDROID COMMAND 212 break;
+-ANDROID COMMAND 213 case 21:if(g_ui){
+-ANDROID COMMAND 214 g_ui->hud_bottom_inset=std::max(0,a);
+-ANDROID COMMAND 215 g_ui->clamp_viewport();
+-ANDROID COMMAND 216 if(g_campaign&&(g_ui->game_st.eud_enabled95||g_campaign->scenario_camera_recording111())&&g_campaign->eud95_camera_baseline_valid)g_campaign->eud95_note_camera95();
+-ANDROID COMMAND 217 }
++ANDROID COMMAND 213 case 11:openbw_reveal_map();
++ANDROID COMMAND 214 break;
++ANDROID COMMAND 215 case 12:openbw_resign();
++ANDROID COMMAND 216 break;
++ANDROID COMMAND 217 case 13:openbw_debug_outcome(a);
+ ANDROID COMMAND 218 break;
+-ANDROID COMMAND 219 case 20:custom_bot_slot=std::max(-1,std::min(7,a));
+-ANDROID COMMAND 220 custom_ai_race=std::max(0,std::min(2,b));
+-ANDROID COMMAND 221 g_terran_ai_level=bwgame::clamp_ai_difficulty112(c);
+-ANDROID COMMAND 222 g_skirmish_expansion=d!=1;
+-ANDROID COMMAND 223 break;
+-ANDROID COMMAND 224 }
+-ANDROID COMMAND 225 }
++ANDROID COMMAND 219 case 14:openbw_debug_select(a,b);
++ANDROID COMMAND 220 break;
++ANDROID COMMAND 221 case 15:openbw_debug_set_life(a,b,c);
++ANDROID COMMAND 222 break;
++ANDROID COMMAND 223 case 16:openbw_debug_kill(a);
++ANDROID COMMAND 224 break;
++ANDROID COMMAND 225 case 17:openbw_debug_resources(a,b);
++ANDROID COMMAND 226 break;
++ANDROID COMMAND 227 case 18:openbw_debug_warp(a,b,c);
++ANDROID COMMAND 228 break;
++ANDROID COMMAND 229 case 19:openbw_set_order_lines(a);
++ANDROID COMMAND 230 break;
++ANDROID COMMAND 231 case 21:if(g_ui){
++ANDROID COMMAND 232 g_ui->hud_bottom_inset=std::max(0,a);
++ANDROID COMMAND 233 g_ui->clamp_viewport();
++ANDROID COMMAND 234 if(g_campaign&&(g_ui->game_st.eud_enabled95||g_campaign->scenario_camera_recording111())&&g_campaign->eud95_camera_baseline_valid)g_campaign->eud95_note_camera95();
++ANDROID COMMAND 235 }
++ANDROID COMMAND 236 break;
++ANDROID COMMAND 237 case 20:custom_bot_slot=std::max(-1,std::min(7,a));
++ANDROID COMMAND 238 custom_ai_race=std::max(0,std::min(2,b));
++ANDROID COMMAND 239 g_terran_ai_level=bwgame::clamp_ai_difficulty112(c);
++ANDROID COMMAND 240 g_skirmish_expansion=d!=1;
++ANDROID COMMAND 241 break;
++ANDROID COMMAND 242 }
++ANDROID COMMAND 243 }
+ JNI JAVA GpuPresenter132.nativeClose(long) -> void
+ JNI JAVA GpuPresenter132.nativeFrameGpu(int, double) -> boolean
+ JNI JAVA GpuPresenter132.nativeMakeCurrent(long) -> void
+ JNI JAVA GpuPresenter132.nativeOpen(Surface) -> long
+-JNI JAVA GpuPresenter132.nativePresent(long, float[], boolean, int, int, boolean) -> void
++JNI JAVA GpuPresenter132.nativePresent(long, float[], boolean, int, int, boolean, boolean) -> void
+ JNI JAVA GpuPresenter132.nativeReleaseWorld(long) -> void
+ JNI JAVA GpuPresenter132.nativeRendererError() -> String
+ JNI JAVA GpuPresenter132.nativeTexture(long) -> int
+@@ -288,6 +306,7 @@ JNI JAVA NativeBridge.saveState() -> byte[]
+ JNI JAVA NativeBridge.scoreSound(byte[], byte[], int) -> int
+ JNI JAVA NativeBridge.scrApplyTurn200(int, byte[], byte[]) -> void
+ JNI JAVA NativeBridge.scrApplyTurn201(int, byte[][]) -> void
++JNI JAVA NativeBridge.scrApplyTurn202(int, byte[][], int[], int[]) -> void
+ JNI JAVA NativeBridge.scrInit200(String, int, int[], long) -> int[]
+ JNI JAVA NativeBridge.scrInit201(String, int, int[], int[], int[], int[], int[], int, int, int, long) -> int[]
+ JNI JAVA NativeBridge.scrLocalTurn200(int, int) -> byte[]
+@@ -296,6 +315,8 @@ JNI JAVA NativeBridge.setCampaignAudioBinding193(int) -> void
+ JNI JAVA NativeBridge.setContentLanguages149(String, String[], String[], String[]) -> void
+ JNI JAVA NativeBridge.setGraphicsMemoryProfile(int) -> void
+ JNI JAVA NativeBridge.setHd2Sprites(String, boolean) -> int
++JNI JAVA NativeBridge.setHd2StructureSkin(String, boolean, String, int) -> int
++JNI JAVA NativeBridge.setRemasteredBloom204(boolean) -> void
+ JNI JAVA NativeBridge.setRemasteredEffects(boolean) -> void
+ JNI JAVA NativeBridge.sound(byte[], int, boolean) -> int
+ JNI JAVA NativeBridge.soundPosition(int) -> double
+@@ -309,7 +330,7 @@ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeClose(JNIEnv*, jcla
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeFrameGpu(JNIEnv*, jclass, jint, jdouble) -> jboolean
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeMakeCurrent(JNIEnv*, jclass, jlong) -> void
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeOpen(JNIEnv*, jclass, jobject) -> jlong
+-JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativePresent(JNIEnv*, jclass, jlong, jfloatArray, jboolean, jint, jint, jboolean) -> void
++JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativePresent(JNIEnv*, jclass, jlong, jfloatArray, jboolean, jint, jint, jboolean, jboolean) -> void
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeReleaseWorld(JNIEnv*, jclass, jlong) -> void
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeRendererError(JNIEnv*, jclass) -> jstring
+ JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeTexture(JNIEnv*, jclass, jlong) -> jint
+@@ -369,6 +390,7 @@ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_saveState(JNIEnv*, jclass) -
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scoreSound(JNIEnv*, jclass, jbyteArray, jbyteArray, jint) -> jint
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn200(JNIEnv*, jclass, jint, jbyteArray, jbyteArray) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn201(JNIEnv*, jclass, jint, jobjectArray) -> void
++JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn202(JNIEnv*, jclass, jint, jobjectArray, jintArray, jintArray) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrInit200(JNIEnv*, jclass, jstring, jint, jintArray, jlong) -> jintArray
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrInit201(JNIEnv*, jclass, jstring, jint, jintArray, jintArray, jintArray, jintArray, jintArray, jint, jint, jint, jlong) -> jintArray
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrLocalTurn200(JNIEnv*, jclass, jint, jint) -> jbyteArray
+@@ -377,6 +399,8 @@ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setCampaignAudioBinding193(J
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setContentLanguages149(JNIEnv*, jclass, jstring, jobjectArray, jobjectArray, jobjectArray) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setGraphicsMemoryProfile(JNIEnv*, jclass, jint) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setHd2Sprites(JNIEnv*, jclass, jstring, jboolean) -> jint
++JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setHd2StructureSkin(JNIEnv*, jclass, jstring, jboolean, jstring, jint) -> jint
++JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setRemasteredBloom204(JNIEnv*, jclass, jboolean) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setRemasteredEffects(JNIEnv*, jclass, jboolean) -> void
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_sound(JNIEnv*, jclass, jbyteArray, jint, jboolean) -> jint
+ JNI NATIVE Java_org_openbw_androidtest_NativeBridge_soundPosition(JNIEnv*, jclass, jint) -> jdouble
+@@ -602,9 +626,9 @@ REPLAY COMMAND 211 }
+ REPLAY COMMAND 212 frameAt=end;
+ REPLAY COMMAND 213 }
+ REPLAY COMMAND 214 }
+-REPLAY constexpr uint32_t ENGINE=200;
++REPLAY constexpr uint32_t ENGINE=217;
+ REPLAY constexpr uint64_t MAGIC=0x3130505244445453ull;
+-REPLAY need(engine==ENGINE||engine==198||engine==197||engine==196||engine==195||engine==194||engine==193||engine==174||engine==171||engine==169||engine==168||engine==161||engine==160, );
++REPLAY need(engine==ENGINE||engine==207||engine==200||engine==198||engine==197||engine==196||engine==195||engine==194||engine==193||engine==174||engine==171||engine==169||engine==168||engine==161||engine==160, );
+ SAVE 0000 #pragma once #include <unordered_map> #include <unordered_set> #include <type_traits> #include <limits> namespace native_save {
+ SAVE 0001 using namespace bwgame;
+ SAVE 0002 constexpr size_t MAX_BYTES=64*1024*1024;
+@@ -647,7 +671,7 @@ SAVE 0038 }
+ SAVE 0039 }
+ SAVE 0040 ;
+ SAVE 0041 struct Codec {
+-SAVE 0042 uint64_t version=33;
++SAVE 0042 uint64_t version=35;
+ SAVE 0043 bool reading;
+ SAVE 0044 std::vector<uint8_t>& bytes;
+ SAVE 0045 size_t pos=0;
+@@ -1389,802 +1413,816 @@ SAVE 0780 if(version>=18)io(v.unused_0x08c105);
+ SAVE 0781 else if(reading)v.unused_0x08c105=0;
+ SAVE 0782 if(version>=27) {
+ SAVE 0783 io(v.eud_buttonset169);
+-SAVE 0784 check(v.eud_buttonset169==0xffff || (st.eud_fields169 && st.game->eud_enabled95 && v.eud_buttonset169<250), );
+-SAVE 0785 check(!st.eud_fields169 || (v.unused_0x106>=0 && v.unused_0x106<=255), );
+-SAVE 0786 }
+-SAVE 0787 else if(reading)v.eud_buttonset169=0xffff;
+-SAVE 0788 if(version>=7)io(v.map_owner);
+-SAVE 0789 else if(reading)v.map_owner=0;
+-SAVE 0790 check(v.map_owner==0||(v.map_owner>=12&&v.owner==11), );
+-SAVE 0791 check(v.unit_type && v.owner>=0 && v.owner<12 && v.order_type && v.secondary_order_type);
+-SAVE 0792 state_functions f(st);
+-SAVE 0793 const uint32_t layout=saved_unit_layout_flags(v.unit_type);
+-SAVE 0794 auto has=[&](unit_type_t::flags_t flag){
+-SAVE 0795 return (layout&uint32_t(flag))!=0;
+-SAVE 0796 }
+-SAVE 0797 ;
+-SAVE 0798 if(f.unit_is_vulture(&v))io(v.vulture.spider_mine_count);
+-SAVE 0799 if(f.unit_is(&v,UnitTypes::Protoss_Interceptor)||f.unit_is(&v,UnitTypes::Protoss_Scarab))fields(v.fighter.parent,v.fighter.is_outside);
+-SAVE 0800 if(f.unit_is_carrier(&v)||f.unit_is_reaver(&v))fields(v.carrier.inside_units,v.carrier.outside_units,v.carrier.inside_count,v.carrier.outside_count);
+-SAVE 0801 if(f.unit_is_special_beacon(&v))fields(v.beacon.unknown_00,v.beacon.unknown_04,v.beacon.flag_spawn_frame);
+-SAVE 0802 if(f.unit_is_ghost(&v))io(v.ghost.nuke_dot);
+-SAVE 0803 if(has(unit_type_t::flag_worker))fields(v.worker.powerup,v.worker.target_resource_position,v.worker.target_resource_unit,v.worker.repair_timer,v.worker.is_gathering,v.worker.resources_carried,v.worker.gather_target);
+-SAVE 0804 if(has(unit_type_t::flag_building)) {
+-SAVE 0805 fields(v.building.addon,v.building.addon_build_type,v.building.upgrade_research_time,v.building.researching_type,v.building.upgrading_type,v.building.larva_timer,v.building.is_landing,v.building.creep_timer,v.building.upgrading_level,v.building.rally);
+-SAVE 0806 }
+-SAVE 0807 if(has(unit_type_t::flag_resource))fields(v.building.resource.resource_count,v.building.resource.resource_iscript,v.building.resource.is_being_gathered,v.building.resource.gather_queue);
+-SAVE 0808 if(f.unit_is(&v,UnitTypes::Zerg_Nydus_Canal))io(v.building.nydus.exit);
+-SAVE 0809 if(f.unit_is(&v,UnitTypes::Protoss_Pylon))io(v.building.pylon.psi_field_sprite);
+-SAVE 0810 if(f.unit_is(&v,UnitTypes::Terran_Nuclear_Silo))fields(v.building.silo.nuke,v.building.silo.ready);
+-SAVE 0811 if(has(unit_type_t::flag_powerup))io(v.building.powerup.origin);
+-SAVE 0812 if(f.unit_is_hatchery(&v))io(v.building.hatchery.larva_spawn_side_values);
+-SAVE 0813 if(version>=18)fields(v.ctf_placed105,v.ctf_carrier105);
+-SAVE 0814 else if(reading){
+-SAVE 0815 v.ctf_placed105=false;
+-SAVE 0816 v.ctf_carrier105=nullptr;
+-SAVE 0817 }
+-SAVE 0818 check(!v.ctf_placed105||f.unit_is_flag_beacon105(&v), );
+-SAVE 0819 check(!v.ctf_carrier105||f.unit_is(&v,UnitTypes::Powerup_Flag), );
+-SAVE 0820 if(version>=14)io(v.secondary_order_position101);
+-SAVE 0821 else if(reading)v.secondary_order_position101=0;
+-SAVE 0822 }
+-SAVE 0823 void io(creep_life_t& v) {
+-SAVE 0824 fields(v.recede_timer,v.check_dead_unit_timer);
+-SAVE 0825 for(auto& e:v.entry_container)fields(e.tile_pos,e.n_neighboring_creep_tiles);
+-SAVE 0826 if(reading) {
+-SAVE 0827 for(auto& l:v.lists)l.clear();
+-SAVE 0828 v.free_list.clear();
+-SAVE 0829 for(auto& l:v.table.buckets)l.clear();
+-SAVE 0830 }
+-SAVE 0831 fields(v.lists,v.lists_size,v.free_list,v.free_list_size,v.table.buckets);
+-SAVE 0832 }
+-SAVE 0833 void world() {
+-SAVE 0834 if(version>=8){
+-SAVE 0835 fields(st.eud95,st.eud_keys95,st.eud_key_pulses95,st.eud_cameras95,st.eud_supply_max95,st.eud_owner_aux95);
+-SAVE 0836 check(eud95_validate_pools95(st.eud95,version>=32), );
+-SAVE 0837 if(!st.game->eud_enabled95)for(const auto& pool:st.eud95.pools)check(!pool.count, );
+-SAVE 0838 }
+-SAVE 0839 references();
+-SAVE 0840 fields(st.update_tiles_countdown,st.order_timer_counter,st.secondary_order_timer_counter,st.current_frame,st.players,st.alliances,st.upgrade_levels,st.upgrade_upgrading);
+-SAVE 0841 fields(st.tech_researched,st.tech_researching,st.unit_counts,st.completed_unit_counts,st.factory_counts,st.building_counts,st.non_building_counts,st.completed_factory_counts);
+-SAVE 0842 fields(st.completed_building_counts,st.completed_non_building_counts,st.total_buildings_ever_completed,st.total_non_buildings_ever_completed,st.unit_score,st.building_score,st.supply_used,st.supply_available);
+-SAVE 0843 fields(st.shared_vision,st.tiles,st.tiles_mega_tile_index,st.random_counts,st.total_random_counts,st.lcg_rand_state,st.last_error,st.trigger_timer);
+-SAVE 0844 fields(st.running_triggers,st.trigger_wait_timers,st.trigger_waiting,st.active_orders_size,st.active_bullets_size,st.active_thingies_size,st.repulse_field,st.prev_bullet_heading_offset_clockwise);
+-SAVE 0845 fields(st.current_minerals,st.current_gas,st.total_minerals_gathered,st.total_gas_gathered,st.recent_lurker_hits,st.recent_lurker_hit_current_index,st.creep_life,st.update_psionic_matrix);
+-SAVE 0846 fields(st.disruption_webbed_units,st.cheats_enabled,st.cheat_operation_cwal,st.locations);
+-SAVE 0847 pool_data(st.units_container);
+-SAVE 0848 pool_data(st.bullets_container);
+-SAVE 0849 pool_data(st.sprites_container);
+-SAVE 0850 pool_data(st.images_container);
+-SAVE 0851 pool_data(st.orders_container);
+-SAVE 0852 for(auto& p:st.paths)io(p);
+-SAVE 0853 for(auto& t:st.thingies)io(t);
+-SAVE 0854 fields(st.visible_units,st.hidden_units,st.map_revealer_units,st.dead_units,st.player_units,st.cloaked_units,st.psionic_matrix_units, st.active_bullets,st.sprites_on_tile_line,st.free_paths,st.active_thingies,st.free_thingies, st.unit_finder_x,st.unit_finder_y,st.consider_collision_with_unit_bug,st.prev_bullet_source_unit);
+-SAVE 0855 if(version>=13) {
+-SAVE 0856 fields(st.independent_flingy_active100,st.independent_flingy100.index,st.independent_flingy100);
+-SAVE 0857 const auto& f=st.independent_flingy100;
+-SAVE 0858 check(f.index==0&&f.move_target.unit==nullptr, );
+-SAVE 0859 check(f.flingy_movement_type>=0&&f.flingy_movement_type<=255, );
+-SAVE 0860 check(st.independent_flingy_active100?bool(f.sprite&&f.flingy_type):f.sprite==nullptr, );
+-SAVE 0861 if(f.sprite) {
+-SAVE 0862 for(auto& free:st.sprites_container.free_list) check(&free!=f.sprite, );
+-SAVE 0863 std::unordered_set<const unit_t*> free_units;
+-SAVE 0864 for(auto& free:st.units_container.free_list)free_units.insert(&free);
+-SAVE 0865 for(const auto* unit:units.items)if(unit&&!free_units.count(unit)) {
+-SAVE 0866 check(unit->sprite!=f.sprite, );
+-SAVE 0867 state_functions functions(st);
+-SAVE 0868 if(functions.unit_is(unit,UnitTypes::Protoss_Pylon)) check(unit->building.pylon.psi_field_sprite!=f.sprite, );
+-SAVE 0869 }
+-SAVE 0870 for(auto* bullet:ptr(st.active_bullets)) check(bullet->sprite!=f.sprite, );
+-SAVE 0871 for(auto* thingy:ptr(st.active_thingies)) check(thingy->sprite!=f.sprite, );
+-SAVE 0872 }
++SAVE 0784 const bool illusion_card = v.unit_type && (v.status_flags & unit_t::status_flag_hallucination) && (v.eud_buttonset169 == 244 || v.eud_buttonset169 == unsigned(v.unit_type->id));
++SAVE 0785 check(v.eud_buttonset169==0xffff || illusion_card || (st.eud_fields169 && st.game->eud_enabled95 && v.eud_buttonset169<250), );
++SAVE 0786 check(!st.eud_fields169 || (v.unused_0x106>=0 && v.unused_0x106<=255), );
++SAVE 0787 }
++SAVE 0788 else if(reading)v.eud_buttonset169=0xffff;
++SAVE 0789 if(version>=7)io(v.map_owner);
++SAVE 0790 else if(reading)v.map_owner=0;
++SAVE 0791 check(v.map_owner==0||(v.map_owner>=12&&v.owner==11), );
++SAVE 0792 check(v.unit_type && v.owner>=0 && v.owner<12 && v.order_type && v.secondary_order_type);
++SAVE 0793 state_functions f(st);
++SAVE 0794 const uint32_t layout=saved_unit_layout_flags(v.unit_type);
++SAVE 0795 auto has=[&](unit_type_t::flags_t flag){
++SAVE 0796 return (layout&uint32_t(flag))!=0;
++SAVE 0797 }
++SAVE 0798 ;
++SAVE 0799 if(f.unit_is_vulture(&v))io(v.vulture.spider_mine_count);
++SAVE 0800 if(f.unit_is(&v,UnitTypes::Protoss_Interceptor)||f.unit_is(&v,UnitTypes::Protoss_Scarab))fields(v.fighter.parent,v.fighter.is_outside);
++SAVE 0801 if(f.unit_is_carrier(&v)||f.unit_is_reaver(&v))fields(v.carrier.inside_units,v.carrier.outside_units,v.carrier.inside_count,v.carrier.outside_count);
++SAVE 0802 if(f.unit_is_special_beacon(&v))fields(v.beacon.unknown_00,v.beacon.unknown_04,v.beacon.flag_spawn_frame);
++SAVE 0803 if(f.unit_is_ghost(&v))io(v.ghost.nuke_dot);
++SAVE 0804 if(has(unit_type_t::flag_worker))fields(v.worker.powerup,v.worker.target_resource_position,v.worker.target_resource_unit,v.worker.repair_timer,v.worker.is_gathering,v.worker.resources_carried,v.worker.gather_target);
++SAVE 0805 if(has(unit_type_t::flag_building)) {
++SAVE 0806 fields(v.building.addon,v.building.addon_build_type,v.building.upgrade_research_time,v.building.researching_type,v.building.upgrading_type,v.building.larva_timer,v.building.is_landing,v.building.creep_timer,v.building.upgrading_level,v.building.rally);
++SAVE 0807 }
++SAVE 0808 if(has(unit_type_t::flag_resource))fields(v.building.resource.resource_count,v.building.resource.resource_iscript,v.building.resource.is_being_gathered,v.building.resource.gather_queue);
++SAVE 0809 if(f.unit_is(&v,UnitTypes::Zerg_Nydus_Canal))io(v.building.nydus.exit);
++SAVE 0810 if(f.unit_is(&v,UnitTypes::Protoss_Pylon))io(v.building.pylon.psi_field_sprite);
++SAVE 0811 if(f.unit_is(&v,UnitTypes::Terran_Nuclear_Silo))fields(v.building.silo.nuke,v.building.silo.ready);
++SAVE 0812 if(has(unit_type_t::flag_powerup))io(v.building.powerup.origin);
++SAVE 0813 if(f.unit_is_hatchery(&v))io(v.building.hatchery.larva_spawn_side_values);
++SAVE 0814 if(version>=18)fields(v.ctf_placed105,v.ctf_carrier105);
++SAVE 0815 else if(reading){
++SAVE 0816 v.ctf_placed105=false;
++SAVE 0817 v.ctf_carrier105=nullptr;
++SAVE 0818 }
++SAVE 0819 check(!v.ctf_placed105||f.unit_is_flag_beacon105(&v), );
++SAVE 0820 check(!v.ctf_carrier105||f.unit_is(&v,UnitTypes::Powerup_Flag), );
++SAVE 0821 if(version>=14)io(v.secondary_order_position101);
++SAVE 0822 else if(reading)v.secondary_order_position101=0;
++SAVE 0823 }
++SAVE 0824 void io(creep_life_t& v) {
++SAVE 0825 fields(v.recede_timer,v.check_dead_unit_timer);
++SAVE 0826 for(auto& e:v.entry_container)fields(e.tile_pos,e.n_neighboring_creep_tiles);
++SAVE 0827 if(reading) {
++SAVE 0828 for(auto& l:v.lists)l.clear();
++SAVE 0829 v.free_list.clear();
++SAVE 0830 for(auto& l:v.table.buckets)l.clear();
++SAVE 0831 }
++SAVE 0832 fields(v.lists,v.lists_size,v.free_list,v.free_list_size,v.table.buckets);
++SAVE 0833 }
++SAVE 0834 void world() {
++SAVE 0835 if(version>=8){
++SAVE 0836 fields(st.eud95,st.eud_keys95,st.eud_key_pulses95,st.eud_cameras95,st.eud_supply_max95,st.eud_owner_aux95);
++SAVE 0837 check(eud95_validate_pools95(st.eud95,version>=32), );
++SAVE 0838 if(!st.game->eud_enabled95)for(const auto& pool:st.eud95.pools)check(!pool.count, );
++SAVE 0839 }
++SAVE 0840 references();
++SAVE 0841 fields(st.update_tiles_countdown,st.order_timer_counter,st.secondary_order_timer_counter,st.current_frame,st.players,st.alliances,st.upgrade_levels,st.upgrade_upgrading);
++SAVE 0842 fields(st.tech_researched,st.tech_researching,st.unit_counts,st.completed_unit_counts,st.factory_counts,st.building_counts,st.non_building_counts,st.completed_factory_counts);
++SAVE 0843 fields(st.completed_building_counts,st.completed_non_building_counts,st.total_buildings_ever_completed,st.total_non_buildings_ever_completed,st.unit_score,st.building_score,st.supply_used,st.supply_available);
++SAVE 0844 fields(st.shared_vision,st.tiles,st.tiles_mega_tile_index,st.random_counts,st.total_random_counts,st.lcg_rand_state,st.last_error,st.trigger_timer);
++SAVE 0845 fields(st.running_triggers,st.trigger_wait_timers,st.trigger_waiting,st.active_orders_size,st.active_bullets_size,st.active_thingies_size,st.repulse_field,st.prev_bullet_heading_offset_clockwise);
++SAVE 0846 fields(st.current_minerals,st.current_gas,st.total_minerals_gathered,st.total_gas_gathered,st.recent_lurker_hits,st.recent_lurker_hit_current_index,st.creep_life,st.update_psionic_matrix);
++SAVE 0847 fields(st.disruption_webbed_units,st.cheats_enabled,st.cheat_operation_cwal,st.locations);
++SAVE 0848 pool_data(st.units_container);
++SAVE 0849 pool_data(st.bullets_container);
++SAVE 0850 pool_data(st.sprites_container);
++SAVE 0851 pool_data(st.images_container);
++SAVE 0852 pool_data(st.orders_container);
++SAVE 0853 for(auto& p:st.paths)io(p);
++SAVE 0854 for(auto& t:st.thingies)io(t);
++SAVE 0855 fields(st.visible_units,st.hidden_units,st.map_revealer_units,st.dead_units,st.player_units,st.cloaked_units,st.psionic_matrix_units, st.active_bullets,st.sprites_on_tile_line,st.free_paths,st.active_thingies,st.free_thingies, st.unit_finder_x,st.unit_finder_y,st.consider_collision_with_unit_bug,st.prev_bullet_source_unit);
++SAVE 0856 if(version>=13) {
++SAVE 0857 fields(st.independent_flingy_active100,st.independent_flingy100.index,st.independent_flingy100);
++SAVE 0858 const auto& f=st.independent_flingy100;
++SAVE 0859 check(f.index==0&&f.move_target.unit==nullptr, );
++SAVE 0860 check(f.flingy_movement_type>=0&&f.flingy_movement_type<=255, );
++SAVE 0861 check(st.independent_flingy_active100?bool(f.sprite&&f.flingy_type):f.sprite==nullptr, );
++SAVE 0862 if(f.sprite) {
++SAVE 0863 for(auto& free:st.sprites_container.free_list) check(&free!=f.sprite, );
++SAVE 0864 std::unordered_set<const unit_t*> free_units;
++SAVE 0865 for(auto& free:st.units_container.free_list)free_units.insert(&free);
++SAVE 0866 for(const auto* unit:units.items)if(unit&&!free_units.count(unit)) {
++SAVE 0867 check(unit->sprite!=f.sprite, );
++SAVE 0868 state_functions functions(st);
++SAVE 0869 if(functions.unit_is(unit,UnitTypes::Protoss_Pylon)) check(unit->building.pylon.psi_field_sprite!=f.sprite, );
++SAVE 0870 }
++SAVE 0871 for(auto* bullet:ptr(st.active_bullets)) check(bullet->sprite!=f.sprite, );
++SAVE 0872 for(auto* thingy:ptr(st.active_thingies)) check(thingy->sprite!=f.sprite, );
+ SAVE 0873 }
+-SAVE 0874 else if(reading) {
+-SAVE 0875 st.independent_flingy_active100=false;
+-SAVE 0876 st.independent_flingy100={
+-SAVE 0877 }
+-SAVE 0878 ;
+-SAVE 0879 }
+-SAVE 0880 if(version>=14) {
+-SAVE 0881 io(st.eud_chat_mode101);
+-SAVE 0882 for(size_t owner=0;
+-SAVE 0883 owner<st.eud_chat_mode101.size();
+-SAVE 0884 ++owner) {
+-SAVE 0885 const auto mode=st.eud_chat_mode101[owner];
+-SAVE 0886 check(mode<=(version>=18?4:2), );
+-SAVE 0887 check(!mode||(st.game->eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
+-SAVE 0888 }
++SAVE 0874 }
++SAVE 0875 else if(reading) {
++SAVE 0876 st.independent_flingy_active100=false;
++SAVE 0877 st.independent_flingy100={
++SAVE 0878 }
++SAVE 0879 ;
++SAVE 0880 }
++SAVE 0881 if(version>=14) {
++SAVE 0882 io(st.eud_chat_mode101);
++SAVE 0883 for(size_t owner=0;
++SAVE 0884 owner<st.eud_chat_mode101.size();
++SAVE 0885 ++owner) {
++SAVE 0886 const auto mode=st.eud_chat_mode101[owner];
++SAVE 0887 check(mode<=(version>=18?4:2), );
++SAVE 0888 check(!mode||(st.game->eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
+ SAVE 0889 }
+-SAVE 0890 else if(reading) st.eud_chat_mode101={
+-SAVE 0891 }
+-SAVE 0892 ;
+-SAVE 0893 if(version>=18) {
+-SAVE 0894 for(auto& pointer:st.eud_pointer105) {
+-SAVE 0895 fields(pointer.flags,pointer.x,pointer.y);
+-SAVE 0896 check(eud_mouse105::valid(pointer), );
+-SAVE 0897 check(st.game->eud_enabled95||eud_mouse105::empty(pointer), );
+-SAVE 0898 }
++SAVE 0890 }
++SAVE 0891 else if(reading) st.eud_chat_mode101={
++SAVE 0892 }
++SAVE 0893 ;
++SAVE 0894 if(version>=18) {
++SAVE 0895 for(auto& pointer:st.eud_pointer105) {
++SAVE 0896 fields(pointer.flags,pointer.x,pointer.y);
++SAVE 0897 check(eud_mouse105::valid(pointer), );
++SAVE 0898 check(st.game->eud_enabled95||eud_mouse105::empty(pointer), );
+ SAVE 0899 }
+-SAVE 0900 else if(reading) st.eud_pointer105={
+-SAVE 0901 }
+-SAVE 0902 ;
+-SAVE 0903 if(version>=18)io(st.eud_chat_recipients105);
+-SAVE 0904 else if(reading)st.eud_chat_recipients105.fill(255);
+-SAVE 0905 if(version>=18)for(unsigned owner=0;
+-SAVE 0906 owner<8;
+-SAVE 0907 ++owner){
+-SAVE 0908 auto& q=st.eud_command_buffers105[owner];
+-SAVE 0909 fields(q.bytes,q.used);
+-SAVE 0910 check(eud_commands105::valid(q), );
+-SAVE 0911 check(st.game->eud_enabled95||eud_commands105::empty(q), );
+-SAVE 0912 check(!q.used||(st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
+-SAVE 0913 }
+-SAVE 0914 else if(reading)st.eud_command_buffers105={
+-SAVE 0915 }
+-SAVE 0916 ;
+-SAVE 0917 check(st.current_frame>=0 && st.tiles.size()==st.game->map_tile_width*st.game->map_tile_height);
+-SAVE 0918 check(st.recent_lurker_hit_current_index<st.recent_lurker_hits.size());
+-SAVE 0919 migrate_ids();
+-SAVE 0920 }
+-SAVE 0921 void presentation(play_ui& u,campaign_ui* c) {
+-SAVE 0922 fields(u.my_player,u.my_race,u.spectator,u.competitive,u.campaign_control_lock,u.campaign_speech_muted,u.sound_rotation,u.ack_unit);
+-SAVE 0923 if(version>=24)fields(u.observer159,u.observer_view159);
+-SAVE 0924 else if(reading){
+-SAVE 0925 u.observer159=false;
+-SAVE 0926 u.observer_view159=-1;
+-SAVE 0927 }
+-SAVE 0928 fields(u.ack_count,u.screen_pos,u.fog_player,u.current_selection,u.current_action_state,u.groups,u.outgoing,u.test_instant);
+-SAVE 0929 fields(u.outcome,u.score_killed,u.score_razed,u.score_lost,u.score_buildings_lost,u.score_kills,u.score_razings,u.alerts);
+-SAVE 0930 fields(u.last_event_pos,u.have_last_event,u.last_life,u.last_stim,u.announced,u.ready_notifications,u.last_ready_sound,u.last_ready_type);
+-SAVE 0931 fields(u.events_seeded,u.msg_log,u.player_had_units,u.player_eliminated,u.alert_cooldown,u.event_tick,u.advisor_queue,u.technology_notifications);
+-SAVE 0932 fields(u.rescue_notifications,u.last_rescue_sound);
+-SAVE 0933 sequence(u.fog_snapshots,decltype(st.sprites_container)::maximum_size);
+-SAVE 0934 fields(u.rep,u.rep_on);
+-SAVE 0935 if(version>=4)sequence(u.pending_larva_morphs,12);
+-SAVE 0936 if(c) {
+-SAVE 0937 fields(c->units_paused,c->objectives,c->countdown_ms,c->timer_paused,c->deaths,c->scores,c->counted_deaths,c->switches);
+-SAVE 0938 fields(c->kills,c->events,c->towns,c->threads,c->spawned,c->ai_actions,c->ai_error,c->ai_trace);
+-SAVE 0939 fields(c->ai_clock,c->ai_random);
+-SAVE 0940 if(version>=20)io(c->generic_targets111);
+-SAVE 0941 else if(reading)c->generic_targets111={
+-SAVE 0942 }
+-SAVE 0943 ;
+-SAVE 0944 if(version>=2)io(c->defence_alerts);
+-SAVE 0945 if(version>=6){
+-SAVE 0946 for(auto& row:c->extra_towns)sequence(row,16);
+-SAVE 0947 io(c->wide_placement);
+-SAVE 0948 }
+-SAVE 0949 if(version>=21) {
+-SAVE 0950 io(c->request_policies112);
+-SAVE 0951 for(auto& pending:c->pending_spending112)sequence(pending,63);
+-SAVE 0952 io(c->region_policy112s);
+-SAVE 0953 for(auto& regions:c->regions112)sequence(regions,st.game->regions.regions.size());
+-SAVE 0954 }
+-SAVE 0955 else if(reading) {
+-SAVE 0956 c->request_policies112={
++SAVE 0900 }
++SAVE 0901 else if(reading) st.eud_pointer105={
++SAVE 0902 }
++SAVE 0903 ;
++SAVE 0904 if(version>=18)io(st.eud_chat_recipients105);
++SAVE 0905 else if(reading)st.eud_chat_recipients105.fill(255);
++SAVE 0906 if(version>=18)for(unsigned owner=0;
++SAVE 0907 owner<8;
++SAVE 0908 ++owner){
++SAVE 0909 auto& q=st.eud_command_buffers105[owner];
++SAVE 0910 fields(q.bytes,q.used);
++SAVE 0911 check(eud_commands105::valid(q), );
++SAVE 0912 check(st.game->eud_enabled95||eud_commands105::empty(q), );
++SAVE 0913 check(!q.used||(st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
++SAVE 0914 }
++SAVE 0915 else if(reading)st.eud_command_buffers105={
++SAVE 0916 }
++SAVE 0917 ;
++SAVE 0918 check(st.current_frame>=0 && st.tiles.size()==st.game->map_tile_width*st.game->map_tile_height);
++SAVE 0919 check(st.recent_lurker_hit_current_index<st.recent_lurker_hits.size());
++SAVE 0920 migrate_ids();
++SAVE 0921 }
++SAVE 0922 void presentation(play_ui& u,campaign_ui* c) {
++SAVE 0923 fields(u.my_player,u.my_race,u.spectator,u.competitive,u.campaign_control_lock,u.campaign_speech_muted,u.sound_rotation,u.ack_unit);
++SAVE 0924 if(version>=24)fields(u.observer159,u.observer_view159);
++SAVE 0925 else if(reading){
++SAVE 0926 u.observer159=false;
++SAVE 0927 u.observer_view159=-1;
++SAVE 0928 }
++SAVE 0929 fields(u.ack_count,u.screen_pos,u.fog_player,u.current_selection,u.current_action_state,u.groups,u.outgoing,u.test_instant);
++SAVE 0930 fields(u.outcome,u.score_killed,u.score_razed,u.score_lost,u.score_buildings_lost,u.score_kills,u.score_razings,u.alerts);
++SAVE 0931 fields(u.last_event_pos,u.have_last_event,u.last_life,u.last_stim,u.announced,u.ready_notifications,u.last_ready_sound,u.last_ready_type);
++SAVE 0932 fields(u.events_seeded,u.msg_log,u.player_had_units,u.player_eliminated,u.alert_cooldown,u.event_tick,u.advisor_queue,u.technology_notifications);
++SAVE 0933 fields(u.rescue_notifications,u.last_rescue_sound);
++SAVE 0934 sequence(u.fog_snapshots,decltype(st.sprites_container)::maximum_size);
++SAVE 0935 fields(u.rep,u.rep_on);
++SAVE 0936 if(version>=4)sequence(u.pending_larva_morphs,12);
++SAVE 0937 if(c) {
++SAVE 0938 fields(c->units_paused,c->objectives,c->countdown_ms,c->timer_paused,c->deaths,c->scores,c->counted_deaths,c->switches);
++SAVE 0939 fields(c->kills,c->events,c->towns,c->threads,c->spawned,c->ai_actions,c->ai_error,c->ai_trace);
++SAVE 0940 fields(c->ai_clock,c->ai_random);
++SAVE 0941 if(version>=35)io(c->hard_campaign_ai217);
++SAVE 0942 else if(reading)c->hard_campaign_ai217=false;
++SAVE 0943 if(version>=20)io(c->generic_targets111);
++SAVE 0944 else if(reading)c->generic_targets111={
++SAVE 0945 }
++SAVE 0946 ;
++SAVE 0947 if(version>=2)io(c->defence_alerts);
++SAVE 0948 if(version>=6){
++SAVE 0949 for(auto& row:c->extra_towns)sequence(row,16);
++SAVE 0950 io(c->wide_placement);
++SAVE 0951 }
++SAVE 0952 if(version>=21) {
++SAVE 0953 io(c->request_policies112);
++SAVE 0954 for(auto& pending:c->pending_spending112)sequence(pending,63);
++SAVE 0955 io(c->region_policy112s);
++SAVE 0956 for(auto& regions:c->regions112)sequence(regions,st.game->regions.regions.size());
+ SAVE 0957 }
+-SAVE 0958 ;
+-SAVE 0959 c->pending_spending112={
++SAVE 0958 else if(reading) {
++SAVE 0959 c->request_policies112={
+ SAVE 0960 }
+ SAVE 0961 ;
+-SAVE 0962 c->region_policy112s={
++SAVE 0962 c->pending_spending112={
+ SAVE 0963 }
+ SAVE 0964 ;
+-SAVE 0965 c->regions112={
++SAVE 0965 c->region_policy112s={
+ SAVE 0966 }
+ SAVE 0967 ;
+-SAVE 0968 for(unsigned owner=0;
+-SAVE 0969 owner<8;
+-SAVE 0970 ++owner) {
+-SAVE 0971 bool campaign=c->towns[owner].campaign;
+-SAVE 0972 for(const auto& town:c->extra_towns[owner])campaign=campaign||town.campaign;
+-SAVE 0973 c->region_policy112s[owner].difficulty=campaign?1:0;
+-SAVE 0974 }
+-SAVE 0975 }
+-SAVE 0976 if(version>=23) {
+-SAVE 0977 for(auto& owner:c->assaults158) {
+-SAVE 0978 const size_t n=count(owner.size(),1700);
+-SAVE 0979 if(reading)owner.resize(n);
+-SAVE 0980 size_t units=0;
+-SAVE 0981 for(auto& assault:owner) {
+-SAVE 0982 io(assault);
+-SAVE 0983 units+=assault.units.size();
+-SAVE 0984 check(units<=1700, );
+-SAVE 0985 }
+-SAVE 0986 }
+-SAVE 0987 }
+-SAVE 0988 else if(reading) {
+-SAVE 0989 c->assaults158={
++SAVE 0968 c->regions112={
++SAVE 0969 }
++SAVE 0970 ;
++SAVE 0971 for(unsigned owner=0;
++SAVE 0972 owner<8;
++SAVE 0973 ++owner) {
++SAVE 0974 bool campaign=c->towns[owner].campaign;
++SAVE 0975 for(const auto& town:c->extra_towns[owner])campaign=campaign||town.campaign;
++SAVE 0976 c->region_policy112s[owner].difficulty=campaign?1:0;
++SAVE 0977 }
++SAVE 0978 }
++SAVE 0979 if(version>=23) {
++SAVE 0980 for(auto& owner:c->assaults158) {
++SAVE 0981 const size_t n=count(owner.size(),1700);
++SAVE 0982 if(reading)owner.resize(n);
++SAVE 0983 size_t units=0;
++SAVE 0984 for(auto& assault:owner) {
++SAVE 0985 io(assault);
++SAVE 0986 units+=assault.units.size();
++SAVE 0987 check(units<=1700, );
++SAVE 0988 }
++SAVE 0989 }
+ SAVE 0990 }
+-SAVE 0991 ;
+-SAVE 0992 }
+-SAVE 0993 if(version>=25) {
+-SAVE 0994 io(c->supply_recovery161);
+-SAVE 0995 for(auto& watches:c->supply_watches161)sequence(watches,1700);
+-SAVE 0996 }
+-SAVE 0997 else if(reading) {
+-SAVE 0998 c->supply_recovery161=true;
+-SAVE 0999 c->supply_watches161={
+-SAVE 1000 }
+-SAVE 1001 ;
+-SAVE 1002 }
+-SAVE 1003 c->ai_validate_requests112();
+-SAVE 1004 c->ai_validate_regions112();
+-SAVE 1005 c->ai_validate_assaults158();
+-SAVE 1006 c->ai_validate_supply_watches161();
+-SAVE 1007 if(version>=8) {
+-SAVE 1008 io(c->transports_off95);
+-SAVE 1009 fields(c->eud95_camera_baseline_valid,c->eud95_camera_baseline_owner, c->eud95_camera_baseline_origin,c->eud95_camera_baseline_size);
+-SAVE 1010 check(!c->eud95_camera_baseline_valid||(c->eud95_camera_baseline_owner>=0&&c->eud95_camera_baseline_owner<8), );
+-SAVE 1011 }
+-SAVE 1012 else if(reading) {
+-SAVE 1013 c->transports_off95.fill(false);
+-SAVE 1014 c->eud95_camera_baseline_valid=false;
+-SAVE 1015 c->eud95_camera_baseline_owner=-1;
+-SAVE 1016 c->eud95_camera_baseline_origin={
+-SAVE 1017 }
+-SAVE 1018 ;
+-SAVE 1019 c->eud95_camera_baseline_size={
++SAVE 0991 else if(reading) {
++SAVE 0992 c->assaults158={
++SAVE 0993 }
++SAVE 0994 ;
++SAVE 0995 }
++SAVE 0996 if(version>=25) {
++SAVE 0997 io(c->supply_recovery161);
++SAVE 0998 for(auto& watches:c->supply_watches161)sequence(watches,1700);
++SAVE 0999 }
++SAVE 1000 else if(reading) {
++SAVE 1001 c->supply_recovery161=true;
++SAVE 1002 c->supply_watches161={
++SAVE 1003 }
++SAVE 1004 ;
++SAVE 1005 }
++SAVE 1006 c->ai_validate_requests112();
++SAVE 1007 c->ai_validate_regions112();
++SAVE 1008 c->ai_validate_assaults158();
++SAVE 1009 c->ai_validate_supply_watches161();
++SAVE 1010 if(version>=8) {
++SAVE 1011 io(c->transports_off95);
++SAVE 1012 fields(c->eud95_camera_baseline_valid,c->eud95_camera_baseline_owner, c->eud95_camera_baseline_origin,c->eud95_camera_baseline_size);
++SAVE 1013 check(!c->eud95_camera_baseline_valid||(c->eud95_camera_baseline_owner>=0&&c->eud95_camera_baseline_owner<8), );
++SAVE 1014 }
++SAVE 1015 else if(reading) {
++SAVE 1016 c->transports_off95.fill(false);
++SAVE 1017 c->eud95_camera_baseline_valid=false;
++SAVE 1018 c->eud95_camera_baseline_owner=-1;
++SAVE 1019 c->eud95_camera_baseline_origin={
+ SAVE 1020 }
+ SAVE 1021 ;
+-SAVE 1022 }
+-SAVE 1023 if(version>=9)io(c->defence_lists96);
+-SAVE 1024 else if(reading)c->defence_lists96={
++SAVE 1022 c->eud95_camera_baseline_size={
++SAVE 1023 }
++SAVE 1024 ;
+ SAVE 1025 }
+-SAVE 1026 ;
+-SAVE 1027 if(version>=10) {
+-SAVE 1028 fields(c->defence_scripted97,c->panic_blocks97);
+-SAVE 1029 for(auto& regions:c->defence_regions97)sequence(regions,st.game->regions.regions.size());
+-SAVE 1030 for(auto& guards:c->resource_guards97)sequence(guards,249);
+-SAVE 1031 }
+-SAVE 1032 else if(reading) {
+-SAVE 1033 c->ai_validate_defence96();
+-SAVE 1034 c->defence_regions97={
+-SAVE 1035 }
+-SAVE 1036 ;
+-SAVE 1037 c->defence_scripted97={
++SAVE 1026 if(version>=9)io(c->defence_lists96);
++SAVE 1027 else if(reading)c->defence_lists96={
++SAVE 1028 }
++SAVE 1029 ;
++SAVE 1030 if(version>=10) {
++SAVE 1031 fields(c->defence_scripted97,c->panic_blocks97);
++SAVE 1032 for(auto& regions:c->defence_regions97)sequence(regions,st.game->regions.regions.size());
++SAVE 1033 for(auto& guards:c->resource_guards97)sequence(guards,249);
++SAVE 1034 }
++SAVE 1035 else if(reading) {
++SAVE 1036 c->ai_validate_defence96();
++SAVE 1037 c->defence_regions97={
+ SAVE 1038 }
+ SAVE 1039 ;
+-SAVE 1040 c->panic_blocks97={
++SAVE 1040 c->defence_scripted97={
+ SAVE 1041 }
+ SAVE 1042 ;
+-SAVE 1043 c->resource_guards97={
++SAVE 1043 c->panic_blocks97={
+ SAVE 1044 }
+ SAVE 1045 ;
+-SAVE 1046 for(unsigned owner=0;
+-SAVE 1047 owner<8;
+-SAVE 1048 ++owner) {
+-SAVE 1049 for(const auto& list:c->defence_lists96[owner])for(auto type:list) if(type)c->defence_scripted97[owner]=true;
+-SAVE 1050 c->ai_project_defence96(int(owner));
+-SAVE 1051 }
+-SAVE 1052 }
+-SAVE 1053 if(reading){
+-SAVE 1054 c->ai_validate_defence97();
+-SAVE 1055 c->ai_validate_guards97();
+-SAVE 1056 }
+-SAVE 1057 for(auto* list:{
+-SAVE 1058 &c->threads,&c->spawned}
+-SAVE 1059 )for(auto& thread:*list)check(thread.owner>=0&&thread.owner<8&&thread.town_index>=0&&size_t(thread.town_index)<=c->extra_towns[thread.owner].size(), );
+-SAVE 1060 if(version>=5)fields(c->use_map_settings,c->network_scenario,c->timer_visible,c->scenario_boards,c->scenario_objectives,c->scenario_speech_muted,c->scenario_paused_frames);
+-SAVE 1061 else if(reading) {
+-SAVE 1062 check(u.my_player>=0&&u.my_player<8, );
+-SAVE 1063 c->timer_visible=c->timer_visible||c->countdown_ms>0;
+-SAVE 1064 c->scenario_objectives[u.my_player]=c->objectives;
+-SAVE 1065 c->scenario_speech_muted[u.my_player]=u.campaign_speech_muted;
+-SAVE 1066 }
+-SAVE 1067 if(version>=20) {
+-SAVE 1068 fields(c->scenario_center_active111,c->scenario_center_pending111,c->scenario_center_owner111, c->scenario_center_target111,c->scenario_center_accel111,c->scenario_center_phase111);
+-SAVE 1069 if(version>=21)fields(c->scenario_center_node112,c->scenario_center_list_owner112,c->scenario_center_action112);
+-SAVE 1070 else if(reading){
+-SAVE 1071 c->scenario_center_node112=0;
+-SAVE 1072 c->scenario_center_list_owner112=-1;
+-SAVE 1073 c->scenario_center_action112=0;
+-SAVE 1074 }
+-SAVE 1075 check(c->scenario_center_valid111(), );
+-SAVE 1076 }
+-SAVE 1077 else if(reading) {
+-SAVE 1078 c->scenario_center_active111=c->scenario_center_pending111=false;
+-SAVE 1079 c->scenario_center_owner111=-1;
+-SAVE 1080 c->scenario_center_target111={
+-SAVE 1081 }
+-SAVE 1082 ;
+-SAVE 1083 c->scenario_center_accel111=c->scenario_center_phase111=0;
+-SAVE 1084 c->scenario_center_node112=0;
+-SAVE 1085 c->scenario_center_list_owner112=-1;
+-SAVE 1086 c->scenario_center_action112=0;
+-SAVE 1087 if(c->scenario_camera_recording111()&&u.my_player>=0&&u.my_player<8) {
+-SAVE 1088 c->st.eud_cameras95[u.my_player]=c->eud95_classic_camera95(u.screen_pos+xy(320,200));
+-SAVE 1089 c->eud95_camera_baseline_valid=false;
+-SAVE 1090 }
+-SAVE 1091 }
+-SAVE 1092 }
+-SAVE 1093 migrate_ids();
+-SAVE 1094 migrate_cache(u.last_life);
+-SAVE 1095 migrate_cache(u.last_stim);
+-SAVE 1096 migrate_cache(u.announced);
+-SAVE 1097 if(c)migrate_set(c->counted_deaths);
+-SAVE 1098 if(reading) {
+-SAVE 1099 for(const auto& player:u.rep.players) check(int(player.controller)>=0&&int(player.controller)<=255&&int(player.race)>=0&&int(player.race)<=255 &&player.force>=0&&player.force<=255&&player.color>=0&&player.color<=255, );
+-SAVE 1100 u.ensure_sprite_ui_capacity95();
+-SAVE 1101 }
+-SAVE 1102 check(u.my_player>=0&&u.my_player<8&&int(u.my_race)>=0&&int(u.my_race)<3);
+-SAVE 1103 check(u.observer_view159>=-1&&u.observer_view159<8, );
+-SAVE 1104 if(u.observer159) {
+-SAVE 1105 check(u.spectator&&c&&!c->use_map_settings&&!c->network_scenario&&!u.game_st.eud_enabled95, );
+-SAVE 1106 for(int p=0;
+-SAVE 1107 p<8;
+-SAVE 1108 ++p)check(st.players[p].controller!=player_t::controller_occupied, );
+-SAVE 1109 check((u.observer_players159()&(u.observer_players159()-1u))!=0, );
+-SAVE 1110 check(u.observer_view159<0||(u.observer_players159()&(1u<<u.observer_view159)), );
+-SAVE 1111 check(u.fog_player==u.observer_view159&&u.outgoing.empty()&&!u.test_instant, );
+-SAVE 1112 }
+-SAVE 1113 else check(u.observer_view159==-1, );
+-SAVE 1114 }
++SAVE 1046 c->resource_guards97={
++SAVE 1047 }
++SAVE 1048 ;
++SAVE 1049 for(unsigned owner=0;
++SAVE 1050 owner<8;
++SAVE 1051 ++owner) {
++SAVE 1052 for(const auto& list:c->defence_lists96[owner])for(auto type:list) if(type)c->defence_scripted97[owner]=true;
++SAVE 1053 c->ai_project_defence96(int(owner));
++SAVE 1054 }
++SAVE 1055 }
++SAVE 1056 if(reading){
++SAVE 1057 c->ai_validate_defence97();
++SAVE 1058 c->ai_validate_guards97();
++SAVE 1059 }
++SAVE 1060 for(auto* list:{
++SAVE 1061 &c->threads,&c->spawned}
++SAVE 1062 )for(auto& thread:*list)check(thread.owner>=0&&thread.owner<8&&thread.town_index>=0&&size_t(thread.town_index)<=c->extra_towns[thread.owner].size(), );
++SAVE 1063 if(version>=5)fields(c->use_map_settings,c->network_scenario,c->timer_visible,c->scenario_boards,c->scenario_objectives,c->scenario_speech_muted,c->scenario_paused_frames);
++SAVE 1064 else if(reading) {
++SAVE 1065 check(u.my_player>=0&&u.my_player<8, );
++SAVE 1066 c->timer_visible=c->timer_visible||c->countdown_ms>0;
++SAVE 1067 c->scenario_objectives[u.my_player]=c->objectives;
++SAVE 1068 c->scenario_speech_muted[u.my_player]=u.campaign_speech_muted;
++SAVE 1069 }
++SAVE 1070 if(version>=20) {
++SAVE 1071 fields(c->scenario_center_active111,c->scenario_center_pending111,c->scenario_center_owner111, c->scenario_center_target111,c->scenario_center_accel111,c->scenario_center_phase111);
++SAVE 1072 if(version>=21)fields(c->scenario_center_node112,c->scenario_center_list_owner112,c->scenario_center_action112);
++SAVE 1073 else if(reading){
++SAVE 1074 c->scenario_center_node112=0;
++SAVE 1075 c->scenario_center_list_owner112=-1;
++SAVE 1076 c->scenario_center_action112=0;
++SAVE 1077 }
++SAVE 1078 check(c->scenario_center_valid111(), );
++SAVE 1079 }
++SAVE 1080 else if(reading) {
++SAVE 1081 c->scenario_center_active111=c->scenario_center_pending111=false;
++SAVE 1082 c->scenario_center_owner111=-1;
++SAVE 1083 c->scenario_center_target111={
++SAVE 1084 }
++SAVE 1085 ;
++SAVE 1086 c->scenario_center_accel111=c->scenario_center_phase111=0;
++SAVE 1087 c->scenario_center_node112=0;
++SAVE 1088 c->scenario_center_list_owner112=-1;
++SAVE 1089 c->scenario_center_action112=0;
++SAVE 1090 if(c->scenario_camera_recording111()&&u.my_player>=0&&u.my_player<8) {
++SAVE 1091 c->st.eud_cameras95[u.my_player]=c->eud95_classic_camera95(u.screen_pos+xy(320,200));
++SAVE 1092 c->eud95_camera_baseline_valid=false;
++SAVE 1093 }
++SAVE 1094 }
++SAVE 1095 }
++SAVE 1096 migrate_ids();
++SAVE 1097 migrate_cache(u.last_life);
++SAVE 1098 migrate_cache(u.last_stim);
++SAVE 1099 migrate_cache(u.announced);
++SAVE 1100 if(c)migrate_set(c->counted_deaths);
++SAVE 1101 if(reading) {
++SAVE 1102 for(const auto& player:u.rep.players) check(int(player.controller)>=0&&int(player.controller)<=255&&int(player.race)>=0&&int(player.race)<=255 &&player.force>=0&&player.force<=255&&player.color>=0&&player.color<=255, );
++SAVE 1103 u.ensure_sprite_ui_capacity95();
++SAVE 1104 }
++SAVE 1105 check(u.my_player>=0&&u.my_player<8&&int(u.my_race)>=0&&int(u.my_race)<3);
++SAVE 1106 check(u.observer_view159>=-1&&u.observer_view159<8, );
++SAVE 1107 if(u.observer159) {
++SAVE 1108 check(u.spectator&&c&&!c->use_map_settings&&!c->network_scenario&&!u.game_st.eud_enabled95, );
++SAVE 1109 for(int p=0;
++SAVE 1110 p<8;
++SAVE 1111 ++p)check(st.players[p].controller!=player_t::controller_occupied, );
++SAVE 1112 check((u.observer_players159()&(u.observer_players159()-1u))!=0, );
++SAVE 1113 check(u.observer_view159<0||(u.observer_players159()&(1u<<u.observer_view159)), );
++SAVE 1114 check(u.fog_player==u.observer_view159&&u.outgoing.empty()&&!u.test_instant, );
+ SAVE 1115 }
+-SAVE 1116 ;
+-SAVE 1117 inline uint64_t assets_signature(play_ui& ui,campaign_ui* campaign,uint64_t version=33) {
+-SAVE 1118 auto& g=ui.global_st;
+-SAVE 1119 uint64_t h=hash(ui.rep_map);
+-SAVE 1120 h=hash(g.units_dat,h);
+-SAVE 1121 h=hash(g.weapons_dat,h);
+-SAVE 1122 h=hash(g.upgrades_dat,h);
+-SAVE 1123 h=hash(g.techdata_dat,h);
+-SAVE 1124 h=hash(g.iscript.program_data,h);
+-SAVE 1125 h=hash(g.tileset_vf4.at(ui.game_st.tileset_index),h);
+-SAVE 1126 h=hash(g.tileset_cv5.at(ui.game_st.tileset_index),h);
+-SAVE 1127 if(version>=11)h=hash(g.iscript.raw_data98,h);
+-SAVE 1128 if(ui.game_st.terrain_compat94_used) {
+-SAVE 1129 static constexpr uint8_t terrainRecipeVersion[]={
+-SAVE 1130 , , ,1}
+-SAVE 1131 ;
+-SAVE 1132 h=hash_bytes(terrainRecipeVersion,sizeof terrainRecipeVersion,h);
+-SAVE 1133 }
+-SAVE 1134 if(ui.game_st.terrain_compat110_used) {
+-SAVE 1135 static constexpr uint8_t terrainRecipeVersion110[]={
+-SAVE 1136 , , , ,1}
+-SAVE 1137 ;
+-SAVE 1138 h=hash_bytes(terrainRecipeVersion110,sizeof terrainRecipeVersion110,h);
+-SAVE 1139 }
+-SAVE 1140 if(ui.game_st.eud_enabled95) {
+-SAVE 1141 static constexpr uint8_t eudRecipeVersion[]={
+-SAVE 1142 , , ,1}
+-SAVE 1143 ;
+-SAVE 1144 h=hash_bytes(eudRecipeVersion,sizeof eudRecipeVersion,h);
+-SAVE 1145 h=hash(ui.game_st.eud_archive95,h);
+-SAVE 1146 if(version>=14){
+-SAVE 1147 const uint64_t identity=ui.game_st.eud_archive_content_hash101;
+-SAVE 1148 uint8_t bytes[8];
+-SAVE 1149 for(unsigned i=0;
+-SAVE 1150 i<8;
+-SAVE 1151 ++i)bytes[i]=uint8_t(identity>>(8*i));
+-SAVE 1152 h=hash_bytes(bytes,sizeof bytes,h);
+-SAVE 1153 }
+-SAVE 1154 const uint8_t expansion=ui.game_st.eud_expansion95?1:0;
+-SAVE 1155 h=hash_bytes(&expansion,sizeof expansion,h);
+-SAVE 1156 auto scalar=[&](uint32_t value){
+-SAVE 1157 uint8_t bytes[4];
+-SAVE 1158 for(unsigned i=0;
+-SAVE 1159 i<4;
+-SAVE 1160 ++i)bytes[i]=uint8_t(value>>(8*i));
+-SAVE 1161 h=hash_bytes(bytes,sizeof bytes,h);
+-SAVE 1162 }
+-SAVE 1163 ;
+-SAVE 1164 if(version>=14) {
+-SAVE 1165 scalar(uint32_t(g.order_types.vec.size()));
+-SAVE 1166 for(const auto& order:g.order_types.vec) {
+-SAVE 1167 scalar(uint8_t(order.targets_enemies));
+-SAVE 1168 scalar(uint8_t(order.can_be_queued));
+-SAVE 1169 }
+-SAVE 1170 }
+-SAVE 1171 if(version>=26) {
+-SAVE 1172 scalar(0x4f524431u);
+-SAVE 1173 scalar(uint32_t(g.order_types.vec.size()));
+-SAVE 1174 for(const auto& order:g.order_types.vec) {
+-SAVE 1175 scalar(uint8_t(order.weapon));
+-SAVE 1176 scalar(uint8_t(order.tech_type));
+-SAVE 1177 scalar(uint8_t(order.animation));
+-SAVE 1178 }
+-SAVE 1179 }
+-SAVE 1180 if(version>=18){
+-SAVE 1181 scalar(0x494d4735u);
+-SAVE 1182 scalar(uint32_t(g.grps.size()));
+-SAVE 1183 for(size_t index=0;
+-SAVE 1184 index<g.grps.size();
+-SAVE 1185 ++index){
+-SAVE 1186 const auto& source=g.grps[index].source_bytes105;
+-SAVE 1187 scalar(uint32_t(index));
+-SAVE 1188 scalar(uint32_t(source.size()));
+-SAVE 1189 h=hash(source,h);
+-SAVE 1190 }
+-SAVE 1191 }
+-SAVE 1192 if(version>=15&&campaign)scalar(campaign->eud102_resource_base102());
+-SAVE 1193 scalar(uint32_t(g.flingy_types.vec.size()));
+-SAVE 1194 for(const auto& f:g.flingy_types.vec) {
+-SAVE 1195 scalar(uint32_t(SpriteTypes(f.sprite)));
+-SAVE 1196 scalar(uint32_t(f.top_speed.raw_value));
+-SAVE 1197 scalar(uint32_t(f.acceleration.raw_value));
+-SAVE 1198 scalar(uint32_t(f.halt_distance.raw_value));
+-SAVE 1199 scalar(uint32_t(f.turn_rate.raw_value));
+-SAVE 1200 scalar(uint32_t(f.unused));
+-SAVE 1201 scalar(uint32_t(f.movement_type));
+-SAVE 1202 }
+-SAVE 1203 if(version>=9) {
+-SAVE 1204 scalar(uint32_t(g.sprite_types.vec.size()));
+-SAVE 1205 for(const auto& s:g.sprite_types.vec) {
+-SAVE 1206 scalar(uint32_t(ImageTypes(s.image)));
+-SAVE 1207 scalar(uint32_t(s.health_bar_size));
+-SAVE 1208 scalar(uint32_t(s.unk0));
+-SAVE 1209 scalar(s.visible);
+-SAVE 1210 scalar(uint32_t(s.selection_circle));
+-SAVE 1211 scalar(uint32_t(s.selection_circle_vpos));
+-SAVE 1212 }
+-SAVE 1213 scalar(uint32_t(g.image_types.vec.size()));
+-SAVE 1214 for(const auto& i:g.image_types.vec) {
+-SAVE 1215 scalar(uint32_t(i.grp_filename_index));
+-SAVE 1216 scalar(i.has_directional_frames);
+-SAVE 1217 scalar(i.is_clickable);
+-SAVE 1218 scalar(i.has_iscript_animations);
+-SAVE 1219 scalar(i.always_visible);
+-SAVE 1220 scalar(uint32_t(i.modifier));
+-SAVE 1221 scalar(uint32_t(i.color_shift));
+-SAVE 1222 scalar(uint32_t(i.iscript_id));
+-SAVE 1223 scalar(uint32_t(i.shield_filename_index));
+-SAVE 1224 scalar(uint32_t(i.attack_filename_index));
+-SAVE 1225 scalar(uint32_t(i.damage_filename_index));
+-SAVE 1226 scalar(uint32_t(i.special_filename_index));
+-SAVE 1227 scalar(uint32_t(i.landing_dust_filename_index));
+-SAVE 1228 scalar(uint32_t(i.lift_off_filename_index));
+-SAVE 1229 }
+-SAVE 1230 }
+-SAVE 1231 }
+-SAVE 1232 if(campaign)for(auto& b:campaign->scripts)h=hash(b,h);
+-SAVE 1233 if(version>=9&&campaign&&ui.game_st.eud_enabled95) {
+-SAVE 1234 for(const auto& bytes:campaign->eud96_graphics_assets96())h=hash(bytes,h);
+-SAVE 1235 h=hash(campaign->eud96_stat_assets96(),h);
+-SAVE 1236 for(const auto& bytes:campaign->eud96_terrain_assets96())h=hash(bytes,h);
+-SAVE 1237 h=hash(campaign->eud96_network_assets96(),h);
+-SAVE 1238 }
+-SAVE 1239 return h;
+-SAVE 1240 }
+-SAVE 1241 inline void header(Codec& c,play_ui& ui,campaign_ui* campaign) {
+-SAVE 1242 uint64_t magic=0x3156415357424f,version=c.version,signature=c.reading?0:assets_signature(ui,campaign,c.version);
+-SAVE 1243 bool isCampaign=campaign;
+-SAVE 1244 c.fields(magic,version,signature,isCampaign);
+-SAVE 1245 check(magic==0x3156415357424f&&(version>=1&&version<=33), );
+-SAVE 1246 check(version>=8||!ui.game_st.eud_enabled95, );
+-SAVE 1247 check(version>=7||!ui.game_st.terrain_compat94_used, );
+-SAVE 1248 c.version=version;
+-SAVE 1249 bool heroes=version>=3?ui.game_st.hero_mode:false,teams=version>=3?ui.game_st.team_game:false;
+-SAVE 1250 if(version>=3)c.fields(heroes,teams);
+-SAVE 1251 check(heroes==ui.game_st.hero_mode&&teams==ui.game_st.team_game, );
+-SAVE 1252 if(version>=5) {
+-SAVE 1253 bool ums=campaign&&campaign->use_map_settings,network=campaign&&campaign->network_scenario;
+-SAVE 1254 const bool expectedUms=ums,expectedNetwork=network;
+-SAVE 1255 c.fields(ums,network);
+-SAVE 1256 check(ums==expectedUms&&network==expectedNetwork, );
+-SAVE 1257 }
+-SAVE 1258 if(version>=21) {
+-SAVE 1259 bool melee=campaign&&campaign->melee_ai;
+-SAVE 1260 int difficulty=melee?campaign->melee_ai_level:0;
+-SAVE 1261 const bool expectedMelee=melee;
+-SAVE 1262 const int expectedDifficulty=difficulty;
+-SAVE 1263 c.fields(melee,difficulty);
+-SAVE 1264 check(difficulty>=0&&difficulty<=3&&(!melee?difficulty==0:true), );
+-SAVE 1265 check(melee==expectedMelee&&difficulty==expectedDifficulty, );
+-SAVE 1266 }
+-SAVE 1267 else {
+-SAVE 1268 check(!campaign||!campaign->melee_ai||campaign->melee_ai_level!=3, );
++SAVE 1116 else check(u.observer_view159==-1, );
++SAVE 1117 }
++SAVE 1118 }
++SAVE 1119 ;
++SAVE 1120 inline uint64_t assets_signature(play_ui& ui,campaign_ui* campaign,uint64_t version=35) {
++SAVE 1121 auto& g=ui.global_st;
++SAVE 1122 uint64_t h=hash(ui.rep_map);
++SAVE 1123 h=hash(g.units_dat,h);
++SAVE 1124 h=hash(g.weapons_dat,h);
++SAVE 1125 h=hash(g.upgrades_dat,h);
++SAVE 1126 h=hash(g.techdata_dat,h);
++SAVE 1127 h=hash(g.iscript.program_data,h);
++SAVE 1128 h=hash(g.tileset_vf4.at(ui.game_st.tileset_index),h);
++SAVE 1129 h=hash(g.tileset_cv5.at(ui.game_st.tileset_index),h);
++SAVE 1130 if(version>=11)h=hash(g.iscript.raw_data98,h);
++SAVE 1131 if(ui.game_st.terrain_compat94_used) {
++SAVE 1132 static constexpr uint8_t terrainRecipeVersion[]={
++SAVE 1133 , , ,1}
++SAVE 1134 ;
++SAVE 1135 h=hash_bytes(terrainRecipeVersion,sizeof terrainRecipeVersion,h);
++SAVE 1136 }
++SAVE 1137 if(ui.game_st.terrain_compat110_used) {
++SAVE 1138 static constexpr uint8_t terrainRecipeVersion110[]={
++SAVE 1139 , , , ,1}
++SAVE 1140 ;
++SAVE 1141 h=hash_bytes(terrainRecipeVersion110,sizeof terrainRecipeVersion110,h);
++SAVE 1142 }
++SAVE 1143 if(ui.game_st.eud_enabled95) {
++SAVE 1144 static constexpr uint8_t eudRecipeVersion[]={
++SAVE 1145 , , ,1}
++SAVE 1146 ;
++SAVE 1147 h=hash_bytes(eudRecipeVersion,sizeof eudRecipeVersion,h);
++SAVE 1148 h=hash(ui.game_st.eud_archive95,h);
++SAVE 1149 if(version>=14){
++SAVE 1150 const uint64_t identity=ui.game_st.eud_archive_content_hash101;
++SAVE 1151 uint8_t bytes[8];
++SAVE 1152 for(unsigned i=0;
++SAVE 1153 i<8;
++SAVE 1154 ++i)bytes[i]=uint8_t(identity>>(8*i));
++SAVE 1155 h=hash_bytes(bytes,sizeof bytes,h);
++SAVE 1156 }
++SAVE 1157 const uint8_t expansion=ui.game_st.eud_expansion95?1:0;
++SAVE 1158 h=hash_bytes(&expansion,sizeof expansion,h);
++SAVE 1159 auto scalar=[&](uint32_t value){
++SAVE 1160 uint8_t bytes[4];
++SAVE 1161 for(unsigned i=0;
++SAVE 1162 i<4;
++SAVE 1163 ++i)bytes[i]=uint8_t(value>>(8*i));
++SAVE 1164 h=hash_bytes(bytes,sizeof bytes,h);
++SAVE 1165 }
++SAVE 1166 ;
++SAVE 1167 if(version>=14) {
++SAVE 1168 scalar(uint32_t(g.order_types.vec.size()));
++SAVE 1169 for(const auto& order:g.order_types.vec) {
++SAVE 1170 scalar(uint8_t(order.targets_enemies));
++SAVE 1171 scalar(uint8_t(order.can_be_queued));
++SAVE 1172 }
++SAVE 1173 }
++SAVE 1174 if(version>=26) {
++SAVE 1175 scalar(0x4f524431u);
++SAVE 1176 scalar(uint32_t(g.order_types.vec.size()));
++SAVE 1177 for(const auto& order:g.order_types.vec) {
++SAVE 1178 scalar(uint8_t(order.weapon));
++SAVE 1179 scalar(uint8_t(order.tech_type));
++SAVE 1180 scalar(uint8_t(order.animation));
++SAVE 1181 }
++SAVE 1182 }
++SAVE 1183 if(version>=18){
++SAVE 1184 scalar(0x494d4735u);
++SAVE 1185 scalar(uint32_t(g.grps.size()));
++SAVE 1186 for(size_t index=0;
++SAVE 1187 index<g.grps.size();
++SAVE 1188 ++index){
++SAVE 1189 const auto& source=g.grps[index].source_bytes105;
++SAVE 1190 scalar(uint32_t(index));
++SAVE 1191 scalar(uint32_t(source.size()));
++SAVE 1192 h=hash(source,h);
++SAVE 1193 }
++SAVE 1194 }
++SAVE 1195 if(version>=15&&campaign)scalar(campaign->eud102_resource_base102());
++SAVE 1196 scalar(uint32_t(g.flingy_types.vec.size()));
++SAVE 1197 for(const auto& f:g.flingy_types.vec) {
++SAVE 1198 scalar(uint32_t(SpriteTypes(f.sprite)));
++SAVE 1199 scalar(uint32_t(f.top_speed.raw_value));
++SAVE 1200 scalar(uint32_t(f.acceleration.raw_value));
++SAVE 1201 scalar(uint32_t(f.halt_distance.raw_value));
++SAVE 1202 scalar(uint32_t(f.turn_rate.raw_value));
++SAVE 1203 scalar(uint32_t(f.unused));
++SAVE 1204 scalar(uint32_t(f.movement_type));
++SAVE 1205 }
++SAVE 1206 if(version>=9) {
++SAVE 1207 scalar(uint32_t(g.sprite_types.vec.size()));
++SAVE 1208 for(const auto& s:g.sprite_types.vec) {
++SAVE 1209 scalar(uint32_t(ImageTypes(s.image)));
++SAVE 1210 scalar(uint32_t(s.health_bar_size));
++SAVE 1211 scalar(uint32_t(s.unk0));
++SAVE 1212 scalar(s.visible);
++SAVE 1213 scalar(uint32_t(s.selection_circle));
++SAVE 1214 scalar(uint32_t(s.selection_circle_vpos));
++SAVE 1215 }
++SAVE 1216 scalar(uint32_t(g.image_types.vec.size()));
++SAVE 1217 for(const auto& i:g.image_types.vec) {
++SAVE 1218 scalar(uint32_t(i.grp_filename_index));
++SAVE 1219 scalar(i.has_directional_frames);
++SAVE 1220 scalar(i.is_clickable);
++SAVE 1221 scalar(i.has_iscript_animations);
++SAVE 1222 scalar(i.always_visible);
++SAVE 1223 scalar(uint32_t(i.modifier));
++SAVE 1224 scalar(uint32_t(i.color_shift));
++SAVE 1225 scalar(uint32_t(i.iscript_id));
++SAVE 1226 scalar(uint32_t(i.shield_filename_index));
++SAVE 1227 scalar(uint32_t(i.attack_filename_index));
++SAVE 1228 scalar(uint32_t(i.damage_filename_index));
++SAVE 1229 scalar(uint32_t(i.special_filename_index));
++SAVE 1230 scalar(uint32_t(i.landing_dust_filename_index));
++SAVE 1231 scalar(uint32_t(i.lift_off_filename_index));
++SAVE 1232 }
++SAVE 1233 }
++SAVE 1234 }
++SAVE 1235 if(campaign)for(auto& b:campaign->scripts)h=hash(b,h);
++SAVE 1236 if(version>=9&&campaign&&ui.game_st.eud_enabled95) {
++SAVE 1237 for(const auto& bytes:campaign->eud96_graphics_assets96())h=hash(bytes,h);
++SAVE 1238 h=hash(campaign->eud96_stat_assets96(),h);
++SAVE 1239 for(const auto& bytes:campaign->eud96_terrain_assets96())h=hash(bytes,h);
++SAVE 1240 h=hash(campaign->eud96_network_assets96(),h);
++SAVE 1241 }
++SAVE 1242 return h;
++SAVE 1243 }
++SAVE 1244 inline void header(Codec& c,play_ui& ui,campaign_ui* campaign) {
++SAVE 1245 uint64_t magic=0x3156415357424f,version=c.version,signature=c.reading?0:assets_signature(ui,campaign,c.version);
++SAVE 1246 bool isCampaign=campaign;
++SAVE 1247 c.fields(magic,version,signature,isCampaign);
++SAVE 1248 check(magic==0x3156415357424f&&(version>=1&&version<=35), );
++SAVE 1249 check(version>=8||!ui.game_st.eud_enabled95, );
++SAVE 1250 check(version>=7||!ui.game_st.terrain_compat94_used, );
++SAVE 1251 c.version=version;
++SAVE 1252 bool heroes=version>=3?ui.game_st.hero_mode:false,teams=version>=3?ui.game_st.team_game:false;
++SAVE 1253 if(version>=3)c.fields(heroes,teams);
++SAVE 1254 check(heroes==ui.game_st.hero_mode&&teams==ui.game_st.team_game, );
++SAVE 1255 if(version>=5) {
++SAVE 1256 bool ums=campaign&&campaign->use_map_settings,network=campaign&&campaign->network_scenario;
++SAVE 1257 const bool expectedUms=ums,expectedNetwork=network;
++SAVE 1258 c.fields(ums,network);
++SAVE 1259 check(ums==expectedUms&&network==expectedNetwork, );
++SAVE 1260 }
++SAVE 1261 if(version>=21) {
++SAVE 1262 bool melee=campaign&&campaign->melee_ai;
++SAVE 1263 int difficulty=melee?campaign->melee_ai_level:0;
++SAVE 1264 const bool expectedMelee=melee;
++SAVE 1265 const int expectedDifficulty=difficulty;
++SAVE 1266 c.fields(melee,difficulty);
++SAVE 1267 check(difficulty>=0&&difficulty<=3&&(!melee?difficulty==0:true), );
++SAVE 1268 check(melee==expectedMelee&&difficulty==expectedDifficulty, );
+ SAVE 1269 }
+-SAVE 1270 unsigned options=version>=22?ui.game_st.match_options113:0;
+-SAVE 1271 if(version>=22)c.io(options);
+-SAVE 1272 check(!(options&~15u)&&options==ui.game_st.match_options113, );
+-SAVE 1273 if(version>=26)c.io(c.st.eud_fields168);
+-SAVE 1274 else if(c.reading)c.st.eud_fields168=false;
+-SAVE 1275 if(version>=27)c.io(c.st.eud_fields169);
+-SAVE 1276 else if(c.reading)c.st.eud_fields169=false;
+-SAVE 1277 if(version>=28)c.io(c.st.eud_fields171);
+-SAVE 1278 else if(c.reading)c.st.eud_fields171=false;
+-SAVE 1279 if(version>=30)c.io(c.st.updated_opponents196);
+-SAVE 1280 else if(c.reading)c.st.updated_opponents196=false;
+-SAVE 1281 if(version>=31)c.io(c.st.updated_rules197);
+-SAVE 1282 else if(c.reading)c.st.updated_rules197=false;
+-SAVE 1283 if(version>=32)c.io(c.st.updated_rules198);
+-SAVE 1284 else if(c.reading)c.st.updated_rules198=false;
+-SAVE 1285 if(version>=33)c.io(c.st.updated_rules200);
+-SAVE 1286 else if(c.reading)c.st.updated_rules200=c.st.game->initial_rules200;
+-SAVE 1287 check(!c.st.eud_fields169 || c.st.eud_fields168, );
+-SAVE 1288 check(!c.st.eud_fields171 || (c.st.eud_fields169 && c.st.eud_fields168), );
+-SAVE 1289 check(signature==assets_signature(ui,campaign,version)&&isCampaign==bool(campaign), );
+-SAVE 1290 }
+-SAVE 1291 inline std::vector<uint8_t> save(play_ui& ui,campaign_ui* campaign,HostState& host) {
+-SAVE 1292 check(eud109_valid_options(ui.st.eud95), );
+-SAVE 1293 check((campaign&&campaign->use_map_settings)||!ui.st.eud95.options109, );
+-SAVE 1294 check((ui.game_st.eud_enabled95&&ui.st.eud95.initialized)||!ui.st.eud95.recovered109, );
+-SAVE 1295 check(ui.ctf_validate105(), );
+-SAVE 1296 if(campaign) {
+-SAVE 1297 campaign->eud101_validate_minimap101();
+-SAVE 1298 check(campaign->eud102_validate_repulse102(), );
+-SAVE 1299 campaign->eud102_validate_presentation102();
+-SAVE 1300 campaign->eud103_validate_redraw103();
+-SAVE 1301 campaign->eud104_validate_pause104();
+-SAVE 1302 campaign->eud105_validate_drop105();
+-SAVE 1303 campaign->eud105_validate_images105();
+-SAVE 1304 }
+-SAVE 1305 check(!campaign||campaign->eud95_read_shadow.empty(), );
+-SAVE 1306 check(!campaign||!campaign->eud101_archive_transaction.dirty, );
+-SAVE 1307 check(!campaign||std::none_of(campaign->eud95_camera_dirty.begin(),campaign->eud95_camera_dirty.end(),[](bool dirty){
+-SAVE 1308 return dirty;
+-SAVE 1309 }
+-SAVE 1310 ), );
+-SAVE 1311 check(!campaign||std::none_of(campaign->eud_camera_active105.begin(),campaign->eud_camera_active105.end(),[](bool active){
+-SAVE 1312 return active;
+-SAVE 1313 }
+-SAVE 1314 ), );
+-SAVE 1315 std::vector<uint8_t> b;
+-SAVE 1316 Codec c(false,b,ui.st);
+-SAVE 1317 header(c,ui,campaign);
+-SAVE 1318 c.io(host);
+-SAVE 1319 c.world();
+-SAVE 1320 c.presentation(ui,campaign);
+-SAVE 1321 uint64_t checksum=hash(b);
+-SAVE 1322 c.io(checksum);
+-SAVE 1323 return b;
+-SAVE 1324 }
+-SAVE 1325 inline void verify(const std::vector<uint8_t>& bytes) {
+-SAVE 1326 check(bytes.size()>=40&&bytes.size()<=MAX_BYTES, );
+-SAVE 1327 uint64_t expected=0;
+-SAVE 1328 for(int k=0;
+-SAVE 1329 k<8;
+-SAVE 1330 k++)expected|=uint64_t(bytes[bytes.size()-8+k])<<(8*k);
+-SAVE 1331 check(expected==hash_bytes(bytes.data(),bytes.size()-8), );
+-SAVE 1332 }
+-SAVE 1333 inline HostState restore(play_ui& ui,campaign_ui* campaign,std::vector<uint8_t>& bytes,bool require_turn_boundary=false) {
+-SAVE 1334 verify(bytes);
+-SAVE 1335 auto next=std::make_unique<state>();
+-SAVE 1336 next->global=ui.st.global;
+-SAVE 1337 next->game=ui.st.game;
+-SAVE 1338 game_player player;
+-SAVE 1339 player.set_st(*next);
+-SAVE 1340 auto presentation=std::make_unique<campaign_ui>(std::move(player),ui.my_player,ui.my_race);
+-SAVE 1341 presentation->load_data_file=ui.load_data_file;
+-SAVE 1342 presentation->img.player_unit_colors=ui.img.player_unit_colors;
+-SAVE 1343 presentation->img.player_minimap_colors=ui.img.player_minimap_colors;
+-SAVE 1344 presentation->rep.host_name98=ui.rep.host_name98;
+-SAVE 1345 if(campaign) {
+-SAVE 1346 presentation->scripts=campaign->scripts;
+-SAVE 1347 presentation->use_map_settings=campaign->use_map_settings;
+-SAVE 1348 presentation->network_scenario=campaign->network_scenario;
+-SAVE 1349 presentation->melee_ai=campaign->melee_ai;
+-SAVE 1350 presentation->melee_ai_level=campaign->melee_ai_level;
+-SAVE 1351 presentation->base_defence_enabled=campaign->base_defence_enabled;
+-SAVE 1352 presentation->timer_visible=campaign->timer_visible;
+-SAVE 1353 presentation->scenario_boards=campaign->scenario_boards;
+-SAVE 1354 presentation->scenario_objectives=campaign->scenario_objectives;
+-SAVE 1355 presentation->scenario_speech_muted=campaign->scenario_speech_muted;
+-SAVE 1356 }
+-SAVE 1357 Codec c(true,bytes,*next);
+-SAVE 1358 header(c,ui,campaign);
+-SAVE 1359 HostState host;
+-SAVE 1360 c.io(host);
+-SAVE 1361 check(!host.bot_enabled, );
+-SAVE 1362 if(campaign&&ui.game_st.eud_enabled95) {
+-SAVE 1363 presentation->eud96_graphics_raw96=campaign->eud96_graphics_assets96();
+-SAVE 1364 presentation->wire_grp_loaded=true;
+-SAVE 1365 presentation->eud96_stat_raw96=campaign->eud96_stat_assets96();
+-SAVE 1366 presentation->eud96_terrain_raw96=campaign->eud96_terrain_assets96();
+-SAVE 1367 presentation->eud96_vx4_extended140=campaign->eud96_vx4_extended140;
+-SAVE 1368 presentation->eud96_network_raw=campaign->eud96_network_assets96();
+-SAVE 1369 campaign->eud102_capture_resource102();
+-SAVE 1370 presentation->eud102_resource_captured102=campaign->eud102_resource_captured102;
+-SAVE 1371 presentation->eud102_resource_original102=campaign->eud102_resource_original102;
+-SAVE 1372 }
+-SAVE 1373 if(campaign&&ui.game_st.eud_enabled95) c.set_unit_layout_baseline(campaign->eud_dat_base95.captured?campaign->eud_dat_base95.units:ui.game_st.unit_types.vec);
+-SAVE 1374 c.set_image_palette_baseline104(campaign&&campaign->eud_dat_base95.captured?campaign->eud_dat_base95.images:ui.game_st.image_types.vec);
+-SAVE 1375 c.world();
+-SAVE 1376 c.presentation(*presentation,campaign?presentation.get():nullptr);
+-SAVE 1377 if(c.version<9) {
+-SAVE 1378 for(size_t player=0;
+-SAVE 1379 player<next->eud95.player_names96.size();
+-SAVE 1380 ++player) {
+-SAVE 1381 auto& row=next->eud95.player_names96[player];
+-SAVE 1382 row.fill(0);
+-SAVE 1383 const auto& name=presentation->rep.player_names[player];
+-SAVE 1384 size_t length=0;
+-SAVE 1385 while(length<24&&length<name.size()&&name[length])++length;
+-SAVE 1386 if(length<name.size()&&name[length])while(length&&(uint8_t(name[length])&0xc0u)==0x80u)--length;
+-SAVE 1387 std::copy_n(name.begin(),length,row.begin());
+-SAVE 1388 }
+-SAVE 1389 }
+-SAVE 1390 check(next->eud95.first_recovery_frame195 <= next->current_frame, );
+-SAVE 1391 check(presentation->observer159==ui.observer159, );
+-SAVE 1392 check(c.pos==bytes.size()-8, );
+-SAVE 1393 check(host.bot_slot>=-1&&host.bot_slot<8);
+-SAVE 1394 check(!require_turn_boundary||next->current_frame%native_network_turn_frames97==0, );
+-SAVE 1395 if(campaign&&c.version>=5)check(presentation->use_map_settings==campaign->use_map_settings&&presentation->network_scenario==campaign->network_scenario, );
+-SAVE 1396 check((campaign&&presentation->use_map_settings)||!next->eud95.options109, );
+-SAVE 1397 check((ui.game_st.eud_enabled95&&next->eud95.initialized)||!next->eud95.recovered109, );
+-SAVE 1398 if(c.version>=14)for(auto mode:next->eud_chat_mode101) check(!mode||(campaign&&(presentation->network_scenario?mode>=2:mode==1)), );
+-SAVE 1399 check(presentation->ctf_validate105([&](const unit_t* u){
+-SAVE 1400 return (c.saved_unit_layout_flags(u->unit_type)&uint32_t(unit_type_t::flag_worker))!=0;
+-SAVE 1401 }
+-SAVE 1402 ), );
+-SAVE 1403 if(campaign)presentation->eud95_validate_restore();
+-SAVE 1404 if(campaign&&ui.game_st.eud_enabled95)campaign->eud95_capture_dat_base();
+-SAVE 1405 check(presentation->eud109_validate_group_prediction109(), );
+-SAVE 1406 ui.st=std::move(*next);
+-SAVE 1407 auto& n=*presentation;
+-SAVE 1408 if(campaign){
+-SAVE 1409 campaign->eud95_read_shadow.clear();
+-SAVE 1410 campaign->eud101_archive_transaction.reset();
+-SAVE 1411 campaign->eud101_reset_palette_transaction101();
+-SAVE 1412 campaign->eud95_camera_dirty.fill(false);
+-SAVE 1413 campaign->eud_camera_active105.fill(false);
+-SAVE 1414 campaign->eud_camera_dirty105.fill(false);
+-SAVE 1415 campaign->eud96_graphics_dirty96=false;
+-SAVE 1416 for(auto& cache:campaign->eud96_graphics_cache96)cache.clear();
+-SAVE 1417 campaign->eud97_terrain_pending97=false;
+-SAVE 1418 ui.invalidate_terrain_images97();
+-SAVE 1419 if(ui.game_st.eud_enabled95){
+-SAVE 1420 campaign->eud96_status_dirty.fill(true);
+-SAVE 1421 ui.error_text.clear();
+-SAVE 1422 ++ui.error_seq;
+-SAVE 1423 campaign->eud96_status_seq=-1;
+-SAVE 1424 }
+-SAVE 1425 }
+-SAVE 1426 if(campaign&&ui.game_st.eud_enabled95) {
+-SAVE 1427 campaign->eud95_restore_dat();
+-SAVE 1428 const_cast<game_state&>(ui.game_st).map_strings=std::move(n.eud95_restored_strings);
+-SAVE 1429 }
+-SAVE 1430 ui.my_player=std::move(n.my_player);
+-SAVE 1431 ui.my_race=std::move(n.my_race);
+-SAVE 1432 ui.spectator=std::move(n.spectator);
+-SAVE 1433 ui.observer159=n.observer159;
+-SAVE 1434 ui.observer_view159=n.observer_view159;
+-SAVE 1435 ui.competitive=std::move(n.competitive);
+-SAVE 1436 ui.campaign_control_lock=std::move(n.campaign_control_lock);
+-SAVE 1437 ui.campaign_speech_muted=std::move(n.campaign_speech_muted);
+-SAVE 1438 ui.sound_rotation=std::move(n.sound_rotation);
+-SAVE 1439 ui.ack_unit=std::move(n.ack_unit);
+-SAVE 1440 ui.ack_count=std::move(n.ack_count);
+-SAVE 1441 ui.screen_pos=std::move(n.screen_pos);
+-SAVE 1442 if(campaign) {
+-SAVE 1443 campaign->eud95_camera_baseline_valid=n.eud95_camera_baseline_valid;
+-SAVE 1444 campaign->eud95_camera_baseline_owner=n.eud95_camera_baseline_owner;
+-SAVE 1445 campaign->eud95_camera_baseline_origin=n.eud95_camera_baseline_origin;
+-SAVE 1446 campaign->eud95_camera_baseline_size=n.eud95_camera_baseline_size;
+-SAVE 1447 }
+-SAVE 1448 ui.fog_player=std::move(n.fog_player);
+-SAVE 1449 ui.current_selection=std::move(n.current_selection);
+-SAVE 1450 ui.current_action_state=std::move(n.current_action_state);
+-SAVE 1451 ui.groups=std::move(n.groups);
+-SAVE 1452 ui.outgoing=std::move(n.outgoing);
+-SAVE 1453 ui.test_instant=std::move(n.test_instant);
+-SAVE 1454 ui.outcome=std::move(n.outcome);
+-SAVE 1455 ui.score_killed=std::move(n.score_killed);
+-SAVE 1456 ui.score_razed=std::move(n.score_razed);
+-SAVE 1457 ui.score_lost=std::move(n.score_lost);
+-SAVE 1458 ui.score_buildings_lost=std::move(n.score_buildings_lost);
+-SAVE 1459 ui.score_kills=std::move(n.score_kills);
+-SAVE 1460 ui.score_razings=std::move(n.score_razings);
+-SAVE 1461 ui.scored_losses.clear();
+-SAVE 1462 for (int owner=0;
+-SAVE 1463 owner<12;
+-SAVE 1464 ++owner) for (auto* unit:ptr(ui.st.player_units[owner])) if (ui.unit_dying(unit)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
+-SAVE 1465 for (auto* unit:ptr(ui.st.dead_units)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
+-SAVE 1466 ui.alerts=std::move(n.alerts);
+-SAVE 1467 ui.last_event_pos=std::move(n.last_event_pos);
+-SAVE 1468 ui.have_last_event=std::move(n.have_last_event);
+-SAVE 1469 ui.last_life=std::move(n.last_life);
+-SAVE 1470 ui.last_stim=std::move(n.last_stim);
+-SAVE 1471 ui.announced=std::move(n.announced);
+-SAVE 1472 ui.ready_notifications=std::move(n.ready_notifications);
+-SAVE 1473 ui.last_ready_sound=std::move(n.last_ready_sound);
+-SAVE 1474 ui.last_ready_type=std::move(n.last_ready_type);
+-SAVE 1475 ui.ready_portrait_serial=0;
+-SAVE 1476 ui.ready_portrait_type=-1;
+-SAVE 1477 ui.ready_queue151.clear();
+-SAVE 1478 ui.events_seeded=std::move(n.events_seeded);
+-SAVE 1479 ui.msg_log=std::move(n.msg_log);
+-SAVE 1480 ui.player_had_units=std::move(n.player_had_units);
+-SAVE 1481 ui.player_eliminated=std::move(n.player_eliminated);
+-SAVE 1482 ui.alert_cooldown=std::move(n.alert_cooldown);
+-SAVE 1483 ui.event_tick=std::move(n.event_tick);
+-SAVE 1484 ui.restore_advisor_queue200(std::move(n.advisor_queue));
+-SAVE 1485 ui.technology_notifications=std::move(n.technology_notifications);
+-SAVE 1486 ui.rescue_notifications=std::move(n.rescue_notifications);
+-SAVE 1487 ui.last_rescue_sound=std::move(n.last_rescue_sound);
+-SAVE 1488 ui.fog_snapshots=std::move(n.fog_snapshots);
+-SAVE 1489 ui.clear_observed_buildings197();
+-SAVE 1490 #ifdef STARDROID_HD2_RUNTIME ui.hd2_terrain.clear_observations();
+-SAVE 1491 #endif ui.current_selection_sprites_set=std::move(n.current_selection_sprites_set);
+-SAVE 1492 ui.current_selection_sprites.clear();
+-SAVE 1493 ui.fog_hidden_sprite=std::move(n.fog_hidden_sprite);
+-SAVE 1494 ui.cloak_shimmer_sprite=std::move(n.cloak_shimmer_sprite);
+-SAVE 1495 ui.fog_frozen_sprite=std::move(n.fog_frozen_sprite);
+-SAVE 1496 ui.rep=std::move(n.rep);
+-SAVE 1497 ui.rep_on=std::move(n.rep_on);
+-SAVE 1498 if(campaign) {
+-SAVE 1499 campaign->use_map_settings=n.use_map_settings;
+-SAVE 1500 campaign->network_scenario=n.network_scenario;
+-SAVE 1501 campaign->eud105_reset_client_context105();
+-SAVE 1502 campaign->timer_visible=n.timer_visible;
+-SAVE 1503 campaign->scenario_paused_frames=n.scenario_paused_frames;
+-SAVE 1504 campaign->scenario_center_active111=n.scenario_center_active111;
+-SAVE 1505 campaign->scenario_center_pending111=n.scenario_center_pending111;
+-SAVE 1506 campaign->scenario_center_owner111=n.scenario_center_owner111;
+-SAVE 1507 campaign->scenario_center_target111=n.scenario_center_target111;
+-SAVE 1508 campaign->scenario_center_accel111=n.scenario_center_accel111;
+-SAVE 1509 campaign->scenario_center_phase111=n.scenario_center_phase111;
+-SAVE 1510 campaign->scenario_center_node112=n.scenario_center_node112;
+-SAVE 1511 campaign->scenario_center_list_owner112=n.scenario_center_list_owner112;
+-SAVE 1512 campaign->scenario_center_action112=n.scenario_center_action112;
+-SAVE 1513 campaign->scenario_boards=std::move(n.scenario_boards);
+-SAVE 1514 campaign->scenario_objectives=std::move(n.scenario_objectives);
+-SAVE 1515 campaign->scenario_speech_muted=std::move(n.scenario_speech_muted);
+-SAVE 1516 campaign->units_paused=std::move(n.units_paused);
+-SAVE 1517 campaign->objectives=std::move(n.objectives);
+-SAVE 1518 campaign->countdown_ms=std::move(n.countdown_ms);
+-SAVE 1519 campaign->timer_paused=std::move(n.timer_paused);
+-SAVE 1520 campaign->deaths=std::move(n.deaths);
+-SAVE 1521 campaign->scores=std::move(n.scores);
+-SAVE 1522 campaign->counted_deaths=std::move(n.counted_deaths);
+-SAVE 1523 campaign->switches=std::move(n.switches);
+-SAVE 1524 campaign->kills=std::move(n.kills);
+-SAVE 1525 campaign->events=std::move(n.events);
+-SAVE 1526 campaign->towns=std::move(n.towns);
+-SAVE 1527 campaign->extra_towns=std::move(n.extra_towns);
+-SAVE 1528 campaign->wide_placement=n.wide_placement;
+-SAVE 1529 campaign->transports_off95=n.transports_off95;
+-SAVE 1530 campaign->generic_targets111=n.generic_targets111;
+-SAVE 1531 campaign->request_policies112=n.request_policies112;
+-SAVE 1532 campaign->pending_spending112=std::move(n.pending_spending112);
+-SAVE 1533 campaign->region_policy112s=n.region_policy112s;
+-SAVE 1534 campaign->regions112=std::move(n.regions112);
+-SAVE 1535 campaign->assaults158=std::move(n.assaults158);
+-SAVE 1536 campaign->supply_recovery161=n.supply_recovery161;
+-SAVE 1537 campaign->supply_watches161=std::move(n.supply_watches161);
+-SAVE 1538 campaign->defence_lists96=n.defence_lists96;
+-SAVE 1539 campaign->defence_scripted97=n.defence_scripted97;
+-SAVE 1540 campaign->panic_blocks97=n.panic_blocks97;
+-SAVE 1541 campaign->resource_guards97=std::move(n.resource_guards97);
+-SAVE 1542 campaign->defence_regions97=std::move(n.defence_regions97);
+-SAVE 1543 campaign->threads=std::move(n.threads);
+-SAVE 1544 campaign->spawned=std::move(n.spawned);
+-SAVE 1545 campaign->ai_actions=std::move(n.ai_actions);
+-SAVE 1546 campaign->ai_error=std::move(n.ai_error);
+-SAVE 1547 campaign->ai_trace=std::move(n.ai_trace);
+-SAVE 1548 campaign->ai_clock=std::move(n.ai_clock);
+-SAVE 1549 campaign->ai_random=std::move(n.ai_random);
+-SAVE 1550 campaign->defence_alerts=std::move(n.defence_alerts);
+-SAVE 1551 }
+-SAVE 1552 ui.rep.map_data=ui.rep_map.data();
+-SAVE 1553 ui.rep.map_data_size=ui.rep_map.size();
+-SAVE 1554 ui.rep_out.clear();
+-SAVE 1555 ui.iscript_unit=nullptr;
+-SAVE 1556 ui.iscript_bullet=nullptr;
+-SAVE 1557 ui.iscript_flingy=nullptr;
+-SAVE 1558 ui.unit_finder_search_index=0;
+-SAVE 1559 ui.current_selection_sprites.clear();
+-SAVE 1560 std::fill(ui.current_selection_sprites_set.begin(),ui.current_selection_sprites_set.end(),nullptr);
+-SAVE 1561 ui.pending_larva_morphs=std::move(n.pending_larva_morphs);
+-SAVE 1562 ui.clear_pending();
+-SAVE 1563 ui.targeting=false;
+-SAVE 1564 ui.menu=0;
+-SAVE 1565 ui.card.clear();
+-SAVE 1566 ui.mouse_x=ui.mouse_y=-100;
+-SAVE 1567 ui.last_recalled_group=-1;
+-SAVE 1568 ui.flash_start=-1;
+-SAVE 1569 ui.clamp_viewport();
+-SAVE 1570 if(campaign&&c.version<20&&campaign->scenario_camera_recording111())campaign->eud95_note_camera95();
+-SAVE 1571 for(auto& r:ui.st.game->regions.regions){
+-SAVE 1572 r.pathfinder_flag=0;
+-SAVE 1573 r.pathfinder_node=nullptr;
+-SAVE 1574 }
+-SAVE 1575 ui.eud109_rebuild_group_prediction109();
+-SAVE 1576 return host;
+-SAVE 1577 }
+-SAVE 1578 }
+-TURN COMMAND 000 static void net_validate(const uint8_t* data,size_t size) {
++SAVE 1270 else {
++SAVE 1271 check(!campaign||!campaign->melee_ai||campaign->melee_ai_level!=3, );
++SAVE 1272 }
++SAVE 1273 unsigned options=version>=22?ui.game_st.match_options113:0;
++SAVE 1274 if(version>=22)c.io(options);
++SAVE 1275 check(!(options&~15u)&&options==ui.game_st.match_options113, );
++SAVE 1276 if(version>=26)c.io(c.st.eud_fields168);
++SAVE 1277 else if(c.reading)c.st.eud_fields168=false;
++SAVE 1278 if(version>=27)c.io(c.st.eud_fields169);
++SAVE 1279 else if(c.reading)c.st.eud_fields169=false;
++SAVE 1280 if(version>=28)c.io(c.st.eud_fields171);
++SAVE 1281 else if(c.reading)c.st.eud_fields171=false;
++SAVE 1282 if(version>=30)c.io(c.st.updated_opponents196);
++SAVE 1283 else if(c.reading)c.st.updated_opponents196=false;
++SAVE 1284 if(version>=31)c.io(c.st.updated_rules197);
++SAVE 1285 else if(c.reading)c.st.updated_rules197=false;
++SAVE 1286 if(version>=32)c.io(c.st.updated_rules198);
++SAVE 1287 else if(c.reading)c.st.updated_rules198=false;
++SAVE 1288 if(version>=33)c.io(c.st.updated_rules200);
++SAVE 1289 else if(c.reading)c.st.updated_rules200=c.st.game->initial_rules200;
++SAVE 1290 if(version>=34)c.io(c.st.normal_waves207);
++SAVE 1291 else if(c.reading)c.st.normal_waves207=false;
++SAVE 1292 if(version>=35)c.io(c.st.combat_ai217);
++SAVE 1293 else if(c.reading)c.st.combat_ai217=false;
++SAVE 1294 check(!c.st.eud_fields169 || c.st.eud_fields168, );
++SAVE 1295 check(!c.st.eud_fields171 || (c.st.eud_fields169 && c.st.eud_fields168), );
++SAVE 1296 check(signature==assets_signature(ui,campaign,version)&&isCampaign==bool(campaign), );
++SAVE 1297 }
++SAVE 1298 inline std::vector<uint8_t> save(play_ui& ui,campaign_ui* campaign,HostState& host) {
++SAVE 1299 check(eud109_valid_options(ui.st.eud95), );
++SAVE 1300 check((campaign&&campaign->use_map_settings)||!ui.st.eud95.options109, );
++SAVE 1301 check((ui.game_st.eud_enabled95&&ui.st.eud95.initialized)||!ui.st.eud95.recovered109, );
++SAVE 1302 check(ui.ctf_validate105(), );
++SAVE 1303 if(campaign) {
++SAVE 1304 campaign->eud101_validate_minimap101();
++SAVE 1305 check(campaign->eud102_validate_repulse102(), );
++SAVE 1306 campaign->eud102_validate_presentation102();
++SAVE 1307 campaign->eud103_validate_redraw103();
++SAVE 1308 campaign->eud104_validate_pause104();
++SAVE 1309 campaign->eud105_validate_drop105();
++SAVE 1310 campaign->eud105_validate_images105();
++SAVE 1311 }
++SAVE 1312 check(!campaign||campaign->eud95_read_shadow.empty(), );
++SAVE 1313 check(!campaign||!campaign->eud101_archive_transaction.dirty, );
++SAVE 1314 check(!campaign||std::none_of(campaign->eud95_camera_dirty.begin(),campaign->eud95_camera_dirty.end(),[](bool dirty){
++SAVE 1315 return dirty;
++SAVE 1316 }
++SAVE 1317 ), );
++SAVE 1318 check(!campaign||std::none_of(campaign->eud_camera_active105.begin(),campaign->eud_camera_active105.end(),[](bool active){
++SAVE 1319 return active;
++SAVE 1320 }
++SAVE 1321 ), );
++SAVE 1322 std::vector<uint8_t> b;
++SAVE 1323 Codec c(false,b,ui.st);
++SAVE 1324 header(c,ui,campaign);
++SAVE 1325 c.io(host);
++SAVE 1326 c.world();
++SAVE 1327 c.presentation(ui,campaign);
++SAVE 1328 uint64_t checksum=hash(b);
++SAVE 1329 c.io(checksum);
++SAVE 1330 return b;
++SAVE 1331 }
++SAVE 1332 inline void verify(const std::vector<uint8_t>& bytes) {
++SAVE 1333 check(bytes.size()>=40&&bytes.size()<=MAX_BYTES, );
++SAVE 1334 uint64_t expected=0;
++SAVE 1335 for(int k=0;
++SAVE 1336 k<8;
++SAVE 1337 k++)expected|=uint64_t(bytes[bytes.size()-8+k])<<(8*k);
++SAVE 1338 check(expected==hash_bytes(bytes.data(),bytes.size()-8), );
++SAVE 1339 }
++SAVE 1340 inline HostState restore(play_ui& ui,campaign_ui* campaign,std::vector<uint8_t>& bytes,bool require_turn_boundary=false) {
++SAVE 1341 verify(bytes);
++SAVE 1342 auto next=std::make_unique<state>();
++SAVE 1343 next->global=ui.st.global;
++SAVE 1344 next->game=ui.st.game;
++SAVE 1345 game_player player;
++SAVE 1346 player.set_st(*next);
++SAVE 1347 auto presentation=std::make_unique<campaign_ui>(std::move(player),ui.my_player,ui.my_race);
++SAVE 1348 presentation->load_data_file=ui.load_data_file;
++SAVE 1349 presentation->img.player_unit_colors=ui.img.player_unit_colors;
++SAVE 1350 presentation->img.player_minimap_colors=ui.img.player_minimap_colors;
++SAVE 1351 presentation->rep.host_name98=ui.rep.host_name98;
++SAVE 1352 if(campaign) {
++SAVE 1353 presentation->scripts=campaign->scripts;
++SAVE 1354 presentation->use_map_settings=campaign->use_map_settings;
++SAVE 1355 presentation->network_scenario=campaign->network_scenario;
++SAVE 1356 presentation->melee_ai=campaign->melee_ai;
++SAVE 1357 presentation->melee_ai_level=campaign->melee_ai_level;
++SAVE 1358 presentation->base_defence_enabled=campaign->base_defence_enabled;
++SAVE 1359 presentation->timer_visible=campaign->timer_visible;
++SAVE 1360 presentation->scenario_boards=campaign->scenario_boards;
++SAVE 1361 presentation->scenario_objectives=campaign->scenario_objectives;
++SAVE 1362 presentation->scenario_speech_muted=campaign->scenario_speech_muted;
++SAVE 1363 }
++SAVE 1364 Codec c(true,bytes,*next);
++SAVE 1365 header(c,ui,campaign);
++SAVE 1366 HostState host;
++SAVE 1367 c.io(host);
++SAVE 1368 check(!host.bot_enabled, );
++SAVE 1369 if(campaign&&ui.game_st.eud_enabled95) {
++SAVE 1370 presentation->eud96_graphics_raw96=campaign->eud96_graphics_assets96();
++SAVE 1371 presentation->wire_grp_loaded=true;
++SAVE 1372 presentation->eud96_stat_raw96=campaign->eud96_stat_assets96();
++SAVE 1373 presentation->eud96_terrain_raw96=campaign->eud96_terrain_assets96();
++SAVE 1374 presentation->eud96_vx4_extended140=campaign->eud96_vx4_extended140;
++SAVE 1375 presentation->eud96_network_raw=campaign->eud96_network_assets96();
++SAVE 1376 campaign->eud102_capture_resource102();
++SAVE 1377 presentation->eud102_resource_captured102=campaign->eud102_resource_captured102;
++SAVE 1378 presentation->eud102_resource_original102=campaign->eud102_resource_original102;
++SAVE 1379 }
++SAVE 1380 if(campaign&&ui.game_st.eud_enabled95) c.set_unit_layout_baseline(campaign->eud_dat_base95.captured?campaign->eud_dat_base95.units:ui.game_st.unit_types.vec);
++SAVE 1381 c.set_image_palette_baseline104(campaign&&campaign->eud_dat_base95.captured?campaign->eud_dat_base95.images:ui.game_st.image_types.vec);
++SAVE 1382 c.world();
++SAVE 1383 c.presentation(*presentation,campaign?presentation.get():nullptr);
++SAVE 1384 if(c.version<9) {
++SAVE 1385 for(size_t player=0;
++SAVE 1386 player<next->eud95.player_names96.size();
++SAVE 1387 ++player) {
++SAVE 1388 auto& row=next->eud95.player_names96[player];
++SAVE 1389 row.fill(0);
++SAVE 1390 const auto& name=presentation->rep.player_names[player];
++SAVE 1391 size_t length=0;
++SAVE 1392 while(length<24&&length<name.size()&&name[length])++length;
++SAVE 1393 if(length<name.size()&&name[length])while(length&&(uint8_t(name[length])&0xc0u)==0x80u)--length;
++SAVE 1394 std::copy_n(name.begin(),length,row.begin());
++SAVE 1395 }
++SAVE 1396 }
++SAVE 1397 check(next->eud95.first_recovery_frame195 <= next->current_frame, );
++SAVE 1398 check(presentation->observer159==ui.observer159, );
++SAVE 1399 check(c.pos==bytes.size()-8, );
++SAVE 1400 check(host.bot_slot>=-1&&host.bot_slot<8);
++SAVE 1401 check(!require_turn_boundary||next->current_frame%native_network_turn_frames97==0, );
++SAVE 1402 if(campaign&&c.version>=5)check(presentation->use_map_settings==campaign->use_map_settings&&presentation->network_scenario==campaign->network_scenario, );
++SAVE 1403 check((campaign&&presentation->use_map_settings)||!next->eud95.options109, );
++SAVE 1404 check((ui.game_st.eud_enabled95&&next->eud95.initialized)||!next->eud95.recovered109, );
++SAVE 1405 if(c.version>=14)for(auto mode:next->eud_chat_mode101) check(!mode||(campaign&&(presentation->network_scenario?mode>=2:mode==1)), );
++SAVE 1406 check(presentation->ctf_validate105([&](const unit_t* u){
++SAVE 1407 return (c.saved_unit_layout_flags(u->unit_type)&uint32_t(unit_type_t::flag_worker))!=0;
++SAVE 1408 }
++SAVE 1409 ), );
++SAVE 1410 if(campaign) {
++SAVE 1411 check(!presentation->hard_campaign_ai217 || (campaign->ai_campaign_session137() && !presentation->use_map_settings && !presentation->network_scenario && !presentation->spectator), );
++SAVE 1412 presentation->eud95_validate_restore();
++SAVE 1413 }
++SAVE 1414 if(campaign&&ui.game_st.eud_enabled95)campaign->eud95_capture_dat_base();
++SAVE 1415 check(presentation->eud109_validate_group_prediction109(), );
++SAVE 1416 ui.st=std::move(*next);
++SAVE 1417 auto& n=*presentation;
++SAVE 1418 if(campaign){
++SAVE 1419 campaign->eud95_read_shadow.clear();
++SAVE 1420 campaign->eud101_archive_transaction.reset();
++SAVE 1421 campaign->eud101_reset_palette_transaction101();
++SAVE 1422 campaign->eud95_camera_dirty.fill(false);
++SAVE 1423 campaign->eud_camera_active105.fill(false);
++SAVE 1424 campaign->eud_camera_dirty105.fill(false);
++SAVE 1425 campaign->eud96_graphics_dirty96=false;
++SAVE 1426 for(auto& cache:campaign->eud96_graphics_cache96)cache.clear();
++SAVE 1427 campaign->eud97_terrain_pending97=false;
++SAVE 1428 ui.invalidate_terrain_images97();
++SAVE 1429 if(ui.game_st.eud_enabled95){
++SAVE 1430 campaign->eud96_status_dirty.fill(true);
++SAVE 1431 ui.error_text.clear();
++SAVE 1432 ++ui.error_seq;
++SAVE 1433 campaign->eud96_status_seq=-1;
++SAVE 1434 }
++SAVE 1435 }
++SAVE 1436 if(campaign&&ui.game_st.eud_enabled95) {
++SAVE 1437 campaign->eud95_restore_dat();
++SAVE 1438 const_cast<game_state&>(ui.game_st).map_strings=std::move(n.eud95_restored_strings);
++SAVE 1439 }
++SAVE 1440 ui.my_player=std::move(n.my_player);
++SAVE 1441 ui.my_race=std::move(n.my_race);
++SAVE 1442 ui.spectator=std::move(n.spectator);
++SAVE 1443 ui.observer159=n.observer159;
++SAVE 1444 ui.observer_view159=n.observer_view159;
++SAVE 1445 ui.competitive=std::move(n.competitive);
++SAVE 1446 ui.campaign_control_lock=std::move(n.campaign_control_lock);
++SAVE 1447 ui.campaign_speech_muted=std::move(n.campaign_speech_muted);
++SAVE 1448 ui.sound_rotation=std::move(n.sound_rotation);
++SAVE 1449 ui.ack_unit=std::move(n.ack_unit);
++SAVE 1450 ui.ack_count=std::move(n.ack_count);
++SAVE 1451 ui.screen_pos=std::move(n.screen_pos);
++SAVE 1452 if(campaign) {
++SAVE 1453 campaign->eud95_camera_baseline_valid=n.eud95_camera_baseline_valid;
++SAVE 1454 campaign->eud95_camera_baseline_owner=n.eud95_camera_baseline_owner;
++SAVE 1455 campaign->eud95_camera_baseline_origin=n.eud95_camera_baseline_origin;
++SAVE 1456 campaign->eud95_camera_baseline_size=n.eud95_camera_baseline_size;
++SAVE 1457 }
++SAVE 1458 ui.fog_player=std::move(n.fog_player);
++SAVE 1459 ui.current_selection=std::move(n.current_selection);
++SAVE 1460 ui.current_action_state=std::move(n.current_action_state);
++SAVE 1461 ui.groups=std::move(n.groups);
++SAVE 1462 ui.outgoing=std::move(n.outgoing);
++SAVE 1463 ui.test_instant=std::move(n.test_instant);
++SAVE 1464 ui.outcome=std::move(n.outcome);
++SAVE 1465 ui.score_killed=std::move(n.score_killed);
++SAVE 1466 ui.score_razed=std::move(n.score_razed);
++SAVE 1467 ui.score_lost=std::move(n.score_lost);
++SAVE 1468 ui.score_buildings_lost=std::move(n.score_buildings_lost);
++SAVE 1469 ui.score_kills=std::move(n.score_kills);
++SAVE 1470 ui.score_razings=std::move(n.score_razings);
++SAVE 1471 ui.scored_losses.clear();
++SAVE 1472 for (int owner=0;
++SAVE 1473 owner<12;
++SAVE 1474 ++owner) for (auto* unit:ptr(ui.st.player_units[owner])) if (ui.unit_dying(unit)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
++SAVE 1475 for (auto* unit:ptr(ui.st.dead_units)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
++SAVE 1476 ui.alerts=std::move(n.alerts);
++SAVE 1477 ui.last_event_pos=std::move(n.last_event_pos);
++SAVE 1478 ui.have_last_event=std::move(n.have_last_event);
++SAVE 1479 ui.last_life=std::move(n.last_life);
++SAVE 1480 ui.last_stim=std::move(n.last_stim);
++SAVE 1481 ui.announced=std::move(n.announced);
++SAVE 1482 ui.ready_notifications=std::move(n.ready_notifications);
++SAVE 1483 ui.last_ready_sound=std::move(n.last_ready_sound);
++SAVE 1484 ui.last_ready_type=std::move(n.last_ready_type);
++SAVE 1485 ui.ready_portrait_serial=0;
++SAVE 1486 ui.ready_portrait_type=-1;
++SAVE 1487 ui.ready_queue151.clear();
++SAVE 1488 ui.events_seeded=std::move(n.events_seeded);
++SAVE 1489 ui.msg_log=std::move(n.msg_log);
++SAVE 1490 ui.player_had_units=std::move(n.player_had_units);
++SAVE 1491 ui.player_eliminated=std::move(n.player_eliminated);
++SAVE 1492 ui.alert_cooldown=std::move(n.alert_cooldown);
++SAVE 1493 ui.event_tick=std::move(n.event_tick);
++SAVE 1494 ui.restore_advisor_queue200(std::move(n.advisor_queue));
++SAVE 1495 ui.technology_notifications=std::move(n.technology_notifications);
++SAVE 1496 ui.rescue_notifications=std::move(n.rescue_notifications);
++SAVE 1497 ui.last_rescue_sound=std::move(n.last_rescue_sound);
++SAVE 1498 ui.fog_snapshots=std::move(n.fog_snapshots);
++SAVE 1499 ui.clear_observed_buildings197();
++SAVE 1500 #ifdef STARDROID_HD2_RUNTIME ui.hd2_terrain.clear_observations();
++SAVE 1501 #endif ui.current_selection_sprites_set=std::move(n.current_selection_sprites_set);
++SAVE 1502 ui.current_selection_sprites.clear();
++SAVE 1503 ui.fog_hidden_sprite=std::move(n.fog_hidden_sprite);
++SAVE 1504 ui.cloak_shimmer_sprite=std::move(n.cloak_shimmer_sprite);
++SAVE 1505 ui.fog_frozen_sprite=std::move(n.fog_frozen_sprite);
++SAVE 1506 ui.rep=std::move(n.rep);
++SAVE 1507 ui.rep_on=std::move(n.rep_on);
++SAVE 1508 if(campaign) {
++SAVE 1509 campaign->use_map_settings=n.use_map_settings;
++SAVE 1510 campaign->network_scenario=n.network_scenario;
++SAVE 1511 campaign->eud105_reset_client_context105();
++SAVE 1512 campaign->timer_visible=n.timer_visible;
++SAVE 1513 campaign->scenario_paused_frames=n.scenario_paused_frames;
++SAVE 1514 campaign->scenario_center_active111=n.scenario_center_active111;
++SAVE 1515 campaign->scenario_center_pending111=n.scenario_center_pending111;
++SAVE 1516 campaign->scenario_center_owner111=n.scenario_center_owner111;
++SAVE 1517 campaign->scenario_center_target111=n.scenario_center_target111;
++SAVE 1518 campaign->scenario_center_accel111=n.scenario_center_accel111;
++SAVE 1519 campaign->scenario_center_phase111=n.scenario_center_phase111;
++SAVE 1520 campaign->scenario_center_node112=n.scenario_center_node112;
++SAVE 1521 campaign->scenario_center_list_owner112=n.scenario_center_list_owner112;
++SAVE 1522 campaign->scenario_center_action112=n.scenario_center_action112;
++SAVE 1523 campaign->scenario_boards=std::move(n.scenario_boards);
++SAVE 1524 campaign->scenario_objectives=std::move(n.scenario_objectives);
++SAVE 1525 campaign->scenario_speech_muted=std::move(n.scenario_speech_muted);
++SAVE 1526 campaign->units_paused=std::move(n.units_paused);
++SAVE 1527 campaign->objectives=std::move(n.objectives);
++SAVE 1528 campaign->countdown_ms=std::move(n.countdown_ms);
++SAVE 1529 campaign->timer_paused=std::move(n.timer_paused);
++SAVE 1530 campaign->deaths=std::move(n.deaths);
++SAVE 1531 campaign->scores=std::move(n.scores);
++SAVE 1532 campaign->counted_deaths=std::move(n.counted_deaths);
++SAVE 1533 campaign->switches=std::move(n.switches);
++SAVE 1534 campaign->kills=std::move(n.kills);
++SAVE 1535 campaign->events=std::move(n.events);
++SAVE 1536 campaign->towns=std::move(n.towns);
++SAVE 1537 campaign->extra_towns=std::move(n.extra_towns);
++SAVE 1538 campaign->wide_placement=n.wide_placement;
++SAVE 1539 campaign->transports_off95=n.transports_off95;
++SAVE 1540 campaign->generic_targets111=n.generic_targets111;
++SAVE 1541 campaign->request_policies112=n.request_policies112;
++SAVE 1542 campaign->pending_spending112=std::move(n.pending_spending112);
++SAVE 1543 campaign->region_policy112s=n.region_policy112s;
++SAVE 1544 campaign->regions112=std::move(n.regions112);
++SAVE 1545 campaign->assaults158=std::move(n.assaults158);
++SAVE 1546 campaign->supply_recovery161=n.supply_recovery161;
++SAVE 1547 campaign->supply_watches161=std::move(n.supply_watches161);
++SAVE 1548 campaign->defence_lists96=n.defence_lists96;
++SAVE 1549 campaign->defence_scripted97=n.defence_scripted97;
++SAVE 1550 campaign->panic_blocks97=n.panic_blocks97;
++SAVE 1551 campaign->resource_guards97=std::move(n.resource_guards97);
++SAVE 1552 campaign->defence_regions97=std::move(n.defence_regions97);
++SAVE 1553 campaign->threads=std::move(n.threads);
++SAVE 1554 campaign->spawned=std::move(n.spawned);
++SAVE 1555 campaign->ai_actions=std::move(n.ai_actions);
++SAVE 1556 campaign->ai_error=std::move(n.ai_error);
++SAVE 1557 campaign->ai_trace=std::move(n.ai_trace);
++SAVE 1558 campaign->ai_clock=std::move(n.ai_clock);
++SAVE 1559 campaign->hard_campaign_ai217=n.hard_campaign_ai217;
++SAVE 1560 campaign->ai_random=std::move(n.ai_random);
++SAVE 1561 campaign->defence_alerts=std::move(n.defence_alerts);
++SAVE 1562 }
++SAVE 1563 ui.rep.map_data=ui.rep_map.data();
++SAVE 1564 ui.rep.map_data_size=ui.rep_map.size();
++SAVE 1565 ui.rep_out.clear();
++SAVE 1566 ui.iscript_unit=nullptr;
++SAVE 1567 ui.iscript_bullet=nullptr;
++SAVE 1568 ui.iscript_flingy=nullptr;
++SAVE 1569 ui.unit_finder_search_index=0;
++SAVE 1570 ui.current_selection_sprites.clear();
++SAVE 1571 std::fill(ui.current_selection_sprites_set.begin(),ui.current_selection_sprites_set.end(),nullptr);
++SAVE 1572 ui.pending_larva_morphs=std::move(n.pending_larva_morphs);
++SAVE 1573 ui.clear_pending();
++SAVE 1574 ui.targeting=false;
++SAVE 1575 ui.menu=0;
++SAVE 1576 ui.card.clear();
++SAVE 1577 ui.mouse_x=ui.mouse_y=-100;
++SAVE 1578 ui.last_recalled_group=-1;
++SAVE 1579 ui.flash_start=-1;
++SAVE 1580 ui.clamp_viewport();
++SAVE 1581 if(campaign&&c.version<20&&campaign->scenario_camera_recording111())campaign->eud95_note_camera95();
++SAVE 1582 for(auto& r:ui.st.game->regions.regions){
++SAVE 1583 r.pathfinder_flag=0;
++SAVE 1584 r.pathfinder_node=nullptr;
++SAVE 1585 }
++SAVE 1586 ui.eud109_rebuild_group_prediction109();
++SAVE 1587 if(campaign)campaign->eud_chat_senders203={
++SAVE 1588 }
++SAVE 1589 ;
++SAVE 1590 return host;
++SAVE 1591 }
++SAVE 1592 }
++TURN COMMAND 000 static void net_validate(const uint8_t* data,size_t size,bool retail=false) {
+ TURN COMMAND 001 if(size>16384)throw std::runtime_error( );
+ TURN COMMAND 002 for(size_t p=0;
+ TURN COMMAND 003 p<size;
+@@ -2225,70 +2263,75 @@ TURN COMMAND 037 case 215:expected=6;
+ TURN COMMAND 038 break;
+ TURN COMMAND 039 case 214:expected=3;
+ TURN COMMAND 040 break;
+-TURN COMMAND 041 case 9:if(n<2||data[p+1]>12)throw std::runtime_error( );
+-TURN COMMAND 042 expected=2+2*data[p+1];
++TURN COMMAND 041 case 27:case 28:case 29:case 88: if(!retail)throw std::runtime_error( );
++TURN COMMAND 042 expected=op==88?5:1;
+ TURN COMMAND 043 break;
+-TURN COMMAND 044 case 13:expected=3;
+-TURN COMMAND 045 break;
+-TURN COMMAND 046 case 14:expected=5;
+-TURN COMMAND 047 break;
+-TURN COMMAND 048 case 19:expected=3;
+-TURN COMMAND 049 break;
+-TURN COMMAND 050 case 12:expected=8;
+-TURN COMMAND 051 break;
+-TURN COMMAND 052 case 20:expected=10;
+-TURN COMMAND 053 break;
+-TURN COMMAND 054 case 21:expected=11;
+-TURN COMMAND 055 break;
+-TURN COMMAND 056 case 16:case 17:case 24:case 25:case 39:case 42:case 46:case 49:case 51:case 52:case 54:case 90:expected=1;
+-TURN COMMAND 057 break;
+-TURN COMMAND 058 case 26:case 30:case 33:case 34:case 37:case 38:case 40:case 43:case 44:case 45:case 48:case 50:case 87:expected=2;
+-TURN COMMAND 059 break;
+-TURN COMMAND 060 case 31:case 32:case 35:case 41:case 53:expected=3;
+-TURN COMMAND 061 break;
+-TURN COMMAND 062 case 47:expected=5;
+-TURN COMMAND 063 break;
+-TURN COMMAND 064 default:throw std::runtime_error( );
+-TURN COMMAND 065 }
+-TURN COMMAND 066 if(n!=expected)throw std::runtime_error( );
+-TURN COMMAND 067 if(op==13||op==14) {
+-TURN COMMAND 068 if(g_ui&&(g_ui->game_st.team_game||g_ui->rep.game_type==3))throw std::runtime_error( );
+-TURN COMMAND 069 if(op==13&&data[p+2])throw std::runtime_error( );
+-TURN COMMAND 070 if(op==14) {
+-TURN COMMAND 071 uint32_t packed=0;
+-TURN COMMAND 072 for(int k=0;
+-TURN COMMAND 073 k<4;
+-TURN COMMAND 074 ++k)packed|=uint32_t(data[p+1+k])<<(8*k);
+-TURN COMMAND 075 if(packed>>24)throw std::runtime_error( );
+-TURN COMMAND 076 for(int k=0;
+-TURN COMMAND 077 k<12;
+-TURN COMMAND 078 ++k)if(((packed>>(2*k))&3)>2)throw std::runtime_error( );
+-TURN COMMAND 079 }
+-TURN COMMAND 080 }
+-TURN COMMAND 081 if(op==19&&(data[p+1]>2||data[p+2]>=10))throw std::runtime_error( );
+-TURN COMMAND 082 if(op==215&&data[p+5]>45)throw std::runtime_error( );
+-TURN COMMAND 083 if(op==213&&!bwgame::eud_mouse105::valid_event(data[p+1],unsigned(data[p+2])|(unsigned(data[p+3])<<8),unsigned(data[p+4])|(unsigned(data[p+5])<<8)))throw std::runtime_error( );
+-TURN COMMAND 084 if(op==206&&data[p+2]>1)throw std::runtime_error( );
+-TURN COMMAND 085 if((op==212||op==214)&&(data[p+1]>4||(op==214&&data[p+1]<2)))throw std::runtime_error( );
+-TURN COMMAND 086 if((op==212||op==214)&&data[p+1]&&g_campaign&&!g_campaign->eud101_valid_chat_mode101(data[p+1])) throw std::runtime_error( );
+-TURN COMMAND 087 if(op==211&&!bwgame::valid_eud_chat96(data+p+2,n-2))throw std::runtime_error( );
+-TURN COMMAND 088 auto reference=[&](size_t at){
+-TURN COMMAND 089 uint32_t raw=0;
+-TURN COMMAND 090 for(int k=0;
+-TURN COMMAND 091 k<4;
+-TURN COMMAND 092 k++)raw|=uint32_t(data[p+at+k])<<(8*k);
+-TURN COMMAND 093 if(raw>0x7fffffffu||(raw&4095)>3400)throw std::runtime_error( );
+-TURN COMMAND 094 }
+-TURN COMMAND 095 ;
+-TURN COMMAND 096 if(op>=200&&op<=202)for(size_t i=0;
+-TURN COMMAND 097 i<data[p+1];
+-TURN COMMAND 098 i++)reference(2+4*i);
+-TURN COMMAND 099 if(op==203||op==204)reference(5);
+-TURN COMMAND 100 if(op==205)reference(1);
+-TURN COMMAND 101 p+=n;
+-TURN COMMAND 102 }
+-TURN COMMAND 103 }
+-WIRE NearbyProtocol BUILD = 200, VERSION = 2, MAX_BODY = 16384, MAX_MAP = 32 * 1024 * 1024
++TURN COMMAND 044 case 10:case 11: if(!retail)throw std::runtime_error( );
++TURN COMMAND 045 [[fallthrough]];
++TURN COMMAND 046 case 9:if(n<2||data[p+1]>12)throw std::runtime_error( );
++TURN COMMAND 047 expected=2+2*data[p+1];
++TURN COMMAND 048 break;
++TURN COMMAND 049 case 13:expected=3;
++TURN COMMAND 050 break;
++TURN COMMAND 051 case 14:expected=5;
++TURN COMMAND 052 break;
++TURN COMMAND 053 case 19:expected=3;
++TURN COMMAND 054 break;
++TURN COMMAND 055 case 12:expected=8;
++TURN COMMAND 056 break;
++TURN COMMAND 057 case 20:expected=10;
++TURN COMMAND 058 break;
++TURN COMMAND 059 case 21:expected=11;
++TURN COMMAND 060 break;
++TURN COMMAND 061 case 16:case 17:case 24:case 25:case 39:case 42:case 46:case 49:case 51:case 52:case 54:case 90:expected=1;
++TURN COMMAND 062 break;
++TURN COMMAND 063 case 26:case 30:case 33:case 34:case 37:case 38:case 40:case 43:case 44:case 45:case 48:case 50:case 87:expected=2;
++TURN COMMAND 064 break;
++TURN COMMAND 065 case 31:case 32:case 35:case 41:case 53:expected=3;
++TURN COMMAND 066 break;
++TURN COMMAND 067 case 47:expected=5;
++TURN COMMAND 068 break;
++TURN COMMAND 069 default:throw std::runtime_error( );
++TURN COMMAND 070 }
++TURN COMMAND 071 if(n!=expected)throw std::runtime_error( );
++TURN COMMAND 072 if(op==13||op==14) {
++TURN COMMAND 073 if(g_ui&&(g_ui->game_st.team_game||g_ui->rep.game_type==3))throw std::runtime_error( );
++TURN COMMAND 074 if(op==13&&data[p+2])throw std::runtime_error( );
++TURN COMMAND 075 if(op==14) {
++TURN COMMAND 076 uint32_t packed=0;
++TURN COMMAND 077 for(int k=0;
++TURN COMMAND 078 k<4;
++TURN COMMAND 079 ++k)packed|=uint32_t(data[p+1+k])<<(8*k);
++TURN COMMAND 080 if(packed>>24)throw std::runtime_error( );
++TURN COMMAND 081 for(int k=0;
++TURN COMMAND 082 k<12;
++TURN COMMAND 083 ++k)if(((packed>>(2*k))&3)>2)throw std::runtime_error( );
++TURN COMMAND 084 }
++TURN COMMAND 085 }
++TURN COMMAND 086 if(op==19&&(data[p+1]>2||data[p+2]>=10))throw std::runtime_error( );
++TURN COMMAND 087 if(op==215&&data[p+5]>45)throw std::runtime_error( );
++TURN COMMAND 088 if(op==213&&!bwgame::eud_mouse105::valid_event(data[p+1],unsigned(data[p+2])|(unsigned(data[p+3])<<8),unsigned(data[p+4])|(unsigned(data[p+5])<<8)))throw std::runtime_error( );
++TURN COMMAND 089 if(op==206&&data[p+2]>1)throw std::runtime_error( );
++TURN COMMAND 090 if((op==212||op==214)&&(data[p+1]>4||(op==214&&data[p+1]<2)))throw std::runtime_error( );
++TURN COMMAND 091 if((op==212||op==214)&&data[p+1]&&g_campaign&&!g_campaign->eud101_valid_chat_mode101(data[p+1])) throw std::runtime_error( );
++TURN COMMAND 092 if(op==211&&!bwgame::valid_eud_chat96(data+p+2,n-2))throw std::runtime_error( );
++TURN COMMAND 093 auto reference=[&](size_t at){
++TURN COMMAND 094 uint32_t raw=0;
++TURN COMMAND 095 for(int k=0;
++TURN COMMAND 096 k<4;
++TURN COMMAND 097 k++)raw|=uint32_t(data[p+at+k])<<(8*k);
++TURN COMMAND 098 if(raw>0x7fffffffu||(raw&4095)>3400)throw std::runtime_error( );
++TURN COMMAND 099 }
++TURN COMMAND 100 ;
++TURN COMMAND 101 if(op>=200&&op<=202)for(size_t i=0;
++TURN COMMAND 102 i<data[p+1];
++TURN COMMAND 103 i++)reference(2+4*i);
++TURN COMMAND 104 if(op==203||op==204)reference(5);
++TURN COMMAND 105 if(op==205)reference(1);
++TURN COMMAND 106 p+=n;
++TURN COMMAND 107 }
++TURN COMMAND 108 }
++WIRE NearbyProtocol BUILD = 217, VERSION = 2, MAX_BODY = 16384, MAX_MAP = 32 * 1024 * 1024
+ WIRE NearbyProtocol FRAME_MS=42, TURN_FRAMES=4, TURN_MS=FRAME_MS*TURN_FRAMES, MAP_WINDOW=8, MAP_ACK_CHUNKS=4
+ WIRE NearbyProtocol HELLO=1, CONFIG=2, CHUNK=3, ACK=4, READY=5, START=6, TURN=7, PAUSE=8, PING=9, LEAVE=10, ERROR=11, FINISH=12, PONG=13, STATE_META=14, STATE_CHUNK=15, STATE_ACK=16, STATE_READY=17, COUNTDOWN=18, RELOAD=19
+ WIRE NearbyProtocol fields 000 o.writeInt(0x4f42574e);
+@@ -2307,8 +2350,9 @@ WIRE NearbyProtocol fields 012 void put(Message m,int current) throws IOExceptio
+ WIRE NearbyProtocol fields 013 Message old=pending.get(m.number);
+ WIRE NearbyProtocol fields 014 pending.put(m.number,m);
+ WIRE NearbyProtocol fields 015 return pending.get(number);
+-WIRE RoomProtocol BUILD = 200, MAX=16384, HEADER=26
+-WIRE RoomProtocol HELLO=1,CONFIG=2,MAP_CHUNK=3,MAP_ACK=4,MAP_READY=5,STATE_CHUNK=6,STATE_ACK=7,READY=8, COUNTDOWN=9,START=10,INPUT=11,PAUSE=12,PING=13,PONG=14,LEAVE=15,ERROR=16,CHAT=17,RACE=18,DEPART=19,SAVE=20,FINISH=21,COLOR=22,DROP_CLOCK=23, BRIEFING=24,BRIEFING_READY=25,BRIEFING_CANCEL=26,WHISPER=27,WHISPER_DELIVER=28,WHISPER_ACK=29,WHISPER_RESULT=30,ADMISSION_REJECT=31,ADMISSION_ACK=32
++WIRE RoomProtocol BUILD = 217, MAX=16384, HEADER=26
++WIRE RoomProtocol HELLO=1,CONFIG=2,MAP_CHUNK=3,MAP_ACK=4,MAP_READY=5,STATE_CHUNK=6,STATE_ACK=7,READY=8, COUNTDOWN=9,START=10,INPUT=11,PAUSE=12,PING=13,PONG=14,LEAVE=15,ERROR=16,CHAT=17,RACE=18,DEPART=19,SAVE=20,FINISH=21,COLOR=22,DROP_CLOCK=23, BRIEFING=24,BRIEFING_READY=25,BRIEFING_CANCEL=26,WHISPER=27,WHISPER_DELIVER=28,WHISPER_ACK=29,WHISPER_RESULT=30,ADMISSION_REJECT=31,ADMISSION_ACK=32,OBSERVERS204=33
++WIRE RoomProtocol MAX_OBSERVERS204=4, MAX_GUESTS204=7+MAX_OBSERVERS204
+ WIRE RoomProtocol fields 000 out.writeInt(0x4f425752);
+ WIRE RoomProtocol fields 001 out.writeByte(1);
+ WIRE RoomProtocol fields 002 out.writeByte(t);
+diff --git a/tests/native_campaign_buttons114.cpp b/tests/native_campaign_buttons114.cpp
+index b9fdd82..bd9ea58 100644
+--- a/tests/native_campaign_buttons114.cpp
++++ b/tests/native_campaign_buttons114.cpp
+@@ -47,12 +47,39 @@ static void semantics114(const std::string& path) {
+   rules.game_st.tech_available[owner][c.tech]=true;g_ui->st.tech_researched[owner][c.tech]=false;
+   refresh114(u);auto* button=command114(c.act,c.product,c.act==A::C_SPELL?c.tech:T::None);
+   need89(button!=nullptr,"Allowed unresearched command disappeared");need89(!button->enabled,"Unresearched or missing-pair command unexpectedly enabled");
+-  if(c.product!=U::None){rules.game_st.unit_type_allowed[owner][c.product]=false;refresh114(u);need89(!command114(c.act,c.product),"Forbidden merge result still visible");rules.game_st.unit_type_allowed[owner][c.product]=true;}
++  if(c.product!=U::None){
++   rules.game_st.unit_type_allowed[owner][c.product]=false;
++   refresh114(u);
++   auto* solo=command114(c.act,c.product);
++   need89(solo&&!solo->enabled,"Solo Templar lost its disabled merge when the result unit was prohibited");
++   auto* partner=add114(c.caster);
++   g_ui->current_selection_add(partner);
++   g_ui->refresh_card();
++   auto* pair=command114(c.act,c.product);
++   need89(pair&&pair->enabled,"Paired Templar lost the permitted merge when the result unit was prohibited");
++   rules.game_st.unit_type_allowed[owner][c.product]=true;
++  }
+   // Explicit EUD button conditions remain authoritative.
+   A::cmd_t authored{'x',"Authored",c.act,c.product,false,c.tech};authored.eud_slot95=0;
+   rules.game_st.tech_available[owner][c.tech]=false;
+   need89(g_ui->scenario_command_visible114(u,authored),"Authored EUD button was overridden");
+  }
++ struct WorkerMenus {U worker, basic, advanced;};
++ for(auto c:{WorkerMenus{U::Terran_SCV,U::Terran_Academy,U::Terran_Science_Facility},
++             WorkerMenus{U::Zerg_Drone,U::Zerg_Hydralisk_Den,U::Zerg_Defiler_Mound},
++             WorkerMenus{U::Protoss_Probe,U::Protoss_Shield_Battery,U::Protoss_Arbiter_Tribunal}}){
++  auto* worker=add114(c.worker);
++  auto& allowed=rules.game_st.unit_type_allowed[worker->owner];
++  const auto saved=allowed;
++  for(auto& entry:allowed)entry=false;
++  refresh114(worker);
++  need89(!command114(A::C_BUILDMENU)&&!command114(A::C_ADVMENU),"Worker exposes empty construction menus");
++  allowed[c.basic]=true;refresh114(worker);
++  need89(command114(A::C_BUILDMENU)&&!command114(A::C_ADVMENU),"Permitted basic building lost its construction menu");
++  allowed[c.basic]=false;allowed[c.advanced]=true;refresh114(worker);
++  need89(!command114(A::C_BUILDMENU)&&command114(A::C_ADVMENU),"Permitted advanced building lost its construction menu");
++  allowed=saved;
++ }
+  for(U unit:{U::Protoss_Interceptor,U::Protoss_Scarab,U::Zerg_Nydus_Canal}){
+   U caster=unit==U::Protoss_Interceptor?U::Protoss_Carrier:unit==U::Protoss_Scarab?U::Protoss_Reaver:unit;
+   auto* u=add114(caster);auto act=unit==U::Zerg_Nydus_Canal?A::C_NYDUS:A::C_FIGHTER;
+@@ -67,10 +94,32 @@ static void semantics114(const std::string& path) {
+  refresh114(hydra);need89(command114(A::C_MORPH,U::Zerg_Lurker)&&command114(A::C_MORPH,U::Zerg_Lurker)->enabled,"Already granted Lurker Aspect lost morphing");
+  auto* dt=add114(U::Protoss_Dark_Templar);auto* dt2=add114(U::Protoss_Dark_Templar);rules.game_st.tech_available[dt->owner][T::Dark_Archon_Meld]=true;
+  select114(dt);g_ui->current_selection.push_back(g_ui->get_unit_id(dt2));g_ui->refresh_card();need89(command114(A::C_DARCHON,U::Protoss_Dark_Archon)&&command114(A::C_DARCHON,U::Protoss_Dark_Archon)->enabled,"Available Dark Archon pair not enabled");
+- auto* siege=add114(U::Terran_Siege_Tank_Siege_Mode);rules.game_st.tech_available[siege->owner][T::Tank_Siege_Mode]=false;refresh114(siege);need89(command114(A::C_UNSIEGE),"Return to tank mode hidden by research restriction");
+- auto* ghost=add114(U::Terran_Ghost);rules.game_st.unit_type_allowed[ghost->owner][U::Terran_Nuclear_Missile]=false;refresh114(ghost);need89(!command114(A::C_SPELL,U::None,T::None)||std::none_of(g_ui->card.begin(),g_ui->card.end(),[](const A::cmd_t&c){return c.act==A::C_SPELL&&c.tech==T::None;}),"Forbidden nuclear production leaves empty strike button");
++ for(auto id:{U::Terran_Siege_Tank_Siege_Mode,U::Hero_Edmund_Duke_Siege_Mode}){
++  auto* siege=add114(id);
++  rules.game_st.tech_available[siege->owner][T::Tank_Siege_Mode]=false;
++  refresh114(siege);
++  need89(!command114(A::C_SIEGE)&&!command114(A::C_UNSIEGE),"Preplaced tank exposed a forbidden mode switch");
++  rules.game_st.tech_available[siege->owner][T::Tank_Siege_Mode]=true;
++  g_ui->st.tech_researched[siege->owner][T::Tank_Siege_Mode]=false;
++  refresh114(siege);
++  if(id==U::Terran_Siege_Tank_Siege_Mode)
++   need89(command114(A::C_SIEGE)&&!command114(A::C_SIEGE)->enabled&&!command114(A::C_UNSIEGE),"Unresearched deployed tank lost its grey Siege Mode");
++  else need89(command114(A::C_UNSIEGE)&&command114(A::C_UNSIEGE)->enabled,"Duke lost innate Tank Mode");
++  g_ui->st.tech_researched[siege->owner][T::Tank_Siege_Mode]=true;
++  refresh114(siege);
++  need89(command114(A::C_UNSIEGE)&&!command114(A::C_SIEGE)&&!command114(A::C_MOVE)&&!command114(A::C_HOLD)
++         &&!command114(A::C_PATROL)&&command114(A::C_STOP)&&command114(A::C_ATTACK),"Deployed tank movement or mode commands differ");
++ }
++ auto* ghost=add114(U::Terran_Ghost);
++ rules.game_st.unit_type_allowed[ghost->owner][U::Terran_Nuclear_Missile]=false;
++ refresh114(ghost);
++ auto nuclearStrike=[](const A::cmd_t& c){return c.act==A::C_SPELL&&c.tech==T::None;};
++ auto strike=std::find_if(g_ui->card.begin(),g_ui->card.end(),nuclearStrike);
++ need89(strike!=g_ui->card.end()&&!strike->enabled,"Ghost missing its disabled Nuclear Strike when the map prohibits nuclear production");
+  auto* silo=add114(U::Terran_Nuclear_Silo);auto* missile=add114(U::Terran_Nuclear_Missile);silo->building.silo.ready=true;silo->building.silo.nuke=missile;
+- refresh114(ghost);need89(std::any_of(g_ui->card.begin(),g_ui->card.end(),[](const A::cmd_t&c){return c.act==A::C_SPELL&&c.tech==T::None&&c.enabled;}),"Supplied missile became unusable");
++ refresh114(ghost);
++ strike=std::find_if(g_ui->card.begin(),g_ui->card.end(),nuclearStrike);
++ need89(strike!=g_ui->card.end()&&strike->enabled,"Pre-supplied nuclear missile became unusable when production was prohibited");
+  auto* barracks=add114(U::Terran_Barracks);rules.game_st.unit_type_allowed[barracks->owner][U::Terran_Firebat]=true;refresh114(barracks);need89(command114(A::C_TRAIN,U::Terran_Firebat)&&!command114(A::C_TRAIN,U::Terran_Firebat)->enabled,"Allowed missing-Academy Firebat hidden");
+  rules.game_st.unit_type_allowed[barracks->owner][U::Terran_Firebat]=false;refresh114(barracks);need89(!command114(A::C_TRAIN,U::Terran_Firebat),"PUNI restriction bypassed on production");
+  auto* academy=add114(U::Terran_Academy);rules.game_st.tech_available[academy->owner][T::Stim_Packs]=false;g_ui->st.tech_researched[academy->owner][T::Stim_Packs]=false;refresh114(academy);need89(!command114(A::C_RESEARCH,U::None,T::Stim_Packs),"Forbidden research visible");
+@@ -82,7 +131,7 @@ static void verify_card114(unit_t* u){
+  using U=UnitTypes;using T=TechTypes;using A=play_ui;int owner=u->owner;
+  for(auto& c:g_ui->card){
+   if(c.eud_slot95>=0)continue;
+-  bool product=c.act==A::C_BUILD||c.act==A::C_TRAIN||c.act==A::C_MORPH||c.act==A::C_MORPHBLDG||c.act==A::C_FIGHTER||c.act==A::C_NYDUS||c.act==A::C_ARCHON||c.act==A::C_DARCHON;
++  bool product=c.act==A::C_BUILD||c.act==A::C_TRAIN||c.act==A::C_MORPH||c.act==A::C_MORPHBLDG||c.act==A::C_FIGHTER||c.act==A::C_NYDUS;
+   if(product&&c.ut!=U::None)need89(g_ui->game_st.unit_type_allowed[owner][c.ut],"Campaign command exposes forbidden unit");
+   if(c.tech!=T::None)need89(g_ui->player_tech_available(owner,c.tech),"Campaign command exposes forbidden tech");
+   if(c.act==A::C_STIM)need89(g_ui->player_tech_available(owner,T::Stim_Packs),"Campaign Stim bypasses tech restriction");
+@@ -113,7 +162,7 @@ static void campaigns114(const std::string& directory){
+    if(g_ui->ut_worker(u)){refresh114(u,1);verify_card114(u);refresh114(u,2);verify_card114(u);}
+   }
+   auto* dt=add114(U::Protoss_Dark_Templar);refresh114(dt);
+-  bool should_show=g_ui->game_st.unit_type_allowed[m.player][U::Protoss_Dark_Archon]&&g_ui->player_tech_available(m.player,T::Dark_Archon_Meld);
++  bool should_show=g_ui->player_tech_available(m.player,T::Dark_Archon_Meld);
+   need89(bool(command114(A::C_DARCHON,U::Protoss_Dark_Archon))==should_show,"Dark Archon button differs from actual mission restrictions");
+   std::cout<<"MISSION "<<m.code<<" darkArchon="<<should_show<<" cards="<<cards114<<" checks="<<checks89<<"\n";
+   ++missions;
+diff --git a/tests/native_control_groups220.cpp b/tests/native_control_groups220.cpp
+new file mode 100644
+index 0000000..d88272b
+--- /dev/null
++++ b/tests/native_control_groups220.cpp
+@@ -0,0 +1,120 @@
++// Build with the native host test flags. Supply the original core archives and a two-player melee map.
++#include "../native/runtime.cpp"
++#include <array>
++#include <iostream>
++#include <stdexcept>
++#include <string>
++
++using namespace bwgame;
++
++static void check(bool result, const std::string& message) {
++    if (!result) throw std::runtime_error(message);
++}
++
++static unit_t* spawn(UnitTypes type, int index) {
++    auto* unit = g_ui->create_completed_unit(g_ui->get_unit_type(type),
++        xy(400 + 36 * (index % 30), 400 + 40 * (index / 30)), g_ui->my_player);
++    check(unit && unit->sprite, "Failed to create unit type " + std::to_string(int(type)));
++    unit->sprite->visibility_flags = 255;
++    return unit;
++}
++
++static void select_one(unit_t* unit) {
++    g_ui->select_clicked_unit220(unit, false);
++    g_ui->on_selection(false);
++}
++
++static bool selected(unit_t* unit) {
++    return g_ui->current_selection_is_selected(unit);
++}
++
++static void all_types(unit_t* marine) {
++    // Execution of the stock 1.16.1 Shift+hotkey handler (0x4965D0).
++    // The low-level handler also accepts several IDs which have no clickable sprite.
++    const std::string retail_accepts =
++        "1111111111111011111111111111111111110111111111111111111111111111111111111111"
++        "1111111111111001100001111111100000000000000000000000000000000000000000000000"
++        "0000000000000000000000000000000000000000000000000000000000000000000000000000";
++    check(retail_accepts.size() == 228, "Incomplete PC expectation");
++    for (int i = 0; i < 228; ++i) {
++        auto* unit = spawn(UnitTypes(i), i + 1);
++        const std::string where = " (unit " + std::to_string(i) + ")";
++        const bool visible = !g_ui->us_hidden(unit);
++        const bool groupable = retail_accepts[i] == '1';
++        if (!visible) {
++            select_one(marine);
++            g_ui->assign_group(0);
++            g_ui->groups[0].push_back(g_ui->get_unit_id(unit));
++            g_ui->recall_group(0);
++            check(selected(marine) && !selected(unit), "Recalled hidden member" + where);
++            continue;
++        }
++
++        for (bool reverse : {false, true}) {
++            auto* first = reverse ? unit : marine;
++            auto* second = reverse ? marine : unit;
++            select_one(first);
++            g_ui->assign_group(0);
++            select_one(second);
++            g_ui->append_group(0);
++            g_ui->recall_group(0);
++            check(selected(first) && selected(second) == groupable, "Shift+number" + where);
++            check(g_ui->group_count(0) == (groupable ? 2 : 1), "Group count" + where);
++
++            select_one(first);
++            g_ui->select_clicked_unit220(second, true);
++            check(selected(first) && selected(second) == groupable, "Shift+click" + where);
++        }
++        select_one(unit);
++        g_ui->assign_group(0);
++        select_one(marine);
++        g_ui->recall_group(0);
++        check(selected(unit) && g_ui->current_selection.size() == 1, "Standalone hotkey" + where);
++    }
++}
++
++static void spell_transitions(unit_t* marine) {
++    auto* first = spawn(UnitTypes::Terran_Goliath, 240);
++    auto* second = spawn(UnitTypes::Terran_Goliath, 241);
++    select_one(first);
++    g_ui->select_clicked_unit220(second, true);
++    g_ui->assign_group(0);
++    g_ui->lockdown_unit(first);
++    g_ui->recall_group(0);
++    check(selected(second) && !selected(first), "Lockdown recall included the victim");
++    g_ui->lockdown_unit(second);
++    select_one(marine);
++    g_ui->recall_group(0);
++    check(selected(marine) && g_ui->group_count(0) == 0, "Unavailable group cleared current selection");
++    g_ui->remove_lockdown(first);
++    g_ui->recall_group(0);
++    check(selected(first) && g_ui->group_count(0) == 1, "First recovered member missing");
++    g_ui->remove_lockdown(second);
++    g_ui->recall_group(0);
++    check(selected(first) && selected(second), "Second recovered member missing");
++    select_one(marine);
++    g_ui->groups[0].clear();
++    g_ui->recall_group(0);
++    check(selected(marine), "Empty hotkey cleared current selection");
++}
++
++int main(int argc, char** argv) {
++    try {
++        check(argc == 3, "Usage: native_control_groups220 CORE_MPQS TWO_PLAYER_MELEE_MAP");
++        std::string data = argv[1];
++        open_archive(0, data + "/StarDat.mpq");
++        open_archive(1, data + "/BrooDat.mpq");
++        open_archive(2, data + "/patch_rt.mpq");
++        open_archive(3, argv[2]);
++        int races[8] = {1,1}, slots[8] = {1,2};
++        configured_init(640,480,0,races,slots,2,true,false,false,nullptr,false,false,false);
++        auto* marine = spawn(UnitTypes::Terran_Marine, 0);
++        all_types(marine);
++        spell_transitions(marine);
++        std::cout << "PASS 228 type controls, both append orders, standalone hotkeys and spell recovery\n";
++        return 0;
++    } catch (const std::exception& e) {
++        std::cerr << "FAIL " << e.what() << '\n';
++        return 1;
++    }
++}
+diff --git a/tests/native_group_selection216.cpp b/tests/native_group_selection216.cpp
+index eddf66d..fac73d6 100644
+--- a/tests/native_group_selection216.cpp
++++ b/tests/native_group_selection216.cpp
+@@ -178,6 +178,22 @@ static void cases(bool scenario,const char* map,const char* pc_input=nullptr,con
+         check_group(move,"Group Move missed a unit");
+     }
+     if(pc_input)compare_pc_groups(pc_input,pc_output,projected);
++
++    auto* copy=g_ui->create_hallucination(scv,0);
++    check_group(copy!=nullptr,"Could not create a hallucinated SCV");
++    const auto copy_id=g_ui->get_unit_id(copy);
++    select_group({copy});g_ui->refresh_card();card_is(244,movement);
++    select_group({scv,copy});g_ui->refresh_card();card_is(245,{228,229,230,0,231,0,0,0,0});
++    auto round_trip=[&] {
++        auto save=save_game();restore_game(save);copy=g_ui->get_unit(copy_id);
++        check_group(copy!=nullptr,"Saved hallucination disappeared");
++        return g_ui->eud95_native_buttonset95(copy);
++    };
++    check_group(round_trip()==244,"Save lost the fresh hallucination card");
++    g_ui->lockdown_unit(copy);
++    check_group(g_ui->eud95_native_buttonset95(copy)==228,"Lockdown left a hallucination card active");
++    g_ui->remove_lockdown(copy);
++    check_group(round_trip()==unsigned(U::Terran_SCV),"Save lost the recovered unit-type card");
+     close_game();
+ }
+ int main(int argc,char** argv) {
+diff --git a/tests/native_revision44.cpp b/tests/native_revision44.cpp
+index 8af8f87..57a3be3 100644
+--- a/tests/native_revision44.cpp
++++ b/tests/native_revision44.cpp
+@@ -71,16 +71,47 @@ static void ui44(){
+  snapshot();std::cout<<"PASS immobile taps, reveal/detection, addon availability and mixed-race supply metadata\n";close_game();
+ }
+ static void nuke44(){
+- start44();auto* ghost=create(1,{1000,1500});select(ghost);require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Empty nuke button missing/not grey");
++ start44();g_ui->rep_on=false;auto* ghost=create(1,{1000,1500});select(ghost);require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Empty nuke button missing/not grey");
+  require(g_ui->card_text.find("\t311\t")!=a_string::npos,"Nuke mushroom icon missing");
+- auto* silo=create(108,{800,900});auto* ops=create(117);(void)ops;create(109);
+- action_state state;action_functions af(g_ui->st,state);af.action_select(0,silo);
+- require(af.action_train(0,g_ui->get_unit_type(UnitTypes::Terran_Nuclear_Missile)),"Cannot train nuke");
+- for(int i=0;i<2400&&!g_ui->has_ready_nuke(0);i++)advance(1);
+- require(g_ui->has_ready_nuke(0),"Trained nuclear missile never ready");select(ghost);require(find("Nuclear Strike")->enabled,"Ready missile does not enable Ghost command");
++ auto* silo=create(108,{800,900});auto* parent=create(106,{660,900});
++ g_ui->connect_addon(parent,silo);create(109);
++ auto stockSilo=[&] {
++  action_state state;action_functions af(g_ui->st,state);af.action_select(0,silo);
++  require(af.action_train(0,g_ui->get_unit_type(UnitTypes::Terran_Nuclear_Missile)),"Cannot train nuke");
++  for(int i=0;i<2400&&!g_ui->has_ready_nuke(0);i++)advance(1);
++  require(g_ui->has_ready_nuke(0),"Trained nuclear missile never ready");
++  select(ghost);require(find("Nuclear Strike")&&find("Nuclear Strike")->enabled,"Ready missile does not enable Ghost command");
++ };
++ stockSilo();
+  auto* victim=create(109,ghost->position+xy(0,-288));g_ui->set_unit_owner(victim,1,false);auto hp=victim->hp;xy target=victim->position;
+  auto ghostId=g_ui->get_unit_id(ghost),victimId=g_ui->get_unit_id(victim);bool damaged=false;int damage=0;
+- g_ui->run_command(find("Nuclear Strike")->key);require(g_ui->pending_spell_order==Orders::NukePaint,"Ghost uses internal missile order");g_ui->issue_target(target);
++ auto tap=[&](const play_ui::cmd_t& entry) {
++  command(35,int(&entry-g_ui->card.data()),g_ui->command_token(entry),0,0);
++  openbw_render(double(g_ui->st.current_frame)*42.0);
++ };
++ auto targetStrike=[&] {
++  g_ui->center_on(target);
++  xy delta=target-g_ui->screen_pos;
++  int x=(fp16::integer(delta.x)*g_ui->view_scale).integer_part(),y=(fp16::integer(delta.y)*g_ui->view_scale).integer_part();
++  command(4,x,y,0,0);
++  openbw_render(double(g_ui->st.current_frame)*42.0);
++  require(!g_ui->targeting,"Touching the strike location did not complete targeting");
++ };
++ tap(*find("Nuclear Strike"));require(g_ui->pending_spell_order==Orders::NukePaint,"Nuclear Strike tap did not enter targeting");targetStrike();
++ for(int i=0;i<500&&ghost->order_type->id!=Orders::NukeTrack;i++)advance(1);
++ require(ghost->order_type->id==Orders::NukeTrack&&ghost->connected_unit,"Ghost did not start guiding the missile");
++ auto missileId=g_ui->get_unit_id(ghost->connected_unit);
++ g_ui->refresh_card();
++ require(g_ui->card.size()==1&&g_ui->card.front().act==play_ui::C_CANCEL&&g_ui->card.front().unit==46&&g_ui->card.front().enabled,
++         "Guiding Ghost lacks the single Cancel Nuclear Strike command");
++ tap(g_ui->card.front());advance(400);
++ auto* missile=g_ui->get_unit(missileId);
++ require(!missile||g_ui->unit_dying(missile),"Cancel Nuclear Strike left the missile airborne");
++ require(ghost->order_type->id!=Orders::NukeTrack&&!ghost->connected_unit&&victim->hp==hp,"Cancel failed to release Ghost or prevent impact");
++ g_ui->refresh_card();require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Cancelled launch did not restore the Ghost card");
++ std::cout<<"PASS Android Nuclear Strike, world target, Cancel Nuclear Strike and restored Ghost card\n";
++ stockSilo();
++ g_ui->run_command(find("Nuclear Strike")->key);require(g_ui->pending_spell_order==Orders::NukePaint,"Ghost uses internal missile order");targetStrike();
+  bool launched=false;int launchFrame=-1;
+  for(int i=0;i<1600;i++){
+   advance(1);ghost=g_ui->get_unit(ghostId);victim=g_ui->get_unit(victimId);
+diff --git a/tests/native_zerg_cards215.cpp b/tests/native_zerg_cards215.cpp
+index 190029d..7e4c0d7 100644
+--- a/tests/native_zerg_cards215.cpp
++++ b/tests/native_zerg_cards215.cpp
+@@ -48,6 +48,49 @@ static void snapshot(unit_t* unit, const std::string& name, const std::vector<in
+     emit_card215("zerg-" + name, set, on, off);
+ }
+ 
++static void check_burrow_cards() {
++    for (auto tech : {TechTypes::Burrowing, TechTypes::Lurker_Aspect, TechTypes::Consume, TechTypes::Plague})
++        g_ui->st.tech_researched[0][tech] = true;
++    int index = 0;
++    for (U type : {U::Zerg_Zergling, U::Zerg_Hydralisk, U::Zerg_Drone, U::Zerg_Defiler,
++                   U::Zerg_Infested_Terran, U::Hero_Unclean_One, U::Hero_Hunter_Killer,
++                   U::Hero_Devouring_One, U::Zerg_Lurker}) {
++        auto* unit = spawn(type, 1250 + (index % 4) * 140, 150 + (index / 4) * 150);
++        ++index;
++        const std::string name = std::to_string(int(type));
++        if (g_ui->unit_is_defiler(unit))
++            snapshot(unit, "surfaced-" + name, {228, 229, 254, 255, 302, 270, 265, 259});
++        g_ui->action_select(0, unit);
++        require(g_ui->action_burrow(0, false), "Burrow order rejected");
++        tick(50);
++        require(g_ui->u_burrowed(unit), "Burrow transition failed");
++        std::vector<int> icons{260};
++        if (type == U::Zerg_Hydralisk) icons.push_back(103);
++        if (type == U::Zerg_Lurker) { icons.push_back(229); icons.push_back(230); }
++        snapshot(unit, "burrowed-" + name, icons);
++        require(g_ui->card.size() == icons.size(), "Unexpected command on burrowed unit");
++        if (g_ui->unit_is_defiler(unit)) {
++            auto* surfaced = spawn(type, 1700, 710 + index * 35);
++            g_ui->current_selection_add(surfaced);
++            g_ui->on_selection(false);
++            require(g_ui->primary_selected() == unit, "Wrong active Defiler");
++            require(g_ui->card.size() == 1 && g_ui->card.front().eud_icon95 == 259,
++                    "Mixed burrow group exposed spells on the burrowed Defiler's card");
++        }
++        selectUnit(unit);
++        tap(button(C::C_UNBURROW));
++        tick(60);
++        require(!g_ui->u_burrowed(unit), "Unburrow button failed");
++    }
++    for (U hero : {U::Hero_Infested_Kerrigan, U::Hero_Infested_Duran}) {
++        selectUnit(spawn(hero, 1850, hero == U::Hero_Infested_Kerrigan ? 980 : 1090));
++        auto consume = std::find_if(g_ui->card.begin(), g_ui->card.end(), [](const auto& cmd) {
++            return cmd.tech == TechTypes::Consume && cmd.act == C::C_SPELL;
++        });
++        require(consume != g_ui->card.end() && consume->key == 'u', "Wrong hero Consume hotkey");
++    }
++}
++
+ int main(int argc,char** argv) {
+     try {
+         require(argc==3,"Pass Classic data directory and gameplay113-stopped.scx");
+@@ -143,7 +186,8 @@ int main(int argc,char** argv) {
+             tick(9);
+             require(g_ui->unit_is_morphing_building(parent),"No pending building morph");
+             const bool hatch=g_ui->unit_is_hatchery(parent);
+-            snapshot(parent,"morphing-to-"+std::to_string(int(target)),hatch?std::vector<int>{35,286,236}:std::vector<int>{236},{},hatch?236:233);
++            require(g_ui->eud95_native_buttonset95(parent, true) == 236, "Incorrect morphing building button set");
++            snapshot(parent,"morphing-to-"+std::to_string(int(target)),hatch?std::vector<int>{35,286,236}:std::vector<int>{236},{},236);
+             require(g_ui->action_cancel_morph(0),"Cancel structure morph failed");
+         }
+         for (U egg : {U::Zerg_Egg,U::Zerg_Cocoon,U::Zerg_Lurker_Egg}) {
+@@ -173,6 +217,7 @@ int main(int argc,char** argv) {
+             snapshot(source,"egg-to-"+std::to_string(int(pair.second)),{236});
+             require(g_ui->action_cancel_morph(0),"Cancel live egg failed");
+         }
++        check_burrow_cards();
+         close_game();
+         std::cout<<"PASS Zerg buildings, research/upgrades, tiers, larvae, eggs and Infested Command Center queues\n";
+         return 0;
+diff --git a/tests/run_archive_compat197.py b/tests/run_archive_compat197.py
+index 05df813..ebef735 100644
+--- a/tests/run_archive_compat197.py
++++ b/tests/run_archive_compat197.py
+@@ -115,7 +115,7 @@ def main():
+         bridge = work/'NativeBridge.java'
+         bridge.write_text('package org.openbw.androidtest; final class NativeBridge { static byte[] archiveText(String p) { return null; } }\n'
+                           'final class GameLocales149 { static String campaignCode(){ return "en"; } static String code(String s){return s;} static String installedText(String s){return null;} }')
+-        files = ['MapExpansion116','GameLanguage','NativeScenarioText','NativeMapInfo','NativeMapCheck',
++        files = ['MapExpansion116','LaunchTiming205','GameLanguage','NativeScenarioText','NativeMapInfo','NativeMapCheck',
+                  'NativeMaps','NativeMapCatalog113','PortText','NativeMapArchive','NativeData','NearbyProtocol']
+         classes = work/'classes'
+         classes.mkdir()
