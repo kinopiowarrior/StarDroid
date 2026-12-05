@@ -1,0 +1,150 @@
+--- a/actions.h
++++ b/actions.h
+@@ -1014,7 +1014,7 @@
+ 				if (!unit_can_build(u, unit_type)) continue;
+ 			} else continue;
+ 			if (u->order_type->id == Orders::ZergUnitMorph) continue;
+-			if(race!=race_t::none&&required>fp1::zero()&&st.supply_used[owner][(size_t)race]+reserved_supply+required>std::min(available_supply(owner,(size_t)race),fp1::integer(200))){shortage=supply_shortage=true;continue;}
++			if(race!=race_t::none&&required>fp1::zero()&&st.supply_used[owner][(size_t)race]+reserved_supply+required>std::min(available_supply(owner,(size_t)race),max_supply95(owner,(size_t)race))){shortage=supply_shortage=true;continue;}
+             if (!build_queue_push(u, unit_type)) {shortage=true;continue;}
+             reserved_supply+=required;
+ 			set_unit_order(u, get_order_type(Orders::ZergUnitMorph));
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -387,7 +387,7 @@
+ 	intrusive_list<unit_t, void, &unit_t::cloaked_unit_link> cloaked_units;
+ 	intrusive_list<unit_t, psionic_matrix_link_f> psionic_matrix_units;
+ 
+-	object_container<unit_t, 3400, 17, 1700> units_container;
++	object_container<unit_t, 10000, 17, 1700, 3400> units_container;
+ 
+ 	intrusive_list<bullet_t, default_link_f> active_bullets;
+ 	object_container<bullet_t, 8292, 10, 100, 100> bullets_container;
+@@ -2474,7 +2474,7 @@
+ 	}
+ 
+     fp1 max_supply95(int owner, size_t race) const {
+-        return game_st.eud_enabled95 ? st.eud_supply_max95.at(owner).at(race) : fp1::integer(200);
++        return game_st.eud_enabled95 ? st.eud_supply_max95.at(owner).at(race) : fp1::integer((game_st.match_options113 & 16u) ? 400 : 200);
+     }
+ 
+ 	bool has_available_supply_for(int owner, const unit_type_t* unit_type, bool show_error = false) const {
+@@ -17906,7 +17906,7 @@
+ 			}
+ 		}
+ 		if (queue) {
+-			if (u->order_queue_count < 8 && st.active_orders_size < (game_st.remastered_replay159 ? st.orders_container.allocation_limit * 9 / 10 : 1800)) {
++			if (u->order_queue_count < 8 && st.active_orders_size < (st.orders_container.allocation_limit * 9 / 10)) {
+ 				queue_order_back(u, order_type, target);
+ 			}
+ 		} else {
+@@ -21058,11 +21058,11 @@
+         r.orders_container.allocation_limit=st.orders_container.allocation_limit;
+     }
+ 
+-	std::array<bool, 3400> unit_copied{};
+-	std::array<bool, 100> bullet_copied{};
+-	std::array<bool, 5000> sprite_copied{};
+-	std::array<bool, 10000> image_copied{};
+-	std::array<bool, 4000> order_copied{};
++	std::array<bool, 10000> unit_copied{};
++	std::array<bool, 8292> bullet_copied{};
++	std::array<bool, 15000> sprite_copied{};
++	std::array<bool, 30000> image_copied{};
++	std::array<bool, 12000> order_copied{};
+ 	unit_t* unit(const unit_t* v) {
+ 		size_t index = v->index;
+ 		auto* u = r.units_container.get(index, false);
+@@ -23603,11 +23603,11 @@
+ 		}
+ 
+ 		use_map_settings = setup_info.victory_condition == 0 && setup_info.tournament_mode == 0 && setup_info.starting_units == 0;
+-        if (setup_info.extended_unit_limits && !game_st.eud_enabled95) {
+-            st.units_container.allocation_limit=3400;
+-            st.sprites_container.allocation_limit=5000;
+-            st.images_container.allocation_limit=10000;
+-            st.orders_container.allocation_limit=4000;
++        if (!game_st.eud_enabled95) {
++            st.units_container.allocation_limit=10000;
++            st.sprites_container.allocation_limit=15000;
++            st.images_container.allocation_limit=30000;
++            st.orders_container.allocation_limit=12000;
+         }
+         if (use_map_settings) apply_force_settings();
+ 
+--- a/game_types.h
++++ b/game_types.h
+@@ -13,8 +13,8 @@
+ 
+ template<typename T>
+ struct unit_id_t {
+-	static constexpr unsigned index_bits = sizeof(T) == 2 ? 11 : 12;
+-	static constexpr unsigned generation_bits = sizeof(T) == 2 ? 5 : 19;
++	static constexpr unsigned index_bits = sizeof(T) == 2 ? 11 : 14;
++	static constexpr unsigned generation_bits = sizeof(T) == 2 ? 5 : 17;
+ 	T raw_value = 0;
+ 	unit_id_t() = default;
+ 	explicit unit_id_t(T raw_value) : raw_value(raw_value) {}
+--- a/ui/gfxtest.cpp
++++ b/ui/gfxtest.cpp
+@@ -575,11 +575,11 @@
+ 	case 5:
+ 		return m->ui.st.supply_used.at(player)[2].raw_value / 2.0;
+ 	case 6:
+-		return std::min(m->ui.st.supply_available.at(player)[0].raw_value / 2.0, 200.0);
++		return std::min(m->ui.st.supply_available.at(player)[0].raw_value / 2.0, (m->ui.game_st.match_options113 & 16u) ? 400.0 : 200.0);
+ 	case 7:
+-		return std::min(m->ui.st.supply_available.at(player)[1].raw_value / 2.0, 200.0);
++		return std::min(m->ui.st.supply_available.at(player)[1].raw_value / 2.0, (m->ui.game_st.match_options113 & 16u) ? 400.0 : 200.0);
+ 	case 8:
+-		return std::min(m->ui.st.supply_available.at(player)[2].raw_value / 2.0, 200.0);
++		return std::min(m->ui.st.supply_available.at(player)[2].raw_value / 2.0, (m->ui.game_st.match_options113 & 16u) ? 400.0 : 200.0);
+ 	case 9:
+ 		return (double)m->ui.st.current_minerals.at(player);
+ 	case 10:
+@@ -681,3 +681,4 @@
+ 	return 0;
+ }
+ 
++
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1950,7 +1950,7 @@
+     }
+     void ai_validate_supply_watches161() const {
+         for(const auto& watches:supply_watches161) {
+-            if(watches.size()>1700||(!supply_recovery161&&!watches.empty()))throw std::runtime_error("Invalid saved AI supply watch count");
++            if(watches.size()>st.units_container.allocation_limit||(!supply_recovery161&&!watches.empty()))throw std::runtime_error("Invalid saved AI supply watch count");
+             a_vector<uint32_t> ids;
+             for(const auto& watch:watches) {
+                 if(!watch.worker.raw_value||watch.worker.raw_value>0x7fffffffu||!watch.worker.index()
+--- a/web/campaign_skirmish158.h
++++ b/web/campaign_skirmish158.h
+@@ -100,14 +100,14 @@
+     void ai_validate_assaults158() const {
+         for(int owner=0;owner<8;++owner) {
+             size_t total=0;a_vector<uint32_t> used;
+-            if(assaults158[owner].size()>1700)throw std::runtime_error("Invalid saved AI assault count");
++            if(assaults158[owner].size()>st.units_container.allocation_limit)throw std::runtime_error("Invalid saved AI assault count");
+             for(const auto& group:assaults158[owner]) {
+                 if(group.units.empty()||!is_in_map_bounds(group.target)||group.last_progress<0||group.last_progress>ai_clock)
+                     throw std::runtime_error("Invalid saved AI assault state");
+                 total+=group.units.size();
+                 for(auto id:group.units){if(!id.raw_value)throw std::runtime_error("Invalid saved AI assault unit");used.push_back(id.raw_value);}
+             }
+-            if(total>1700)throw std::runtime_error("Invalid saved AI assault capacity");
++            if(total>st.units_container.allocation_limit)throw std::runtime_error("Invalid saved AI assault capacity");
+             std::sort(used.begin(),used.end());
+             if(std::adjacent_find(used.begin(),used.end())!=used.end())throw std::runtime_error("Duplicate saved AI assault reservation");
+             for(size_t i=0;i<=extra_towns[owner].size();++i)for(auto id:(i?extra_towns[owner][i-1]:towns[owner]).attackers)
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -599,7 +599,7 @@
+ 			if(op==19&&(n!=3||outgoing[p+1]>2||outgoing[p+2]>=10||++groupCount>eud109_group_intent_limit109))return false;
+ 			if(op==9||op==10||op==11||op==200||op==201||op==202){
+ 				if(n<2||outgoing[p+1]>12||n!=2+(op>=200?4u:2u)*outgoing[p+1])return false;
+-				if(op>=200)for(unsigned i=0;i<outgoing[p+1];++i){const size_t at=p+2+4*i;uint32_t id=uint32_t(outgoing[at])|uint32_t(outgoing[at+1])<<8|uint32_t(outgoing[at+2])<<16|uint32_t(outgoing[at+3])<<24;if(id>0x7fffffffu||(id&4095u)>3400)return false;}
++				if(op>=200)for(unsigned i=0;i<outgoing[p+1];++i){const size_t at=p+2+4*i;uint32_t id=uint32_t(outgoing[at])|uint32_t(outgoing[at+1])<<8|uint32_t(outgoing[at+2])<<16|uint32_t(outgoing[at+3])<<24;if(id>0x7fffffffu||(id&16383u)>10000)return false;}
+ 			}
+ 			p+=n;
+ 		}
