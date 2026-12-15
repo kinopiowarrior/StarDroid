@@ -1,0 +1,23 @@
+# Build 95 EUD native memory adapter
+
+`native-engine/eud_memory95.h` maps documented StarCraft 1.16.1 virtual addresses to live native engine fields. It never dereferences a map-supplied host address. `eud95_read_dword` and `eud95_write_dword` return false for unsupported addresses or values; the trigger VM is responsible for the diagnostic. This adapter does not substitute zero for arbitrary unknown memory.
+
+The mapped state includes minerals, gas and gathered resources; player vision; per-type unit and completed-unit counts; available and used supply; alliances; SC/BW technology and upgrade availability/progress levels; frame and elapsed-time reads; and all 20 bytes of each of the 255 BW locations, including its string ID and elevation flags. Supply uses the original doubled representation. Supply maxima are mutable per player/race for EUD maps and start at 400 (200 displayed); training checks, HUD totals, AI supply requests and the local unlimited-supply testing option all use the same cap. Ordinary maps retain their 200 cap. The deterministic random seed at `0x51CA14` is also live.
+
+Per-map DAT mappings cover ordinary unit health, shields, costs, build times, weapons, armor, dimensions, sight, supply, scores, orders and naming; weapon damage, upgrades, cooldown, ranges, behavior, splash, offsets and graphics IDs; and upgrade/technology prices, times, labels and icons. Native pointers are reconstructed from validated IDs. Changes to dimensions refresh the native maximum search bounds. Changes to upgrade levels apply the existing unit-speed update function. All seven Flingy DAT arrays use a per-map copy, including sprite references, speed, acceleration, halt distance, turn speed, the unused byte and movement control; see [Flingy details](EUD_FLINGY95.md). Shared original flingy/sprite/image tables remain immutable. Authored [requirement bytecode](EUD_REQUIREMENTS95.md) uses separate bounded overlays.
+
+A dword can span four byte fields or two word fields. Writes gather complete proposed fields, validate all of them, and then commit each once. Invalid weapon IDs, unsafe sight ranges or unsupported adjacent bytes therefore cannot partially mutate a map. Masks preserve unselected bits. Known alignment bytes immediately after the fixed DAT arrays read as zero; nonzero writes to these alignment bytes fail. Masked no-op writes have no effect.
+
+`eud95_can_write_dword` runs the same validation without mutation. `eud95_is_dat_address` identifies fields whose changes must be included in the saved DAT overlay. Baseline DAT restoration must copy elements into the existing fixed-size vectors, preserving native pointers, then call `eud95_refresh_unit_bounds`. The VM/save implementation owns these baseline snapshots and overlays. Per-frame native state fields already use the ordinary state codec.
+
+`tests/run_eud_memory95.py --sanitizers` compiles the production state functions and validates byte order, all player/type count entries, all 255 locations, SC/BW table strides, unsigned bit preservation, bounds, transactionality and unknown-address failures. It also verifies that modified weapon/upgrade fields affect the real native damage calculation and that modified health affects the native health clamp. Save, replay, input and real-map progression require the separate integration suites. The optional sanitizer run disables null-member-offset checks for the pre-existing intrusive-list sentinel implementation and disables LeakSanitizer because this host cannot inspect sibling `/proc` tasks; those exclusions are recorded in the report.
+
+## Primary references
+
+- [BWAPI BWGame structure and offset assertions](https://github.com/bwapi/bwapi/blob/main/bwapi/BWAPI/Source/BW/BWGame.h), downloaded SHA256 `583a3ab75d59f6faed09eb1ca987ab02a0a4f611f2d635f10eb6d08aef1b6e37`.
+- [BWAPI global address declarations](https://github.com/bwapi/bwapi/blob/main/bwapi/BWAPI/Source/BW/Offsets.h), downloaded SHA256 `2bb6ebd210e94073dc5f1f813d5557925d8264ec21250513b557de81f245f337`.
+- [Armoha EUD Book offset table](https://armoha.github.io/eud-book/), downloaded HTML SHA256 `a9550d0a4108d2eb135267cb86b2aa13e3d4edbe894133aba5d37b8cc2cf0679`.
+
+The live/complete/ever-produced aggregate counter distinction also follows the original-engine cancel-building event in [teippi Unit::CancelZergBuilding](https://github.com/neivv/teippi/blob/master/src/unit.cpp) and its [address declarations](https://github.com/neivv/teippi/blob/master/src/offsets.h); the EUD Book notes that some historical BWAPI labels are reversed.
+
+Only numerical address/layout facts are used in the adapter. Original downloaded reference files remain outside the source package.

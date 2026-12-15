@@ -36,9 +36,12 @@ final class LocalTransport {
   }
   // Only used on Android's secure, authenticated RFCOMM socket. Android owns bonding.
   static Pair bluetooth(InputStream input,OutputStream output,boolean host,String name,boolean wifi)throws IOException{
+    return bluetooth(input,output,host,name,wifi,VERSION);
+  }
+  static Pair bluetooth(InputStream input,OutputStream output,boolean host,String name,boolean wifi,int version)throws IOException{
     DataInputStream in=new DataInputStream(input);DataOutputStream out=new DataOutputStream(output);
-    out.writeInt(MAGIC);out.writeInt(VERSION);out.writeBoolean(host);out.writeBoolean(wifi);text(out,name);out.flush();
-    if(in.readInt()!=MAGIC || in.readInt()!=VERSION || in.readBoolean()==host)throw new IOException("This device is not hosting a compatible StarDroid game");
+    out.writeInt(MAGIC);out.writeInt(version);out.writeBoolean(host);out.writeBoolean(wifi);text(out,name);out.flush();
+    if(in.readInt()!=MAGIC || in.readInt()!=version || in.readBoolean()==host)throw new IOException("This device is not hosting a compatible StarDroid game");
     boolean peerWifi=in.readBoolean();String peer=text(in);byte[] secret;
     if(host){secret=random(32);out.write(secret);out.flush();}else{secret=new byte[32];in.readFully(secret);}
     return new Pair(secret,peer,peerWifi);
@@ -83,6 +86,18 @@ final class LocalTransport {
   }
   interface StreamListener {void frame(Frame f);void ended();}
   interface Sender {void send(Frame f)throws IOException;void close();}
+  // One budget per ordered stream. Wait before allocating/decrypting the next record.
+  static final class ReadBudget198 {
+    private static final long SECOND=1000000000L;
+    private int used;
+    private long window;
+    ReadBudget198(long now){window=now;}
+    long delay(long now){
+      if(now-window>=SECOND){window=now;used=0;}
+      if(used<512){used++;return 0;}
+      return Math.max(1,SECOND-(now-window));
+    }
+  }
   static final class Pipe implements Sender {
     private final DataInputStream in;private final DataOutputStream out;private final Closeable socket;
     private final Codec encoder,decoder;private final StreamListener listener;private final Executor callbacks;
@@ -94,8 +109,10 @@ final class LocalTransport {
       encoder=new Codec(secret,host?"host to guest":"guest to host");decoder=new Codec(secret,host?"guest to host":"host to guest");
     }
     void start(){
-      reader=new Thread(()->{try{while(!closed.get()){
+      reader=new Thread(()->{try{ReadBudget198 budget=new ReadBudget198(System.nanoTime());while(!closed.get()){
         int n=in.readInt();if(n<21 || n>MAX+21)throw new IOException("Invalid local frame length");
+        // Bound per-stream decryption and callbacks. Backpressure also preserves large legitimate map transfers.
+        long wait;while((wait=budget.delay(System.nanoTime()))>0)TimeUnit.NANOSECONDS.sleep(wait);
         byte[] b=new byte[n];in.readFully(b);Frame f=decoder.decode(b);
         if(!callbacksPending.tryAcquire())throw new IOException("Local receiver cannot keep up");
         callbacks.execute(()->{try{if(!cancelled.get())listener.frame(f);}finally{callbacksPending.release();}});

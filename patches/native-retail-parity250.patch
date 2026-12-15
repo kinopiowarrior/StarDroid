@@ -1,0 +1,101 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -1057,6 +1057,7 @@
+ 	}
+ 
+ 	int get_unit_strength(unit_t* u, bool ground) const {
++		if (u->unit_type == &game_st.canceled_site247) return 0;
+ 		if (unit_is(u, UnitTypes::Zerg_Larva)) return 0;
+ 		if (unit_is_egg(u)) return 0;
+ 		int vis_hp_shields = visible_hp_plus_shields(u);
+@@ -17431,6 +17432,7 @@
+ 	}
+ 
+ 	void increment_unit_counts(unit_t* u, int count) {
++		if (u->unit_type == &game_st.canceled_site247) return;
+         if (eud95_extended_counter_unit95(u)) { eud95_extended_current95(u, count); return; }
+ 		if (u_hallucination(u)) return;
+ 		if (ut_turret(u)) return;
+@@ -18837,6 +18839,7 @@
+     }
+ 
+ 	void add_completed_unit(unit_t* u, int count, bool increment_score) {
++		if (u->unit_type == &game_st.canceled_site247) return;
+         if (eud95_extended_counter_unit95(u)) { eud95_extended_completed95(u, count, increment_score); return; }
+ 		if (u_hallucination(u)) return;
+ 		if (ut_turret(u)) return;
+@@ -19660,6 +19663,7 @@
+ 		if (!u_completed(u)) return false;
+ 		if (unit_is_disabled(u)) return false;
+ 		int owner = u->owner;
++		if (unit_type == &game_st.canceled_site247) return false;
+ 		if (!game_st.unit_type_allowed[owner][unit_type->id]) return false;
+ 		if (!ignore_queue_limit && u->build_queue.size() >= 5) {
+ 			if (u->build_queue.back()->id <= UnitTypes::Spell_Disruption_Web) return false;
+@@ -21213,6 +21217,7 @@
+         // until the simulation retires it, including units hidden by Remove.
+         for (int p = 0; p < 12; ++p) for (const unit_t* u : ptr(st.player_units[p])) {
+             if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) continue;
++            if (u->unit_type == &game_st.canceled_site247) continue;
+             ++n.unit_counts[p][u->unit_type->id];
+             if (u->unit_type->group_flags & GroupFlags::Factory) ++n.factory_counts[p];
+             if (u->unit_type->group_flags & GroupFlags::Men) ++n.non_building_counts[p];
+@@ -21257,6 +21262,7 @@
+ 		// retires killed units. Filtering unit_dying here loses same-pass Bring.
+ 		std::function<void(const unit_t*)> add_completed = [&](const unit_t* u) {
+             if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) return;
++			if (u->unit_type == &game_st.canceled_site247) return;
+ 			++r.completed_unit_counts[u->owner][u->unit_type->id];
+ 			if (unit_provides_space(u)) {
+ 				for (const unit_t* n : loaded_units(u)) add_completed(n);
+@@ -21282,6 +21288,7 @@
+ 			if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) continue;
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+ 
++			if (u->unit_type == &game_st.canceled_site247) continue;
+ 			++r.unit_counts[u->owner][u->unit_type->id];
+ 			if (u->unit_type->group_flags & GroupFlags::Factory) ++r.factory_counts[u->owner];
+ 			if (u->unit_type->group_flags & GroupFlags::Men) ++r.non_building_counts[u->owner];
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -24,7 +24,15 @@
+ unsigned eud95_native_buttonset95(const unit_t* u,bool memory_record=false) const {
+     if(!u||(!memory_record&&unit_dead(u)))return 228;
+     if(u->ctf_placed105&&unit_is_flag_beacon105(u))return 228;
+-    if(!ut_building(u)&&unit_is_disabled(u))return 228;
++    if (!ut_building(u) && unit_is_disabled(u)) {
++        // Stasis and Lockdown disable the body and its attached actor. Only
++        // the body gets a blank command card. The turret keeps its own ID in
++        // the unit record, without exposing a second player command card.
++        const bool inherited = memory_record && ut_turret(u) && u->subunit &&
++            u_disabled(u) && unit_is_disabled(u->subunit) &&
++            !u->stasis_timer && !u->lockdown_timer && !u->maelstrom_timer;
++        if (!inherited) return 228;
++    }
+     if(u->order_type->id==Orders::NukeTrack)return 237;
+     if(u_grounded_building(u)&&!u_completed(u)){
+         // The linked exit is explicitly blank during its independent build.
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -10499,6 +10499,9 @@
+ 		auto remaining_turn = fp8::extend(u->desired_velocity_direction - u->next_velocity_direction).abs();
+ 		if (remaining_turn.raw_value <= remaining_distance * 2) return true;
+ 		if (u->path->current_short_path_index >= u->path->short_path.size() - 1) {
++			// Older saves can contain a single step without a stored region.
++			// A missing region cannot justify cutting this corner.
++			if (u->path->current_long_path_index >= u->path->long_path.size()) return true;
+ 			if (get_region_at(u->sprite->position) != u->path->long_path[u->path->current_long_path_index]) return true;
+ 		}
+ 		return false;
+@@ -12218,7 +12221,10 @@
+ 
+ 		// long_path[0] is uninitialized here, so we reproduce the uninitialized behavior
+ 		if (path->short_path.size() <= 1) {
+-			path->long_path.resize(1);
++			// On a fresh circular_vector resize(1) can grow capacity without
++			// adding an entry. Keep the previous first region on reuse.
++			if (path->long_path.empty()) path->long_path.push_back(nullptr);
++			else path->long_path.resize(1);
+ 		} else {
+ 			size_t index = path->short_path[1].x;
+ 			if (index < game_st.regions.regions.size()) {

@@ -1,0 +1,62 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -53,6 +53,18 @@
+     if (!u) return nullptr;
+     for (const auto& n : st.units_container.free_list) if (&n == u) return nullptr;
+     return unit_dead(u) ? nullptr : u;
++}
++
++// A death-animation CUnit remains allocated after normal world/player-list
++// detachment. Keep this identity separate from pointers usable by live orders.
++unit_t* eud105_retained_dead_unit105(uint32_t address) const {
++    if (address < eud95_unit_base || address - eud95_unit_base >= 1700u * eud95_unit_stride
++        || (address - eud95_unit_base) % eud95_unit_stride) return nullptr;
++    auto* u = st.units_container.try_get((address - eud95_unit_base) / eud95_unit_stride);
++    if (!u || !u->order_type || u->order_type->id != Orders::Die || u->order_state != 1) return nullptr;
++    for (const auto& n : st.units_container.free_list) if (&n == u) return nullptr;
++    for (const auto& n : st.dead_units) if (&n == u) return u;
++    return nullptr;
+ }
+ 
+ uint32_t eud95_sprite_pointer(const sprite_t* sprite) const {
+@@ -285,7 +297,17 @@
+         if(!free){record->unused_0x08c105=uint16_t(value);return true;}
+     }
+     auto* u = eud95_unit_from_pointer(address - offset);
+-    if (!u || !u->sprite) return false;
++    if (!u) {
++        auto* retained = eud105_retained_dead_unit105(address - offset);
++        if (!retained) return false;
++        if (old == value) return true;
++        // Energy remains an independent WORD during the death animation.
++        // Preserve the neighboring queue word and the native lifecycle.
++        if (offset != 0x0a0 || ((old ^ value) & 0xffffu)) return false;
++        retained->energy = fp8::from_raw(uint16_t(value >> 16));
++        return true;
++    }
++    if (!u->sprite) return false;
+     if (unit_dying(u)) {
+         // Kill schedules Die before its order handler removes the unit from
+         // the world/player lists. During that pending phase the raw order can
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -122,6 +122,10 @@
+        (address>=0x6283f8u&&address<0x628428u))return eud95_read_unit_dword(address,value);
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride){
+         const uint32_t field=(address-eud95_unit_base)%eud95_unit_stride;
++        // Retained death-animation fields still have exact typed values.
++        // Destructive bit readers must restore them by the pass boundary;
++        // admitted scalar writes take their native routes before this view.
++        if(eud105_retained_dead_unit105(address-field))return eud95_read_unit_dword(address,value);
+         // A dying record still contains the owner/order tuple used by legacy
+         // bit readers. Keep subtract-and-restore local to that trigger pass;
+         // a persistent edit must not resurrect or transfer a dying unit.
+@@ -291,7 +295,7 @@
+     }
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride) {
+         const unsigned offset=(address-eud95_unit_base)%eud95_unit_stride;
+-        if(offset==0x98u||offset==0x9cu||offset==0xa0u){
++        if(offset==0x8cu||offset==0x98u||offset==0x9cu||offset==0xa0u){
+             auto shadow=eud95_read_shadow.find(address);const bool reading=shadow!=eud95_read_shadow.end();
+             const uint32_t candidate=reading?merge(shadow->second.second):value;
+             if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {

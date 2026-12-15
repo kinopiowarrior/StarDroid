@@ -1,0 +1,703 @@
+{
+  "sources": "4d0dab1f05ac19beed680efc39b79c593325342c015699a27be8d322504d4eb5",
+  "patch": "17cd96e166acafd69a0b13b534400d61588ce7c8d125898817bc73d186cbd71d",
+  "tables": "8cad53086ddc13f36d87a72d4c49167fb899fecd8a287f5db4ab3468b6ccb5e9",
+  "runtime": {
+    "sc4j-base-0.1.8.jar": "e5b07d20ec1858d4d9e0b8a7fd7cb7f9f5b2f5769679137566d7f39cf9aad153",
+    "sc4j-beaconlink-0.1.8.jar": "f659cd60fa9deddadc204c24be54068bc5fd6516b43b340dab96d84274449bed",
+    "sc4j-beaconlink-peer-0.1.8.jar": "7e62013bfc06f886caaa2d194be1699b8397f050880e5e15d083903459b25c59",
+    "sc4j-beaconlink-protocol-0.1.8.jar": "cce5c825e09d9cb3c394ea68eb2846669856e4b8cc56d64587dc47996257c809",
+    "sc4j-catalog-0.1.8.jar": "14a5eb5b8545b9373f6348f270c59cbd6c1db038945d8005793bb222e98a9da8",
+    "sc4j-engine-0.1.8.jar": "61a083200ba1f9d9de68360e0e8452c112b711cb06bc03867829c37c6291c6d9",
+    "sc4j-engine-client-0.1.8.jar": "9820f366d2f842579233c71f43606d349b04e495f6965aceed74f7cd580ce661",
+    "sc4j-engine-core-0.1.8.jar": "c2cf66052b26ef52b0577e718e47c1249d9300a9741f5278c7b18b81af76f12f",
+    "sc4j-engine-net-0.1.8.jar": "8feb79a70bb762655ea4049a376a33ee183026942a9e482520ae44823917c05a",
+    "sc4j-engine-sim-0.1.8.jar": "8d4d2585aa9442889d6297995067fb4134674f6a072686c7d449cb2da2dc1d3e",
+    "sc4j-mod-manifest-0.1.8.jar": "c3391dd4ce44382821f5e9645e34cff03fb157eff7d1c783127df4a7bc5b246f",
+    "sc4j-runtime-0.1.8.jar": "7793ac8564c7f194e4f58f086c6ed77685c00fe5f7c3fb9f1b01762076974899"
+  },
+  "scrJar": "c68ac5f2bd10255a9ef6946f02bc47c50bca068aa8c1d46ed6b0033ef7743c20",
+  "exe": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "pcTests": [
+    {
+      "id": "r11e440bc6",
+      "spell": 101,
+      "old": [
+        [
+          1117,
+          504
+        ],
+        [
+          1117,
+          504
+        ]
+      ],
+      "new": [
+        [
+          1140,
+          504
+        ],
+        [
+          1140,
+          504
+        ]
+      ],
+      "pc": [
+        {
+          "spell": 101,
+          "control": 0,
+          "subset": 0,
+          "aim": [
+            1117,
+            504
+          ],
+          "last": [
+            1140,
+            504
+          ],
+          "linked": 2,
+          "unlinked": [
+            [
+              1140,
+              504
+            ],
+            [
+              1140,
+              504
+            ]
+          ],
+          "fields": [
+            [
+              1140,
+              504
+            ],
+            [
+              1140,
+              504
+            ]
+          ],
+          "affected": [],
+          "tested": []
+        },
+        {
+          "spell": 101,
+          "control": 1,
+          "subset": 0,
+          "aim": [
+            1117,
+            504
+          ],
+          "last": [
+            1117,
+            504
+          ],
+          "linked": 2,
+          "unlinked": [
+            [
+              1117,
+              504
+            ],
+            [
+              1117,
+              504
+            ]
+          ],
+          "fields": [
+            [
+              1117,
+              504
+            ],
+            [
+              1117,
+              504
+            ]
+          ],
+          "affected": [],
+          "tested": []
+        }
+      ]
+    },
+    {
+      "id": "r7a46d8dfd",
+      "spell": 60,
+      "old": [
+        2884,
+        2888,
+        2919,
+        3045
+      ],
+      "new": [
+        2863,
+        2888,
+        2919,
+        2931,
+        3045
+      ],
+      "pc": [
+        {
+          "spell": 60,
+          "control": 0,
+          "subset": 0,
+          "aim": [
+            1229,
+            1504
+          ],
+          "last": [
+            1224,
+            1507
+          ],
+          "linked": 1,
+          "unlinked": [
+            [
+              1224,
+              1507
+            ]
+          ],
+          "fields": [],
+          "affected": [
+            2863,
+            2888,
+            2919,
+            2931,
+            3045
+          ],
+          "tested": [
+            2863,
+            2888,
+            2919,
+            2931,
+            3045
+          ]
+        },
+        {
+          "spell": 60,
+          "control": 0,
+          "subset": 1,
+          "aim": [
+            1229,
+            1504
+          ],
+          "last": [
+            1224,
+            1507
+          ],
+          "linked": 1,
+          "unlinked": [
+            [
+              1224,
+              1507
+            ]
+          ],
+          "fields": [],
+          "affected": [
+            2863,
+            2919,
+            2931,
+            3045
+          ],
+          "tested": [
+            2863,
+            2884,
+            2919,
+            2931,
+            3045
+          ]
+        },
+        {
+          "spell": 60,
+          "control": 1,
+          "subset": 0,
+          "aim": [
+            1229,
+            1504
+          ],
+          "last": [
+            1229,
+            1504
+          ],
+          "linked": 1,
+          "unlinked": [
+            [
+              1229,
+              1504
+            ]
+          ],
+          "fields": [],
+          "affected": [
+            2888,
+            2919,
+            3045
+          ],
+          "tested": [
+            2863,
+            2888,
+            2919,
+            2931,
+            3045
+          ]
+        },
+        {
+          "spell": 60,
+          "control": 1,
+          "subset": 1,
+          "aim": [
+            1229,
+            1504
+          ],
+          "last": [
+            1229,
+            1504
+          ],
+          "linked": 1,
+          "unlinked": [
+            [
+              1229,
+              1504
+            ]
+          ],
+          "fields": [],
+          "affected": [
+            2884,
+            2919,
+            3045
+          ],
+          "tested": [
+            2863,
+            2884,
+            2919,
+            2931,
+            3045
+          ]
+        }
+      ]
+    }
+  ],
+  "replays": [
+    {
+      "id": "r11e440bc6",
+      "file": "CWAL_00000188.rep",
+      "sha": "11e440bc65545c763619cea3acafab426e76431111badcd84a4852707e1edae2",
+      "map": "Attitude SE 2.1",
+      "frames": 59418,
+      "peerTerrainDelta": false,
+      "tablesUsed": true,
+      "raw": {
+        "initial": [],
+        "split": 58839,
+        "counts": [
+          58825,
+          58691,
+          57935,
+          54874,
+          58175,
+          58175,
+          58791,
+          58839,
+          58839
+        ],
+        "first": [
+          594,
+          630,
+          757,
+          4545,
+          1244,
+          1244,
+          628,
+          580,
+          580
+        ],
+        "traces": {
+          "main": [
+            "099eba030ee47bef9cd372cc426ab973666c0f2d480703cff3b6321c11274e34",
+            "a41cbdfc829ce1f7034e05af6fee3ce6bea536c18d9476caa5b03f5ca9d8dbe7"
+          ],
+          "detail": [
+            "17568a88c8f0e9054ee6915ebddab7e652fc1d2b0474e2000aecc7fc530325ed",
+            "e743179335eb0f6aeb305dfff783433ff2958eb3b9dc0e99e366d4eab8f7fd1e"
+          ]
+        }
+      },
+      "terrain": {
+        "initial": [],
+        "split": 29291,
+        "counts": [
+          29291,
+          29177,
+          29060,
+          28895,
+          29196,
+          29257,
+          29268,
+          29291,
+          29291
+        ],
+        "first": [
+          30128,
+          30236,
+          30318,
+          30464,
+          30223,
+          30162,
+          30151,
+          30128,
+          30128
+        ],
+        "traces": {
+          "main": [
+            "36270e8d882703b9c68c4eb9a2e060069b6cb648270987a0ba6ccd6c7bd7248a",
+            "a41cbdfc829ce1f7034e05af6fee3ce6bea536c18d9476caa5b03f5ca9d8dbe7"
+          ],
+          "detail": [
+            "1ec4dc4ad23183ae90944cede0dbc40370be383f2f58806c515c669e0120d64d",
+            "e743179335eb0f6aeb305dfff783433ff2958eb3b9dc0e99e366d4eab8f7fd1e"
+          ]
+        }
+      },
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "a41cbdfc829ce1f7034e05af6fee3ce6bea536c18d9476caa5b03f5ca9d8dbe7",
+            "a41cbdfc829ce1f7034e05af6fee3ce6bea536c18d9476caa5b03f5ca9d8dbe7"
+          ],
+          "detail": [
+            "e743179335eb0f6aeb305dfff783433ff2958eb3b9dc0e99e366d4eab8f7fd1e",
+            "e743179335eb0f6aeb305dfff783433ff2958eb3b9dc0e99e366d4eab8f7fd1e"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r7a46d8dfd",
+      "file": "CWAL_00000305.rep",
+      "sha": "7a46d8dfd347ee646106d7fbf3a10c302564a4ad3833adaaf106351e0c6ae826",
+      "map": "Attitude SE 2.1",
+      "frames": 85193,
+      "peerTerrainDelta": false,
+      "tablesUsed": true,
+      "raw": {
+        "initial": [],
+        "split": 85007,
+        "counts": [
+          85005,
+          84955,
+          84281,
+          81538,
+          83909,
+          83909,
+          84981,
+          85007,
+          85007
+        ],
+        "first": [
+          189,
+          215,
+          330,
+          3656,
+          1285,
+          1285,
+          213,
+          187,
+          187
+        ],
+        "traces": {
+          "main": [
+            "8e9fc468ae0edd7e7403a40f8b15425fa2c0baa6bb79aaab08ab3efd076d987e",
+            "b45a76b8cea9254c0f68a7660e2567641f806c82e896b491921dc378ab71ebb9"
+          ],
+          "detail": [
+            "e636d61fd39f7c171d72a385d3e91507e50da0ea2414e1056519d24f7b54b802",
+            "b2508dd0de04cce9e87d8273daecc753433e29733d217ddb1e66ff68b9b113c4"
+          ]
+        }
+      },
+      "terrain": {
+        "initial": [],
+        "split": 53387,
+        "counts": [
+          53384,
+          53381,
+          53131,
+          52559,
+          53339,
+          53384,
+          53386,
+          53385,
+          53385
+        ],
+        "first": [
+          31810,
+          31807,
+          31958,
+          32635,
+          31850,
+          31810,
+          31808,
+          31809,
+          31809
+        ],
+        "traces": {
+          "main": [
+            "cf0354061da62db4eb65ee341cae833a8bb989ef9855e77e65ce6e941168d519",
+            "b45a76b8cea9254c0f68a7660e2567641f806c82e896b491921dc378ab71ebb9"
+          ],
+          "detail": [
+            "341f25a04fd5fc14a25c227e3ecd8c4e5a358bc5a95a3cb77a17f5cc5f92e364",
+            "b2508dd0de04cce9e87d8273daecc753433e29733d217ddb1e66ff68b9b113c4"
+          ]
+        }
+      },
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "b45a76b8cea9254c0f68a7660e2567641f806c82e896b491921dc378ab71ebb9",
+            "b45a76b8cea9254c0f68a7660e2567641f806c82e896b491921dc378ab71ebb9"
+          ],
+          "detail": [
+            "b2508dd0de04cce9e87d8273daecc753433e29733d217ddb1e66ff68b9b113c4",
+            "b2508dd0de04cce9e87d8273daecc753433e29733d217ddb1e66ff68b9b113c4"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r7a310ff05",
+      "file": "CWAL_00000001.rep",
+      "sha": "7a310ff057ee02a95255d8ea410c635213722cf2fda95dd9f22982191eb91f09",
+      "map": "Attitude SE 2.1",
+      "frames": 14424,
+      "peerTerrainDelta": true,
+      "tablesUsed": true,
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "20df42b419e0feb949bc84d801312c11a2de260c1c850b9f3d2cf2782267520a",
+            "20df42b419e0feb949bc84d801312c11a2de260c1c850b9f3d2cf2782267520a"
+          ],
+          "detail": [
+            "c5d6c39237af5a5334ddbdddfcb82c36d5b38da573b08b48d94488bce25f55c9",
+            "c5d6c39237af5a5334ddbdddfcb82c36d5b38da573b08b48d94488bce25f55c9"
+          ]
+        }
+      }
+    },
+    {
+      "id": "rfac1fd778",
+      "file": "CWAL_00000023.rep",
+      "sha": "fac1fd7788f6b3a70352ba796c25d1a0b118c0acb5c425846f3fab33f38a6a7b",
+      "map": "Attitude SE 2.1",
+      "frames": 18675,
+      "peerTerrainDelta": true,
+      "tablesUsed": true,
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "41d0ab7d74394e1353bb02bcf7b69706b926db1c74a99fcc72f36ab52692ff46",
+            "41d0ab7d74394e1353bb02bcf7b69706b926db1c74a99fcc72f36ab52692ff46"
+          ],
+          "detail": [
+            "58c314fb5d5da0d4daa9b775cb083d7a68df6058d72a419bb10f6b9504dab07d",
+            "58c314fb5d5da0d4daa9b775cb083d7a68df6058d72a419bb10f6b9504dab07d"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r43de273cd",
+      "file": "CWAL_00000180.rep",
+      "sha": "43de273cd30b26bf5d9d306bb2b5348bd59ed0e74dbb7f61c30f4fd6faaec90b",
+      "map": "Attitude SE 2.1",
+      "frames": 39370,
+      "peerTerrainDelta": true,
+      "tablesUsed": true,
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "c3efa683fb683e5b35ea15c92025089c5bcabe8b10c70d79e020d7b277ef1cd3",
+            "c3efa683fb683e5b35ea15c92025089c5bcabe8b10c70d79e020d7b277ef1cd3"
+          ],
+          "detail": [
+            "775dca5eeffc5c7a8d072685f9f10921c3f9f916b9a29c5e867f48af9543b5e3",
+            "775dca5eeffc5c7a8d072685f9f10921c3f9f916b9a29c5e867f48af9543b5e3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r087d0866c",
+      "file": "CWAL_00000209.rep",
+      "sha": "087d0866cee65b242aea0d8401665bcebf98b807d8387ba153b6eb8f1a560052",
+      "map": "Attitude SE 2.1",
+      "frames": 23192,
+      "peerTerrainDelta": true,
+      "tablesUsed": true,
+      "fixed": {
+        "initial": [],
+        "split": 0,
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "traces": {
+          "main": [
+            "86a9a260dd13aa46b16691a2901b99eb2045c8ddaa40ef2bc2d996b56a4d2938",
+            "86a9a260dd13aa46b16691a2901b99eb2045c8ddaa40ef2bc2d996b56a4d2938"
+          ],
+          "detail": [
+            "85481b11b488008e169178eb2a7e0ae278af7c13665eb2d3e0d39c9d65219d44",
+            "85481b11b488008e169178eb2a7e0ae278af7c13665eb2d3e0d39c9d65219d44"
+          ]
+        }
+      }
+    }
+  ],
+  "frames": 240272,
+  "channels": [
+    "visible-unit checksum",
+    "random state",
+    "minerals",
+    "gas",
+    "unit slot, owner and type",
+    "health, shields and energy",
+    "orders, targets and timers",
+    "movement and facing",
+    "status, paths and collisions"
+  ]
+}

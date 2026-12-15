@@ -1,0 +1,300 @@
+--- a/actions.h
++++ b/actions.h
+@@ -84,12 +84,18 @@
+ 		});
+ 	}
+ 
++	static size_t control_group_prefix109(const static_vector<unit_id,12>& group) {
++		size_t count=0;while(count<group.size()&&group[count].raw_value)++count;return count;
++	}
++	static void control_group_put109(static_vector<unit_id,12>& group,size_t slot,unit_id id) {
++		while(group.size()<=slot)group.push_back(unit_id{});
++		group[slot]=id;while(!group.empty()&&!group.back().raw_value)group.pop_back();
++	}
+ 	auto control_group(int owner, size_t group_n) const {
+-		return make_filter_range(make_transform_range(action_st.control_groups.at(owner).at(group_n), [this](unit_id u) {
++		const auto& group=action_st.control_groups.at(owner).at(group_n);
++		return make_filter_range(make_transform_range(make_iterators_range(group.begin(),group.begin()+control_group_prefix109(group)), [this](unit_id u) {
+ 			return get_unit(u);
+-		}), [](unit_t* u) {
+-			return u != nullptr;
+-		});
++		}), [](unit_t* u) { return u!=nullptr; });
+ 	}
+ 
+ 	unit_t* get_first_selected_unit(int owner) const {
+@@ -622,26 +628,33 @@
+ 		return true;
+ 	}
+ 
++	bool collect_control_group109(int owner,static_vector<unit_id,12>& group,static_vector<unit_t*,12>& selection) const {
++		bool retval=false;
++		size_t count=control_group_prefix109(group);
++		if (count) {
++			selection.clear();
++			for (size_t i = 0; i != count; ++i) {
++				unit_t* u = get_unit(group[i]);
++				if (u && !us_hidden(u) && u->owner == owner && (count == 1 || unit_can_be_multi_selected(u))) {
++					selection.push_back(u);
++					retval = true;
++				} else {
++					// Retail compacts only the visible prefix. Authored slots after
++					// the first zero remain raw memory until explicitly overwritten.
++					if (i != count - 1) group[i]=group[count-1];
++					control_group_put109(group,count-1,unit_id{});--count;
++					--i;
++				}
++			}
++		}
++		return retval;
++	}
++
+ 	bool action_control_group(int owner, size_t group_n, int subaction) {
+ 		if (group_n >= 10) return false;
+ 		bool retval = false;
+ 		if (subaction == 1) {
+-			auto& group = action_st.control_groups.at(owner).at(group_n);
+-			if (!group.empty()) {
+-				auto& selection = action_st.selection.at(owner);
+-				selection.clear();
+-				for (size_t i = 0; i != group.size(); ++i) {
+-					unit_t* u = get_unit(group[i]);
+-					if (u && !us_hidden(u) && u->owner == owner && (group.size() == 1 || unit_can_be_multi_selected(u))) {
+-						selection.push_back(u);
+-						retval = true;
+-					} else {
+-						if (i != group.size() - 1) std::swap(group[i], group[group.size() - 1]);
+-						group.pop_back();
+-						--i;
+-					}
+-				}
+-			}
++			retval=collect_control_group109(owner,action_st.control_groups.at(owner).at(group_n),action_st.selection.at(owner));
+ 		} else if (subaction == 0 || subaction == 2) {
+ 			auto& group = action_st.control_groups.at(owner).at(group_n);
+ 			if (subaction == 0) {
+@@ -654,17 +667,19 @@
+ 					retval = true;
+ 				}
+ 			} else {
+-				if (!group.empty()) {
++				size_t count=control_group_prefix109(group);
++				if (count) {
+ 					unit_t* u = get_unit(group[0]);
+ 					if (u && !unit_dead(u) && !unit_can_be_multi_selected(u)) return false;
+ 				}
+ 				for (unit_t* u : selected_units(owner)) {
+ 					if (u->owner != owner) break;
+ 					auto uid = get_unit_id(u);
+-					if (group.empty() || unit_can_be_multi_selected(u)) {
+-						auto i = std::find(group.begin(), group.end(), uid);
+-						if (i == group.end()) {
+-							if (group.size() == 12) {
++					if (count==0 || unit_can_be_multi_selected(u)) {
++						auto end=group.begin()+count;
++						auto i = std::find(group.begin(), end, uid);
++						if (i == end) {
++							if (count == 12) {
+ 								// original buffer overflow bug
+ 								if (group_n != 9) {
+ 									auto& next_group = action_st.control_groups.at(owner).at(group_n + 1);
+@@ -673,9 +688,9 @@
+ 								}
+ 								break;
+ 							}
+-							group.push_back(uid);
++							control_group_put109(group,count++,uid);
+ 							retval = true;
+-							if (group.size() == 12) break;
++							if (count == 12) break;
+ 						}
+ 					}
+ 				}
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -282,6 +282,32 @@
+         q.used=0; // Retail retains the backing bytes after sending the turn.
+     }
+ }
++// Manual Ctrl+number groups share the native saved/hashed action state.
++// Retail has18 groups/player; the extra8 selection-history groups are separate.
++bool eud109_hotkey_slot109(uint32_t address,unsigned& owner,unsigned& group,unsigned& slot) const {
++    if(address<0x57fe60u||address>=0x57fe60u+8u*864u||(address&3))return false;
++    const unsigned offset=address-0x57fe60u;owner=offset/864;group=offset%864/48;slot=offset%48/4;
++    return group<10;
++}
++bool eud109_read_hotkey109(uint32_t address,uint32_t& value) const {
++    unsigned owner,group,slot;if(!eud109_hotkey_slot109(address,owner,group,slot))return false;
++    const auto& ids=current_action_state.control_groups[owner][group];const unit_id id=slot<ids.size()?ids[slot]:unit_id{};
++    if(id.index()>1700)eud95_fault("hotkey exceeds classic unit table",address);
++    value=id.raw_value?uint32_t(classic_unit_id(id.index(),id.generation()&31u).raw_value):0;return true;
++}
++bool eud109_write_hotkey109(uint32_t address,uint32_t value,uint32_t mask) {
++    unsigned owner,group,slot;if(!eud109_hotkey_slot109(address,owner,group,slot))return false;
++    uint32_t old=0;eud109_read_hotkey109(address,old);const uint32_t next=(old&~mask)|(value&mask);
++    // Idempotence retains an existing stale native reference without guessing
++    // its full generation. New bindings must resolve a current classic ID.
++    if(next==old)return true;
++    unit_id id{};if(next){
++        if(next>65535u)return false;
++        auto* unit=get_unit(classic_unit_id(uint16_t(next)));if(!unit)return false;
++        id=get_unit_id(unit);
++    }
++    action_functions::control_group_put109(current_action_state.control_groups[owner][group],slot,id);return true;
++}
+ uint32_t eud95_read(uint32_t address) const {
+     if(address&3)eud95_fault("unaligned memory read",address);
+     auto& e=st.eud95;++e.reads;
+@@ -324,11 +350,19 @@
+     if(address==0x6509a0u)return uint32_t(st.trigger_timer);
+     if(address>=0x650980u&&address<0x6509a0u)return uint32_t(st.trigger_wait_timers[(address-0x650980u)/4]);
+     uint32_t value=0;
++    if(eud109_read_hotkey109(address,value))return value;
+     if(eud95_read_requirement_word95(address,value)||eud95_read_button_word95(address,value)||eud95_read_unit_dword(address,value)||eud95_read_dword(address,value)
+         || eud95_readonly_dword(address,value))return value;
+     eud109_memory_fault(address,false);
+ }
+ void eud95_write(uint32_t address,uint32_t value,uint32_t mask=0xffffffffu) {
++    // Invalid hotkey candidates must fail before any native slot changes;
++    // incomplete/stale IDs are not silently stored as a read shadow.
++    unsigned hot_owner109,hot_group109,hot_slot109;
++    if(eud109_hotkey_slot109(address,hot_owner109,hot_group109,hot_slot109)){
++        ++st.eud95.writes;if(eud109_write_hotkey109(address,value,mask))return;
++        eud109_memory_fault(address,true);return;
++    }
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -183,6 +183,7 @@
+ 	void queued(int op, bool q) { begin(op); u8(q ? 1 : 0); end(); } // 26 stop, 43 hold, 38 siege, 37 unsiege
+ 	void type(int op, UnitTypes t) { begin(op); u16((int)t); end(); }// 31 train, 35 morph, 53 morph building
+ 	void id8(int op, int v) { begin(op); u8(v); end(); }             // 48 research, 50 upgrade
++	void control_group109(int mode,int group) { begin(19);u8(mode);u8(group);end(); }
+ 	void cancel_slot(int slot) { begin(32); u16(slot); end(); }      // 32 cancel build queue
+ 	void liftoff(xy pos) { begin(47); u16(pos.x); u16(pos.y); end(); }   // 47 building lift off
+ 	void unload_all(bool q) { begin(40); u8(q ? 1 : 0); end(); }     // 40 unload all cargo
+@@ -427,8 +428,76 @@
+ 		}), current_selection.end());
+ 	}
+ 
++	struct eud109_group_intent109 {unsigned mode=0,group=0;static_vector<unit_id,12> selection;};
++	std::deque<eud109_group_intent109> eud109_pending_groups109;
++	static constexpr size_t eud109_group_intent_limit109=256;
++	bool eud109_group_input109() const {return eud109_native_groups109()&&!spectator&&!playback100.active;}
++	void eud109_capture_group109(unsigned mode,unsigned group,const static_vector<unit_t*,12>& selection) {
++		eud109_group_intent109 intent;intent.mode=mode;intent.group=group;
++		if(mode!=1)for(auto* unit:selection)if(unit&&unit->owner==my_player)intent.selection.push_back(get_unit_id(unit));
++		eud109_pending_groups109.push_back(std::move(intent));
++	}
++	bool eud109_queue_group109(unsigned mode,unsigned group) {
++		if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return false;
++		static_vector<unit_t*,12> selection;
++		for(auto id:current_selection){if(selection.size()==12)break;auto*unit=get_unit(id);if(unit&&unit->owner==my_player)selection.push_back(unit);}
++		eud109_capture_group109(mode,group,selection);cmds.control_group109(mode,group);return true;
++	}
++	void eud109_ack_group109(int owner,const uint8_t* data,size_t size) {
++		if(owner!=my_player||size!=3||data[0]!=19||eud109_pending_groups109.empty())return;
++		const auto& first=eud109_pending_groups109.front();
++		if(first.mode==data[1]&&first.group==data[2])eud109_pending_groups109.pop_front();
++	}
++	action_state eud109_project_groups109() {
++		action_state projected;projected.selection[my_player]=current_action_state.selection[my_player];
++		projected.control_groups[my_player]=current_action_state.control_groups[my_player];action_functions preview(st,projected);
++		// These intents survive a multiplayerCollect drain. Only their own
++		// authoritative packet19 acknowledges them; no world action is previewed.
++		for(const auto& intent:eud109_pending_groups109){
++			if(intent.mode!=1){static_vector<unit_t*,12> selection;for(auto id:intent.selection)selection.push_back(get_unit(id));preview.action_select(my_player,selection);}
++			preview.action_control_group(my_player,intent.group,intent.mode);
++		}
++		return projected;
++	}
++	bool eud109_validate_group_prediction109() const {
++		if(!eud109_group_input109())return true;size_t groupCount=0;
++		for(size_t p=0;p<outgoing.size();){
++			if(outgoing.size()-p<2)return false;size_t n=outgoing[p]|size_t(outgoing[p+1])<<8;p+=2;
++			if(!n||n>outgoing.size()-p)return false;const unsigned op=outgoing[p];
++			if(op==19&&(n!=3||outgoing[p+1]>2||outgoing[p+2]>=10||++groupCount>eud109_group_intent_limit109))return false;
++			if(op==9||op==10||op==11||op==200||op==201||op==202){
++				if(n<2||outgoing[p+1]>12||n!=2+(op>=200?4u:2u)*outgoing[p+1])return false;
++				if(op>=200)for(unsigned i=0;i<outgoing[p+1];++i){const size_t at=p+2+4*i;uint32_t id=uint32_t(outgoing[at])|uint32_t(outgoing[at+1])<<8|uint32_t(outgoing[at+2])<<16|uint32_t(outgoing[at+3])<<24;if(id>0x7fffffffu||(id&4095u)>3400)return false;}
++			}
++			p+=n;
++		}
++		return true;
++	}
++	void eud109_rebuild_group_prediction109() {
++		eud109_pending_groups109.clear();if(!eud109_group_input109()||!eud109_validate_group_prediction109())return;
++		action_state projected;projected.selection[my_player]=current_action_state.selection[my_player];
++		projected.control_groups[my_player]=current_action_state.control_groups[my_player];action_functions preview(st,projected);
++		// Solo saves already retain outgoing packets. Rebuild their UI-only
++		// prediction after restored DAT commits; validation already ran on the
++		// candidate. No gameplay opcode is evaluated and malformed operands cannot
++		// reach a decoder. Never retain the abandoned future.
++		for(size_t p=0;p+2<=outgoing.size();){size_t n=outgoing[p]|size_t(outgoing[p+1])<<8;p+=2;if(!n||n>outgoing.size()-p)break;const unsigned op=outgoing[p];
++			bool safe=op==19&&n==3&&outgoing[p+1]<=2&&outgoing[p+2]<10;
++			if(op==9||op==10||op==11||op==200||op==201||op==202)safe=n>=2&&outgoing[p+1]<=12&&n==2+(op>=200?4u:2u)*outgoing[p+1];
++			if(safe){if(op==19&&eud109_pending_groups109.size()<eud109_group_intent_limit109)eud109_capture_group109(outgoing[p+1],outgoing[p+2],projected.selection[my_player]);preview.read_action(my_player,outgoing.data()+p,n);}p+=n;
++		}
++	}
++	static_vector<unit_t*,12> eud109_group_preview109(int n,bool* active=nullptr) {
++		auto projected=eud109_project_groups109();static_vector<unit_t*,12> selection;
++		auto& group=projected.control_groups[my_player][n];
++		if(active)*active=action_functions::control_group_prefix109(group)!=0;
++		action_functions(st,projected).collect_control_group109(my_player,group,selection);
++		return selection;
++	}
++	bool eud109_native_groups109() const {return game_st.eud_enabled95&&my_player>=0&&my_player<8;}
+ 	int group_count(int n) {
+ 		if (n < 0 || n >= 10) return 0;
++		if(eud109_native_groups109())return int(eud109_group_preview109(n).size());
+ 		int count = 0;
+ 		for (auto id : groups[n]) {
+ 			auto* u = get_unit(id);
+@@ -440,6 +509,7 @@
+ 	void assign_group(int n) {
+ 		if (n < 0 || n >= 10) return;
+ 		prune_selection();
++		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(0,n);last_recalled_group=-1;return;}
+ 		auto& g = groups[n];
+ 		g.clear();
+ 		for (auto uid : current_selection) {
+@@ -452,6 +522,7 @@
+ 	void append_group(int n) {
+ 		if (n < 0 || n >= 10) return;
+ 		prune_selection();
++		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(2,n);last_recalled_group=-1;return;}
+ 		auto& group = groups[n];
+ 		group.erase(std::remove_if(group.begin(), group.end(), [&](unit_id id) {
+ 			auto* u = get_unit(id);
+@@ -480,10 +551,20 @@
+ 
+ 	void recall_group(int n) {
+ 		if (n < 0 || n >= 10) return;
++		if(game_st.eud_enabled95&&(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109))return;
+ 		// Center only on a genuine double-tap — the same group again within the window. A slow
+ 		// second press just reselects, as in the original (the camera doesn't jump).
+ 		bool refocus = (n == last_recalled_group && ui_now - last_recall_ms < GROUP_DBLTAP_MS);
+ 		last_recall_ms = ui_now;
++		if(eud109_native_groups109()){
++			// Project a copy only. The recorded packet owns canonical cleanup,
++			// just as assignment/append are synchronized through the input stream.
++			bool active=false;auto selection=eud109_group_preview109(n,&active);
++			if(!active){last_recalled_group=-1;return;}if(!eud109_queue_group109(1,n))return;
++			current_selection_clear();for(auto* u:selection)current_selection_add(u);
++			if(current_selection.empty()){last_recalled_group=-1;on_selection(false);return;}
++			if(refocus)center_on_selection();else on_selection(false);last_recalled_group=n;return;
++		}
+ 		current_selection_clear();
+ 		for (auto uid : groups[n]) {
+ 			unit_t* u = get_unit(uid);   // skips units that have since died
+@@ -521,7 +602,7 @@
+ 		// including in multiplayer, where the peer's actions come through here too.
+ 		apply_bw_commands(*this, owner, data, size,
+ 			[this](int o, const uint8_t* d, size_t n) {
+-                rep_record(o, d, n);
++                rep_record(o, d, n);eud109_ack_group109(o,d,n);
+                 if(o==my_player && n && d[0]==35) {
+                     // apply_bw_commands invokes this before read_action; selection is retained.
+                     for(auto* u:action_functions(st,current_action_state).selected_units(o)) {

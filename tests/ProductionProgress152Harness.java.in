@@ -1,0 +1,125 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Pixel invariants, independent of the bar implementation or source dimensions. */
+public final class ProductionProgress152Harness {
+  static int checks,violations,renders,realRenders;
+  static boolean baseline;
+  static void need(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static void invariant(boolean value){checks++;if(!value)violations++;}
+  static Bitmap bitmap(int w,int h,int[] pixels){return Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);}
+  static Bitmap empty(int scale,int race){
+    int w=108*scale,h=9*scale;int[] p=new int[w*h];Arrays.fill(p,0xff080b16);
+    int border=new int[]{0xffb8892f,0xff3366cc,0xff3bb65a}[race];
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(x<2*scale||x>=w-2*scale||y<2*scale||y>=h-2*scale)p[y*w+x]=border;
+    return bitmap(w,h,p);
+  }
+  static Bitmap full(int w,int h,boolean transparent){
+    int[] p=new int[w*h];Arrays.fill(p,transparent?0:0xff000000);
+    int insetX=Math.max(1,Math.round(w*2f/108)),insetY=Math.max(1,Math.round(h*2f/9));
+    for(int y=insetY;y<h-insetY;y++)for(int x=insetX;x<w-insetX;x++)if((x-insetX)%3!=2)p[y*w+x]=0xff47ba32;
+    return bitmap(w,h,p);
+  }
+  static NativeArt.PCX pcx(Bitmap image){
+    NativeArt.PCX p=new NativeArt.PCX(new byte[0],false,-1,true);
+    p.image=image;p.width=image.getWidth();p.height=image.getHeight();return p;
+  }
+  static NativeHud setup(int mode,int race){
+    NativeHud h=new NativeHud();h.race=race;
+    h.progressEmpty=pcx(empty(1,race));
+    // The original path erased the frame with opaque full-layer padding.
+    // Replacement sizes and the classic logical dimensions vary independently.
+    int width=mode==0?108:mode==1?88:132,height=mode==2?12:9;
+    h.progressFull=pcx(full(width,height,false));
+    if(mode>0){
+      RemasteredArt.replacements.put(h.progressEmpty.image,empty(mode==1?2:3,race));
+      RemasteredArt.replacements.put(h.progressFull.image,full(width*2,height*2,true));
+    }
+    return h;
+  }
+  static int barFor(int kind,int target){return kind>=4&&target<0?13:kind==2?14:kind==3?16:7;}
+  static Bitmap render(NativeHud h,int kind,int target,int amount,float scale,float x,float y){
+    NativeBridge.kind=kind;NativeBridge.target=target;NativeBridge.race=h.race;
+    Bitmap b=Bitmap.createBitmap(500,180,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(scale,scale);
+    h.drawProduction(c,Integer.toString(amount),x,y);renders++;
+    need(h.production.last==barFor(kind,target),"correct training/research/upgrade/morph widget selected");
+    return b;
+  }
+  static Bitmap reference(NativeHud h,int kind,int target,float scale,float x,float y){
+    Bitmap b=Bitmap.createBitmap(500,180,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(scale,scale);
+    NativeArt.Widget w=h.production.get(barFor(kind,target));
+    RemasteredArt.draw(c,h.progressEmpty.image,x+w.x,y+w.y,NativeArt.PIXELS);return b;
+  }
+  static void pixels(NativeHud h,int kind,int target,float scale,float x,float y){
+    NativeArt.Widget w=h.production.get(barFor(kind,target));
+    float left=(x+w.x+2)*scale,right=(x+w.x+h.progressEmpty.width-2)*scale;
+    float top=(y+w.y+2)*scale,bottom=(y+w.y+h.progressEmpty.height-2)*scale;
+    Bitmap pure=reference(h,kind,target,scale,x,y);boolean[] before=new boolean[500*180];
+    for(int amount:new int[]{-10,0,1,50,100,130}){
+      Bitmap b=render(h,kind,target,amount,scale,x,y);int changed=0,min=10000,max=-1;
+      for(int py=0;py<180;py++)for(int px=0;px<500;px++){
+        int at=py*500+px;boolean delta=b.getPixel(px,py)!=pure.getPixel(px,py);
+        if(delta){changed++;min=Math.min(min,px);max=Math.max(max,px);}
+        // Every pixel outside the interior remains exactly the pure frame.
+        boolean interior=px+.5f>=left&&px+.5f<right&&py+.5f>=top&&py+.5f<bottom;
+        if(!interior)invariant(!delta);
+        if(amount<=0)invariant(!delta);
+        if(amount>=1){invariant(!before[at]||delta);before[at]=delta;}
+      }
+      if(amount==50)invariant(changed>0&&max<Math.ceil((left+right)/2));
+      if(amount>=100)invariant(changed>0&&min<=Math.ceil(left)+2*scale&&max>=Math.floor(right)-4*scale);
+    }
+  }
+  static BufferedImage crop(Bitmap b,int x,int y,int w,int h){return b.image.getSubimage(x,y,w,h);}
+  static void syntheticPreview(Path output)throws Exception{
+    BufferedImage image=new BufferedImage(1280,620,BufferedImage.TYPE_INT_RGB);java.awt.Graphics2D g=image.createGraphics();g.setColor(new java.awt.Color(17,22,30));g.fillRect(0,0,image.getWidth(),image.getHeight());
+    g.setColor(java.awt.Color.WHITE);g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,18));g.drawString("Synthetic fixtures — production progress rendering ("+(baseline?"before":"fixed")+")",20,30);
+    for(int i=0;i<3;i++)g.drawString(new String[]{"0%","50%","100%"}[i],250+i*330,60);
+    for(int mode=0;mode<3;mode++)for(int race=0;race<3;race++){
+      int row=mode*3+race,y=90+row*56;NativeHud h=setup(mode,race);g.setFont(new java.awt.Font("SansSerif",java.awt.Font.PLAIN,16));g.setColor(java.awt.Color.WHITE);
+      g.drawString(new String[]{"Classic","HD","Cartooned"}[mode]+" / "+new String[]{"Zerg","Terran","Protoss"}[race],20,y+12);
+      for(int col=0;col<3;col++){
+        Bitmap b=render(h,1,1,col*50,1,0,0);NativeArt.Widget w=h.production.get(7);
+        g.drawImage(crop(b,w.x,w.y,108,9),250+col*330,y,302,25,null);
+      }
+    }
+    g.dispose();ImageIO.write(image,"png",output.toFile());
+  }
+  static void realOriginal(Path assets,Path output)throws Exception{
+    NativeHud h=new NativeHud();h.race=1;
+    h.progressEmpty=new NativeArt.PCX(Files.readAllBytes(assets.resolve("tpbrempt.pcx")),false,-1);
+    h.progressFull=new NativeArt.PCX(Files.readAllBytes(assets.resolve("tpbrfull.pcx")),true,-1);
+    need(h.progressEmpty.width==108&&h.progressEmpty.height==9,"original frame dimensions");
+    need(h.progressFull.width==108&&h.progressFull.height==9,"original full dimensions");
+    // Independent oracle: original full and empty only differ inside the rim.
+    int differences=0;
+    for(int y=0;y<9;y++)for(int x=0;x<108;x++)if((h.progressEmpty.image.getPixel(x,y)&0xffffff)!=(h.progressFull.image.getPixel(x,y)&0xffffff)){
+      need(x>=3&&x<104&&y>=3&&y<6,"original authored change stays inside frame");differences++;
+    }
+    need(differences==204,"original authored changed-pixel count");
+    BufferedImage preview=new BufferedImage(1000,190,BufferedImage.TYPE_INT_RGB);java.awt.Graphics2D g=preview.createGraphics();g.setColor(java.awt.Color.BLACK);g.fillRect(0,0,1000,190);g.setColor(java.awt.Color.WHITE);g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,16));g.drawString("Original Blizzard demo PCXs — private verification; 0%, 50%, 100%",20,30);
+    for(int amount:new int[]{0,50,100}){
+      Bitmap rendered=render(h,1,1,amount,1,0,0);NativeArt.Widget w=h.production.get(7);realRenders++;
+      for(int y=0;y<9;y++)for(int x=0;x<108;x++){
+        int expected=h.progressEmpty.image.getPixel(x,y);
+        if(x>=2&&x<2+104*amount/100f&&y>=2&&y<7){int fill=h.progressFull.image.getPixel(x,y);if((fill>>>24)!=0)expected=fill;}
+        invariant(rendered.getPixel(w.x+x,w.y+y)==expected);
+      }
+      g.drawImage(crop(rendered,w.x,w.y,108,9),20+(amount/50)*325,70,302,25,null);
+    }
+    g.dispose();ImageIO.write(preview,"png",output.toFile());
+  }
+  public static void main(String[] args)throws Exception{
+    baseline=Boolean.parseBoolean(args[0]);Path out=Paths.get(args[1]);Files.createDirectories(out);
+    for(int mode=0;mode<3;mode++)for(int race=0;race<3;race++)for(int[] kind:new int[][]{{1,1},{2,1},{3,1},{4,1},{4,-1},{5,-1}})
+      for(float scale:new float[]{1,1.5f,2})for(float offset:new float[]{0,13.5f})pixels(setup(mode,race),kind[0],kind[1],scale,offset,offset);
+    syntheticPreview(out.resolve("synthetic-progress-"+(baseline?"before":"fixed")+".png"));
+    if(args.length>2)realOriginal(Paths.get(args[2]),out.resolve("original-demo-progress-"+(baseline?"before":"fixed")+".png"));
+    System.out.println("RESULT {\"passed\":"+(violations==0)+",\"checks\":"+checks+",\"violations\":"+violations+",\"renders\":"+renders+",\"realOriginalRenders\":"+realRenders+"}");
+  }
+}

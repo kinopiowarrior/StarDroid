@@ -166,8 +166,13 @@ int main() {try {
     require(std::string(s.unit_details()).find("\narmor\t")==std::string::npos,"Critter displays placeholder armor");
     s.sound_filenames={"terran/ADVISOR/TAdUpd02.wav","terran/ADVISOR/TAdUpd06.wav","protoss/ADVISOR/PAdUpd02.wav","protoss/ADVISOR/PAdUpd06.wav","zerg/ADVISOR/ZAdUpd02.wav"};
     for(int race=0;race<3;race++){
-      s.my_race=race_t(race);
-      auto* building=sound->unit(U::Terran_Academy,0,{900,900},unit_type_t::flag_building);
+      // A rescued/captured tech structure speaks its race even when another
+      // faction owns it and the player has an unrelated unit selected.
+      s.my_race=race_t((race+1)%3);
+      const U producers[] = {U::Zerg_Evolution_Chamber, U::Terran_Academy, U::Protoss_Forge};
+      const int flags[] = {GroupFlags::Zerg, GroupFlags::Terran, GroupFlags::Protoss};
+      auto* building=sound->unit(producers[race],0,{900,900},unit_type_t::flag_building);
+      sound->game.unit_types.vec[size_t(producers[race])].group_flags=flags[race];
       s.u_set_status_flag(building,unit_t::status_flag_grounded_building);
       auto tech=T::Stim_Packs;auto upgrade=UpgradeTypes::Terran_Infantry_Weapons;
       sound->st.tech_researched[0][tech]=false;sound->st.upgrade_levels[0][upgrade]=0;
@@ -177,9 +182,10 @@ int main() {try {
       building->building.upgrading_type=&sound->game.upgrade_types.vec[size_t(upgrade)];building->building.upgrading_level=1;building->building.upgrade_research_time=0;
       s.order_Upgrade(building);
       require(s.advisor_queue.size()==2,"Actual research/upgrade completion did not queue speech");
-      s.poll_advisor();s.poll_advisor();
       int first=race==1?0:race==2?2:4, second=race==1?1:race==2?3:4;
-      require(s.sounds[s.sounds.size()-2].id==first&&s.sounds.back().id==second&&s.sounds.back().position==xy(),"Completion speech has wrong race/type or is positional");
+      require(s.advisor_queue.front()==first && s.advisor_queue.back()==~second,"Completion speech has wrong race or kind");
+      s.poll_advisor();s.poll_advisor();
+      require(s.sounds.back().id==first && s.sounds.back().position==xy(),"Research speech was not global");
       s.order_ResearchTech(building);s.order_Upgrade(building);require(s.advisor_queue.empty(),"Empty/cancelled work announces completion");
     }
   }

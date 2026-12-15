@@ -1,0 +1,102 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.util.*;import java.lang.reflect.*;
+public final class PortraitRouting144Test {
+ static int checks;
+ static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+ static Object field(NativePortrait p,String name)throws Exception{Field f=NativePortrait.class.getDeclaredField(name);f.setAccessible(true);return f.get(p);}
+ static int graphic(NativePortrait p)throws Exception{return (Integer)field(p,"graphic");}
+ static void word(byte[] b,int at,int value){for(int i=0;i<4;i++)b[at+i]=(byte)(value>>>(i*8));}
+ static byte[] data(){byte[] b=new byte[110*12];for(int i=0;i<110;i++){word(b,4*i,i+1);word(b,440+4*i,i+1);}return b;}
+ static String[] names(){String[] a=new String[110];for(int i=0;i<a.length;i++)a[i]="p"+i+"/portrait";return a;}
+ static void reset(){NativeBridge.queries.clear();NativeArt.paths.clear();RemasteredArt.paths.clear();}
+ static void query(int id,int n){check(NativeBridge.queries.contains(id+":"+n),"Missing query "+id+":"+n);}
+ static void absent(int id){for(String s:NativeBridge.queries)check(!s.startsWith(id+":"),"Unexpected query "+s);}
+ static void draw(Hud144 h){h.draw(new Canvas(),new Bitmap(),800,1,1000);}
+ public static void main(String[] args)throws Exception{
+  for(int mode=0;mode<3;mode++)for(int unit:new int[]{109,131,154}){
+   RemasteredArt.mode=mode;NativeBridge.selected=unit;NativeBridge.ready=-1;NativeBridge.selectedGraphic=35;
+   NativeBridge.portraits[unit]=38;NativeBridge.portraits[0]=17;NativeBridge.portraits[1]=60;
+   Hud144 h=new Hud144();reset();draw(h);query(63,unit);absent(11);
+   check(graphic(h.portrait)==35,"Selection ignored selected graphic");
+   check(NativeArt.paths.contains("portrait/p35/portrait0.smk")||RemasteredArt.paths.contains("HD2/portrait/p35/portrait0.webm"),"Selected graphic did not reach file lookup");
+   int opened=NativeArt.opened+Hd2Movie.opened;reset();draw(h);query(63,unit);
+   check(opened==NativeArt.opened+Hd2Movie.opened,"Unchanged selection reopened decoder");
+   h.transmissionType=1;h.transmissionTalk=true;reset();draw(h);query(11,1);absent(63);
+   check(graphic(h.portrait)==60,"Transmission used selected building identity");
+   h.transmissionType=-1;NativeBridge.ready=0;reset();draw(h);query(11,0);absent(63);
+   check(graphic(h.portrait)==17,"Ready announcement used selected building identity");
+   NativeBridge.ready=-1;reset();draw(h);query(63,unit);check(graphic(h.portrait)==35,"Selection not restored after announcement");
+   NativeBridge.selectedGraphic=51;reset();draw(h);check(graphic(h.portrait)==51,"Changed selected graphic stayed cached");
+   h.portrait.close();
+  }
+  // The same object survives graphics switches and never asks JNI again.
+  RemasteredArt.mode=0;NativeBridge.selected=131;NativeBridge.portraits[131]=38;NativeBridge.selectedGraphic=35;NativeBridge.ready=-1;
+  Hud144 h=new Hud144();draw(h);int variant=(Integer)field(h.portrait,"variant");
+  for(int mode:new int[]{1,2,0,2,1,0}){reset();RemasteredArt.mode=mode;h.portrait.refreshGraphics(new NativeArt());
+   absent(11);absent(63);check(graphic(h.portrait)==35&&variant==(Integer)field(h.portrait,"variant"),"Graphics refresh changed identity or variant");
+   if(mode>0)check(RemasteredArt.paths.contains("HD2/portrait/p35/portrait0.webm"),"HD/Carbot refresh used raw building graphic");
+  }h.portrait.close();
+  // Execute all four portrait slots through the complete real briefing method.
+  for(int mode=0;mode<3;mode++)for(boolean waiting:new boolean[]{false,true}){
+   RemasteredArt.mode=mode;Surface144 s=new Surface144();s.nearby.briefingReady140=waiting;
+   for(int i=0;i<4;i++){s.campaign.portraits[i]=131+i;NativeBridge.portraits[131+i]=38+i;}
+   reset();s.render();absent(63);
+   for(int i=0;i<4;i++){query(11,131+i);check(graphic(s.briefMovies.get(i))==38+i,"Briefing slot used building-selection replacement");
+    check((Boolean)field(s.briefMovies.get(i),"talking")==(!waiting&&i==0),"Briefing speech/wait state changed");s.briefMovies.get(i).close();}
+  }
+  // Invalid/hidden native identities stay bounded and do not touch movie data.
+  NativePortrait p=new NativePortrait(new NativeArt(),data(),names());int opened=NativeArt.opened+Hd2Movie.opened;
+  for(int bad:new int[]{-1,110,65535}){p.target(131,false,bad);check(graphic(p)==bad,"Invalid graphic rewritten");check(NativeArt.opened+Hd2Movie.opened==opened,"Invalid graphic opened arbitrary file");}
+  p.close();System.out.println("PASS "+checks+" independent portrait routing assertions; actual HUD/briefing methods, decoder selection, mode refresh and hidden identities");
+ }
+}
+final class NativeBridge {
+ static int[] portraits=new int[228];static int selected=131,selectedGraphic=35,ready=-1;static List<String> queries=new ArrayList<>();
+ static int value(int id,int n){queries.add(id+":"+n);if(id==11)return n>=0&&n<228?portraits[n]:-1;if(id==63)return selectedGraphic;if(id==1)return selected;if(id==30)return ready;if(id==40)return 100;if(id==9||id==10)return 128;return 0;}
+ static String text(int id){return "";}static void minimap(Bitmap b){}static void wire(Bitmap b,int i){}
+}
+final class NativeArt {
+ static Paint PIXELS=new Paint();static int opened,closed;static List<String> paths=new ArrayList<>();
+ static String normal(String s){return s.replace('\\','/').toLowerCase(Locale.ROOT);}static String clean(String s){return s;}
+ static int u32(byte[] b,int at){return (b[at]&255)|(b[at+1]&255)<<8|(b[at+2]&255)<<16|(b[at+3]&255)<<24;}
+ static Paint bitmapPaint(Paint p){return p;}byte[] read(String s){paths.add(s);return new byte[]{1};}
+ static class Movie{int frames=1000,interval=100;boolean done;Movie(byte[] b){opened++;}Movie(File f,Object p){opened++;}void close(){if(!done){closed++;done=true;}}void draw(Canvas c,float x,float y,float w,float h,double t,boolean a,Paint p){}}
+ static class PCX{Bitmap image=new Bitmap();}
+ static class Font{void draw(Canvas c,String s,float x,float y,int w,int align,int color,int lines){}List<String> lines(String s,int w){return Arrays.asList(s);}}
+ static class Widget{int x,y,w=60,h=56;RectF rect(){return new RectF(x,y,x+w,y+h);}}
+}
+final class RemasteredArt{
+ static int mode;static List<String> paths=new ArrayList<>();static File file(String p){paths.add(p);return mode==0?null:new File("mode"+mode+"/"+p);}
+ static Object replacement(Bitmap b){return mode==0?null:b;}static boolean carbot141(){return mode==2;}
+ static void draw(Canvas c,Bitmap b,float x,float y,Paint p){}static void draw(Canvas c,Bitmap b,Rect src,RectF dest,Paint p){}static void wire(Object...args){}
+}
+final class ClassicMovies140{static File file(String p){return null;}}
+final class Hd2Movie{static int opened;Hd2Movie(File f,int w,int h){opened++;}void close(){}boolean hasFrame(){return true;}void hold(){}boolean failed(){return false;}long durationMs(){return 100000;}boolean draw(Canvas c,float x,float y,float w,float h,double t,boolean l,Paint p){return true;}boolean drawLastFrame(Canvas c,float x,float y,float w,float h,Paint p){return true;}}
+final class StockText143{String resolve(String v){return v;}}
+final class Hud144{
+ NativeArt art=new NativeArt();byte[] portraitData=PortraitRouting144Test.data();String[] portraitNames=PortraitRouting144Test.names();
+ NativePortrait portrait=new NativePortrait(art,portraitData,portraitNames);
+ float extra;int transmissionType=-1,race;boolean transmissionTalk,paused,largeGroupIcons,compactConsole137;
+ List<Hit>hits=new ArrayList<>();NativeArt.PCX console=new NativeArt.PCX(),portraitOverlay=new NativeArt.PCX();
+ Bitmap consoleBitmap137,wire,minimapBitmap=new Bitmap();Bitmap[]dialogButtons=new Bitmap[5],wireTiles=new Bitmap[12];
+ Paint consolePaint137=new Paint();RectF minimap=new RectF(),pressedButton,pressedCommand;NativeArt.Font small=new NativeArt.Font(),tiny=small;StockText143 stockText143=new StockText143();
+ static class Hit{RectF rect;int selectUnit;String help="";}
+ boolean prepareConsole137(int w){return false;}void image(Object...a){}RectF menuRect141(int w){return new RectF();}
+ Hit portraitHit(int id,float x){Hit h=new Hit();h.rect=new RectF();return h;}Hit terrainHit(boolean v){return new Hit();}
+ void drawResources(Object...a){}void singleLine137(Object...a){}void drawUnitStatus(Object...a){}void drawProduction(Object...a){}void drawCargo(Object...a){}void drawDetails(Object...a){}void drawCommands(Object...a){}
+ float infoOffset136(float n){return 0;}int number(String[]a,int i,int f){return f;}Bitmap frame(int i){return null;}RectF selectionIconRect125(int i,int n,int c){return new RectF();}String unitName(int n,String s){return s;}int healthColor(String s){return 2;}
+ @@HUD_DRAW@@
+}
+final class Surface144{
+ NativeArt art=new NativeArt();Hud144 hud=new Hud144();Campaign144 campaign=new Campaign144();Glue144 glue=new Glue144();Nearby144 nearby=new Nearby144();
+ ArrayList<NativePortrait>briefMovies=new ArrayList<>(Arrays.asList(null,null,null,null));String modal="";
+ int lastBriefRevision=-1;double clock=1000,transmissionStart,transmissionLength,briefDrawTime,briefManualUntil;float briefManual=-1,briefScroll;
+ void render(){drawBriefing(new Canvas());}void text(Object...a){}void button(Canvas c,String s,int x,int y,int w,int h,Runnable action,boolean e){}void glueButton(Canvas c,int id,String s,Runnable r){}
+ void startBriefingMission140(){}void cancelBriefingMission140(){}
+ @@BRIEF_DRAW@@
+}
+final class Campaign144{String message="Authored text",objectives="Authored objective";int messageRevision,messageDuration=1000;boolean transmission;double transmissionPosition,spokenLength;int[]portraits=new int[4];boolean briefingSpeaking140(int i){return i==0;}void replay(){}}
+final class Nearby144{boolean briefing140=true,briefingReady140;}
+final class Glue144{Layout144 layout=new Layout144();NativeArt.Font dialogue=new NativeArt.Font(),small=dialogue;Bitmap[]portraitMasks=new Bitmap[4],portraitFrames=new Bitmap[4],speakerFrames=new Bitmap[4];Paint maskPaint=new Paint();float shift(NativeArt.Widget w){return 0;}void label(Object...a){}}
+final class Layout144{NativeArt.Widget get(int id){return id>=15&&id<=18?new NativeArt.Widget():null;}}
+final class BriefingText{static float scroll(List<String>s,double p,double l,int h){return 0;}}

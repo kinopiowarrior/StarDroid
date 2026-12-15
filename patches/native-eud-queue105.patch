@@ -1,0 +1,54 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -356,9 +356,29 @@
+     case 0x090:
+         if (((old ^ value) & 0x00ff0000u) || uint8_t(value) > 11) return false;
+         u->last_attacking_player = uint8_t(value); u->secondary_order_timer = uint8_t(value >> 8); u->user_action_flags = uint8_t(value >> 24); return true;
+-    case 0x0a0:
+-        if ((old ^ value) & 0xffffu) return false;
+-        u->energy = fp8::from_raw(uint16_t(value >> 16)); return true;
++    case 0x098: case 0x09c: case 0x0a0: {
++        if(offset==0x0a0&&!((old^value)&0xffffu)) {
++            u->energy=fp8::from_raw(uint16_t(value>>16));return true;
++        }
++        // The portable queue exposes a contiguous five-entry window. Preserve
++        // real Train/TrainFighter consumers; raw stores neither refund costs nor
++        // cancel an already allocated hidden build unit. Circular holes and the
++        // separate morph/build reservation path are outside this projection.
++        if(!u->build_queue_limbo.empty()||u->build_queue.size()>5)return false;
++        const auto primary=u->order_type->id;
++        if(primary==Orders::ZergUnitMorph||primary==Orders::ZergBuildingMorph||
++           primary==Orders::DroneLand||primary==Orders::DroneBuild||primary==Orders::PlaceProtossBuilding)return false;
++        const auto secondary=u->secondary_order_type->id;
++        if(secondary!=Orders::Train&&secondary!=Orders::TrainFighter&&secondary!=Orders::Nothing)return false;
++        std::array<uint16_t,5> queue{{228,228,228,228,228}};
++        for(size_t i=0;i<u->build_queue.size();++i)queue[i]=uint16_t(u->build_queue[i]->id);
++        const unsigned slot=(offset-0x98)/2;queue[slot]=uint16_t(value);
++        if(slot<4)queue[slot+1]=uint16_t(value>>16);
++        bool end=false;for(unsigned id:queue){if(id>228||(end&&id!=228))return false;if(id==228)end=true;}
++        u->build_queue.clear();for(unsigned id:queue){if(id==228)break;u->build_queue.push_back(get_unit_type(UnitTypes(id)));}
++        if(offset==0x0a0)u->energy=fp8::from_raw(uint16_t(value>>16));
++        return true;
++    }
+     case 0x0a4:
+         if (((old ^ value) & 0xff0000ffu) || uint8_t(value >> 8) >= 32 || uint8_t(value >> 16) >= 189) return false;
+         // Classic unit handles contain five uniqueness bits. Changing those
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -280,6 +280,16 @@
+         if(eud105_write_player105(address,candidate)) {
+             if(shadow!=eud95_read_shadow.end())eud95_read_shadow.erase(shadow);
+             invalidate_trigger_counts();return;
++        }
++    }
++    if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride) {
++        const unsigned offset=(address-eud95_unit_base)%eud95_unit_stride;
++        if(offset==0x98u||offset==0x9cu||offset==0xa0u){
++            auto shadow=eud95_read_shadow.find(address);const bool reading=shadow!=eud95_read_shadow.end();
++            const uint32_t candidate=reading?merge(shadow->second.second):value;
++            if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {
++                if(reading)eud95_read_shadow.erase(shadow);return;
++            }
+         }
+     }
+     if(eud97_write_energy_reader97(address,value,mask))return;

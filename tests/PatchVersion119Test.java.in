@@ -1,0 +1,250 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
+import java.util.*;
+import java.util.concurrent.Executor;
+
+/** The JNI boundary only is doubled; every probe uses the production C++ reader. */
+final class NativeBridge {
+  static Path executable, temporary;
+  static int calls;
+  static byte[] patchData119(String archive) {
+    calls++;
+    Path output = null;
+    try {
+      output = Files.createTempFile(temporary, "probe-", ".bin");
+      Process process = new ProcessBuilder(executable.toString(), archive, output.toString())
+        .redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(ProcessBuilder.Redirect.INHERIT).start();
+      int status = process.waitFor();
+      return status == 0 ? Files.readAllBytes(output) : null;
+    } catch (IOException error) { throw new RuntimeException(error); }
+      catch (InterruptedException error) { Thread.currentThread().interrupt(); return null; }
+      finally { if (output != null) try { Files.deleteIfExists(output); } catch (IOException ignored) {} }
+  }
+}
+final class GameDataStorage {
+  static boolean available(PatchVersion119Test context) { return context.available; }
+}
+
+/** Production detector and verbatim Activity presenter, with host view/executor doubles. */
+public class PatchVersion119Test {
+  static int checks, scenarios, corpus;
+  static void check(boolean yes, String message) { checks++; if (!yes) throw new AssertionError(message); }
+  static void state(GameDataPatch118.Result result, GameDataPatch118.State expected, String reason) {
+    check(result.state == expected, reason + ": " + result.state + " / " + result.value());
+  }
+  static class LinearLayout {}
+  static class TextView {
+    String value; int updates;
+    TextView(String value) { this.value = value; }
+    void setText(String value) { this.value = value; updates++; }
+  }
+  static class Queue implements Executor {
+    final ArrayDeque<Runnable> jobs = new ArrayDeque<>();
+    public void execute(Runnable job) { jobs.add(job); }
+    void next() { jobs.remove().run(); }
+  }
+  final Queue io = new Queue(), ui = new Queue();
+  TextView patchVersionView118;
+  long patchVersionRequest118;
+  boolean optionsVisible = true, available = true, working, destroyed;
+  File directory;
+  PatchVersion119Test(File directory) { this.directory = directory; }
+  File dataDir() { return directory; }
+  boolean busy() { return working; }
+  boolean isDestroyed() { return destroyed; }
+  void runOnUiThread(Runnable job) { ui.execute(job); }
+  TextView text(LinearLayout panel, String value, int size, int color) { return new TextView(value); }
+
+  @@ACTIVITY@@
+
+  void open() { showPatchVersion118(new LinearLayout()); }
+  static void copy(Path from, Path to) throws IOException { Files.copy(from,to,StandardCopyOption.REPLACE_EXISTING); }
+  static void flip(Path file, long position) throws IOException {
+    try (RandomAccessFile data = new RandomAccessFile(file.toFile(),"rw")) {
+      data.seek(position); int value=data.read(); data.seek(position); data.write(value^1);
+    }
+  }
+  static void detector(Path known, Path fixture, Path out) throws Exception {
+    Files.createDirectories(out);
+    GameDataPatch118.Result supplied=GameDataPatch118.inspectArchive(known.toFile());
+    state(supplied, GameDataPatch118.State.KNOWN, "Actual caller archive is recognized");
+    check(supplied.version != null && !supplied.version.isEmpty(),"Caller patch has a version label");
+    state(GameDataPatch118.inspect(null),GameDataPatch118.State.UNAVAILABLE,"Missing storage root");
+    state(GameDataPatch118.inspectArchive(null),GameDataPatch118.State.UNAVAILABLE,"Null archive");
+    Path patch=out.resolve("patch_rt.mpq"); Files.deleteIfExists(patch);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.MISSING,"No installed patch");
+    copy(known,out.resolve("patch_rt(1).mpq"));
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.MISSING,"Unused lookalike is not installed evidence");
+    Files.createDirectory(patch);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.UNAVAILABLE,"Directory is not archive");
+    Files.delete(patch); Files.write(patch,new byte[31]);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.INVALID,"Truncated input");
+    Files.write(patch,new byte[64]);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.INVALID,"Non-MPQ input");
+    copy(known,patch);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.KNOWN,"Canonical imported archive");
+    for(String name:new String[]{"repacked.mpq","reordered.mpq","prefixed.mpq","translated.mpq"}) {
+      GameDataPatch118.Result result=GameDataPatch118.inspectArchive(fixture.resolve(name).toFile());
+      state(result,GameDataPatch118.State.KNOWN,"Content detection: "+name);
+      check(result.contentMatch,"Repacked/localized fixture uses content matching: "+name);
+      byte[] originalStream=NativeBridge.patchData119(known.toString());
+      String expectedFamily=name.equals("translated.mpq") ? PatchCatalog119.dataVersion(TestHash.coreSha(originalStream)) : TestHash.family(originalStream);
+      check(result.version.equals(expectedFamily),"Known data family: "+name);
+    }
+    state(GameDataPatch118.inspectArchive(fixture.resolve("no-members.mpq").toFile()),GameDataPatch118.State.INVALID,"Archive without patch data");
+    state(GameDataPatch118.inspectArchive(fixture.resolve("modified.mpq").toFile()),GameDataPatch118.State.UNKNOWN,"Modified gameplay is not vanilla data");
+    copy(fixture.resolve("repacked.mpq"),patch);
+    FileTime time=Files.getLastModifiedTime(patch); long length=Files.size(patch);
+    flip(patch,32); Files.setLastModifiedTime(patch,time);
+    check(Files.size(patch)==length && Files.getLastModifiedTime(patch).equals(time),"Mutation preserves size and mtime");
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.UNKNOWN,"Same-size/same-mtime mutation is re-read");
+    copy(fixture.resolve("repacked.mpq"),patch); Files.setLastModifiedTime(patch,time);
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.KNOWN,"Reimport refreshes result");
+    // A same-size/same-mtime edit while the native probe is running cannot publish a stale label.
+    byte[] valid=NativeBridge.patchData119(patch.toString());
+    state(GameDataPatch118.inspectArchive(patch.toFile(),file->{
+      flip(file.toPath(),32); Files.setLastModifiedTime(file.toPath(),time); return valid;
+    }),GameDataPatch118.State.CHANGED,"Concurrent same-metadata content change");
+    copy(fixture.resolve("repacked.mpq"),patch);
+    state(GameDataPatch118.inspectArchive(patch.toFile(),file->{
+      Files.delete(file.toPath()); return valid;
+    }),GameDataPatch118.State.UNAVAILABLE,"Concurrent deletion");
+    copy(fixture.resolve("repacked.mpq"),patch);
+    state(GameDataPatch118.inspectArchive(patch.toFile(),file->{throw new IOException("test read failure");}),GameDataPatch118.State.UNAVAILABLE,"Probe I/O failure");
+    state(GameDataPatch118.inspectArchive(patch.toFile(),file->null),GameDataPatch118.State.INVALID,"Unsupported/corrupt probe result");
+    Thread.currentThread().interrupt();
+    try {state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.UNAVAILABLE,"Cancellation before probe");}
+    finally {Thread.interrupted();}
+    Path other=Files.createDirectories(out.resolve("different-storage")); Files.write(other.resolve("patch_rt.mpq"),new byte[64]);
+    state(GameDataPatch118.inspect(other.toFile()),GameDataPatch118.State.INVALID,"Other active storage cannot inherit a result");
+    Files.write(patch,new byte[32]);
+    try(RandomAccessFile file=new RandomAccessFile(patch.toFile(),"rw")){file.setLength(GameDataPatch118.MAX_BYTES+1);}
+    int calls=NativeBridge.calls;
+    state(GameDataPatch118.inspect(out.toFile()),GameDataPatch118.State.INVALID,"Oversize data rejected before decoding");
+    check(calls==NativeBridge.calls,"Oversize does not reach native allocation"); Files.delete(patch);
+    state(GameDataPatch118.inspectArchive(new File(out.toFile(),"denied"){
+      @Override public boolean exists(){throw new SecurityException("test denial");}
+    }),GameDataPatch118.State.UNAVAILABLE,"Storage denial contained");
+    copy(known,patch); scenarios+=30;
+  }
+
+  static void presenter(Path known,Path out)throws Exception {
+    File directory=out.toFile(); PortText.select("en");
+    String expected=GameDataPatch118.label(GameDataPatch118.inspectArchive(known.toFile()));
+    PatchVersion119Test h=new PatchVersion119Test(directory);h.open();TextView first=h.patchVersionView118;
+    check(first.value.endsWith("Checking…")&&h.io.jobs.size()==1&&h.ui.jobs.isEmpty(),"Opening is asynchronous");
+    h.io.next();check(first.updates==0&&h.ui.jobs.size()==1,"Background does not mutate view");
+    h.ui.next();check(first.value.equals(expected)&&first.updates==1,"Active row displays real recognized patch");
+    h.open();TextView stale=h.patchVersionView118;h.io.next();
+    PortText.select("ko");h.open();TextView korean=h.patchVersionView118;h.ui.next();
+    check(stale.updates==0&&korean.updates==0,"Old result cannot overwrite reopened language view");
+    h.io.next();h.ui.next();check(korean.value.equals(GameDataPatch118.label(GameDataPatch118.inspectArchive(known.toFile()))),"Current language used");
+    PortText.select("en");
+    for(String reason:new String[]{"destroyed","game open","import busy","unavailable storage","storage moved","request superseded","view replaced"}){
+      h=new PatchVersion119Test(directory);h.open();TextView target=h.patchVersionView118;h.io.next();
+      switch(reason){
+        case "destroyed":h.destroyed=true;break;
+        case "game open":h.optionsVisible=false;break;
+        case "import busy":h.working=true;break;
+        case "unavailable storage":h.available=false;break;
+        case "storage moved":h.directory=out.resolve("different-storage").toFile();break;
+        case "request superseded":h.patchVersionRequest118++;break;
+        case "view replaced":h.patchVersionView118=new TextView("new");break;
+      }
+      h.ui.next();check(target.updates==0,"Suppress stale result: "+reason);
+    }
+    h=new PatchVersion119Test(directory);h.working=true;h.open();
+    check(h.patchVersionView118.value.endsWith("Updating…")&&h.io.jobs.isEmpty(),"Busy import does not inspect old file");
+    h=new PatchVersion119Test(directory);h.available=false;h.open();
+    check(h.patchVersionView118.value.endsWith("Unavailable")&&h.io.jobs.isEmpty(),"Unavailable storage skips work");
+    h=new PatchVersion119Test(directory);h.open();h.io.next();h.ui.next();
+    Files.write(out.resolve("patch_rt.mpq"),new byte[64]);
+    h.open();h.io.next();h.ui.next();check(h.patchVersionView118.value.endsWith("Invalid or unsupported patch"),"Reopen reads replacement bytes");
+    Files.delete(out.resolve("patch_rt.mpq"));
+    h.open();h.io.next();h.ui.next();check(h.patchVersionView118.value.endsWith("No patch file"),"Removed patch cannot retain version");
+    copy(known,out.resolve("patch_rt.mpq"));scenarios+=14;
+  }
+
+  static void localization(Path catalog,Path contentFixture)throws Exception {
+    PortText.load(Files.newInputStream(catalog));Map<String,String[]> rows=new HashMap<>();
+    for(String line:Files.readAllLines(catalog,StandardCharsets.UTF_8)){
+      if(line.isEmpty()||line.startsWith("#"))continue;
+      String[] cells=line.split("\t",-1);check(cells.length==9,"Nine language columns");rows.put(cells[0],cells);
+    }
+    String[] values={"No patch file","Unavailable","Unrecognized or modified patch","Invalid or unsupported patch","Files changed; reopen options","Updating…","Checking…"};
+    GameDataPatch118.Result content=GameDataPatch118.inspectArchive(contentFixture.toFile());
+    check(content.contentMatch,"Localization fixture takes content branch");
+    String[] codes=PortText.availableLanguages(false);
+    for(int i=0;i<codes.length;i++){
+      PortText.select(codes[i]);
+      for(String value:values){
+        check(rows.containsKey(value)&&!rows.get(value)[i].isEmpty(),"Translated state "+value);
+        String expected=rows.get("Game-data patch")[i]+": "+rows.get(value)[i];
+        check(GameDataPatch118.label(value).equals(expected),"Localized label "+codes[i]);
+        check(PortText.text(expected).equals(expected),"Second rendering preserves translation "+codes[i]);
+      }
+      String label=GameDataPatch118.label(content);
+      check(label.startsWith(rows.get("Game-data patch")[i]+": "),"Data match row translated "+codes[i]);
+      check(label.contains(PortText.text(content.version)),"Version range retained "+codes[i]);
+      check(rows.containsKey("(data match)") && label.endsWith(rows.get("(data match)")[i]),"Data-match suffix translated "+codes[i]);
+      check(PortText.text(label).equals(label),"Content label stable on second rendering "+codes[i]);
+    }
+    PortText.select("en");scenarios+=9;
+  }
+
+  static void historical(Path manifest)throws Exception {
+    for(String line:Files.readAllLines(manifest,StandardCharsets.UTF_8)){
+      if(line.isEmpty()||line.startsWith("#"))continue;
+      String[] row=line.split("\t",-1);check(row.length==5,"Corpus manifest columns");
+      Path file=Paths.get(row[0]);GameDataPatch118.Result result=GameDataPatch118.inspectArchive(file.toFile());
+      state(result,GameDataPatch118.State.KNOWN,"Historical "+row[1]);
+      check(TestHash.sha(Files.readAllBytes(file)).equals(row[2]) && result.sha256.equals(row[2]),"Reference archive input stable "+row[1]);
+      if(!row[3].isEmpty())check(result.version.equals(row[3]),"Historical archive label "+row[1]);
+      byte[] stream=NativeBridge.patchData119(file.toString());check(stream!=null,"Historical native decode "+row[1]);
+      check(TestHash.sha(stream).equals(row[4]),"Historical content fingerprint "+row[1]);
+      String family=TestHash.family(stream);
+      check(family!=null,"Historical repack family recognized "+row[1]);
+      if(row[3].isEmpty())check(result.version.equals(family),"Historical official data-only label "+row[1]);
+      Path repacked=NativeBridge.temporary.resolve("historical-container-variant.mpq");
+      copy(file,repacked);Files.write(repacked,new byte[]{119},StandardOpenOption.APPEND);
+      GameDataPatch118.Result variant=GameDataPatch118.inspectArchive(repacked.toFile());
+      state(variant,GameDataPatch118.State.KNOWN,"Historical changed container "+row[1]);
+      check(variant.contentMatch && variant.version.equals(family),"Historical decoded fallback "+row[1]);
+      Files.delete(repacked);
+      corpus++;
+    }
+    scenarios+=corpus;
+  }
+  public static void main(String[] args)throws Exception {
+    Path known=Paths.get(args[0]),fixture=Paths.get(args[1]),out=Paths.get(args[2]),catalog=Paths.get(args[3]);
+    NativeBridge.executable=Paths.get(args[4]);NativeBridge.temporary=Paths.get(args[5]);
+    localization(catalog,fixture.resolve("repacked.mpq"));detector(known,fixture,out);presenter(known,out);
+    historical(Paths.get(args[6]));
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scenarios\":"+scenarios+",\"historicalArchives\":"+corpus+",\"languages\":9,\"suppliedLabel\":\""+GameDataPatch118.inspectArchive(known.toFile()).value()+"\"}");
+  }
+}
+final class TestHash {
+  static long u32(byte[] bytes,int offset) {
+    return (bytes[offset]&255L)|((bytes[offset+1]&255L)<<8)|((bytes[offset+2]&255L)<<16)|((bytes[offset+3]&255L)<<24);
+  }
+  static String coreSha(byte[] bytes)throws Exception {
+    int at=8;
+    for(int index=0;index<14;index++){
+      long name=u32(bytes,at);at+=4+(int)name;long length=u32(bytes,at);at+=4;
+      if(length!=0xffffffffL)at+=(int)length;
+    }
+    return sha(Arrays.copyOf(bytes,at));
+  }
+  static String family(byte[] bytes)throws Exception {
+    String detailed=PatchCatalog119.detailVersion(sha(bytes));
+    return detailed==null?PatchCatalog119.dataVersion(coreSha(bytes)):detailed;
+  }
+  static String sha(byte[] bytes)throws Exception {
+    byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);StringBuilder result=new StringBuilder();
+    for(byte value:digest)result.append(String.format(java.util.Locale.ROOT,"%02x",value&255));return result.toString();
+  }
+}

@@ -1,0 +1,123 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -206,6 +206,7 @@
+ 	bool retail_parity224 = true;
+ 	bool retail_parity225 = true;
+ 	bool retail_parity226 = true;
++	bool retail_parity227 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -448,6 +449,7 @@
+     virtual void on_cancelled_building_replaced(unit_t*, unit_t*) {}
+ 	virtual void on_kill_unit(unit_t* u) {}
+     virtual void on_cast_failure223(const unit_t*, bool) {}
++    virtual void on_invalid_cast227(const unit_t*, int) {}
+     virtual void return_to_defended_base223(unit_t*, Orders) {}
+     virtual void on_unit_infested112(unit_t*, int) {}
+     virtual void trigger_kill_unit(unit_t* u) { kill_unit(u); }
+@@ -4146,7 +4148,19 @@
+ 	bool spell_cast_target_movement(unit_t* u, const tech_type_t* tech, int range) {
+ 		unit_t* target = u->order_target.unit;
+ 		if (!target || !spell_order_valid(u)) {
+-			// todo: callback for error
++            // A once-legal target may have changed, died or vanished en route.
++            // Mind Control and Feedback have their own silent preflight exits.
++            if (game_st.retail_parity227) {
++                int error=876;
++                if (!target) {
++                    if (tech->id==TechTypes::Defensive_Matrix) error=880;
++                    if (tech->id==TechTypes::Hallucination) error=899;
++                } else if (!u_invincible(target)) {
++                    if (target->stasis_timer) error=900;
++                    else if (ut_building(target)) error=877;
++                }
++                on_invalid_cast227(u,error);
++            }
+ 			order_done(u);
+ 			return false;
+ 		}
+@@ -6764,7 +6778,7 @@
+ 			return;
+ 		}
+ 		if (!spell_order_valid(u)) {
+-			// todo: callback for error
++            if (game_st.retail_parity227) on_invalid_cast227(u,876);
+ 			stop_unit(u);
+ 			order_done(u);
+ 			return;
+@@ -16001,7 +16015,25 @@
+ 		}
+ 	}
+ 
++    // The AI can choose a valid target that another caster affects during
++    // approach. This guard is used at both order and animation release time.
++    bool computer_spell_needed227(Orders order,const unit_t* t) const {
++        switch (order) {
++        case Orders::CastLockdown: case Orders::CastStasisField:
++            return t && !unit_is_disabled(t);
++        case Orders::CastIrradiate: return t && !t->irradiate_timer;
++        case Orders::CastPlague: return t && !t->plague_timer;
++        case Orders::CastEnsnare: return !t || !t->ensnare_timer;
++        case Orders::CastParasite: return t && !t->parasite_flags;
++        case Orders::CastEMPShockwave:
++            return !t || (!u_hallucination(t) && ut_has_energy(t) && t->energy>=fp8::integer(100)) ||
++                (t->unit_type->has_shield && t->shield_points>=fp8::integer(100));
++        default: return true;
++        }
++    }
++
+ 	bool spell_order_valid(const unit_t* u) const {
++        if (game_st.retail_parity227 && has_order_ai223(u) && !computer_spell_needed227(u->order_type->id,u->order_target.unit)) return false;
+ 		if (order_uses_weapon_targeting101(u->order_type)) {
+ 			if (order_weapon168(u->order_type) == WeaponTypes::None) return false;
+ 			return weapon_can_target_unit(get_weapon_type(order_weapon168(u->order_type)), u->order_target.unit, u);
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2719,9 +2719,15 @@
+     }
+     bool ai_area_spell(unit_t* caster,Orders order) {
+         if(!ai_spell_ready(caster,order))return false;
++        // Keep a unit anchor for effects which the assigned caster must
++        // revalidate. Check the same eligibility before reserving a cluster.
++        const bool anchored=game_st.retail_parity227 && has_order_ai223(caster) &&
++            (order==Orders::CastPlague || order==Orders::CastStasisField ||
++             order==Orders::CastEMPShockwave || order==Orders::CastEnsnare);
+         unit_t* target=nullptr;int best=1;
+         for(auto* candidate:find_units(square_at(caster->position,288))) {
+             if(!ai_spell_enemy(caster,candidate)||!ai_area_value(candidate,order)
++                ||(anchored&&!computer_spell_needed227(order,candidate))
+                 ||ai_spell_reserved(caster,order,nullptr,candidate->position))continue;
+             int score=0;
+             for(auto* near:find_units(square_at(candidate->position,64))) {
+@@ -2734,13 +2740,14 @@
+         }
+         if(!target)return false;
+         action_functions af(st,ai_actions);af.action_select(caster->owner,caster);
+-        return af.action_order(caster->owner,get_order_type(order),target->position,nullptr,nullptr,false);
++        return af.action_order(caster->owner,get_order_type(order),target->position,anchored?target:nullptr,nullptr,false);
+     }
+     bool ai_unit_spell(unit_t* caster,Orders order) {
+         if(!ai_spell_ready(caster,order))return false;
+         auto* o=get_order_type(order);unit_t* target=nullptr;int best=0;
+         for(auto* other:find_units(square_at(caster->position,320))) {
+             if(!ai_spell_enemy(caster,other)||ai_spell_reserved(caster,order,other,other->position))continue;
++            if(game_st.retail_parity227 && has_order_ai223(caster) && !computer_spell_needed227(order,other))continue;
+             bool valid=order_uses_weapon_targeting101(o) && order_weapon168(o)!=WeaponTypes::None
+                 ?weapon_can_target_unit(get_weapon_type(order_weapon168(o)),other,caster)
+                 :unit_tech_target_valid(caster,get_tech_type(order_tech168(o)),other);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2799,6 +2799,12 @@
+         name[0] = race == 1 ? 'T' : race == 2 ? 'P' : 'Z';
+         name[7] = kind == E_GAS ? '1' : kind == E_SUPPLY ? '2' : kind == E_ENERGY ? '6' : '0';
+         return find_sound(name);
++    }
++    void on_invalid_cast227(const unit_t* caster,int error) override {
++        if (caster->owner!=my_player || spectator || listening_to_replay223()) return;
++        error_text=stat_name(error-1);
++        ++error_seq;
++        play_sound(1+advisor_race(caster->unit_type),global_sound_position(),nullptr,false);
+     }
+     void on_cast_failure223(const unit_t* caster,bool energy) override {
+         if(caster->owner!=my_player || spectator || playback100.active)return;

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="StarDroidTheme" parent="android:style/Theme.Material.NoActionBar">
+    <style name="StarDroidBaseTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_window199</item>
         <item name="android:colorAccent">#b7bd89</item>
         <item name="android:colorControlHighlight">@android:color/transparent</item>
     </style>
+    <style name="StarDroidTheme" parent="@style/StarDroidBaseTheme" />
 </resources>

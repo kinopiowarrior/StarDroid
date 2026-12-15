@@ -1,0 +1,23 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -270,9 +270,18 @@
+         s->owner = (value >> 16) & 255u; return true;
+     }
+     if (address < eud95_unit_base || address - eud95_unit_base >= 1700u * eud95_unit_stride) return false;
+-    auto* u = eud95_unit_from_pointer(address - (address - eud95_unit_base) % eud95_unit_stride);
++    unsigned offset = (address - eud95_unit_base) % eud95_unit_stride;
++    // This verified unused WORD belongs to the allocated record even while
++    // its death animation is running. Updating it cannot revive or transfer
++    // the unit; keep the adjacent rank/kill bytes unchanged in this path.
++    if(offset==0x08c&&!((old^value)&0xffff0000u)) {
++        auto* record=st.units_container.try_get((address-eud95_unit_base)/eud95_unit_stride);
++        bool free=!record;
++        if(record)for(const auto& entry:st.units_container.free_list)if(&entry==record){free=true;break;}
++        if(!free){record->unused_0x08c105=uint16_t(value);return true;}
++    }
++    auto* u = eud95_unit_from_pointer(address - offset);
+     if (!u || !u->sprite) return false;
+-    unsigned offset = (address - eud95_unit_base) % eud95_unit_stride;
+     if (unit_dying(u)) {
+         // Kill schedules Die before its order handler removes the unit from
+         // the world/player lists. During that pending phase the raw order can

@@ -1,0 +1,150 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2099,3 +2099,3 @@
+         if(custom_melee_ai112()&&!base_defence_enabled)return;
+-        if(owner>=8 || owner==my_player || !towns[owner].active || !source
++        if(owner>=8 || owner==my_player || (!towns[owner].active&&!custom_melee_ai112()) || !source
+             || st.players[owner].controller!=player_t::controller_computer_game
+@@ -2108,3 +2108,3 @@
+         if(!base)return;
+-        if(defence_scripted97[owner])ai_note_defence97(owner,victim,source);
++        if(defence_scripted97[owner]||custom_melee_ai112())ai_note_defence97(owner,victim,source);
+         auto& alert=defence_alerts[owner];
+@@ -2153,2 +2153,3 @@
+     #include "campaign_resources97.h"
++    #include "campaign_expansion117.h"
+     #include "campaign_defence97.h"
+--- a/web/campaign_defence97.h
++++ b/web/campaign_defence97.h
+@@ -34,3 +34,3 @@
+             if(defence_regions97[owner].size()>game_st.regions.regions.size()
+-                ||(!defence_scripted97[owner]&&!defence_regions97[owner].empty()))throw std::runtime_error("Invalid saved AI defence regions");
++                ||(!defence_scripted97[owner]&&!custom_melee_ai112()&&!defence_regions97[owner].empty()))throw std::runtime_error("Invalid saved AI defence regions");
+             a_vector<unit_id> assigned,producers;int previous=-1;
+@@ -138,2 +138,3 @@
+     void ai_defend(int owner) {
++        if(custom_melee_ai112()){ai_defend_expansions117(owner);return;}
+         if(!defence_scripted97[owner]){ai_defend_legacy97(owner);return;}
+--- /dev/null
++++ b/web/campaign_expansion117.h
+@@ -0,0 +1,120 @@
++// Included inside campaign_ai. Easy/Normal/Hard use visible, live buildings
++// rather than a main-town alert/radius to defend expansion construction sites.
++// Existing regional records retain reservations across saves and wave launches;
++// multiple threatened buildings in one path region share that reservation pool.
++    bool ai_defender_present117(int owner,unit_t* u) {
++        return u&&u->owner==owner&&!unit_dying(u)&&u_completed(u)&&!ut_building(u)
++            &&!ut_worker(u)&&!ut_turret(u)&&!ut_hero(u)&&!u_loaded(u)&&!us_hidden(u)
++            &&!unit_is_fighter(u)&&!unit_is_disabled(u)&&!u_burrowed(u)
++            &&!ai_lifting(owner,u)&&!ai_guard_reserved97(owner,u);
++    }
++    bool ai_defender_available117(int owner,unit_t* u) {
++        return ai_defender_present117(owner,u)
++            &&!u_order_not_interruptible(u)&&!u_iscript_nobrk(u)&&!ai_casting(u)
++            &&u->order_queue.empty()&&!ai_melee_support115(u);
++    }
++    void ai_defend_expansions117(int owner) {
++        auto& regions=defence_regions97[owner];
++        defence_alerts[owner]={};
++        if(!base_defence_enabled){regions.clear();return;}
++        struct threat117 {unit_t* enemy;unit_t* base;int strength=0,covered=0;};
++        a_vector<threat117> threats;
++        // No completion or registered-town prerequisite: a new Nexus, Hatchery
++        // or Command Center needs protection before its town manager activates.
++        for(auto* base:ptr(st.player_units[owner])) {
++            if(unit_dying(base)||!ut_building(base)||ut_turret(base)||u_flying(base)
++                ||us_hidden(base)||u_invincible(base))continue;
++            for(auto* enemy:find_units(square_at(base->position,640))) {
++                if(unit_dying(enemy)||ut_turret(enemy)||us_hidden(enemy)||u_loaded(enemy)
++                    ||u_invincible(enemy)||!unit_target_is_enemy(base,enemy)
++                    ||!unit_can_see_target(base,enemy)||units_distance(base,enemy)>640
++                    ||!unit_can_attack_target(enemy,base))continue;
++                const int strength=std::max(0,enemy->ground_strength);
++                if(!strength)continue;
++                auto it=std::find_if(threats.begin(),threats.end(),[&](const threat117& t){return t.enemy==enemy;});
++                if(it==threats.end())threats.push_back({enemy,base,std::min(65535,strength+strength/2),0});
++                else if(units_distance(base,enemy)<units_distance(it->base,enemy)
++                    ||(units_distance(base,enemy)==units_distance(it->base,enemy)&&base->index<it->base->index))it->base=base;
++            }
++        }
++        std::sort(threats.begin(),threats.end(),[](const threat117& a,const threat117& b){return a.enemy->index<b.enemy->index;});
++        for(const auto& threat:threats)ai_note_defence97(owner,threat.base,threat.enemy);
++        // Keep already paid production from an older native save, but do not
++        // synthesize scripted compositions for the native skirmish policy.
++        for(auto& region:regions) {
++            region.requests.clear();
++            auto it=std::find_if(threats.begin(),threats.end(),[&](const threat117& t){return int(get_region_at(t.base->position)->index)==region.region;});
++            if(it!=threats.end())ai_defence_training97(owner,region,it->enemy->position);
++            region.defenders.erase(std::remove_if(region.defenders.begin(),region.defenders.end(),[&](unit_id id){
++                auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner||u_loaded(u)
++                    ||ut_building(u)||ut_worker(u)||ai_lifting(owner,u)||ai_guard_reserved97(owner,u);
++            }),region.defenders.end());
++        }
++        regions.erase(std::remove_if(regions.begin(),regions.end(),[&](const defence_region97& region){
++            bool owned_base=false;
++            for(auto* base:ptr(st.player_units[owner]))if(!unit_dying(base)&&ut_building(base)
++                &&!u_flying(base)&&int(get_region_at(base->position)->index)==region.region){owned_base=true;break;}
++            return !owned_base||region.until<=ai_clock;
++        }),regions.end());
++        if(threats.empty())return;
++        auto capable=[&](unit_t* u,const threat117& t){return unit_can_attack_target(u,t.enemy)
++            &&is_reachable(u,t.enemy->position)&&ai_defence_strength97(u,u_flying(t.enemy))>0;};
++        a_vector<unit_id> committed;
++        int reserved=0;
++        for(const auto& region:regions)reserved+=int(region.defenders.size());
++        // Count existing local fights and preserve defensive advances which
++        // still point at a live threat. One unit credits exactly one enemy.
++        for(auto* u:ptr(st.player_units[owner])) {
++            // A firing animation can be non-interruptible while still
++            // contributing its full strength. Counting is not reassignment.
++            if(!ai_defender_present117(owner,u)||ai_casting(u))continue;
++            const bool assigned=ai_defence_reserved97(owner,u);
++            threat117* current=nullptr;
++            for(auto& t:threats)if(capable(u,t)) {
++                const bool fighting=u->order_target.unit==t.enemy
++                    &&u->order_type->id!=Orders::Move&&u->order_type->id!=Orders::Follow;
++                const bool advancing=assigned&&u->order_type->id==Orders::AttackMove
++                    &&xy_length(u->order_target.pos-t.enemy->position)<=320;
++                if((fighting||advancing)&&(!current
++                    ||xy_length(u->order_target.pos-t.enemy->position)<xy_length(u->order_target.pos-current->enemy->position)))current=&t;
++            }
++            if(current){current->covered+=ai_defence_strength97(u,u_flying(current->enemy));committed.push_back(get_unit_id(u));}
++        }
++        auto recruit=[&](threat117& threat) {
++            unit_t* best=nullptr;int distance=0x7fffffff;bool best_reserved=false;
++            for(auto* u:ptr(st.player_units[owner])) {
++                if(!ai_defender_available117(owner,u)||!capable(u,threat)
++                    ||std::find(committed.begin(),committed.end(),get_unit_id(u))!=committed.end())continue;
++                const bool assigned=ai_defence_reserved97(owner,u);
++                // Healthy offensive waves, casts, queues and transport jobs
++                // retain ownership. Only idle reserves or our stale defensive
++                // advance can be assigned; no main-base distance cutoff.
++                if(ai_attacking_any115(owner,u)||(!ai_melee_idle115(u)
++                    &&!(assigned&&u->order_type->id==Orders::AttackMove)))continue;
++                if(!assigned&&reserved>=12)continue;
++                const int d=units_distance(u,threat.base);
++                if(d<distance||(d==distance&&best&&u->index<best->index)){
++                    best=u;distance=d;best_reserved=assigned;
++                }
++            }
++            if(!best)return false;
++            const auto id=get_unit_id(best);
++            for(auto& region:regions)region.defenders.erase(std::remove(region.defenders.begin(),region.defenders.end(),id),region.defenders.end());
++            const int index=int(get_region_at(threat.base->position)->index);
++            auto region=std::lower_bound(regions.begin(),regions.end(),index,[](const defence_region97& a,int b){return a.region<b;});
++            ai_defence_assign97(owner,*region,best,threat.enemy->position);
++            region->wake=ai_clock+24;
++            if(!best_reserved)++reserved;
++            committed.push_back(id);threat.covered+=ai_defence_strength97(best,u_flying(threat.enemy));
++            return true;
++        };
++        // Give separated base sites a first responder before a large raid's
++        // individual enemies can consume the entire bounded response.
++        a_vector<xy> sites;
++        for(auto& threat:threats) {
++            bool nearby=false;for(auto site:sites)if(xy_length(site-threat.base->position)<=640){nearby=true;break;}
++            if(!nearby){sites.push_back(threat.base->position);if(!threat.covered)recruit(threat);}
++        }
++        for(auto& threat:threats)if(!threat.covered)recruit(threat);
++        for(auto& threat:threats)while(threat.covered<threat.strength&&recruit(threat)){}
++    }

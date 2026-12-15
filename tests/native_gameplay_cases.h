@@ -52,13 +52,15 @@ static void terran_special() {
     for(auto loaded:transport->loaded_units)require(!(loaded==id),"Destroyed cargo remains in transport");
     produce(type);
   });
-  check("Busy building Lift Off is disabled",[]{
-    auto* b=one(U::Terran_Barracks);select(b);openbw_test_instant(0);press(card(U::Terran_Marine));auto c=label("Lift Off");require(!c.enabled,"Busy Barracks offers active Lift Off");openbw_cancel(0);step(4);openbw_test_instant(1);
+  check("Training swaps Lift Off for Cancel",[]{
+    auto* b=one(U::Terran_Barracks);select(b);openbw_test_instant(0);press(card(U::Terran_Marine));
+    require(std::none_of(g_ui->card.begin(),g_ui->card.end(),[](auto c){return c.act==play_ui::C_LIFT;}),"Training Barracks offers Lift Off");
+    require(label("Cancel").enabled,"Training Barracks lacks Cancel");openbw_cancel(0);step(4);openbw_test_instant(1);
   });
   // Clean up even if the previous assertion failed.
   select(U::Terran_Barracks);while(!one(U::Terran_Barracks)->build_queue.empty()){openbw_cancel(0);step(2);}openbw_test_instant(1);
   check("Lift, blocked landing, free landing and producer lock",[]{
-    auto* b=one(U::Terran_Barracks);xy home=b->position;select(b);money();int m=minerals(),g=gas();press("Lift Off");wait_for([&]{return !g_ui->u_grounded_building(b);},240,"Lift off failed");select(b);require(!card(U::Terran_Marine).enabled,"Flying Barracks can produce");press("Land");xy blocked=one(U::Terran_Supply_Depot)->position;aim(blocked);auto s=screen(blocked);require(!openbw_placement_valid(s.x,s.y),"Landing preview accepts occupied terrain");click(home);wait_for([&]{return g_ui->u_grounded_building(b);},600,"Landing failed");require(minerals()==m&&gas()==g,"Landing costs resources");
+    auto* b=one(U::Terran_Barracks);xy home=b->position;select(b);money();int m=minerals(),g=gas();press("Lift Off");wait_for([&]{return !g_ui->u_grounded_building(b);},240,"Lift off failed");select(b);require(std::none_of(g_ui->card.begin(),g_ui->card.end(),[](const auto& c){return c.act==play_ui::C_TRAIN;}),"Flying Barracks shows production");press("Land");xy blocked=one(U::Terran_Supply_Depot)->position;aim(blocked);auto s=screen(blocked);require(!openbw_placement_valid(s.x,s.y),"Landing preview accepts occupied terrain");click(home);wait_for([&]{return g_ui->u_grounded_building(b);},600,"Landing failed");require(minerals()==m&&gas()==g,"Landing costs resources");
   });
   check("Addon preview rejects blocked parent/addon footprints",[]{
     auto* parent=build(U::Terran_Factory);select(parent);press(card(U::Terran_Machine_Shop));xy blocked=one(U::Terran_Supply_Depot)->position;aim(blocked);auto s=screen(blocked);require(!openbw_placement_valid(s.x,s.y),"Addon preview accepts occupied footprint");g_ui->clear_pending();

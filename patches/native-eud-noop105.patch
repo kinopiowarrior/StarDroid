@@ -1,0 +1,12 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -288,6 +288,9 @@
+             for (const auto& n : *list) if (&n == u) in_world = true;
+         if (u->owner < 12) for (const auto& n : st.player_units[u->owner]) if (&n == u) in_player = true;
+         if (!in_world || !in_player) return false;
++        // An unchanged store leaves the pending death and every native list
++        // intact. Retain the same no-op semantics as other allocated units.
++        if (old == value) return true;
+         if (offset == 0x04c) {
+             // Owner-byte bit readers retain their restoring shadow; assigning
+             // an owner here would synthesize a transfer during pending death.

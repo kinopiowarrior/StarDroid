@@ -1,0 +1,35 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "witnesses": [
+    {
+      "name": "used-length-and-provider-buffer",
+      "address": "0x485a40",
+      "bytes": "a1a04a650085c07511b801000000c6058048650005a3a04a6500506880486500e89da7f8ff"
+    },
+    {
+      "name": "clear-length-retain-bytes",
+      "address": "0x485a84",
+      "bytes": "a1e056650085c0c705a04a6500000000007405e9b471ffff"
+    },
+    {
+      "name": "append-capacity-check",
+      "address": "0x485bd4",
+      "bytes": "a1a04a650053568bda8bf18b0dd8f0570003c33bc17657"
+    },
+    {
+      "name": "exact-byte-append-and-publish",
+      "address": "0x485c42",
+      "bytes": "a1a04a6500578bcb8bd1c1e9028db880486500f3a58bca83e10303c3f3a4a3a04a6500"
+    },
+    {
+      "name": "provider-minimum128",
+      "address": "0x4d3e82",
+      "bytes": "8b45d03d80000000731f"
+    },
+    {
+      "name": "provider-capacity-upper512",
+      "address": "0x4d3eab",
+      "bytes": "3d00020000c705d8f05700000200007705a3d8f05700"
+    }
+  ]
+}

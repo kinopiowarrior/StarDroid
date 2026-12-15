@@ -1,0 +1,131 @@
+--- a/web/eud_graphics96.h
++++ b/web/eud_graphics96.h
+@@ -9,7 +9,7 @@
+     bool valid=false,fallback=false;
+     grp_t::frame_t frame;
+ };
+-std::array<a_vector<eud96_graphics_cache_entry96>,3> eud96_graphics_cache96;
++mutable std::array<a_vector<eud96_graphics_cache_entry96>,3> eud96_graphics_cache96;
+ bool eud96_graphics_dirty96=false;
+ uint64_t eud96_graphics_fallbacks96=0; // Presentation diagnostic, not simulation.
+ static uint32_t eud96_graphics_le96(const uint8_t* p) {
+@@ -57,23 +57,23 @@
+     }
+     unsigned kind;size_t offset;
+     if(!eud96_graphics_locate96(address,kind,offset))return false;
+-    const size_t end=eud96_graphics_header_end96(kind);
+-    // Dwords that contain frame-header bytes are writable. Pixel data and the
+-    // file-level frame count/dimensions remain read-only, including bit readers.
+-    if(offset+4>6&&offset<end)return false;
++    eud96_graphics_header_end96(kind);
++    // The imported allocation has mutable frame headers, line offsets and RLE
++    // bytes. Only the six-byte file header and alignment padding are immutable.
++    if(offset+4>6&&offset<eud96_graphics_assets96()[kind].size())return false;
+     value=eud96_graphics_original_word96(kind,offset);return true;
+ }
+ bool eud96_write_graphics96(uint32_t address,uint32_t value,uint32_t mask) {
+     unsigned kind;size_t offset;
+     if(!eud96_graphics_locate96(address,kind,offset))return false;
+-    const size_t end=eud96_graphics_header_end96(kind);
+-    if(offset+4<=6||offset>=end)return false;
++    eud96_graphics_header_end96(kind);
++    if(address&3)eud96_graphics_fault96("unaligned write");
++    if(offset+4<=6||offset>=eud96_graphics_assets96()[kind].size())return false;
+     uint32_t old=eud96_graphics_word96(kind,offset),next=(old&~mask)|(value&mask);
+     // An aligned word can share immutable bytes with a frame header. Legacy
+     // bit readers temporarily subtract those bytes too; the completed player
+     // pass/save validator requires their exact restoration before presentation.
+     if(next==old)return true;
+-    eud96_graphics_dirty96=true;
+     const uint32_t original=eud96_graphics_original_word96(kind,offset);
+     if(next==original)st.eud95.graphics_words96.erase(address);
+     else {
+@@ -81,7 +81,15 @@
+             eud96_graphics_fault96("overlay limit");
+         st.eud95.graphics_words96[address]=next;
+     }
++    eud96_graphics_dirty96=true;
++    // Pixel and line-table edits can affect any frame sharing this allocation,
++    // even when all eight frame-header bytes are unchanged.
++    eud96_graphics_cache96[kind].clear();
+     return true;
++}
++uint8_t eud103_graphics_byte103(unsigned kind,size_t offset) const {
++    if(offset>=eud96_graphics_assets96()[kind].size())eud96_graphics_fault96("byte outside allocation");
++    return uint8_t(eud96_graphics_word96(kind,offset&~size_t(3))>>(8*(offset&3)));
+ }
+ std::array<uint8_t,8> eud96_graphics_frame_header96(unsigned kind,size_t frame) const {
+     std::array<uint8_t,8> header{};const size_t start=6+8*frame;
+@@ -97,10 +105,11 @@
+     const size_t table=eud96_graphics_le96(h.data()+4);
+     if(table>bytes.size()||frame.size.y>(bytes.size()-table)/2)eud96_graphics_fault96("line table offset");
+     for(size_t y=0;y<frame.size.y;++y) {
+-        size_t delta=uint32_t(bytes[table+2*y])|uint32_t(bytes[table+2*y+1])<<8;
++        size_t delta=uint32_t(eud103_graphics_byte103(kind,table+2*y))|
++                     uint32_t(eud103_graphics_byte103(kind,table+2*y+1))<<8;
+         if(delta>bytes.size()-table)eud96_graphics_fault96("line offset");
+         size_t pos=table+delta;frame.line_data_offset.push_back(frame.data_container.size());
+-        auto byte=[&](){if(pos>=bytes.size())eud96_graphics_fault96("truncated pixel run");return bytes[pos++];};
++        auto byte=[&](){if(pos>=bytes.size())eud96_graphics_fault96("truncated pixel run");return eud103_graphics_byte103(kind,pos++);};
+         for(size_t x=0;x<frame.size.x;) {
+             uint8_t command=byte();size_t count=command&(command&0x80?0x7f:0x3f);
+             // Retail 1.16.1 0040ACD3 consumes an empty transparent run and
+@@ -119,6 +128,9 @@
+     return frame;
+ }
+ void eud96_validate_graphics96() const {
++    // Restore replaces canonical overlays without passing through the writer.
++    // Caches are presentation-only and must never survive that state change.
++    for(auto& cache:eud96_graphics_cache96)cache.clear();
+     const auto& words=st.eud95.graphics_words96;
+     if(words.empty())return;
+     if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>eud96_graphics_word_limit96)
+@@ -126,25 +138,30 @@
+     for(const auto& entry:words) {
+         unsigned kind;size_t offset;
+         if((entry.first&3)||!eud96_graphics_locate96(entry.first,kind,offset))eud96_graphics_fault96("saved overlay address");
+-        const size_t end=eud96_graphics_header_end96(kind);
+-        if(offset+4<=6||offset>=end)eud96_graphics_fault96("saved overlay outside frame table");
++        eud96_graphics_header_end96(kind);
++        const size_t end=eud96_graphics_assets96()[kind].size();
++        if(offset+4<=6||offset>=end)eud96_graphics_fault96("saved overlay outside mutable allocation");
+         const uint32_t original=eud96_graphics_original_word96(kind,offset);
+         for(unsigned i=0;i<4;++i) {
+             const size_t byte=offset+i;
+             if(byte<6||byte>=end){if(((entry.second^original)>>(i*8))&255)eud96_graphics_fault96("saved immutable bytes");}
+         }
+     }
+-    // Authored headers can describe malformed cosmetic frames. Keep their
+-    // exact virtual bytes; only a requested raster needs pixel-data validation.
++    // A partly constructed/unreferenced frame can be malformed. Keep exact
++    // virtual bytes; requested rasters use the bounded decoder and the existing
++    // explicit presentation fallback diagnostic without rewriting map state.
+ }
+ void eud96_finish_graphics96() {
+     if(eud96_graphics_dirty96){eud96_validate_graphics96();eud96_graphics_dirty96=false;}
+ }
+ const grp_t::frame_t& eud96_wire_frame96(unsigned kind,size_t frame,const grp_t& original) {
+-    if(st.eud95.graphics_words96.empty())return original.frames[frame];
++    if(st.eud95.graphics_words96.empty())return original.frames.at(frame);
++    const uint32_t base=eud96_graphics_base96(kind);
++    bool edited=false;
++    for(const auto& word:st.eud95.graphics_words96)
++        if(word.first>=base&&word.first<base+0x100000u){edited=true;break;}
++    if(!edited)return original.frames.at(frame);
+     const auto h=eud96_graphics_frame_header96(kind,frame);
+-    const auto& bytes=eud96_graphics_assets96()[kind];
+-    if(std::equal(h.begin(),h.end(),bytes.begin()+6+8*frame))return original.frames[frame];
+     auto& cache=eud96_graphics_cache96[kind];
+     if(cache.size()<original.frames.size())cache.resize(original.frames.size());
+     auto& entry=cache[frame];
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -50,7 +50,7 @@
+     // that compact rectangle (including virtual allocator padding) live here.
+     std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+     std::unordered_map<uint32_t,uint32_t> dat_overrides, scratch, button_words, requirement_words;
+-    // Sparse byte-exact wireframe GRP frame-header edits, keyed by virtual address.
++    // Sparse byte-exact wireframe GRP header/line/pixel edits, keyed by virtual address.
+     std::unordered_map<uint32_t,uint32_t> graphics_words96;
+     // Imported CV5/VX4/VR4 deviations; originals and decoded global assets stay immutable.
+     std::unordered_map<uint32_t,uint32_t> terrain_words97;

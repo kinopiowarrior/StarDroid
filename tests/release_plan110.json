@@ -1,0 +1,129 @@
+{
+  "reports": [
+    "validation/eud-commands110.json",
+    "validation/eud-flags110.json",
+    "validation/flags-reference110.json",
+    "validation/eud-bring110.json",
+    "validation/eud-maps110.json",
+    "validation/eud-poker110.json",
+    "validation/terrain110.json",
+    "validation/terrain-preview110.json",
+    "validation/multiplayer110.json",
+    "validation/eud-options110.json",
+    "validation/eud-detection110.json",
+    "validation/eud-migration110.json",
+    "validation/ums-retained110.json",
+    "validation/static-vector110.json",
+    "validation/independent-integration110.json"
+  ],
+  "corpora": [],
+  "newOriginalMaps": [
+    {
+      "index": 0,
+      "filename": "[EUD]PokerDefense7SOLO.scx",
+      "localPath": "/work/upload/[EUD]PokerDefense7SOLO.scx",
+      "packPath": "Maps/[EUD]PokerDefense7SOLO.scx",
+      "sha256": "15b3cf630f6aff4706d644dd39e89876d8b353d837c7579cfcf05c090fff9f37",
+      "size": 794400,
+      "source": "User-provided attachment",
+      "libraryFileId": "[attachment ID omitted]",
+      "suppliedByUser": true,
+      "bundledInGame": false,
+      "separateDownload": true,
+      "authorship": "Original map authorship retained; no license reassignment",
+      "report": "validation/eud-poker110.json",
+      "validationStatus": "See validation/eud-poker110.json for current terrain/placement and card-control evidence. Inclusion does not certify a complete playthrough.",
+      "chkSha256": "953d9d407ded5c95d51051480599f4172c4ec1da37ca3a93ef66dae1b787da61",
+      "embeddedTitle": "Poker Defense 7.1"
+    }
+  ],
+  "originalMapManifest": "tests/eud_poker110_sources.json",
+  "newRegressionMaps": [
+    {
+      "path": "build-native/eud-commands110/fixtures/eud110-gameplay-authored.scx",
+      "packPath": "Regression tests/EUD Gameplay Commands110.scx",
+      "report": "validation/eud-commands110.json",
+      "generator": "tests/create_eud_commands110.py"
+    },
+    {
+      "path": "/work/work/test110/final-gates/flags-iterator/fixtures/eud-flags110.scx",
+      "packPath": "Regression tests/EUD Unit Flags110.scx",
+      "report": "validation/eud-flags110.json",
+      "generator": "tests/create_eud_flags110.py"
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-0.scx",
+      "packPath": "Regression tests/Terrain110 Badlands.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-1.scx",
+      "packPath": "Regression tests/Terrain110 Space Platform.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-2.scx",
+      "packPath": "Regression tests/Terrain110 Installation.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-3.scx",
+      "packPath": "Regression tests/Terrain110 Ashworld.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-4.scx",
+      "packPath": "Regression tests/Terrain110 Jungle.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-5.scx",
+      "packPath": "Regression tests/Terrain110 Desert.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-6.scx",
+      "packPath": "Regression tests/Terrain110 Ice.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    },
+    {
+      "path": "build-native/terrain110-current/fixtures/terrain110-7.scx",
+      "packPath": "Regression tests/Terrain110 Twilight.scx",
+      "report": "validation/terrain110.json",
+      "generator": "tests/create_terrain110.py",
+      "note": "Ordinary UMS geometry grid covering every raw terrain tile ID for this tileset. Not a gameplay map."
+    }
+  ],
+  "limits": [
+    "Broad bounded EUD behavior, not arbitrary Windows machine-code or DLL execution, native callbacks, allocator edits, or all client layouts.",
+    "Keys Movement and Bounce Ball remain skipped by request.",
+    "Original maps are unchanged. Passing startup or selected controls does not establish a complete winning playthrough.",
+    "Poker acceptance covers five visible Reavers and a real first-card Scarab exchange, omitted-input controls, save continuation and exact replay in both timing profiles.",
+    "Vulture acceptance covers the first 60-Zealot wave; UnderTower covers menus and Round 1. Tower purchases remain unverified. House diagnostics are reported separately and do not certify a complete playthrough.",
+    "Newer terrain geometry uses verified definitions and requires matching imported asset sets and positive map evidence. Artwork approximates newer pieces with imported classic pixels.",
+    "Affected older terrain saves require a new match; old failed one-time map actions are not retroactively repaired. Genuine test109 migration tests cover three compatible schema19 saves.",
+    "Raw runtime EUD terrain writes retain original separate path-region cache semantics; automatic movement-graph rebuilding is not implemented.",
+    "CUnit.cgive list transactions, persistent per-unit button-set overrides and the queued client/provider commands described in EUD_COMMANDS110.md remain unsupported.",
+    "Physical Android controls, multi-phone radio behavior and full community-map wins remain unverified. Historical corpus reports remain historical."
+  ],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current test110 common gameplay commands, raw status consumers, pending-death Bring behavior, verified terrain geometry/rendering/previews, Poker card exchange, Vulture first wave, UnderTower Round 1, retained UMS, save migration and protocol/options/classification checks. House bed interaction is separately reported. No fresh full-corpus or complete-win certification."
+  }
+}

@@ -1,0 +1,69 @@
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -299,11 +299,10 @@
+     // Retail 1.16.1 004D5AD0 reads 669E28 as draw function (14/9), then
+     // 004D5AE9 reads 669A40 as the palette index. Some offset lists swap names.
+     EUD95_FIELD(0x669E28u, 999, 1, g.image_types.vec[i].modifier, next <= 17, g.image_types.vec[i].modifier = int(next));
+-    // Classic 0 disables remapping; 1..5 use the engine's native blend tables.
+-    // Preserve unrelated imported values on packed writes, but do not admit
+-    // undefined remapping modes as executable rendering behavior.
+-    EUD95_FIELD(0x669A40u, 999, 1, g.image_types.vec[i].color_shift,
+-        next <= 5 || next == uint32_t(g.image_types.vec[i].color_shift), g.image_types.vec[i].color_shift = int(next));
++    // Images.dat stores raw bytes, including compiled subtract/restore and
++    // encoded startup writes. Only a remapped image consumes the selector;
++    // the renderer bounds it against the eight declared blend records.
++    EUD95_INT(0x669A40u, 999, 1, g.image_types.vec[i].color_shift);
+     // The DAT ID is a raw DWORD. Validate its target only when a new image
+     // selects the script, so subtract/restore readers and encoded startup
+     // writes can complete without inventing executable scripts.
+--- a/game_types.h
++++ b/game_types.h
+@@ -455,6 +455,9 @@
+ 	const grp_t* grp;
+ 	int modifier_data1;
+ 	int modifier_data2;
++    // Portable identity of the blend pointer captured by classic image init.
++    // DAT edits affect later images, not already initialized image instances.
++    uint8_t remap_palette104 = 0;
+ 	sprite_t* sprite;
+ 	int frozen_y_value;
+ 
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -15828,6 +15828,7 @@
+ 		image->offset = offset;
+ 		image->modifier_data1 = 0;
+ 		image->modifier_data2 = 0;
++        image->remap_palette104 = 0;
+ 		image->iscript_state.raw_header98 = 0;
+ 		image->iscript_state.raw_mode98 = false;
+ 		image->iscript_state.current_script = nullptr;
+@@ -15840,9 +15841,9 @@
+ 			image->modifier_data1 = sprite->owner;
+ 			image->modifier_data2 = 0;
+ 		} else if (modifier == 9) {
+-			// some color shift stuff based on the tileset
+-			// see 4BDE60
+-			//image->coloring_data = 0; // fixme
++            // Retail 004D5AE9 indexes the eight blend records once at image
++            // creation and stores the selected pointer in coloringData.
++            image->remap_palette104 = uint8_t(image_type->color_shift);
+ 		}
+ 	}
+ 
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1311,9 +1311,11 @@
+ 			};
+ 			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, shadow);
+ 		} else if (image->modifier == 9) {
+-			if (image->image_type->color_shift == 0)
++            const unsigned remap = image->remap_palette104;
++            if (remap > 7) error("Unsupported image remap selector %u", remap);
++			if (remap == 0)
+ 				draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, no_remap());
+-			else draw_alpha(image->image_type->color_shift - 1, no_remap());
++			else draw_alpha(remap - 1, no_remap());
+ 		} else if (image->modifier == 12) {
+ 			if (temporary_warp_texture_buffer.size() < frame.size.x * frame.size.y) temporary_warp_texture_buffer.resize(frame.size.x * frame.size.y);
+ 			auto& texture_frame = global_st.image_grp[(size_t)ImageTypes::IMAGEID_Warp_Texture]->frames.at(image->modifier_data1);

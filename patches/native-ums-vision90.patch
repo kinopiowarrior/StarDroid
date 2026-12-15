@@ -1,0 +1,142 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19668,6 +19668,22 @@
+ 		std::array<int, 12> victory_state{};
+ 	};
+ 
++    // Shared vision is directional: each source mask lists its viewers. Self
++    // vision is deliberately mutable; classic UMS lights switches clear that
++    // bit so explored, dark tiles permit stacked building placement.
++    bool trigger_shared_vision_script(int owner, uint32_t id) {
++        const unsigned source = (id >> 24) - unsigned('0');
++        const uint32_t opcode = id & 0x00ffffffu;
++        if (owner < 0 || owner >= 12 || source >= 8
++            || (opcode != 0x0069562bu && opcode != 0x0069562du)) return false;
++        const uint32_t viewer = 1u << owner;
++        if (opcode == 0x0069562bu) st.shared_vision[source] |= viewer;
++        else st.shared_vision[source] &= ~viewer;
++        // Do not clear explored terrain or force an extra visibility pass.
++        // The original 100-frame fog cycle applies to both script directions.
++        return true;
++    }
++
+ 	bool execute_trigger_action(execute_trigger_struct& ets, int owner, running_trigger& rt, running_trigger::action& ra, const trigger::action& a) {
+         if (a.type == 22 || a.type == 23 || a.type == 24 || a.type == 25 || a.type == 38 || a.type == 39) invalidate_trigger_counts();
+         // Locations and concrete unit IDs are untrusted map data. Guard the
+@@ -19731,37 +19747,13 @@
+ 		case 53: case 54: case 55: case 57:
+ 			on_scenario_action(owner, a);
+ 			return true;
+-		case 15: case 16: // AI script, optionally at a location
+-			switch (a.group2_n) {
+-			case 0x3069562b:
+-				st.shared_vision[0] |= 1 << owner;
+-				break;
+-			case 0x3169562b:
+-				st.shared_vision[1] |= 1 << owner;
+-				break;
+-			case 0x3269562b:
+-				st.shared_vision[2] |= 1 << owner;
+-				break;
+-			case 0x3369562b:
+-				st.shared_vision[3] |= 1 << owner;
+-				break;
+-			case 0x3469562b:
+-				st.shared_vision[4] |= 1 << owner;
+-				break;
+-			case 0x3569562b:
+-				st.shared_vision[5] |= 1 << owner;
+-				break;
+-			case 0x3669562b:
+-				st.shared_vision[6] |= 1 << owner;
+-				break;
+-			case 0x3769562b:
+-				st.shared_vision[7] |= 1 << owner;
+-				break;
+-			default:
+-				on_scenario_action(owner, a);
+-				break;
+-			}
+-			return true;
++        case 15: case 16: // AI script, optionally at a location
++            // ON and OFF built-ins share the same immediate dispatch. Relying
++            // only on OFF's external bytecode consumed a thread per lights
++            // switch and could lose it when another script filled the pool.
++            if (!trigger_shared_vision_script(owner, uint32_t(a.group2_n)))
++                on_scenario_action(owner, a);
++            return true;
+ 		case 22: // kill unit
+ 			for (int p : trigger_players(owner, a.group_n)) {
+ 				int uid = a.extra_n;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -54,6 +54,7 @@
+     }
+     void ai_start(int owner, uint32_t id, int location) {
+         if (owner < 0 || owner >= 8) return;
++        if (trigger_shared_vision_script(owner, id)) return;
+         // StarEdit's location alliance scripts refer to owners of units in the
+         // trigger region, not automatically to the human player. In BW T7,
+         // Enmy makes the entrance guards hostile to the computer commandos.
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -922,7 +922,12 @@
+ 		return (ut_building(u) && !unit_is_trap(u)) || unit_is_mineral_field(u) || unit_is(u, UnitTypes::Resource_Vespene_Geyser);
+ 	}
+ 
+-	// BW hides units the moment they leave your vision. Your own units are always shown;
++    bool own_vision_enabled(const unit_t* u) const {
++        return fog_player >= 0 && u->owner == fog_player
++            && (st.shared_vision[fog_player] & (1u << fog_player));
++    }
++
++	// BW hides units the moment they leave your vision. Self vision normally shows owned units;
+ 	// persistent things you've explored are frozen (unit_frozen_by_fog), not hidden;
+ 	// everything else in fog vanishes. Governs rendering, selection, and sound.
+ 	bool unit_can_be_selected(const unit_t* u) const override {
+@@ -939,7 +944,7 @@
+ 		int viewer = selection_viewer();
+ 		if (viewer >= 0 && u->owner != viewer && unit_is_undetected(u, viewer)) return true;
+ 		if (fog_player < 0) return false;
+-		if (u->owner == fog_player) return false;
++        if (own_vision_enabled(u)) return false;
+         if (unit_is_undetected(u, fog_player)) return true;
+ 		if (u->sprite->visibility_flags & (1 << fog_player)) return false;
+ 		if (unit_persists_in_fog(u)) return !sprite_position_explored(u->sprite);
+@@ -959,7 +964,7 @@
+ 	// Enemy structure/resource sitting in explored fog: draw it, but frozen at the
+ 	// frame it had when last seen (BW's fog-sprite snapshot).
+ 	bool unit_frozen_by_fog(const unit_t* u) const {
+-		if (fog_player < 0 || u->owner == fog_player) return false;
++        if (fog_player < 0 || own_vision_enabled(u)) return false;
+ 		if (unit_is_undetected(u, fog_player)) return false;
+ 		if (u->sprite->visibility_flags & (1 << fog_player)) return false;
+ 		return unit_persists_in_fog(u) && sprite_position_explored(u->sprite);
+@@ -1568,7 +1573,9 @@
+ 					if(u->subunit)fog_hidden_sprite.at(u->subunit->sprite->index)=1;
+ 				}
+ 				else if (unit_frozen_by_fog(u)) fog_frozen_sprite.at(u->sprite->index) = 1;
+-				else if (fog_player >= 0 && u->owner != fog_player && unit_persists_in_fog(u)) snapshot_fog_sprite(u->sprite);
++				// Own structures also need a last-seen image when a UMS map
++                // turns off self vision. Ordinary own-unit rendering is unchanged.
++                else if (fog_player >= 0 && unit_persists_in_fog(u)) snapshot_fog_sprite(u->sprite);
+ 			}
+ 
+ 		draw_psi_fields(data,data_pitch);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -566,10 +566,12 @@
+ 	void on_selection(bool) override {
+         ready_portrait_serial=0;ready_portrait_type=-1;
+ 		if (current_selection.size() > 12) current_selection.resize(12);   // BW's 12-unit cap
+-		// Can't select what you can't see: drop anything hidden by fog.
++		// Pointer selection already rejects fogged units. Keep an owned unit
++        // recalled from a control group while UMS self vision is off; that
++        // is the classic way to control a builder during lights-off stacking.
+ 		if (fog_player >= 0) {
+ 			a_vector<unit_t*> vis;
+-			for (auto uid : current_selection) { unit_t* u = get_unit(uid); if (u && !unit_hidden_by_fog(u)) vis.push_back(u); }
++			for (auto uid : current_selection) { unit_t* u = get_unit(uid); if (u && ((!spectator && u->owner == my_player) || !unit_hidden_by_fog(u))) vis.push_back(u); }
+ 			if (vis.size() != current_selection.size()) {
+ 				current_selection_clear();
+ 				for (unit_t* u : vis) current_selection_add(u);

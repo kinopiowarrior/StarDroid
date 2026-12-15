@@ -1,0 +1,151 @@
+--- a/actions.h
++++ b/actions.h
+@@ -1442,6 +1442,7 @@
+     }
+ 
+     virtual bool eud101_valid_chat_mode101(unsigned mode) const {return mode<=2;}
++    virtual bool on_game_pause104(int owner,bool pause) {return true;}
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
+ 	virtual void on_action(int owner, int action) {
+@@ -1460,6 +1461,7 @@
+ 		int action_id = r.template get<uint8_t>();
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
++        case 16:case 17:return on_game_pause104(owner,action_id==16);
+         case 206: case 207: case 208: case 209: case 211: case 212:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+--- a/eud_pause104.h
++++ b/eud_pause104.h
+@@ -0,0 +1,24 @@
++#pragma once
++#include <array>
++#include <cstdint>
++namespace bwgame { namespace eud_pause104 {
++using table=std::array<uint8_t,8>;
++inline constexpr table defaults{{3,3,3,3,3,3,3,3}};
++inline bool address(uint32_t at){return at==0x58d718u||at==0x58d71cu;}
++inline bool read(const table& remaining,uint32_t at,uint32_t& value){
++ if(!address(at))return false;value=0;
++ for(unsigned i=0;i<4;++i)value|=uint32_t(remaining[at-0x58d718u+i])<<(8*i);return true;
++}
++inline bool write(table& remaining,uint32_t at,uint32_t value,uint32_t mask){
++ uint32_t old=0;if(!read(remaining,at,old))return false;value=(old&~mask)|(value&mask);
++ for(unsigned i=0;i<4;++i)remaining[at-0x58d718u+i]=uint8_t(value>>(8*i));return true;
++}
++// The retail network Pause command consumes one allowance only on the
++// unpaused -> paused transition. Resume and duplicate Pause never consume it.
++inline bool request(table& remaining,bool& paused,unsigned owner,bool multiplayer,bool human,bool pause){
++ if(owner>=8)return false;
++ if(!pause){const bool changed=paused;paused=false;return changed;}
++ if(paused||(multiplayer&&(!human||!remaining[owner])))return false;
++ paused=true;if(multiplayer)--remaining[owner];return true;
++}
++}}
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -7,6 +7,7 @@
+ #include "eud_allocation103.h"
+ #include "eud_damage103.h"
+ #include "eud_redraw103.h"
++#include "eud_pause104.h"
+ #include "web/eud_archive_list101.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+@@ -50,6 +51,8 @@
+     std::unordered_map<uint32_t,uint32_t> minimap_words101;
+     std::unordered_map<uint32_t,uint32_t> presentation_words102;
+     eud_redraw103::memory screen_redraw_tiles103{};
++    eud_pause104::table pause_remaining104=eud_pause104::defaults;
++    bool game_paused104=false;
+     // Native repulse_field owns active map cells. Only nonzero bytes outside
+     // that compact rectangle (including virtual allocator padding) live here.
+     std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+--- a/web/eud_pause104.h
++++ b/web/eud_pause104.h
+@@ -0,0 +1,23 @@
++// Included in campaign_ui. Shared pause state belongs to ordered input, never
++// the local Android modal/background flag or the replay viewer's pause button.
++bool eud104_read_pause104(uint32_t at,uint32_t& value) const {
++ return eud_pause104::read(st.eud95.pause_remaining104,at,value);
++}
++bool eud104_write_pause104(uint32_t at,uint32_t value,uint32_t mask) {
++ return eud_pause104::write(st.eud95.pause_remaining104,at,value,mask);
++}
++void eud104_validate_pause104() const {
++ if(!game_st.eud_enabled95&&(st.eud95.pause_remaining104!=eud_pause104::defaults||st.eud95.game_paused104))
++  throw std::runtime_error("EUD compatibility: unexpected saved game-pause state");
++}
++bool on_game_pause104(int owner,bool pause) override {
++ if(!game_st.eud_enabled95||owner<0||owner>=8)return true;
++ auto& e=st.eud95;
++ const bool human=st.players[owner].controller==player_t::controller_occupied;
++ if(pause&&units_paused)return true; // Mission-owned trigger pause is separate.
++ const bool changed=eud_pause104::request(e.pause_remaining104,e.game_paused104,unsigned(owner),network_scenario,human,pause);
++ if(pause&&!changed&&!e.game_paused104&&owner==my_player&&network_scenario&&human&&!e.pause_remaining104[owner]) {
++  error_text="No pauses remaining";++error_seq;
++ }
++ return true;
++}
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -59,6 +59,7 @@
+     eud101_validate_minimap101();
+     eud102_validate_presentation102();
+     eud103_validate_redraw103();
++    eud104_validate_pause104();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
+     need(eud102_validate_repulse102(),"Invalid saved EUD repulsion allocation");
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -96,6 +96,7 @@
+ #include "eud_session97.h"
+ #include "eud_session100.h"
+ #include "eud_chat101.h"
++#include "eud_pause104.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
+     if(eud101_read_repulse101(address,value))return true;
+     if(address==0x68c234u){eud102_capture_resource102();value=eud102_resource_root102;return true;}
+@@ -169,6 +170,7 @@
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t pause_value104=0;if(eud104_read_pause104(address,pause_value104))return pause_value104;
+     uint32_t redraw_value103=0;if(eud103_read_redraw103(address,redraw_value103))return redraw_value103;
+     uint32_t presentation_value102=0;if(eud102_read_presentation102(address,presentation_value102))return presentation_value102;
+     uint32_t minimap_value101=0;if(eud101_read_minimap101(address,minimap_value101))return minimap_value101;
+@@ -213,6 +215,7 @@
+     if(eud101_write_minimap101(address,value,mask))return;
+     if(eud102_write_presentation102(address,value,mask))return;
+     if(eud103_write_redraw103(address,value,mask))return;
++    if(eud104_write_pause104(address,value,mask))return;
+     if(eud96_write_stattext96(address,value,mask))return;
+     if(eud97_write_terrain97(address,value,mask))return;
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+@@ -335,8 +338,10 @@
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+     const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99;
++    const auto pause_remaining104=e.pause_remaining104;const bool game_paused104=e.game_paused104;
+     const size_t string_allocation103=eud_string_allocation_size103(game_st.eud_strings95.size());
+     e={};e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
++    e.pause_remaining104=pause_remaining104;e.game_paused104=game_paused104;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+     e.strings.resize(string_allocation103,0);
+     size_t count=0;for(const auto& row:st.running_triggers)count+=row.size();
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -458,7 +458,10 @@
+ // ticking (throttled) while the tab is backgrounded and never fast-forwards a
+ // backlog on return — unlike advancing by elapsed wall-clock time.
+ OPENBW_EXPORT(openbw_step) void openbw_step() {
+-	if (g_ui) { g_ui->apply_testing_cheats(); if(g_campaign) g_campaign->campaign_tick(); g_ui->state_functions::next_frame(); }
++	if (g_ui) {
++        if(g_ui->game_st.eud_enabled95&&g_ui->st.eud95.game_paused104)return;
++        g_ui->apply_testing_cheats(); if(g_campaign) g_campaign->campaign_tick(); g_ui->state_functions::next_frame();
++    }
+ }
+ 
+ // Render the current state into the framebuffer and process input. JS drives

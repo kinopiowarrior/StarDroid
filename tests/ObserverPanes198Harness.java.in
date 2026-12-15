@@ -1,0 +1,89 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** Current observer controls and statistics, driven by unmodified production methods. */
+public final class ObserverPanes198Harness {
+  static class RectF {
+    float left,top,right,bottom;
+    RectF(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;}
+    boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}
+  }
+  static class Button {
+    RectF rect; Runnable action; boolean enabled; String label=""; Consumer<Float> slider;
+    Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}
+  }
+  static class Canvas {void drawRect(float a,float b,float c,float d,Paint p){}}
+  static class Paint {void setColor(int n){}}
+  static class Bitmap {}
+  static class ReplayPacing100 {static String label(int speed,int multiplier){return speed+"x"+multiplier;}}
+  static class Color {static final int BLACK=0xff000000;}
+  static class NativeArt {static final Paint PIXELS=new Paint();}
+  static class RemasteredArt {static void draw(Canvas c,Bitmap b,Object src,RectF r,Paint p){}}
+  static class PortText {static String text(String s){return s;}}
+  static class NativeBridge {
+    static boolean local,defeated;
+    static int reads,apm;
+    static int value(int k,int n){
+      switch(k){case 64:return local?1:0;case 70:return defeated?1:0;case 8:return 50;case 26:return 128;case 27:case 65:return -1;case 47:return 6;case 48:return 1;case 72:apm++;return 100+n;default:return 0;}
+    }
+    static String text(int k){if(k!=21)return "";reads++;return "50\t-1\nR\t0\t2\t3\t100\t50\t4\t18\t2\t1\tAda\nR\t1\t1\t1\t50\t0\t2\t20\t1\t0\tBo\nP\t0\t1\t64\t24\t48\t1\t1\t0\t0\n";}
+    static void command(int id,int a,int b,int c,int d){}
+  }
+  class Hud {
+    int menuSmall,menuTiny,menuLarge;
+    void singleLine137(Canvas c,int font,String s,float x,float y,int w,int color){words.add(s);}
+    String unitName(int i,String fallback){return "Unit "+i;}String string(int i,String fallback){return fallback;}
+    Bitmap icon(int a,int b){return new Bitmap();}void close(){}
+    boolean blocksWorld113(float x,float y,int w){return y>=348;}Object hit(float x,float y){return null;}
+  }
+  static class Campaign {void poll(){}}
+  Canvas canvas=new Canvas(); Paint paint=new Paint(); Hud hud=new Hud();Campaign campaign;
+  List<Button> buttons=new ArrayList<>(); List<String> words=new ArrayList<>();
+  List<Integer> replayPlayers=Arrays.asList(0,1), replayRaces=Arrays.asList(1,2);
+  Map<Integer,String> replayNames=new HashMap<>();
+  boolean activeGame=true,replayGame,multiplayerGame,replayMapControls105,replaySeeking;
+  int logicalWidth=640,missionRace,replayRecordedPlayer,observerDetail159,observerProductionPage159;
+  int observerStatsView159,observerStatsFrame159;
+  double accumulator,clock,observerStatsAt159=-1;
+  String page="game",modal="";ObserverStats159 observerStats159;
+  void replayPanel(Canvas c,float x,float y,int w,int h){}int replayFont(boolean b){return 0;}
+  void uiLine(Canvas c,String s,int f,float x,float y,int w,int h,int a,int color){words.add(s);}
+  void add(RectF r,Runnable a,boolean e){buttons.add(new Button(r,a,e));}
+  void replayActionButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){Button b=new Button(new RectF(x,y,x+w,y+h),a,e);b.label=s;buttons.add(b);}
+  void setObserverView159(int n){}void seekReplay(float n){}String replayTime(int n){return ""+n;}
+  void cancelGesture(){}void closeChat(){}void resetDesktop(boolean b){}void clearReplayPresentation(){}
+  Hud createHud(int r){return new Hud();}void music(String s){} void dimBackground134(Canvas c,int n){}int lobbyColorArgb(int n){return n;}
+  /* METHODS */
+
+  void clear(){buttons.clear();words.clear();}
+  void hud(){clear();if(replayGame)drawReplayControls(canvas);else if(localObserver159())drawObserverControls159(canvas);}
+  void dialog(){clear();check(drawObserverStatistics159(canvas),"Modal did not handle drawing");}
+  Button label(String s){for(Button b:buttons)if(s.equals(b.label)&&b.enabled)return b;throw new AssertionError("Missing "+s);}
+  void scenario(int width,boolean replay){
+    logicalWidth=width;replayGame=replay;NativeBridge.local=!replay;NativeBridge.reads=NativeBridge.apm=0;observerStatsAt159=-1;
+    hud();
+    for(Button b:buttons)check(b.rect.top>=348,"Unexpected action over the map: "+b.label);
+    for(int dx:new int[]{125,44})check(gamepadWorld(width-dx,74),"Former button intercepts world input");
+    check(words.stream().noneMatch(s->s.equals("Production")||s.equals("Players")),"Unexpected overlay caption");
+    check(NativeBridge.reads==0 && NativeBridge.apm==0,"Closed HUD queried hidden statistics");
+    label("Statistics").action.run();check(modal.equals("observer-stats159"),"Statistics did not open");
+    dialog();check(words.contains("Production · Ada")&&words.contains("Unit 64 (+1 queued)"),"Player or production data missing");
+    check(words.contains("100 APM")==replay && NativeBridge.apm==(replay?1:0),"Replay APM visibility");
+    for(Button b:buttons)if(b.label.isEmpty()&&b.rect.top==112){b.action.run();break;}
+    dialog();check(words.contains("Production · Bo") && words.contains("No production in progress"),"Player selection was lost");
+    check(words.contains("101 APM")==replay,"Selected player's rate is wrong");
+    label("Close").action.run();check(modal.isEmpty(),"Statistics did not close");hud();
+    for(int dx:new int[]{125,44})check(gamepadWorld(width-dx,74),"Stale overlay target after Close");
+  }
+  public static void main(String[] args){
+    ObserverPanes198Harness s=new ObserverPanes198Harness();
+    for(int width:new int[]{640,768,960}){s.scenario(width,true);s.scenario(width,false);}
+    NativeBridge.local=false;s.replayGame=false;s.multiplayerGame=true;s.openObserverStatistics159();
+    check(s.modal.isEmpty(),"Active multiplayer player opened observer statistics");
+    NativeBridge.defeated=true;s.openObserverStatistics159();check(s.modal.equals("observer-stats159"),"Prior defeated-observer route lost");
+    NativeBridge.defeated=false;s.dialog();check(s.modal.isEmpty(),"Role change retains statistics");
+    System.out.println("PASS 640/768/960 HUD widths, replay and observer Statistics, world input at retired targets, player/production details, modal-only replay APM, Close and role gates");
+  }
+  static void check(boolean yes,String why){if(!yes)throw new AssertionError(why);}
+}

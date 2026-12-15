@@ -1,0 +1,92 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2526,7 +2526,37 @@
+ 		return -1;
+ 	}
+     a_vector<int> advisor_queue;
+-    int advisor_last=-1;
++    // The save queue stays a vector of signed sound IDs. A complemented ID
++    // marks an upgrade even when research uses the same Zerg recording.
++    static int advisor_sound_id200(int entry) { return entry < 0 ? ~entry : entry; }
++    uint64_t advisor_voice_serial200 = 0;
++    bool advisor_voice_is_upgrade200 = false;
++    bool advisor_playing200() const {
++        if (!advisor_voice_serial200) return false;
++        for (size_t i = 0; i < sound_channels.size(); ++i) {
++            const auto& channel = sound_channels[i];
++            if (channel.serial == advisor_voice_serial200)
++                return channel.playing && native_sound::is_playing(i);
++        }
++        return false;
++    }
++    void restore_advisor_queue200(a_vector<int> saved) {
++        // Older saves recorded only filenames' indices. Terran and Protoss
++        // have distinct upgrade lines. Preserve ambiguous legacy Zerg lines.
++        const int terran = find_sound("TAdUpd06"), protoss = find_sound("PAdUpd06");
++        advisor_queue.clear();
++        bool pending_upgrade = false;
++        for (int entry : saved) {
++            const int sound = advisor_sound_id200(entry);
++            if (size_t(sound) >= sound_filenames.size()) continue;
++            const bool upgrade = entry < 0 || sound == terran || sound == protoss;
++            if (upgrade && pending_upgrade) continue;
++            advisor_queue.push_back(upgrade ? ~sound : sound);
++            pending_upgrade |= upgrade;
++        }
++        advisor_voice_serial200 = 0;
++        advisor_voice_is_upgrade200 = false;
++    }
+     int technology_notifications=0;
+     void on_technology_complete(unit_t* u,bool upgrade) override {
+         if (u->owner!=my_player || spectator) return;
+@@ -2536,15 +2566,23 @@
+             : (r==1?"TAdUpd02":r==2?"PAdUpd02":"ZAdUpd02");
+         int sound=find_sound(name);
+         ++technology_notifications;
+-        if (sound>=0 && advisor_queue.size()<32) advisor_queue.push_back(sound);
++        if (sound < 0 || advisor_queue.size() >= 32) return;
++        if (upgrade && ((advisor_voice_is_upgrade200 && advisor_playing200())
++            || std::any_of(advisor_queue.begin(), advisor_queue.end(), [](int entry) { return entry < 0; }))) return;
++        advisor_queue.push_back(upgrade ? ~sound : sound);
+     }
+     void poll_advisor() {
+-        if (advisor_queue.empty() || campaign_speech_muted) return;
+-        if (advisor_last>=0) for (auto& channel:sound_channels)
+-            if (channel.playing && channel.sound_type==get_sound_type((Sounds)advisor_last)
+-                && native_sound::is_playing(&channel-sound_channels.data())) return;
+-        advisor_last=advisor_queue.front();advisor_queue.erase(advisor_queue.begin());
+-        play_sound(advisor_last,xy(),nullptr,false);
++        if (advisor_queue.empty() || campaign_speech_muted || advisor_playing200()) return;
++        const int entry = advisor_queue.front();
++        advisor_queue.erase(advisor_queue.begin());
++        const auto before = sound_play_serial;
++        if (entry < 0) {
++            // Its prior voice already ended. The generic per-effect retrigger delay
++            // would otherwise swallow the next valid completion for a short clip.
++            play_sound_impl151(~entry, xy(), nullptr, false, -1, nullptr, false);
++        } else play_sound(entry, xy(), nullptr, false);
++        advisor_voice_serial200 = sound_play_serial != before ? sound_play_serial : 0;
++        advisor_voice_is_upgrade200 = entry < 0;
+     }
+ 	// The race's advisor "your forces are under attack" line (*AdUpd00), by filename so
+ 	// it survives sfx-table index shifts.
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -874,7 +874,7 @@
+         play_sound_impl151(id, position, source_unit, add_race_index);
+     }
+     void play_sound_impl151(int id, xy position, const unit_t* source_unit, bool add_race_index,
+-            int notification_channel = -1, const unit_type_t* notification_type = nullptr) {
++            int notification_channel = -1, const unit_type_t* notification_type = nullptr, bool apply_retrigger_delay = true) {
+ 		if (global_volume == 0) return;
+ 		if (!sound_audible(source_unit, position)) return;   // nothing heard through the fog
+ 		if (add_race_index) id += 1;
+@@ -898,7 +898,7 @@
+ 		if (!s) return;
+ 
+ 		auto now = clock.now();
+-		if (notification_channel < 0 && now - last_played_sound[id] <= std::chrono::milliseconds(80)) return;
++		if (notification_channel < 0 && apply_retrigger_delay && now - last_played_sound[id] <= std::chrono::milliseconds(80)) return;
+ 		last_played_sound[id] = now;
+ 
+ 		const sound_type_t* sound_type = get_sound_type((Sounds)id);

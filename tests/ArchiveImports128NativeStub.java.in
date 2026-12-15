@@ -1,0 +1,42 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/** Test double for routing only. Real RAR decoding is covered by the native suite. */
+final class NativeArchive {
+  interface Callback {
+    boolean accept(String name,long size)throws IOException;
+    boolean progress(long done,long total)throws IOException;
+  }
+  static int calls;
+  static List<String> lastVolumes=new ArrayList<>();
+  static long maxExpanded,maxFile;static int maxEntries;
+  static int extract(String[] volumes,String target,long expanded,long fileLimit,int entries,Callback callback)throws IOException {
+    calls++;lastVolumes.clear();maxExpanded=expanded;maxFile=fileLimit;maxEntries=entries;
+    long done=0;int count=0;
+    for(String path:volumes) {
+      lastVolumes.add(new File(path).getName());
+      byte[] bytes=Files.readAllBytes(new File(path).toPath());
+      if(bytes.length<8)throw new IOException("Incomplete RAR fixture");
+      String body=new String(bytes,8,bytes.length-8,StandardCharsets.UTF_8);
+      for(String line:body.split("\n")) {
+        if(line.isEmpty())continue;
+        if(line.equals("FAIL"))throw new IOException("RAR fixture failed CRC");
+        String[] record=line.split("\t",2);
+        byte[] data=Base64.getDecoder().decode(record[1]);
+        if(++count>entries||data.length>fileLimit||done>expanded-data.length)throw new IOException("RAR fixture exceeds limit");
+        boolean accepted=callback.accept(record[0],data.length);
+        if(accepted) {
+          File output=new File(target,record[0]);Files.createDirectories(output.getParentFile().toPath());
+          Files.write(output.toPath(),data);
+        }
+        done+=data.length;
+        if(!callback.progress(done,0))throw new IOException("Import cancelled");
+      }
+    }
+    return count;
+  }
+}

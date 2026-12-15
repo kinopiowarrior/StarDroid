@@ -1,0 +1,25 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2338,8 +2338,22 @@
+ 	// Presentation metadata only. Plain/imported replays may not identify a
+ 	// StarDroid CPU policy; never guess a difficulty for those score rows.
+ 	virtual int score_cpu_difficulty117(int owner) const {return -1;}
++    // A local observer can end when one allied side remains before a trigger
++    // assigns victory_state. Expose the same living-side predicate to results
++    // without changing any result, controller, unit, RNG or synchronized state.
++    unsigned observer_result_mask163() const {
++        if(!observer159 || !events_seeded || outcome!=4)return 0;
++        unsigned alive=0;
++        for(int p=0;p<8;++p)if((observer_players159()&(1u<<p))&&!player_defeated(p))
++            for(auto* u:ptr(st.player_units[p]))if(!unit_dying(u)){alive|=1u<<p;break;}
++        for(int a=0;a<8;++a)if(alive&(1u<<a))for(int b=a+1;b<8;++b)if(alive&(1u<<b))
++            if(!st.alliances[a][b]||!st.alliances[b][a])return 0;
++        return alive;
++    }
+ 	const char* stats_text() {
+ 		stats_out = format("%d\t%d", outcome, (int)st.current_frame);
++        // Existing non-observer headers and every player column stay intact.
++        if(observer159)stats_out += format("\t%u",observer_result_mask163());
+ 		for (int i = 0; i != 8; ++i) {
+ 			if (!score_player_visible(i)) continue;
+ 			stats_out += format("\n%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",

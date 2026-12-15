@@ -1,0 +1,91 @@
+// FILE: org/openbw/androidtest/RemasteredArt.java
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;
+final class RemasteredArt {
+ static boolean hd;static int fileLookups;static boolean enabled(){return hd;}
+ static File file(String s){fileLookups++;return null;}static Bitmap group(String s,int i){return null;}static Bitmap groupBitmap(byte[]b,int i,Bitmap image){return image;}static void groupSource(String s,byte[]b){}static void pcx(String s,NativeArt.PCX p){}static Bitmap replacement(Bitmap b){return null;}static void register(Bitmap a,Bitmap b){}
+ static void draw(Canvas c,Bitmap b,float x,float y,Paint p){c.drawBitmap(b,x,y,p);}static void draw(Canvas c,Bitmap b,Rect r,RectF dst,Paint p){c.drawBitmap(b,r,dst,p);}static void drawBackdrop(Canvas c,Bitmap b,float w,Paint p){c.drawBitmap(b,0,0,p);}static boolean drawMenuPanel(Canvas c,Bitmap b,float x,float y,float w,boolean right,Paint p){return false;}static Canvas panelCanvas(Bitmap b){return new Canvas(b);}static void finishPanel(Bitmap b){}
+}
+// FILE: org/openbw/androidtest/RemasteredMenu.java
+package org.openbw.androidtest;
+final class RemasteredMenu {RemasteredMenu(String s){}static final class Animation {String path;float[]bounds;}Animation animation(int id,NativeArt.Anim a){return null;}String panelPath140(int id){return null;}float anchorWidth(int id,int width){return width;}boolean rightAnchor(int id){return false;}}
+// FILE: org/openbw/androidtest/RemasteredFont.java
+package org.openbw.androidtest;
+import android.graphics.*;
+final class RemasteredFont {void selectLanguage(String language){}static RemasteredFont load(boolean e,int h,int s){return null;}boolean enabled(){return false;}Bitmap glyph(int c,int[]r){return null;}int advance(int c){return -1;}}
+// FILE: org/openbw/androidtest/CinematicAudio144.java
+package org.openbw.androidtest;
+final class CinematicAudio144 {CinematicAudio144(java.io.File f){}void sync(boolean p,float g,boolean ready){}double positionMs(){return 0;}boolean completed(){return false;}void close(){}}
+// FILE: org/openbw/androidtest/NativeBridge.java
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;
+final class NativeBridge {
+ static Path root,original;static byte[]override;static boolean nativeMovies;static int opens,closes,frames;static Map<Integer,String>ids=new HashMap<>();
+ static byte[]asset(int slot,String name){if(slot!=0)return null;if(name.equals("rez/glumain.bin")&&override!=null)return override;try{if(name.endsWith(".smk")){if(!nativeMovies||!(name.endsWith("/editor.smk")||name.endsWith("/editoron.smk")))return null;return Files.readAllBytes(original.resolve(name));}return Files.readAllBytes(root.resolve(name));}catch(Exception e){return null;}}
+ static byte[]archiveText(String s){return null;}
+ static int[]movieOpen(byte[]b,boolean a){if(b.length<24)throw new IllegalArgumentException();int w=NativeArt.u32(b,4),h=NativeArt.u32(b,8),n=NativeArt.u32(b,12);if(w<=0||h<=0||n<=0||w>1024||h>768)throw new IllegalArgumentException();int id=++opens;ids.put(id,w==160?"editor":"editoron");return new int[]{id,w,h,n,67};}
+ static int[]movieOpenAsset(int s,String p,boolean a){throw new UnsupportedOperationException();}
+ static void movieFrame(int id,double time,boolean loop,Bitmap b){frames++;String name=ids.get(id);Bitmap read=Hd2Movie.frame("classic-webm/glue/mainmenu/"+name+".webm",time,loop);b.image.setData(read.image.getData());}
+ static void movieClose(int id){if(ids.remove(id)==null)throw new AssertionError("Native movie closed twice");closes++;}
+}
+// FILE: org/openbw/androidtest/Hd2Movie.java
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;
+final class Hd2Movie {
+ static Path root,frames;static int opened,closed;static List<String>trace=new ArrayList<>();final String relative;final Bitmap first;final long duration;boolean isClosed;
+ static void closeClassicResources140(){}static long[]classicMemoryStats140(){return new long[8];}
+ Hd2Movie(java.io.File f,int w,int h){this(f,w,h,false);}
+ Hd2Movie(java.io.File f,int w,int h,boolean classic){this(f,w,h,classic,false);}
+ Hd2Movie(java.io.File f,int w,int h,boolean classic,boolean cinematic){if(!classic)throw new AssertionError("Unexpected HD asset lookup");relative=root.relativize(f.toPath()).toString();first=frame(relative,0,true);duration=ClassicMovies140.info(f).duration;opened++;}
+ static Bitmap frame(String relative,double time,boolean loop){try{Path d=frames.resolve(relative);int count;try(java.util.stream.Stream<Path>s=Files.list(d)){count=(int)s.filter(x->x.toString().endsWith(".png")).count();}int i=(int)(Math.max(0,time)*15/1000);i=loop?i%count:Math.min(count-1,i);java.awt.image.BufferedImage r=javax.imageio.ImageIO.read(d.resolve(String.format("%03d.png",i+1)).toFile());return Bitmap.createBitmap(r.getRGB(0,0,r.getWidth(),r.getHeight(),null,0,r.getWidth()),r.getWidth(),r.getHeight(),Bitmap.Config.ARGB_8888);}catch(Exception e){throw new IllegalArgumentException(relative,e);}}
+ boolean draw(Canvas c,float x,float y,float w,float h,double t,boolean loop,Paint p){if(isClosed)throw new AssertionError("Drawing closed movie");trace.add(relative+"|"+x+","+y+","+w+","+h+"|"+t+"|"+loop);c.drawBitmap(frame(relative,t,loop),null,new RectF(x,y,x+w,y+h),p);return true;}
+ void prepareFrame(double t,boolean l){}boolean prepareHandoffFrame(double t,boolean l){return true;}boolean hasFrame(){return true;}boolean failed(){return false;}long durationMs(){return duration;}int displayWidth(){return first.getWidth();}int displayHeight(){return first.getHeight();}void close(){if(isClosed)throw new AssertionError("Movie closed twice");isClosed=true;closed++;}
+}
+// FILE: org/openbw/androidtest/ClassicEditor147Harness.java
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;
+public final class ClassicEditor147Harness {
+ static int checks,cases;static Path out;static byte[] legacy,modern;
+ static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static List<NativeGlue.Layer>editor(NativeGlue g){List<NativeGlue.Layer>r=new ArrayList<>();for(NativeGlue.Layer l:g.layers)if(l.widget.id==5)r.add(l);return r;}
+ static Bitmap draw(NativeGlue g,double dt){Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);g.draw(new Canvas(b),dt);return b;}
+ static Bitmap draw(BaselineGlue147 g,double dt){Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);g.draw(new Canvas(b),dt);return b;}
+ static int difference(Bitmap a,Bitmap b){int n=0;for(int y=0;y<480;y++)for(int x=0;x<640;x++)if(a.getPixel(x,y)!=b.getPixel(x,y))n++;return n;}
+ static String spec(NativeArt.Anim a){return a.name+":"+a.flags+":"+a.x+","+a.y;}
+ static String shape(NativeArt.Widget w){return w.x+","+w.y+","+w.w+","+w.h+":"+w.tx+","+w.ty+","+w.rw+","+w.rh+":"+w.rx+","+w.ry+","+w.rx2+","+w.ry2+":"+w.type+":"+w.flags;}
+ static NativeGlue load(byte[]layout,boolean hd){NativeBridge.root=out.resolve(layout==legacy?"original":"imported");NativeBridge.override=layout;RemasteredArt.hd=hd;return new NativeGlue(new NativeArt(),"glumain","palmm",false);}
+ static void raster()throws Exception{
+  NativeGlue fixed=load(modern,false);NativeArt.Widget w=fixed.layout.get(5);NativeArt.Dialog reference=new NativeArt.Dialog(legacy);check(shape(w).equals(shape(reference.get(5))),"Restored exact original control");
+  List<NativeArt.Anim> expected=reference.animations(reference.get(5));Collections.reverse(expected);List<NativeGlue.Layer>layers=editor(fixed);check(layers.size()==2,"Both editor movies restored");for(int i=0;i<2;i++)check(spec(layers.get(i).spec).equals(spec(expected.get(i))),"Authored animation spec "+i);
+  check(w.hit().contains(420,150)&&!w.hit().contains(300,150),"Original editor click box");check(NativeArt.clean(MenuLabels.forWidget("glumain",5,w,"App Options")).equals("App Options"),"App Options caption");
+  NativeGlue original=load(legacy,false);check(editor(original).size()==2,"Original BIN has exactly two existing movies");check(shape(original.layout.get(1)).equals(shape(fixed.layout.get(1))),"Static etail unchanged");check(original.panels.containsKey(1)&&fixed.panels.containsKey(1),"Static etail loaded in both imports");original.close();
+  NativeBridge.root=out.resolve("imported");NativeBridge.override=modern;BaselineGlue147 before=new BaselineGlue147(new NativeArt(),"glumain","palmm",false);check(before.layers.stream().noneMatch(l->l.widget.id==5),"1.8.4 regression reproduced");
+  for(boolean hover:new boolean[]{false,true,false}){
+   fixed.hot=before.hot=hover?5:-1;Hd2Movie.trace.clear();Bitmap actual=draw(fixed,500);List<String>trace=new ArrayList<>(Hd2Movie.trace);Bitmap old=draw(before,500);Bitmap expectedPixels=old.copy(Bitmap.Config.ARGB_8888,true);Canvas c=new Canvas(expectedPixels);Paint p=NativeArt.bitmapPaint(new Paint());
+   for(NativeArt.Anim a:expected)if((a.flags&8)==0||hover){double time=(a.flags&8)==0?fixed.animationElapsed:500;Bitmap b=Hd2Movie.frame("classic-webm/"+a.name.replace(".smk",".webm"),time,true);c.drawBitmap(b,reference.get(5).x+a.x,reference.get(5).y+a.y,p);}
+   check(difference(actual,old)>1000,"Editor visibly changes missing-image baseline");check(difference(actual,expectedPixels)==0,"Production pixels match original authored composition");
+   long count=trace.stream().filter(s->s.contains("/editor")).count();check(count==(hover?2:1),"Hover draws only when hot");check(trace.stream().anyMatch(s->s.contains("/editor.webm|375.0,104.0,160.0,140.0")&&s.endsWith("|true")),"Idle original placement and looping");if(hover)check(trace.stream().anyMatch(s->s.contains("/editoron.webm|396.0,120.0,204.0,132.0")&&s.endsWith("|true")),"Hover original placement and looping");
+   ImageIO.write(actual.image,"png",out.resolve(hover?"classic-editor-hover.png":"classic-editor-idle.png").toFile());cases++;
+  }
+  before.close();fixed.close();check(Hd2Movie.opened==Hd2Movie.closed,"All initial WebM resources closed");
+ }
+ static void recreation()throws Exception{
+  NativeGlue current=load(modern,false);draw(current,500);current.hot=5;draw(current,500);
+  for(int i=0;i<12;i++){boolean hd=i%2==0;RemasteredArt.hd=hd;NativeGlue next=current.refreshGraphics141(new NativeArt());current.close();current=next;
+   check(editor(current).size()==(hd?0:2),"Mode recreation contains only correct layers");check(current.animationElapsed==1000,"Mode recreation preserves clock");check(current.hot==5,"Mode recreation preserves hovered control");NativeArt.Widget o=current.layout.get(5);check(hd?o.y==current.layout.get(9).y-30:o.x==375&&o.y==104,"Mode layout restored");cases++;}
+  current.close();check(Hd2Movie.opened==Hd2Movie.closed,"Mode recreations close resources");
+  for(boolean hd:new boolean[]{false,true}){NativeGlue g=load(legacy,hd);check(editor(g).size()==(hd?0:2),"Original BIN not duplicated or leaked into HD");g.close();cases++;}
+  check(Hd2Movie.opened==Hd2Movie.closed,"Original BIN resources closed");
+ }
+ static void optional()throws Exception{
+  Path actual=Hd2Movie.root;ClassicMovies140.configure(out.resolve("empty-pack").toFile());NativeGlue g=load(modern,false);check(editor(g).isEmpty(),"Absent optional art leaves text button");check(g.layout.get(5).hit().contains(420,150),"Missing art remains clickable");g.close();cases++;
+  NativeBridge.nativeMovies=true;NativeBridge.original=out.resolve("original");g=load(modern,false);check(editor(g).size()==2,"Original MPQ movie fallback");check(editor(g).get(0).movie.id>=0&&editor(g).get(1).movie.id>=0,"Uses real SMK byte branch");draw(g,500);g.hot=5;draw(g,500);check(NativeBridge.frames>=2,"Native frame boundary reached");g.close();check(NativeBridge.opens==NativeBridge.closes,"Native movie handles released");cases++;
+  ClassicMovies140.configure(actual.toFile());NativeBridge.nativeMovies=true;int opened=Hd2Movie.opened;g=load(modern,false);check(editor(g).stream().allMatch(l->l.movie.id>=0),"MPQ preferred when both sources available");g.close();NativeBridge.nativeMovies=false;check(Hd2Movie.opened==Hd2Movie.closed,"Mixed source handles closed");cases++;
+  byte[] custom=modern.clone();int at=NativeArt.u32(custom,66);while(at>0){if(NativeArt.u16(custom,at+32)==5){custom[at+4]=10;break;}at=NativeArt.u32(custom,at);}g=load(custom,false);check(editor(g).isEmpty()&&g.layout.get(5).x==10,"Custom layout not overwritten");g.close();cases++;
+ }
+ public static void main(String[]args)throws Exception{
+  out=Paths.get(args[0]);Hd2Movie.root=Paths.get(args[1]);Hd2Movie.frames=out.resolve("frames");PortText.load(Files.newInputStream(Paths.get(args[2])));PortText.select("en");NativeArt.setSmoothGraphics(false);ClassicMovies140.configure(Hd2Movie.root.toFile());legacy=Files.readAllBytes(out.resolve("original/rez/glumain.bin"));modern=Files.readAllBytes(out.resolve("imported/rez/glumain.bin"));
+  raster();recreation();optional();check(Hd2Movie.opened==Hd2Movie.closed,"No final WebM leaks");check(NativeBridge.opens==NativeBridge.closes,"No final native movie leaks");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cases\":"+cases+",\"hostRenders\":3,\"modeRecreations\":12,\"webmOpened\":"+Hd2Movie.opened+",\"webmClosed\":"+Hd2Movie.closed+",\"nativeOpened\":"+NativeBridge.opens+",\"nativeClosed\":"+NativeBridge.closes+"}");
+ }
+}

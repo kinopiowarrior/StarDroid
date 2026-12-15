@@ -1,0 +1,196 @@
+/* SURFACE_PREFIX */
+ Paint paint=new Paint();NativeArt art=new NativeArt();Object commandMaps;Object desktopHudHit;
+ MainActivity127 activity;String activeHd2Directory="",preparedHd2Directory="",activeInterfaceDirectory="";
+ boolean showGraphicsSwitch,graphicsSwitchDragging,graphicsSwitchPreview;int audioCalls,allocations;
+ boolean enhancedEffects=true,smoothGraphics,orderLines,overCamera;int fps=60;
+ volatile boolean multiplayerGame;
+ int memoryRefreshes;void refreshGraphicsMemory133(boolean remastered){memoryRefreshes++;}
+ final ArrayDeque<Runnable>graphicsTasks=new ArrayDeque<>();void enqueue(Runnable task){graphicsTasks.add(task);}void drainGraphics(){while(!graphicsTasks.isEmpty())graphicsTasks.remove().run();}
+ int rendererMode=RendererSettings.CPU,rendererSwitches;
+ void setRendererMode(int mode){rendererMode=mode;rendererSwitches++;}
+ static class Prefs{Map<String,Boolean>values=new HashMap<>();boolean getBoolean(String k,boolean d){return values.containsKey(k)?values.get(k):d;}}
+ Prefs prefs=new Prefs();String lastLabel="";Map<String,Button>named=new HashMap<>();
+ Map<String,Object>menuLayouts=new HashMap<>();
+ void allocateWorldBitmap(){allocations++;}void syncSelectionOcclusion113(boolean b){}
+ boolean eudMouseTouch105(MotionEvent e,float x,float y){return false;}
+ boolean blockPlacementTouch(int a,float x,float y){return false;}boolean blockWorldTouch113(int a,float x,float y){return false;}
+ boolean gamepadWorld(float x,float y){return true;}boolean placementButtonAt(float x,float y){return true;}
+ void resizeWorld(){}
+ void renderWorld132(Bitmap target,int steps,double time){NativeBridge.frame(target,steps,time);}
+ void setWideMode(int mode){wide=mode!=0;overCamera=mode==2;saveSettings();}void modalBack(){modal="options";}
+ void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int align,int color){lastLabel=s;f.draw(c,s,x,y,w,0,color,0);}
+ void add(RectF r,Runnable action,boolean enabled){Button b=new Button(r,action,enabled);buttons.add(b);named.put(lastLabel,b);}
+ void queueMenuButton(RectF r,Runnable action,boolean enabled,String text,boolean navigation,java.util.function.Consumer<String> draw){draw.accept(text);add(r,action,enabled);}
+ void menuButton(Canvas c,String text,float x,float y,float w,float h,Runnable action,boolean enabled){uiLine(c,text,hud.small,x,y,(int)w,(int)h,1,2);add(new RectF(x,y,x+w,y+h),action,enabled);}
+ void video(Canvas c){float x=(logicalWidth-368)/2f,y=16;modal="video";paint.setColor(0xff102030);c.drawRect(x,y,x+368,y+448,paint);
+ /* VIDEO_BODY */
+ menuButton(c,"Previous",x+72,y+404,224,28,this::modalBack,true);}
+ /* SURFACE_METHODS */
+ void tap(float x,float y){touch(new MotionEvent(0,x,y,1000));touch(new MotionEvent(1,x,y,1050));}
+ void render(Path out,String name)throws Exception{buttons.clear();Bitmap b=Bitmap.createBitmap(180,180,Bitmap.Config.ARGB_8888);drawGraphicsSwitch(new Canvas(b));ImageIO.write(b.image,"png",out.resolve(name+".png").toFile());}
+ void run(Path out)throws Exception{
+  activity=new MainActivity127(out.resolve("surface-store").toFile());activity.prepare();
+  byte[] portraitData=new byte[12];portraitData[0]=1;portraitData[4]=1;portraitData[8]=(byte)255;
+  RemasteredArt.configure(null);NativePortrait retained=new NativePortrait(art,portraitData,new String[]{"example/idle"});retained.selection(17);retained.target(0,false);
+  retained.draw(new Canvas(Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)),0,0,60,56,0,false,false);
+  retained.draw(new Canvas(Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888)),0,0,60,56,80,false,false);
+  List<Object> portraitState=GraphicsControls131Harness.state(retained);
+  hud=new NativeHud(art,2,null,retained);hud.page=3;hud.previous=2;
+  NativeBridge.values.put(41,0);applyHd2Selection();check(!remasteredGraphics(),"Initial classic selection");
+  render(out,"switch-hidden");check(buttons.isEmpty(),"Switch must default hidden");
+  showGraphicsSwitch=true;render(out,"switch-sd");check(buttons.size()==1,"SD switch missing");
+  Button b=buttons.get(0);near(b.rect.top,48,"Default switch position");
+  NativeBridge.commands.clear();int opened=NativeArt.opened, calls=NativeBridge.hdCalls;
+  tap(30,60);check(remasteredGraphics()&&Hd2SpritePack.enabled(activity.root),"Tap did not enable HD");
+  check(NativeBridge.commands.isEmpty()&&audioCalls==0,"Switch tap dispatched gameplay/audio");
+  check(NativeBridge.hdCalls==calls+1&&hud.page==3&&hud.previous==2,"Switch failed to retain HUD page");
+  check(hud.portrait==retained&&portraitState.equals(GraphicsControls131Harness.state(retained)),"HUD replacement lost portrait identity/time/selection");
+  render(out,"switch-hd");tap(30,60);check(!remasteredGraphics(),"Second tap did not return SD");
+  render(out,"switch-sd");touch(new MotionEvent(0,20,60,2000));touch(new MotionEvent(2,72,60,2010));
+  check(graphicsSwitchDragging&&graphicsSwitchPreview&&!remasteredGraphics(),"Drag should only preview");
+  touch(new MotionEvent(1,72,60,2020));check(remasteredGraphics(),"Right drag did not enable HD");
+  render(out,"switch-hd");touch(new MotionEvent(0,72,60,2100));touch(new MotionEvent(2,20,60,2110));touch(new MotionEvent(1,20,60,2120));
+  check(!remasteredGraphics(),"Left drag did not select SD");
+  render(out,"switch-sd");calls=NativeBridge.hdCalls;touch(new MotionEvent(0,20,60,2200));touch(new MotionEvent(2,150,60,2210));touch(new MotionEvent(1,150,60,2220));
+  check(!remasteredGraphics()&&NativeBridge.hdCalls==calls,"Outside release changed graphics");
+  check(NativeBridge.commands.isEmpty()&&audioCalls==0,"Switch drag dispatched gameplay/audio");
+  render(out,"switch-sd");touch(new MotionEvent(0,20,60,2300));touch(new MotionEvent(2,72,60,2310));touch(new MotionEvent(3,72,60,2320));
+  check(!remasteredGraphics()&&NativeBridge.hdCalls==calls,"Cancelled drag changed graphics");
+  check(NativeArt.opened==opened,"Switch created a new classic portrait movie");
+  controls.controlGroups=true;groupRows=2;groupScale=1.8f;render(out,"switch-below-groups");check(buttons.get(0).rect.top>120,"Switch overlaps expanded groups");
+  NativeBridge.values.put(41,1);render(out,"switch-eud-hidden");check(buttons.isEmpty(),"EUD must hide switch");switchGraphics(true);check(!remasteredGraphics(),"EUD switch must be ignored");
+  activeHd2Directory="fixture";applyInterfaceGraphicsPolicy();check(RemasteredArt.root==null,"EUD interface changed to HD");
+  NativeBridge.values.put(41,0);activeHd2Directory="";preparedHd2Directory="";render(out,"switch-no-data-hidden");check(buttons.isEmpty(),"Missing pack exposed switch");
+  loadGraphicsSettings();check(enhancedEffects&&NativeBridge.effectEnabled,"Enhanced effects must default on");
+  prefs.values.put("remastered-effects",false);loadGraphicsSettings();check(!enhancedEffects&&!NativeBridge.effectEnabled,"Saved effects off ignored");
+  buttons.clear();named.clear();Bitmap videoFrame=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);video(new Canvas(videoFrame));
+  for(Button control:buttons)check(control.rect.top>=16&&control.rect.bottom<=464,"Video control outside panel");
+  for(int i=0;i<buttons.size();i++)for(int j=i+1;j<buttons.size();j++){RectF a=buttons.get(i).rect,b2=buttons.get(j).rect;check(!(a.left<b2.right&&a.right>b2.left&&a.top<b2.bottom&&a.bottom>b2.top),"Video controls overlap");}
+  Button effects=named.get("Enhanced lighting & effects"),visible=named.get("Show SD/HD switch");
+  near(effects.rect.top,340,"Effects checkbox moved/clipped");near(named.get("Previous").rect.bottom,448,"Video previous button clips");
+  NativeBridge.commands.clear();int saved=saves;effects.action.run();check(enhancedEffects&&NativeBridge.effectEnabled&&saves==saved+1,"Effects checkbox failed update/save");
+  boolean wasVisible=showGraphicsSwitch;visible.action.run();check(showGraphicsSwitch!=wasVisible&&saves==saved+2,"Switch visibility checkbox failed save");
+  check(NativeBridge.commands.isEmpty(),"Graphics settings issued gameplay commands");
+  check(rendererMode==RendererSettings.CPU&&rendererSwitches==0,"Rendering the settings changed renderer");
+  named.get("GPU").action.run();check(rendererMode==RendererSettings.GPU&&rendererSwitches==1,"GPU video radio did not call setter");
+  named.get("CPU").action.run();check(rendererMode==RendererSettings.CPU&&rendererSwitches==2,"CPU video radio did not call setter");
+  check(NativeBridge.commands.isEmpty(),"Renderer radios issued gameplay commands");
+  ImageIO.write(videoFrame.image,"png",out.resolve("video-options.png").toFile());
+  for(int width:new int[]{853,1040}) {
+   logicalWidth=width;buttons.clear();named.clear();Bitmap frame=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);video(new Canvas(frame));
+   for(Button control:buttons)check(control.rect.left>=0&&control.rect.right<=width&&control.rect.top>=16&&control.rect.bottom<=464,"Wide Video control clipped");
+   for(int i=0;i<buttons.size();i++)for(int j=i+1;j<buttons.size();j++){RectF a=buttons.get(i).rect,b2=buttons.get(j).rect;check(!(a.left<b2.right&&a.right>b2.left&&a.top<b2.bottom&&a.bottom>b2.top),"Wide Video controls overlap");}
+   ImageIO.write(frame.image,"png",out.resolve("video-options-"+width+".png").toFile());
+  }
+ }
+ void multiplayerRun(Path out)throws Exception{
+  activity=new MainActivity127(out.resolve("multiplayer-store").toFile());activity.prepare();
+  activeHd2Directory="";preparedHd2Directory="";applyHd2Selection();showGraphicsSwitch=true;
+  controls.controlGroups=false;activeGame=true;replayGame=false;page="game";modal="";logicalWidth=640;
+  render(out,"switch-singleplayer-before-multiplayer");check(buttons.size()==1,"Singleplayer switch missing before multiplayer");
+  Runnable staleSlider=buttons.get(0).action;
+  buttons.clear();named.clear();video(new Canvas(Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888)));
+  Runnable staleVisibility=named.get("Show SD/HD switch").action;int saved=saves;modal="";
+  for(int state=0;state<5;state++){
+   multiplayerGame=true;activeGame=state!=2;page=state==4?"results":"game";modal=state==1?"video":"";
+   check(!graphicsChangesAllowed133(),"Multiplayer state exposed style changes "+state);
+   int calls=NativeBridge.hdCalls;boolean enabled=Hd2SpritePack.enabled(activity.root);
+   render(out,"switch-multiplayer-"+state);check(buttons.isEmpty(),"Multiplayer state exposed slider "+state);
+   switchGraphics(!enabled);staleSlider.run();staleVisibility.run();
+   check(Hd2SpritePack.enabled(activity.root)==enabled&&NativeBridge.hdCalls==calls,"Stale multiplayer action changed graphics "+state);
+   check(showGraphicsSwitch&&saves==saved,"Multiplayer mutated retained visibility preference "+state);
+   String active=activeHd2Directory,prepared=preparedHd2Directory;int refreshes=memoryRefreshes;
+   Hd2SpritePack.setEnabled(activity.root,!enabled);applyHd2Selection();graphicsSettingsChanged133();check(graphicsTasks.size()==1,"App Options style apply was not queued");drainGraphics();
+   check(active.equals(activeHd2Directory)&&prepared.equals(preparedHd2Directory)&&NativeBridge.hdCalls==calls&&memoryRefreshes==refreshes,"Background selection changed live multiplayer graphics "+state);
+   Hd2SpritePack.setEnabled(activity.root,enabled);
+   buttons.clear();named.clear();Bitmap mpVideo=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);video(new Canvas(mpVideo));
+   for(Button control:buttons)check(control.rect.left>=0&&control.rect.right<=640&&control.rect.top>=16&&control.rect.bottom<=464,"Multiplayer Video control clipped");
+   if(state==0)ImageIO.write(mpVideo.image,"png",out.resolve("video-options-multiplayer.png").toFile());
+   check(!named.containsKey("Show SD/HD switch"),"Multiplayer Video Options exposed visibility checkbox "+state);
+   check(named.containsKey("GPU")&&named.containsKey("CPU"),"Multiplayer hid renderer choice "+state);
+   named.get("GPU").action.run();check(rendererMode==RendererSettings.GPU,"Multiplayer GPU radio blocked");
+   named.get("CPU").action.run();check(rendererMode==RendererSettings.CPU,"Multiplayer CPU radio blocked");
+  }
+  multiplayerGame=false;activeGame=true;page="game";modal="";render(out,"switch-before-stale-drag");
+  touch(new MotionEvent(0,20,60,6000));touch(new MotionEvent(2,72,60,6010));check(graphicsSwitchDragging,"Fixture did not start slider drag");
+  multiplayerGame=true;int calls=NativeBridge.hdCalls;touch(new MotionEvent(1,72,60,6020));
+  check(!Hd2SpritePack.enabled(activity.root)&&NativeBridge.hdCalls==calls,"Drag release after multiplayer start changed graphics");
+  multiplayerGame=false;render(out,"switch-singleplayer-restored");check(buttons.size()==1&&showGraphicsSwitch,"Singleplayer did not restore existing switch preference");
+  Hd2SpritePack.setEnabled(activity.root,true);calls=NativeBridge.hdCalls;graphicsSettingsChanged133();check(!remasteredGraphics()&&graphicsTasks.size()==1,"App Options changed graphics before worker boundary");drainGraphics();check(remasteredGraphics()&&NativeBridge.hdCalls==calls+1,"Queued App Options style change did not apply in singleplayer");
+  switchGraphics(true);check(remasteredGraphics()&&Hd2SpritePack.enabled(activity.root),"Singleplayer switch stayed blocked after match");
+  multiplayerGame=true;calls=NativeBridge.hdCalls;switchGraphics(false);check(remasteredGraphics()&&Hd2SpritePack.enabled(activity.root)&&NativeBridge.hdCalls==calls,"Multiplayer forced HD back to Classic");
+  multiplayerGame=false;replayGame=true;render(out,"switch-replay");check(buttons.size()==1&&graphicsChangesAllowed133(),"Replay mistaken for live multiplayer");
+  switchGraphics(false);check(!remasteredGraphics(),"Replay graphics changes blocked");replayGame=false;
+  showGraphicsSwitch=false;multiplayerGame=true;staleVisibility.run();multiplayerGame=false;render(out,"switch-pref-off-restored");
+  check(!showGraphicsSwitch&&buttons.isEmpty()&&saves==saved,"Multiplayer changed saved off preference");
+  buttons.clear();named.clear();video(new Canvas(Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888)));check(named.containsKey("Show SD/HD switch"),"Singleplayer visibility checkbox did not return");
+ }
+}
+class MapDetailsLayout{RectF description=new RectF();MapDetailsLayout(int w){}}
+class GamepadControls{}
+
+class MainActivity127 {
+ final File root;boolean isBusy,remasteredImportActive,remasteredCancelRequested;String notice="";int refreshes,unavailable;android.widget.LinearLayout panel;
+ Surface127 game;final Map<String,FakeButton>controls=new HashMap<>();
+ MainActivity127(File f){root=f;}
+ File hd2SpriteRoot(){return root;}boolean busy(){return isBusy;}void hd2Unavailable(){unavailable++;}
+ static class Hd2Catalog{static final Set<String>files=new HashSet<>(Arrays.asList("main_000.anim"));}
+ android.widget.LinearLayout section(android.widget.LinearLayout p,String title){panel=new android.widget.LinearLayout();p.addView(panel);return panel;}
+ void text(android.widget.LinearLayout p,String text,int size,int color){}
+ static class FakeButton{boolean enabled=true;void setEnabled(boolean b){enabled=b;}}
+ FakeButton button(android.widget.LinearLayout p,String text,Runnable click){FakeButton button=new FakeButton();controls.put(text,button);return button;}
+ void pickRemasteredGraphics(){}void showHome(){refreshes++;}
+ void showRendererSettings(android.widget.LinearLayout panel){} // covered by RendererSettings132Harness
+ void show(){showBattlefieldSprites(new android.widget.LinearLayout());}
+ void prepare()throws Exception{File pack=new File(root,"pack-old160");Files.createDirectories(pack.toPath());Files.write(new File(pack,"main_000.anim").toPath(),new byte[]{1});Hd2SpritePack.select(root,pack,false);}
+ /* RADIO_METHOD */
+ android.widget.RadioGroup modes(){for(Object o:panel.children)if(o instanceof android.widget.RadioGroup)return(android.widget.RadioGroup)o;throw new AssertionError("No radio group");}
+ void run()throws Exception{
+  prepare();showBattlefieldSprites(new android.widget.LinearLayout());android.widget.RadioGroup g=modes();
+  GraphicsControls131Harness.need(g.selected==1&&refreshes==0,"Initial Classic radio selection fired callback");
+  g.click(2);GraphicsControls131Harness.need(Hd2SpritePack.enabled(root)&&refreshes==1,"Remastered radio failed");
+  GraphicsControls131Harness.need(!((android.widget.RadioButton)g.children.get(0)).checked&&((android.widget.RadioButton)g.children.get(1)).checked,"Radio choices are not exclusive");
+  g.click(2);GraphicsControls131Harness.need(refreshes==1,"Repeated radio selection reloaded settings");
+  g.click(1);GraphicsControls131Harness.need(!Hd2SpritePack.enabled(root)&&refreshes==2,"Classic radio failed");
+  isBusy=true;showBattlefieldSprites(new android.widget.LinearLayout());g=modes();g.click(2);
+  GraphicsControls131Harness.need(!Hd2SpritePack.enabled(root)&&refreshes==2,"Busy controls changed mode");
+  isBusy=false;game=new Surface127();showBattlefieldSprites(new android.widget.LinearLayout());android.widget.RadioGroup stale=modes();
+  game.multiplayerGame=true;int before=refreshes;stale.click(2);GraphicsControls131Harness.need(!Hd2SpritePack.enabled(root)&&refreshes==before+1,"Stale App Options radio did not restore actual multiplayer graphics choice");before=refreshes;
+  showBattlefieldSprites(new android.widget.LinearLayout());g=modes();
+  for(Object choice:g.children)GraphicsControls131Harness.need(!((android.widget.RadioButton)choice).enabled,"Multiplayer App Options style radio enabled");
+  GraphicsControls131Harness.need(!controls.get("Import Remastered graphics").enabled,"Multiplayer App Options import enabled");
+  g.check(2);GraphicsControls131Harness.need(!Hd2SpritePack.enabled(root)&&refreshes==before+1,"Programmatic stale radio bypassed multiplayer guard");before=refreshes;
+  game.multiplayerGame=false;showBattlefieldSprites(new android.widget.LinearLayout());g=modes();g.click(2);GraphicsControls131Harness.need(Hd2SpritePack.enabled(root)&&refreshes==before+1,"App Options style remained blocked after multiplayer");
+  GraphicsControls131Harness.need(game.graphicsTasks.size()==1,"App Options failed to schedule immediate graphics apply");
+  GraphicsControls131Harness.need(controls.get("Import Remastered graphics").enabled,"App Options import remained blocked after multiplayer");
+ }
+}
+
+public final class GraphicsControls131Harness {
+ static int checks;static void need(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static Object get(Object o,String name)throws Exception{java.lang.reflect.Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
+ static List<Object>state(NativePortrait p)throws Exception{List<Object>s=new ArrayList<>();for(String f:new String[]{"type","variant","graphic","talking","elapsed","lastTime","selection","staticStart","newSelection"})s.add(get(p,f));return s;}
+ static void portrait(Path out)throws Exception{
+  byte[]data=new byte[12];data[0]=1;data[4]=2;data[8]=(byte)255;
+  NativeBridge.values.put(11,0);RemasteredArt.configure(null);NativeArt art=new NativeArt();
+  NativePortrait p=new NativePortrait(art,data,new String[]{"example/idle","example/talk"});p.selection(42);p.target(0,true);
+  Canvas c=new Canvas(Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888));p.draw(c,0,0,60,56,0,false,false);p.draw(c,0,0,60,56,80,false,false);
+  need(((Double)get(p,"elapsed"))==80,"Portrait setup elapsed");List<Object>before=state(p);int classicOpens=NativeArt.opened,classicCloses=NativeArt.closed;
+  RemasteredArt.configure(out.toFile());p.refreshGraphics(new NativeArt());
+  need(before.equals(state(p)),"SD to HD reset portrait state");need(NativeArt.opened==classicOpens&&NativeArt.closed==classicCloses,"SD to HD reopened/closed classic portrait");
+  p.draw(c,0,0,60,56,120,false,false);need(Hd2Movie.lastElapsed==120,"HD decoder lost existing elapsed position");
+  need(get(p,"movie")==null&&NativeArt.closed==classicCloses+1,"First HD frame did not release the Classic decoder exactly once");
+  before=state(p);RemasteredArt.configure(null);p.refreshGraphics(new NativeArt());need(before.equals(state(p)),"HD to SD reset portrait state");
+  p.draw(c,0,0,60,56,160,false,false);need(NativeArt.lastElapsed==160,"Classic decoder resumed at wrong position");
+  need(NativeArt.opened==classicOpens+1&&NativeArt.closed==classicCloses+1,"Classic switch did not lazily reopen exactly once");
+  for(int i=0;i<20;i++){before=state(p);RemasteredArt.configure((i&1)==0?out.toFile():null);p.refreshGraphics(new NativeArt());need(before.equals(state(p)),"Repeated switch reset portrait");}
+  Hd2Movie.failOpen=true;before=state(p);RemasteredArt.configure(out.toFile());p.refreshGraphics(new NativeArt());need(before.equals(state(p)),"Failed HD decoder reset portrait");p.draw(c,0,0,60,56,200,false,false);need(NativeArt.lastElapsed==200,"Failed HD decoder did not preserve classic fallback");Hd2Movie.failOpen=false;
+  before=state(p);p.draw(c,0,0,60,56,250,true,false);need(get(p,"elapsed").equals(before.get(4)),"Paused portrait advanced");
+  need(NativeArt.opened==classicOpens+1&&NativeArt.closed==classicCloses+1,"Mode switches unnecessarily restarted the retained Classic fallback");p.close();need(NativeArt.closed==classicCloses+2,"Both Classic decoder instances were not closed exactly once");
+ }
+ public static void main(String[]args)throws Exception{
+  Path out=Paths.get(args[0]);Surface127 s=new Surface127();s.run(out);s.multiplayerRun(out);MainActivity127 activity=new MainActivity127(out.resolve("radio-store").toFile());activity.run();
+  MainActivity127 empty=new MainActivity127(out.resolve("empty-store").toFile());empty.show();need(!((android.widget.RadioButton)empty.modes().children.get(1)).enabled,"Missing pack enabled Remastered radio");
+  portrait(out);System.out.println("RESULT {\"passed\":true,\"checks\":"+(checks+Surface127.checks)+",\"captures\":20,\"portraitSwitches\":23,\"multiplayerStyleGuard\":true,\"staleActionsRejected\":true,\"rendererStillSelectable\":true,\"savedVisibilityRetained\":true}");
+ }
+}

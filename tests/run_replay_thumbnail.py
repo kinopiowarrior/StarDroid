@@ -50,7 +50,7 @@ public class ReplayThumbnailTest {
   bad(p,null);bad(p,new byte[16*1024*1024+1]);bad(p,new byte[7]);bad(p,new byte[8]);
   bad(p,chunk("DIM ",new byte[3]));bad(p,map(0,64,0));bad(p,map(257,64,0));
   bad(p,join(map(64,64,0),chunk("ERA ",new byte[0])));
-  bad(p,join(map(64,64,0),chunk("MTXM",new byte[0])));
+  check(p.create(join(map(64,64,0),chunk("MTXM",new byte[0]))).pixels[0]==0xff285a78,"Empty protected terrain overlay discarded prior tiles");
   byte[]truncated=map(64,64,0);bad(p,Arrays.copyOf(truncated,truncated.length-1));
   byte[]oversized=new byte[8];Arrays.fill(oversized,4,8,(byte)255);bad(p,oversized);
   Bitmap finalChunk=p.create(join(map(64,64,0),chunk("DIM ",new byte[]{32,0,32,0})));
@@ -63,8 +63,8 @@ with tempfile.TemporaryDirectory(prefix='stardroid-thumbnail-') as work:
  work=Path(work)
  for name,text in sources.items():
   path=work/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
- subprocess.run(['javac','-d',str(work),str(production),*[str(work/n) for n in sources]],check=True)
+ subprocess.run(['javac','-d',str(work),str(production),str(production.with_name('NativeMapInfo.java')),*[str(work/n) for n in sources]],check=True)
  result=subprocess.run(['java','-cp',str(work),'org.openbw.androidtest.ReplayThumbnailTest'],capture_output=True,text=True,check=True)
  print(result.stdout,end='')
-report={'passed':True,'scope':'Production CHK/terrain thumbnail renderer with synthetic original-format tileset tables; no Android device','result':result.stdout.strip(),'sourceSha256':{str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [production,Path(__file__)]}}
+report={'passed':True,'scope':'Production CHK/terrain thumbnail renderer with synthetic original-format tileset tables; no Android device','result':result.stdout.strip(),'sourceSha256':{str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [production,production.with_name('NativeMapInfo.java'),Path(__file__)]}}
 (root/'validation/replay-thumbnail.json').write_text(json.dumps(report,indent=2)+'\n')

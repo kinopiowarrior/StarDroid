@@ -1,0 +1,251 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -29,6 +29,7 @@
+ };
+ 
+ struct tileset_image_data {
++    bool classic_space169=false;
+ 	a_vector<uint8_t> wpe;
+ 	a_vector<vr4_entry> vr4;
+ 	a_vector<vx4_entry> vx4;
+@@ -379,6 +380,21 @@
+ }
+ 
+ static inline void draw_tile(tileset_image_data& img, size_t megatile_index, uint8_t* dst, size_t pitch, size_t offset_x, size_t offset_y, size_t width, size_t height) {
++#ifdef STARDROID_HD2_RUNTIME
++    namespace hd=stardroid::remastered::live;
++    auto* scene=hd::current_scene;int px,py;
++    if(scene&&scene->classic_position169(dst+offset_y*pitch+offset_x,pitch,px,py)){
++        hd::ClassicBitmap169 image{uint64_t(reinterpret_cast<uintptr_t>(&img.vx4.at(megatile_index))),32,32,nullptr};
++        hd::ClassicDraw169 o;o.x=px-int(offset_x);o.y=py-int(offset_y);o.left=px;o.top=py;o.right=o.x+int(width);o.bottom=o.y+int(height);
++        o.zero_transparent=img.classic_space169;
++        if(scene->classic_has169(image.identity,32,32)){if(scene->classic_draw169(image,o))return;}
++        else {std::array<uint8_t,1024> source{};std::array<uint8_t,2048> pixels{};
++            draw_tile<false>(img,megatile_index,source.data(),32,0,0,32,32);
++            for(size_t i=0;i<source.size();++i){pixels[i*2]=source[i];pixels[i*2+1]=255;}
++            image.pixels=pixels.data();if(scene->classic_draw169(image,o))return;
++        }
++    }
++#endif
+ 	if (offset_x == 0 && offset_y == 0 && width == 32 && height == 32) {
+ 		draw_tile<false>(img, megatile_index, dst, pitch, offset_x, offset_y, width, height);
+ 	} else {
+@@ -477,8 +493,17 @@
+ 	}
+ };
+ 
++#include "../../native/classic_ui169.h"
++
+ template<typename remap_F = no_remap>
+ void draw_frame(const grp_t::frame_t& frame, bool flipped, uint8_t* dst, size_t pitch, size_t offset_x, size_t offset_y, size_t width, size_t height, remap_F&& remap_f = remap_F()) {
++#ifdef STARDROID_HD2_RUNTIME
++    if constexpr(std::is_same<typename std::decay<remap_F>::type,no_remap>::value){
++        stardroid::remastered::live::ClassicDraw169 o;o.flipped=flipped;
++        if(classic_frame169(frame,dst,pitch,offset_x,offset_y,width,height,o))return;
++    }
++#endif
++
+ 	if (offset_x == 0 && offset_y == 0 && width == frame.size.x && height == frame.size.y) {
+ 		if (flipped) draw_frame<false, true, false>(frame, nullptr, dst, pitch, offset_x, offset_y, width, height, std::forward<remap_F>(remap_f));
+ 		else draw_frame<false, false, false>(frame, nullptr, dst, pitch, offset_x, offset_y, width, height, std::forward<remap_F>(remap_f));
+@@ -642,6 +667,9 @@
+ struct ui_functions: ui_util_functions {
+ 	image_data img;
+ 	tileset_image_data tileset_img;
++#ifdef STARDROID_HD2_RUNTIME
++    uint64_t classic_epoch169=stardroid::remastered::live::next_gpu_identity();
++#endif
+     stardroid::ClassicStars157 classic_stars157;
+ 	bool terrain_images_dirty97=false;
+ 	void invalidate_terrain_images97() { terrain_images_dirty97=true; }
+@@ -679,6 +707,9 @@
+ 			}
+ 		}
+ 		terrain_images_dirty97=false;
++#ifdef STARDROID_HD2_RUNTIME
++        classic_epoch169=stardroid::remastered::live::next_gpu_identity();
++#endif
+ 	}
+ 	native_window::window wnd;
+ 	bool create_window = true;
+@@ -1077,7 +1108,9 @@
+         // original indexed underlay/fog lazily before they access it.
+         const stardroid::remastered::live::FogGrid165 grid165{
+             fog_level_grid.data(),gw,gh,base_tx,base_ty,screen_pos.x,screen_pos.y,dark};
+-        if (!game_st.eud_enabled95 && hd2_details.fog_grid165(grid165)) return;
++        if ((!game_st.eud_enabled95||(stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169())) && hd2_details.fog_grid165(grid165)) return;
++        if(stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169())
++            hd2_details.sync_indexed(0,0,int(screen_width),int(screen_height),hd2_palette);
+         hd2_details.resolve_indexed165(0,0,int(screen_width),int(screen_height));
+ #endif
+ 
+@@ -1236,6 +1269,21 @@
+         }
+         else hd2_terrain.release();
+ #endif
++#ifdef STARDROID_HD2_RUNTIME
++        auto* classicScene169=stardroid::remastered::live::current_scene;
++        if(game_st.tileset_index==1&&classicScene169&&classicScene169->classic_active169())
++            classic_stars157.draw_quads169(screen_pos.x,screen_pos.y,int(game_st.map_width),int(game_st.map_height),int(screen_width),int(screen_height),
++                [&](const uint8_t* src,int w,int h,int x,int y,int l,int t,int r,int b){
++                    namespace hd=stardroid::remastered::live;
++                    hd::ClassicBitmap169 image{uint64_t(reinterpret_cast<uintptr_t>(src)),w,h,nullptr};
++                    hd::ClassicDraw169 o;o.x=x;o.y=y;o.left=l;o.top=t;o.right=r;o.bottom=b;o.zero_transparent=true;
++                    std::vector<uint8_t> pixels;
++                    if(!classicScene169->classic_has169(image.identity,w,h)){
++                        pixels.resize(size_t(w)*h*2);for(size_t i=0;i<size_t(w)*h;++i){pixels[i*2]=src[i];pixels[i*2+1]=255;}image.pixels=pixels.data();
++                    }
++                    if(!classicScene169->classic_draw169(image,o))throw std::runtime_error("Classic star GPU draw rejected");
++                });
++#endif
+ 		auto screen_tile = screen_tile_bounds();
+ 
+ 		size_t tile_index = screen_tile.from.y * game_st.map_tile_width + screen_tile.from.x;
+@@ -1332,7 +1380,13 @@
+                                     32 - int(frame.offset.x), 32 - int(frame.offset.y), hd2_details, hd2_palette,
+                                     tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height)))
+ #endif
+-								draw_frame(frame, false, dst, data_pitch, offset_x, offset_y, width, height);
++                                {
++#ifdef STARDROID_HD2_RUNTIME
++                                    stardroid::remastered::live::ClassicDraw169 o;o.zero_transparent=tileset_img.classic_space169;
++                                    if(!classic_frame169(frame,dst,data_pitch,offset_x,offset_y,width,height,o))
++#endif
++                                        draw_frame(frame,false,dst,data_pitch,offset_x,offset_y,width,height);
++                                }
+ 							}
+ 						}
+ 					}
+@@ -1368,7 +1422,7 @@
+         // pack. Do not mix it into Remastered/Carbot's existing starfield.
+         if (game_st.tileset_index == 1
+ #ifdef STARDROID_HD2_RUNTIME
+-            && !use_hd2_terrain
++            && !use_hd2_terrain && !(classicScene169&&classicScene169->classic_active169())
+ #endif
+         ) classic_stars157.draw(screen_pos.x, screen_pos.y, int(game_st.map_width), int(game_st.map_height),
+             data, data_pitch, int(screen_width), int(screen_height),
+@@ -1551,12 +1605,21 @@
+         // destination-reading modifiers need a bounded GPU background resolve.
+         const unsigned modifier=image->modifier;
+         if(hd2_palette.ready && hd2_details.gpu_active() &&
++           !(stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169()) &&
+            (cloak_shimmer || (modifier>=2 && modifier<=8) || modifier==10 || modifier==17 ||
+             (modifier==9 && image->remap_palette104))) {
+             const int left=modifier==8?0:screen_x-2;
+             const int right=modifier==8?int(screen_width):screen_x+int(width)+2;
+             const int bottom=screen_y+int(height)+(modifier==8?int(255/data_pitch)+2:0);
+             hd2_details.sync_indexed(left,screen_y,right,bottom,hd2_palette);
++        }
++#endif
++#ifdef STARDROID_HD2_RUNTIME
++        if(cloak_shimmer&&stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169()){
++            stardroid::remastered::live::ClassicDraw169 o;o.flipped=i_flag(image,image_t::flag_horizontally_flipped);o.effect=4;
++            o.selector=tileset_img.cloak_fade_selector.data();o.phase=st.current_frame;
++            if(classic_frame169(frame,dst,data_pitch,offset_x,offset_y,width,height,o))return;
++            hd2_details.sync_indexed(0,std::max(0,screen_y),int(screen_width),std::min(int(screen_height),screen_y+int(height)),hd2_palette);
+         }
+ #endif
+ 		if (cloak_shimmer) {
+@@ -1604,6 +1667,34 @@
+         color_index = display_player_color(color_index, image->sprite->owner);
+         const auto palette101 = observed && observed->type && image->modifier != 14
+             ? observed->ramp : unit_player_colors101(palette_owner101,color_index);
++#ifdef STARDROID_HD2_RUNTIME
++        if(auto* scene169=stardroid::remastered::live::current_scene;scene169&&scene169->classic_active169()){
++            stardroid::remastered::live::ClassicDraw169 o;o.flipped=i_flag(image,image_t::flag_horizontally_flipped);
++            for(unsigned i=8;i<16;++i)o.remap[i]=palette101[i-8];
++            bool supported=true;
++            const int mod=image->modifier;
++            if(mod==0||mod==1||mod==14){}
++            else if(mod==2||mod==4||mod==5||mod==7||mod==3||mod==6){
++                o.effect=(mod==3||mod==6)?2:3;o.table=tileset_img.light_pcx.at(4).data.data();o.table_size=tileset_img.light_pcx.at(4).data.size();
++                o.selector=tileset_img.cloak_fade_selector.data();o.threshold=image->modifier_data1;
++            }else if(mod==10){o.effect=1;o.table=tileset_img.dark_pcx.data.data()+256*18;o.table_size=256;}
++            else if(mod==9){for(unsigned i=0;i<256;++i)o.remap[i]=i;
++                unsigned remap=image->remap_palette104;if(remap>7)error("Unsupported image remap selector %u",remap);
++                if(remap){o.effect=2;o.table=tileset_img.light_pcx.at(remap-1).data.data();o.table_size=tileset_img.light_pcx.at(remap-1).data.size();}
++            }else if(mod==13){unsigned selector=uint8_t(image->modifier_data1);
++                if(selector>=img.selection_colors.size()/8)error("Unsupported selection-circle palette selector %u",selector);
++                for(unsigned i=1;i<=8;++i)o.remap[i]=img.selection_colors[selector*8+i-1];o.flipped=false;
++            }else if(mod==16){
++                if(image->modifier_data1!=0||image->modifier_data2!=0)error("Unsupported hallucination palette selector %d:%d",image->modifier_data1,image->modifier_data2);
++                if(tileset_img.shift_pcx103.data.size()!=256)error("invalid hallucination palette");
++                for(unsigned i=0;i<256;++i)o.remap[i]=tileset_img.shift_pcx103.data[i];
++            }else if(mod==17){auto& source=tileset_img.light_pcx.at(0).data;
++                const size_t offset=256u*(image->modifier_data1-1);o.table=&source.at(offset);o.table_size=256;o.effect=1;
++            }else supported=false;
++            if(supported&&classic_frame169(frame,dst,data_pitch,offset_x,offset_y,width,height,o))return;
++            hd2_details.sync_indexed(0,std::max(0,screen_y-2),int(screen_width),std::min(int(screen_height),screen_y+int(height)+int(255/data_pitch)+2),hd2_palette);
++        }
++#endif
+ 		if (image->modifier == 0 || image->modifier == 1 || image->modifier == 14) {
+ 			const uint8_t* ptr = palette101.data();
+ 			auto player_color = [ptr](uint8_t new_value, uint8_t) {
+@@ -2398,11 +2489,13 @@
+ 		size_t height = area.to.y - area.from.y;
+ #ifdef STARDROID_HD2_RUNTIME
+         // Native drag box is drawn after indexed-to-RGBA conversion.
++        if(!(stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169())) {
+         hd2_details.retire_xy(area.from.x, area.from.y, width);
+         hd2_details.retire_xy(area.from.x, area.to.y-1, width);
+         for (int y=area.from.y+1; y<area.to.y-1; ++y) {
+             hd2_details.retire_xy(area.from.x,y);
+             hd2_details.retire_xy(area.to.x-1,y);
++        }
+         }
+         hd2_details.rgba_rect(area.from.x,area.from.y,area.to.x,area.from.y+1,color);
+         hd2_details.rgba_rect(area.from.x,area.to.y-1,area.to.x,area.to.y,color);
+@@ -3132,14 +3225,21 @@
+         uint8_t* data = (uint8_t*)indexed_surface->lock();
+ #ifdef STARDROID_HD2_RUNTIME
+         namespace hd2 = stardroid::remastered::live;
++        apply_terrain_images97();
+         const bool observe = hd2_details.begin(hd2_output_requested && hd2_palette.ready && !game_st.eud_enabled95 && !use_new_images,
+             data, indexed_surface->pitch, int(screen_width), int(screen_height), hd2_visible_height,
+             tileset_img.wpe.data());
+         hd2::ObserveFrame coverage(observe ? &hd2_details : nullptr);
++        if(observe&&hd2::current_scene&&!use_new_images)
++            hd2::current_scene->classic_enable169(classic_epoch169,game_st.eud_enabled95);
++
+ #endif
+ 		// A viewport can extend past the map beneath the Android console. Clear
+ 		// the indexed canvas too: clearing only RGBA leaves last frame's terrain.
+ 		memset(data, 0, indexed_surface->pitch * indexed_surface->h);
++#ifdef STARDROID_HD2_RUNTIME
++        if(hd2::current_scene)hd2::current_scene->classic_clear169();
++#endif
+         prepare_visible_sprites127();
+ #ifdef STARDROID_HD2_RUNTIME
+         prefetch_hd2_sprites159();
+@@ -3279,6 +3379,7 @@
+ 
+ 	void set_image_data() {
+ 		tileset_img = all_tileset_img.at(game_st.tileset_index);
++        tileset_img.classic_space169=game_st.tileset_index==1;
+ 		invalidate_terrain_images97();
+ 
+ 		if (!palette) palette = native_window_drawing::new_palette();
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -4148,6 +4148,20 @@
+             // with the same solid cell geometry and no hatch/outline pixels.
+             if (!classic_luts_prepared) { build_placement_luts158(); classic_luts_prepared = true; }
+             const uint8_t* remap = placement_lut158[bad ? 0 : 1].data();
++#ifdef STARDROID_HD2_RUNTIME
++            if(auto* scene169=stardroid::remastered::live::current_scene;scene169&&scene169->classic_active169()){
++                namespace hd=stardroid::remastered::live;
++                static const std::array<uint8_t,32*32*2> pixels=[] {
++                    std::array<uint8_t,32*32*2> p{};for(size_t i=1;i<p.size();i+=2)p[i]=255;return p;
++                }();
++                const hd::ClassicBitmap169 square{uint64_t(reinterpret_cast<uintptr_t>(pixels.data())),32,32,pixels.data()};
++                hd::ClassicDraw169 o;o.x=left;o.y=top;o.left=std::max(0,left);o.top=std::max(0,top);
++                o.right=std::min(int(screen_width),left+32);o.bottom=std::min(int(screen_height),top+32);
++                o.effect=1;o.table=remap;o.table_size=256;
++                if(scene169->classic_draw169(square,o))continue;
++                hd2_details.sync_indexed(o.left,o.top,o.right,o.bottom,hd2_palette);
++            }
++#endif
+             for (int py = std::max(0, top); py < std::min(int(screen_height), top + 32); ++py) {
+                 uint8_t* row = data + size_t(py) * pitch;
+                 for (int px = std::max(0, left); px < std::min(int(screen_width), left + 32); ++px)

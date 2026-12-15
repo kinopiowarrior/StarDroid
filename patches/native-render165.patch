@@ -1,0 +1,58 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1071,6 +1071,16 @@
+ 			}
+ 		}
+ 
++#ifdef STARDROID_HD2_RUNTIME
++        // Preserve the engine's visibility and tile blur exactly. Only the
++        // visual interpolation moves to the GPU; fallback readers resolve the
++        // original indexed underlay/fog lazily before they access it.
++        const stardroid::remastered::live::FogGrid165 grid165{
++            fog_level_grid.data(),gw,gh,base_tx,base_ty,screen_pos.x,screen_pos.y,dark};
++        if (!game_st.eud_enabled95 && hd2_details.fog_grid165(grid165)) return;
++        hd2_details.resolve_indexed165(0,0,int(screen_width),int(screen_height));
++#endif
++
+ 		for (int sy = 0; sy != (int)screen_height; ++sy) {
+ 			int my = screen_pos.y + sy - 16;               // tile centers sit at +16
+ 			int ty = my >= 0 ? my / 32 : -((-my + 31) / 32);
+@@ -1198,6 +1208,14 @@
+         const auto terrain_pack = std::atomic_load(&stardroid::remastered::live::active_pack);
+         const bool use_hd2_terrain = hd2_palette.ready && terrain_pack && !game_st.eud_enabled95 && !use_new_images;
+         if (use_hd2_terrain) {
++            // The callback retains only this frame's immutable Classic tileset.
++            // Explicit template dispatch avoids generating new GPU underlays
++            // while satisfying a later indexed destination read.
++            hd2_details.configure_indexed165(screen_pos.x,screen_pos.y,&tileset_img,
++                [](void* context,size_t id,uint8_t* base,size_t pitch,int x,int y,int left,int top,int right,int bottom) {
++                    draw_tile<true>(*static_cast<tileset_image_data*>(context),id,
++                        base+size_t(y)*pitch+x,pitch,size_t(left-x),size_t(top-y),size_t(right-x),size_t(bottom-y));
++                });
+             hd2_terrain.select(terrain_pack->directory, game_st.tileset_index);
+             hd2_terrain.begin_frame(st.current_frame, screen_pos.x, screen_pos.y, int(game_st.map_tile_width)*32);
+             // This fresh prepass proves full opaque coverage before stars are
+@@ -1254,10 +1272,21 @@
+ 				if (tile->flags & tile_t::flag_has_creep) {
+ 					index = terrain_cv5_megatile97(1,creep_random_tile_indices[tile_x + tile_y * game_st.map_tile_width]);
+ 				}
++#ifdef STARDROID_HD2_RUNTIME
++                // Only an atomic, fully opaque GPU base may replace this work.
++                // Clipped/transparent/missing tiles and unsupported effects keep
++                // the original ordered Classic underlay plus HD overlay path.
++                const bool deferred165 = use_hd2_terrain && hd2_details.can_defer_underlay165(screen_x,screen_y)
++                    && hd2_terrain.draw_opaque_base165(index,screen_x,screen_y,hd2_details,hd2_palette,
++                        tileset_img.wpe.data(),data,data_pitch,int(screen_width),int(screen_height));
++                if (deferred165) hd2_details.defer_underlay165(index,screen_x,screen_y);
++                else {
++#endif
+ 				draw_tile(tileset_img, index, dst, data_pitch, offset_x, offset_y, width, height);
+ #ifdef STARDROID_HD2_RUNTIME
+-                if (use_hd2_terrain) hd2_terrain.draw(index, false, screen_x, screen_y, 32, 32,
+-                    hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
++                    if (use_hd2_terrain) hd2_terrain.draw(index, false, screen_x, screen_y, 32, 32,
++                        hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
++                }
+ #endif
+ 
+ 				if (~tile->flags & tile_t::flag_has_creep) {

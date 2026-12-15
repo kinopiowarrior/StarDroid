@@ -1,0 +1,129 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -20553,6 +20553,7 @@
+ #include "eud_unit95.h"
+ #include "eud_pools95.h"
+ #include "eud_image105.h"
++#include "eud_camera105.h"
+ #include "eud_memory95.h"
+ #include "eud_owners95.h"
+ #include "eud_requirements95.h"
+--- a/actions.h
++++ b/actions.h
+@@ -1412,7 +1412,7 @@
+         } else if (action == 207) {
+             auto x = r.template get<uint16_t>(), y = r.template get<uint16_t>();
+             if (x > game_st.map_width || y > game_st.map_height) error("EUD camera outside map");
+-            if (game_st.eud_enabled95) st.eud_cameras95[owner] = xy(x,y);
++            if (game_st.eud_enabled95) eud105_set_camera105(unsigned(owner),xy(x,y));
+         } else if (action == 208) {
+             auto key = r.template get<uint8_t>();
+             // A touch tap must survive at least one normal (31-frame) trigger pass.
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -8,6 +8,26 @@
+ xy eud95_camera_baseline_origin{},eud95_camera_baseline_size{};
+ std::array<bool,8> eud95_camera_dirty{};
+ std::array<xy,8> eud95_camera_before{};
++// Current rendering origins are independent during one owner's trigger pass.
++// The portable commit boundary is deterministic pass completion, including Wait;
++// stable saves/turn hashes retain the existing canonical origin only.
++std::array<bool,8> eud_camera_active105{},eud_camera_dirty105{};
++std::array<xy,8> eud_camera_current105{},eud_camera_before105{};
++void eud105_begin_camera105(unsigned owner) {
++    eud_camera_active105[owner]=true;eud_camera_dirty105[owner]=false;
++    eud_camera_current105[owner]=eud_camera_before105[owner]=st.eud_cameras95[owner];
++}
++void eud105_set_camera105(unsigned owner,xy position) override {
++    st.eud_cameras95.at(owner)=position;eud95_camera_dirty[owner]=false;
++    if(eud_camera_active105[owner]){
++        eud_camera_current105[owner]=eud_camera_before105[owner]=position;
++        eud_camera_dirty105[owner]=false;
++    }
++}
++xy eud105_current_camera105(unsigned owner) const {
++    return eud_camera_active105[owner]?eud_camera_current105[owner]:st.eud_cameras95[owner];
++}
++
+ xy eud95_classic_camera95(xy center) const {
+     xy pos=center-xy(320,200);
+     pos.x=std::max(0,std::min(std::max(0,int(game_st.map_width)-640),pos.x))&~7;
+@@ -42,12 +62,21 @@
+     pos=eud95_classic_camera95(screen_pos+size/2);eud95_note_camera95();return true;
+ }
+ void eud95_finish_camera95(int owner) {
+-    if(!eud95_camera_dirty[owner])return;
+-    auto pos=st.eud_cameras95[owner];
+-    if(pos.x<0||pos.y<0||pos.x>65535||pos.y>65535)eud95_fault("camera coordinate",pos.x<0||pos.x>65535?0x628448u:0x628470u);
+-    if(pos!=eud95_camera_before[owner])eud95_project_camera95(owner);
+-    eud95_camera_dirty[owner]=false;
+-}
++    const bool changed=eud_camera_active105[owner]&&eud_camera_dirty105[owner]&&
++        eud_camera_current105[owner]!=eud_camera_before105[owner];
++    if(changed){
++        const auto pos=eud_camera_current105[owner];
++        if(pos.x<0||pos.y<0||pos.x>65535||pos.y>65535)eud95_fault("current camera coordinate",pos.x<0||pos.x>65535?0x62848cu:0x6284a8u);
++        st.eud_cameras95[owner]=pos;
++    }
++    if(changed||eud95_camera_dirty[owner]){
++        const auto pos=st.eud_cameras95[owner];
++        if(pos.x<0||pos.y<0||pos.x>65535||pos.y>65535)eud95_fault("camera coordinate",pos.x<0||pos.x>65535?0x628448u:0x628470u);
++        if(changed||pos!=eud95_camera_before[owner])eud95_project_camera95(owner);
++    }
++    eud95_camera_dirty[owner]=false;eud_camera_active105[owner]=eud_camera_dirty105[owner]=false;
++}
++
+ int eud95_sprite_selection_index95(const sprite_t* sprite) const override {
+     int owner=st.eud95.owner;if(owner<0||owner>=8)return -1;
+     const auto& selection=current_action_state.selection[owner];
+@@ -145,6 +174,8 @@
+     }
+     if(address==0x628448u){value=uint32_t(st.eud_cameras95[owner].x);return true;}
+     if(address==0x628470u){value=uint32_t(st.eud_cameras95[owner].y);return true;}
++    if(address==0x62848cu){value=uint32_t(eud105_current_camera105(unsigned(owner)).x);return true;}
++    if(address==0x6284a8u){value=uint32_t(eud105_current_camera105(unsigned(owner)).y);return true;}
+     if(address==0x512684u||address==0x512688u||address==0x57f1b0u){value=uint32_t(owner);return true;}
+     if(address>=0x6284e8u&&address<0x628668u){unsigned n=(address-0x6284e8u)/4,p=n/12,i=n%12;const auto& a=current_action_state.selection[p];{value=i<a.size()?eud95_unit_pointer(a[i]):0;return true;}}
+     if((address>=0x6284b8u&&address<0x6284e8u)||(address>=0x597208u&&address<0x597238u)){
+@@ -244,6 +275,13 @@
+     if(address>=0x58dc40u&&address<0x58dc60u){unsigned first=(address-0x58dc40u)*8;for(unsigned b=0;b<32;++b)if(mask&(1u<<b))switches[first+b]=(value&(1u<<b))!=0;return;}
+     if(address==0x6509a0u){st.trigger_timer=scenario_counter_bits(merge(uint32_t(st.trigger_timer)));return;}
+     if(address>=0x650980u&&address<0x6509a0u){auto& timer=st.trigger_wait_timers[(address-0x650980u)/4];timer=scenario_counter_bits(merge(uint32_t(timer)));return;}
++    if(address==0x62848cu||address==0x6284a8u){
++        const int owner=e.owner;if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
++        if(!eud_camera_active105[owner])eud105_begin_camera105(unsigned(owner));
++        eud_camera_dirty105[owner]=true;auto& pos=eud_camera_current105[owner];
++        auto& coordinate=address==0x62848cu?pos.x:pos.y;
++        coordinate=scenario_counter_bits(merge(uint32_t(coordinate)));return;
++    }
+     if(address==0x628448u||address==0x628470u) {
+         int owner=e.owner;if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
+         auto& pos=st.eud_cameras95[owner];
+@@ -428,7 +466,7 @@
+ bool scenario_eud_triggers95(int owner,execute_trigger_struct& ets) override {
+     if(!game_st.eud_enabled95)return false;
+     bool first_pass=!st.eud95.initialized;eud95_initialize();auto& e=st.eud95;e.cp=uint32_t(owner);e.owner=owner;
+-    eud95_camera_dirty[owner]=false;
++    eud95_camera_dirty[owner]=false;eud105_begin_camera105(unsigned(owner));
+     uint32_t address=e.heads[owner];size_t budget=(first_pass||st.current_frame<=2)?200000000:2000000;
+     while(address&&!(address&0x80000000u)){
+         if(!budget--)eud95_fault("trigger execution budget",address);
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -568,7 +568,7 @@
+         }
+         if(game_st.eud_enabled95&&a.type==10&&a.location>0&&size_t(a.location)<=st.locations.size()) {
+             const auto& loc=st.locations[a.location-1];
+-            st.eud_cameras95[owner]=eud95_classic_camera95((loc.area.from+loc.area.to)/2);
++            eud105_set_camera105(unsigned(owner),eud95_classic_camera95((loc.area.from+loc.area.to)/2));
+             eud95_camera_dirty[owner]=false;
+         }
+         if(a.type==9||a.type==7)eud96_capture_display_text(owner,a.string_index,a.type==7?duration:0);
+--- /dev/null
++++ b/eud_camera105.h
+@@ -0,0 +1,5 @@
++// Canonical recorded camera actions and CenterView share this hook. A campaign
++// may synchronize its transient raw-origin transaction, without renderer input.
++virtual void eud105_set_camera105(unsigned owner,xy position) {
++    st.eud_cameras95.at(owner)=position;
++}

@@ -1,0 +1,77 @@
+--- a/actions.h
++++ b/actions.h
+@@ -607,7 +607,9 @@
+ 		case Orders::CTFCOP2:
+             return false;
+         case Orders::Harvest2:
+-            if (!game_st.retail_parity226 || target || !target_unit_type ||
++            // The PC UI emits this order for a remembered resource, but the
++            // command receiver rejects it before dispatching to the selection.
++            if (stock_rules248() || !game_st.retail_parity226 || target || !target_unit_type ||
+                 (!unit_is_mineral_field(target_unit_type) && !unit_is_refinery(target_unit_type))) return false;
+             break;
+ 		default:
+@@ -1001,6 +1003,7 @@
+ 	bool action_set_shared_vision(int owner, uint32_t flags) {
+ 		flags &= 0xff;
+ 		flags |= st.shared_vision.at(owner) & 0xff00;
++        if (stock_rules248() && unsigned(owner) < 8) flags |= 1u << owner;
+ 		st.shared_vision.at(owner) = flags;
+ 		return true;
+ 	}
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -228,6 +228,7 @@
+ 	bool retail_parity245 = true;
+     bool retail_parity246 = true;
+     bool retail_parity247 = true;
++    bool retail_parity248 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -3894,8 +3895,13 @@
+ 		}
+ 		if (unit_is_reaver(u) || unit_is_carrier(u)) {
+ 			cancel_build_queue(u);
+-			u->current_build_unit = nullptr;
+-			u->secondary_order_state = 0;
++            // An unfinished fighter enters Die now but still belongs to this
++            // production step until its own update clears target references.
++            // If it reaches completion first, that update also consumes RNG.
++            if (!stock_rules248()) {
++                u->current_build_unit = nullptr;
++                u->secondary_order_state = 0;
++            }
+ 		}
+ 		set_unit_owner(u, new_owner, true);
+ 		if (new_owner < 8 && st.players[old_owner].controller != player_t::controller_rescue_passive) set_sprite_owner(u, new_owner);
+@@ -6986,6 +6992,10 @@
+     bool zerg_birth_pending244(const unit_t* u) const {
+         return stock_rules244() && !u_completed(u) && u->order_type
+             && u->order_type->id == Orders::ZergBirth;
++    }
++
++    bool stock_rules248() const {
++        return game_st.retail_parity248 && stock_rules247();
+     }
+ 
+     bool stock_rules247() const {
+@@ -15292,7 +15302,7 @@
+                                 && (u->user_action_flags & 4) && !u->build_queue.empty()
+                                 && unit_is(u->build_queue.front(), UnitTypes::Zerg_Extractor);
+             const bool pending = stock_rules245() && unit_dying(u) && !unit_dead(u)
+-                              && (mine || extractor || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
++                              && (stock_rules248() || mine || extractor || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
+             cancel_damaged_building223(u, source_unit);
+             if ((unit_dying(u) && !pending) || u->unit_type != before || u->hp == 0_fp8) return;
+         }
+@@ -15317,7 +15327,8 @@
+                     kill_unit(n);
+                 }
+ 			}
+-            if (stock_rules245() && unit_dying(u) && u_lifetime_expired(u) && (u->user_action_flags & 4))
++            if (stock_rules245() && unit_dying(u) && (stock_rules248() ||
++                (u_lifetime_expired(u) && (u->user_action_flags & 4))))
+                 u->user_action_flags |= 1;
+             credit_unit_kill(source_unit,u);
+ 			on_scenario_kill(source_owner, u);

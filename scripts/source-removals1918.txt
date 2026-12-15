@@ -1,0 +1,5 @@
+app/src/main/java/org/openbw/androidtest/ContentPack198.java
+app/src/main/java/org/openbw/androidtest/PackJson198.java
+docs/CONTENT-PACKS.md
+tests/ContentPacks198Test.java
+tests/run_content_packs198.py

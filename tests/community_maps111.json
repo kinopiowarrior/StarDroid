@@ -1,0 +1,707 @@
+{
+  "build": 111,
+  "scope": "Curated original community maps; historical evidence retains its own build number.",
+  "maps": [
+    {
+      "packPath": "Maps/336 Bound 1.01.scx",
+      "sha256": "b071f97ea820f762724c8b657a698c12e3c6f2a024fdbbdf0ecf4fee6a8112b0",
+      "include": true,
+      "settings": "Both",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 24,
+            "requiredProfilePassed": true
+          }
+        },
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 24,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/[EUD] Vulture COntrol New.scx",
+      "sha256": "239442974d25b3603ff41089e8d61a46c44fe2f945b51a796e258d2c2cdc184a",
+      "include": true,
+      "settings": "Both; multiplayer",
+      "scope": "Original chooser, driving and first 60-Zealot wave; saved continuation/replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-maps110.json",
+          "sha256": "0e567c3cb4a3112f3c427cc2c3061d673f3312db6a8264c6f70447978eea3a8a",
+          "build": 110,
+          "selection": {
+            "runs": [
+              "vulture-classic",
+              "vulture-modern"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/[EUD]PokerDefense7SOLO.scx",
+      "sha256": "15b3cf630f6aff4706d644dd39e89876d8b353d837c7579cfcf05c090fff9f37",
+      "include": true,
+      "settings": "Both; fresh match",
+      "scope": "Five visible Reaver card controls and Scarab-driven first-card exchange; Banner has five standard buttons and enabled Mind Control in the bottom-middle slot with working target mode. Omitted-input control, saved continuation and exact replay; an actual human-player ban is unverified.",
+      "evidence": [
+        {
+          "path": "validation/eud-poker110.json",
+          "sha256": "d6485ff410324454386574ca74578730f2676abd20533e444aef79159eb19ed9",
+          "build": 110,
+          "selection": {
+            "runs": [
+              "timing1-input0",
+              "timing1-input1",
+              "timing2-input0",
+              "timing2-input1"
+            ]
+          }
+        },
+        {
+          "path": "validation/eud-poker111.json",
+          "sha256": "66886e1c0d3212ba629afa6a5b36667ddc5611c0abda7a8f1c60c5ce94dbc710",
+          "build": 111,
+          "selection": {
+            "runs": [
+              "timing1-input0",
+              "timing1-input1",
+              "timing2-input0",
+              "timing2-input1"
+            ],
+            "scope": "Unchanged original map; Banner card/target mode and retained card exchange. Actual ownership-transfer casting is tested separately in CC0 fixtures."
+          }
+        },
+        {
+          "path": "validation/poker-card-ui111.json",
+          "sha256": "a046c5802a1fc464d4c461c96ecd94df83e70d977f49ecbb1fc74abf6eef1303",
+          "build": 111,
+          "selection": {
+            "scope": "All four native Poker card captures passed through production NativeHud layout/hit binding; no physical Android input claim."
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/[EUD]UnderTowerDefence_C2Fix2_.scx",
+      "sha256": "ae6fa8fdb7bc9a419fa8064626a01edf577b235f8642efa9579c9de03b238f2f",
+      "include": true,
+      "settings": "Both; multiplayer",
+      "scope": "Menus and Round 1 with 156 new enemies; saved continuation/replay. Tower purchases remain unverified.",
+      "evidence": [
+        {
+          "path": "validation/eud-maps110.json",
+          "sha256": "0e567c3cb4a3112f3c427cc2c3061d673f3312db6a8264c6f70447978eea3a8a",
+          "build": 110,
+          "selection": {
+            "runs": [
+              "under-classic",
+              "under-modern"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/[GRP] The House 1.27v_ReFix.scx",
+      "sha256": "111a7821a47f1e5a57beb2ae57cf4d7a88cb337f113de88018f05e0eef7ae3d4",
+      "include": true,
+      "settings": "Both; solo",
+      "scope": "First-room movement and wooden-bed investigation through the authored training action; saved continuation/replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-maps110.json",
+          "sha256": "0e567c3cb4a3112f3c427cc2c3061d673f3312db6a8264c6f70447978eea3a8a",
+          "build": 110,
+          "selection": {
+            "runs": [
+              "house-classic",
+              "house-modern"
+            ],
+            "optionalAcceptanceRows": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/[서바이벌]EUD타워디펜스 5.0.scx",
+      "sha256": "38f18f6a1a0bc956227d8f33a0ec43a62d7c95ca6f2d34ebef61490712a0fd23",
+      "include": true,
+      "settings": "Classic; multiplayer",
+      "scope": "Builder selection and Insert-key help; saved continuation/replay. Tower construction remains unverified.",
+      "evidence": [
+        {
+          "path": "validation/eud-uploaded109.json",
+          "sha256": "9e8d8f1aeb37b8d5211e3f55eb7951826d48ac1a73b6b41dfb282bbc26085ff9",
+          "build": 109,
+          "selection": {
+            "additionalControlRuns": [
+              "map1-authored-multiplayer-classic-survival-help"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Binggeul Turret Defense 1.5.5.scx",
+      "sha256": "3682387c0f4ba765c8569ce0b732c687bba7ebc7eb74cff27ec963fa1e13fe57",
+      "include": true,
+      "settings": "Both",
+      "scope": "Movement and wireframe rendering, saved continuation/replay through an authored defeat at frame 1,888; later rounds unverified.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 25,
+            "requiredProfilePassed": true
+          }
+        },
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 25,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Cute Larva Dodge.scx",
+      "sha256": "44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+      "include": true,
+      "settings": "Classic; preserve controller in slot 1; play slot 2",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 7,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Dance with Eevee.scx",
+      "sha256": "2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 6,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Data Rescue PVE.scx",
+      "sha256": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476",
+      "include": true,
+      "settings": "Both",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 15,
+            "requiredProfilePassed": true
+          }
+        },
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 15,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/EUD Bounce Ball II 0.8.scx",
+      "sha256": "24daadfbf7c6f0464d3fda59f5af40ced250451dedefba8494ce4123a89fc7f2",
+      "include": false,
+      "settings": "",
+      "scope": "",
+      "evidence": [],
+      "reason": "Placement/control behavior remains unresolved; skipped as requested."
+    },
+    {
+      "packPath": "Maps/EUD Def Mix 3Turret Ggg2.scx",
+      "sha256": "9091615a888f2b120fa38f6d4cecdaf972b0716f92d08fe44e3d6875d0ff4578",
+      "include": true,
+      "settings": "Classic; multiplayer",
+      "scope": "Original first-wave start, 300 new P8 Zealots and Zeratul teleport; saved continuation/replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-uploaded109.json",
+          "sha256": "9e8d8f1aeb37b8d5211e3f55eb7951826d48ac1a73b6b41dfb282bbc26085ff9",
+          "build": 109,
+          "selection": {
+            "additionalControlRuns": [
+              "map6-authored-multiplayer-classic-defmix-start"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/EUD Keys Movement 003.scx",
+      "sha256": "682f358f8b1426780d02f60b86bf741a783d4242844ad3d0d2e400cdd5c94813",
+      "include": false,
+      "settings": "",
+      "scope": "",
+      "evidence": [],
+      "reason": "Upward movement remains unresolved; skipped as requested."
+    },
+    {
+      "packPath": "Maps/EUD Relay Kerrigan 5.9.scx",
+      "sha256": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 4,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/EUD Single Dark Defense.scx",
+      "sha256": "0d9161c4ff25fd6a6e85fc4455518af43ff9be72be4b82b8853eb8dcecf5d60d",
+      "include": true,
+      "settings": "Both",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 22,
+            "requiredProfilePassed": true
+          }
+        },
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 22,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/EUD Sniper Sanctuary II.scx",
+      "sha256": "30307b4a60ca7854ee73e030af689f5b612455ad422d6917061d49ee21a1816f",
+      "include": true,
+      "settings": "Both",
+      "scope": "Three safe ordinary moves; saved continuation and replay in solo/multiplayer. Moving into enemy fire can kill the starting Ghost.",
+      "evidence": [
+        {
+          "path": "validation/eud-sniper108.json",
+          "sha256": "e0c703dcf9f09df1f42bc3c3e5358eb9bc9303b728e8bbfa403708a2cb78be12",
+          "build": 108,
+          "selection": {
+            "steps": [
+              "safe-1-1",
+              "safe-1-0",
+              "safe-2-1",
+              "safe-2-0"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/EUD Survive 1.2.scx",
+      "sha256": "482ae9d47a3e9edc102be650026688a2c3ef26369ad93ae1ceee3a76e4a779eb",
+      "include": true,
+      "settings": "Classic; multiplayer",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 11,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Futbol EUD 1.16.1.scx",
+      "sha256": "9ee94460581523669910ef26df28354eae8a5ea128a14c9257cba061bcd0a59c",
+      "include": true,
+      "settings": "Classic; multiplayer",
+      "scope": "Mode selection, start and Burrow input/release; saved continuation/replay. Needs opposing teams.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 20,
+            "passingModes": [
+              "smoke",
+              "viewpoints"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/God Tower Defense 4 VZ001.scx",
+      "sha256": "bc410351725a8dee05b69effcccb023e2735a04bde0bb11b56179db8ece8a5b6",
+      "include": true,
+      "settings": "Modern; multiplayer",
+      "scope": "Bonus Probe purchase, queue consumption and enemy spawns; saved continuation/replay. Single-player is rejected by the map.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 0,
+            "passingModes": [
+              "smoke",
+              "viewpoints"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/God Tower Defense 5 V0.10.scx",
+      "sha256": "dff74734db1debdfb55e4212b3b22c5f193ced495ae7cf1965908c7d0d15ea78",
+      "include": true,
+      "settings": "Modern; multiplayer",
+      "scope": "Bonus Probe purchase, queue consumption and enemy spawns; saved continuation/replay. Single-player is rejected by the map.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 3,
+            "passingModes": [
+              "smoke",
+              "viewpoints"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/HeroCraft 2.0.scx",
+      "sha256": "8226d71401e18e059d5b42c6277dd1193eb75873bbac82b14e8d4bb9b890c748",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 12,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Korean Zombie Invasion 2.2.scx",
+      "sha256": "f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+      "include": true,
+      "settings": "Classic; multiplayer; keep authored Player 8",
+      "scope": "Movement and enemy creation; saved continuation/replay. Closing Player 8 removes the objective and ends the map.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 13,
+            "passingModes": [
+              "smoke",
+              "viewpoints"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Operation Blackout PVE.scx",
+      "sha256": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 16,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Personal Wall Defense VT5.scx",
+      "sha256": "2af4b3c15876f8d532d4fb21619588f39c7644bff0c33e033eef0ac67935eba8",
+      "include": true,
+      "settings": "Modern",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus-modern105.json",
+          "sha256": "2cd608be6550710de8b17804a755d820e42e6700475527f7b76edf42882c960c",
+          "build": 105,
+          "selection": {
+            "mapIndex": 10,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Potatos Defense EUD.scx",
+      "sha256": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Original difficulty selection and 6,000-frame execution with enemy creation; saved continuation/replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 14,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Random Ability Computer Universe v2.053.scx",
+      "sha256": "3b5e485887cc09cac145046eba4159c3999e2c05f57d642b543d0baa5e2f6644",
+      "include": true,
+      "settings": "Modern + 64-bit wireframes; multiplayer",
+      "scope": "Strict startup, native wireframe rendering, ordinary movement, saved continuation and replay through 1,200 frames.",
+      "evidence": [
+        {
+          "path": "validation/eud-wireframe109.json",
+          "sha256": "526e4fb40d090fef960521b97a2b77d5e058e365e451745eca64557afb4f9aa5",
+          "build": 109,
+          "selection": {
+            "field": "originalUniverse"
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Random Hero Defense.scx",
+      "sha256": "c7dbde74e5e1f812a5357da9d254cbc67f745771571d83123cea2d3724f8a136",
+      "include": false,
+      "settings": "",
+      "scope": "",
+      "evidence": [],
+      "reason": "Authored input decoding/command queue was verified, but actual unit displacement and broader gameplay remain unverified."
+    },
+    {
+      "packPath": "Maps/Shogun total War 쇼군 EUD - 1.scx",
+      "sha256": "1244f3e0ce64fe5eb3045f7707d1df08cea19bcaa15344b8dd2802bdc03472c9",
+      "include": true,
+      "settings": "Both; multiplayer",
+      "scope": "First clan chooser, marker transfer, Civilian teleport and 500-mineral award; saved continuation/replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-uploaded109.json",
+          "sha256": "9e8d8f1aeb37b8d5211e3f55eb7951826d48ac1a73b6b41dfb282bbc26085ff9",
+          "build": 109,
+          "selection": {
+            "mapIndex": 3,
+            "runs": [
+              "map3-authored-multiplayer-classic",
+              "map3-authored-multiplayer-modern"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Tank Defense Kai SE EUD 5.2.scx",
+      "sha256": "db0c18e29ef3c28b8c8745f4acb2ad54008c84801a54c295c744f2b22789f526",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 1,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Team Micro Wrgame EUD.scx",
+      "sha256": "785983265c12b28f217d6156c36f3afebc23f112ae7f4dbcd022fc17403c34a1",
+      "include": false,
+      "settings": "",
+      "scope": "",
+      "evidence": [],
+      "reason": "Requires unsupported Windows x86 injection; strict execution stops at startup."
+    },
+    {
+      "packPath": "Maps/Training PVE.scx",
+      "sha256": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 17,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Turret Defense 1.9.scx",
+      "sha256": "0bffdb15adb314514ec5a0fb64c79aa96dcc161bf2bb8f0aece7be03c2dc5028",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 2,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Unknown Person Maze 1.4.scx",
+      "sha256": "6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+      "include": true,
+      "settings": "Classic; preserve controller in slot 1; play slot 2",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 8,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Wild Jungler PVE.scx",
+      "sha256": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 18,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/WW2 War in the East 2.15.scx",
+      "sha256": "5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 5,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    },
+    {
+      "packPath": "Maps/Zerg Special Force Unlimited.scx",
+      "sha256": "2290f9ba7d74123ecc46dfcd74aeaa8ac03886ac0461fd81a88a63aa5f8dc0c5",
+      "include": true,
+      "settings": "Classic",
+      "scope": "Bounded run, saved continuation and exact replay.",
+      "evidence": [
+        {
+          "path": "validation/eud-corpus105.json",
+          "sha256": "3955d7406a0207dbcc7c8bea065722d8743562aefa2c535ae22dd4152ec524d2",
+          "build": 105,
+          "selection": {
+            "mapIndex": 9,
+            "requiredProfilePassed": true
+          }
+        }
+      ]
+    }
+  ]
+}

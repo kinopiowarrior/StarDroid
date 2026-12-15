@@ -1,0 +1,120 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+public final class RoomPicker199Harness {
+  static int assertions, captures;
+  static void need(boolean ok,String why){++assertions;if(!ok)throw new AssertionError(why);}
+  static final class Hit { RectF rect; Runnable run; boolean enabled; String label;
+    Hit(RectF r,Runnable a,boolean e,String l){rect=r;run=a;enabled=e;label=l;}}
+  final ArrayList<Hit> hits=new ArrayList<>();
+  final Set<String> observerOnlyRooms204=new HashSet<>();
+  final LinkedHashMap<String,String> nearbyGames=new LinkedHashMap<>();
+  final Paint paint=new Paint();
+  final Radio radio=new Radio(); Radio nearbyRadio=radio;
+  static final class Radio {int refresh;void refresh(){++refresh;}}
+  static final class Lobby {String status="Searching";boolean connected;}
+  String page="nearby",nearbyStage="join",selectedNearby="",nearbyStatus="Searching your Wi-Fi network";
+  static RemasteredMdns200.Room observed,unsupported;
+  RemasteredMdns200.Room scrSelected200;Object scrScan200;File scrMap200;
+  String scrStatus200="";void selectRoom200(String id){selectedNearby=id;}
+  String joined=""; boolean ordinaryLan198=true; float roomOffset199,listVelocity; int direct,back;
+  Lobby nearby=new Lobby(); Glue glue;
+  static final class Glue {
+    final Map<Integer,Object> panels=new HashMap<>();final Layout layout=new Layout();Object dialogue=new Object();
+  }
+  static final class Layout {Map<Integer,NativeArt.Widget> widgets=new HashMap<>();NativeArt.Widget get(int id){return widgets.get(id);}}
+  void add(RectF r,Runnable action,boolean enabled){hits.add(new Hit(r,action,enabled,"row"));}
+  void showNearby(){back++;}void navigate(Runnable run){run.run();}void joinSelectedRoom199(){joined=selectedNearby;}
+  void joinSelectedRoom204(boolean observer){joined=(observer?"observer:":"")+selectedNearby;}
+  void roomField198(boolean address){if(address)direct++;}
+  void panel(Canvas c,float x,float y,float w,float h){paint.setColor(0xff1c2430);c.drawRect(x,y,x+w,y+h,paint);}
+  void redBorder(Canvas c,float x,float y,float w,float h,boolean selected){paint.setColor(selected?0xffe34235:0xff8b3932);c.drawRect(x,y,x+w,y+1,paint);c.drawRect(x,y+h-1,x+w,y+h,paint);}
+  void label(Canvas c,String s,float x,float y,int w,int h,int color){c.save();c.clipRect(x,y,x+w,y+h);c.text(s,x+2,y+Math.min(16,h-2),color==4?0xffffb998:0xffefe9cc);c.restore();}
+  void uiLine(Canvas c,String s,Object f,float x,float y,int w,int h,int align,int color){label(c,s,x,y,w,h,color);}
+  void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){label(c,s,x,y,w,h,color);}
+  void body(Canvas c,String s,float x,float y,int w,int h){label(c,s,x,y,w,h,2);}
+  void button(Canvas c,String s,float x,float y,float w,float h,Runnable a,boolean e,boolean navigation){RectF r=new RectF(x,y,x+w,y+h);hits.add(new Hit(r,a,e,s));redBorder(c,x,y,w,h,false);label(c,s,x,y,(int)w,(int)h,e?3:5);}
+  void glueButton(Canvas c,int id,String s,Runnable a,boolean nav){NativeArt.Widget w=glue.layout.get(id);button(c,s,w.x,w.y,w.w,w.h,a,a!=null,nav);}
+  // PRODUCTION_METHODS
+  void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e,false);}
+  void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e,boolean nav){button(c,s,x,y,w,h,a,e,nav);}
+  void render(Canvas c){hits.clear();c.restoreUnderlay();drawRoomPicker199(c);}
+  Hit action(String label){for(Hit h:hits)if(h.label.equals(label))return h;throw new AssertionError(label);}
+  void tap(float x,float y){for(Hit h:hits)if(h.rect.contains(x,y)){if(h.enabled&&h.run!=null)h.run.run();return;}}
+  void tap(String label){Hit a=action(label);tap((a.rect.left+a.rect.right)/2,(a.rect.top+a.rect.bottom)/2);}
+  static final int[][] panels={{0,0,364,356},{400,0,240,333},{472,356,168,91},{436,336,204,71}};
+  static void makeWidget(Layout l,int id,int x,int y,int w,int h){NativeArt.Widget widget=new NativeArt.Widget();widget.type=14;widget.x=x;widget.y=y;widget.w=w;widget.h=h;l.widgets.put(id,widget);}
+  static void fill(RoomPicker199Harness h){for(int n=0;n<24;n++)h.nearbyGames.put("id"+n,"Room "+n+" · A very long map name · 1/8");}
+  static void run(File out,int width,int height,String mode,File stock)throws Exception {
+    RoomPicker199Harness h=new RoomPicker199Harness(); h.glue=mode.equals("missing-all")?null:new Glue();
+    boolean missing=mode.startsWith("missing"); boolean hd=mode.equals("hd"); RemasteredArt.active=hd||mode.equals("partial-hd");
+    Canvas c=new Canvas(width,height);float scale=Math.min(width/640f,height/480f), ox=(width-640*scale)/2, oy=(height-480*scale)/2;c.transform(ox,oy,scale);
+    for(int i=0;i<panels.length;i++) {
+      int[] p=panels[i];String filename=new String[]{"plistlrg","pjoin","pcancel","pok"}[i];
+      NativeArt.Widget w=new NativeArt.Widget();w.id=i+1;w.type=5;w.x=p[0];w.y=p[1];w.w=p[2];w.h=p[3];
+      if(missing) continue;
+      h.glue.panels.put(w.id,new Object());
+      BufferedImage original=stock==null?null:ImageIO.read(new File(stock,filename+".png"));
+      Bitmap raw=new Bitmap(p[2]*(mode.equals("classic-stock")?1:3),p[3]*(mode.equals("classic-stock")?1:3),0xff32527a+i*0x050504,original);
+      Bitmap replacement=new Bitmap(2*(p[2]+12),2*p[3],0xff276534+i*0x070307,original);
+      RemasteredArt.images.clear(); if(hd||mode.equals("stale-classic"))RemasteredArt.images.put(raw,replacement);
+      boolean right=i!=0;
+      if (mode.equals("classic-3x")) {
+        Canvas old=new Canvas(640,480);
+        // Pre-199 glujoin used the generic artwork call with bitmap-native size.
+        if(!RemasteredArt.drawMenuPanel(old,raw,p[0],p[1],w.w,right,NativeArt.PIXELS))RemasteredArt.draw(old,raw,p[0],p[1],NativeArt.PIXELS);
+        need(old.last.right-old.last.left==3*p[2] && old.last.bottom-old.last.top==3*p[3],"Older Classic reproduction unexpectedly fit");
+      }
+      need(NativeGlue.drawRoomPanel199(c,w,0,raw,right),"Missing panel dispatch");
+      RectF target=c.last;float expectedX=p[0]-(hd&&right?12:0);
+      need(target.left==expectedX&&target.top==p[1]&&target.right==expectedX+p[2]+(hd?12:0)&&target.bottom==p[1]+p[3],"Wrong panel extent "+mode);
+      need(c.lastBitmap==(hd?replacement:raw),"Wrong panel generation "+mode);
+    }
+    if(!missing){makeWidget(h.glue.layout,13,441,383,152,22);makeWidget(h.glue.layout,14,477,419,132,22);makeWidget(h.glue.layout,15,58,333,146,20);}
+    c.saveUnderlay();h.render(c);need(!h.action("Join").enabled,"Empty Join active");h.tap("Find by IP");need(h.direct==1,"Find by IP unreachable");
+    h.nearbyGames.put(observed.id,observed.title());h.render(c);h.tap(121,108);h.render(c);
+    need(!h.action("Join").enabled,"Missing PC advertisement enabled Join");h.tap("Join");
+    h.scrSelected200=unsupported;h.render(c);need(!h.action("Join").enabled,"Unsupported advertised game type enabled Join");
+    h.scrSelected200=observed;h.scrScan200=new Object();h.render(c);
+    need(!h.action("Join").enabled,"Unfinished local map scan enabled Join");
+    h.scrScan200=null;h.render(c);need(h.action("Join").enabled,"Supported PC room without a cached map could not request transfer");
+    h.tap("Join");need(h.joined.equals(observed.id),"Wrong PC room selected for map transfer");
+    h.scrMap200=new File("matching-import.scx");h.render(c);need(h.action("Join").enabled,"Matched PC room did not enable Join");h.tap("Join");
+    need(h.joined.equals(observed.id),"Wrong PC room selected");h.scrMap200=null;h.scrSelected200=null;
+    h.nearbyGames.clear();h.selectedNearby="";
+    fill(h);h.render(c);h.tap(121,108);need(h.selectedNearby.equals("id0"),"First row mismatch");h.render(c);h.tap("Join");need(h.joined.equals("id0"),"Join action mismatch");
+    h.observerOnlyRooms204.add("id0");h.render(c);need(!h.action("Join").enabled,"Full player seats disable regular Join");
+    h.tap("Join as observer");h.observerOnlyRooms204.clear();need(h.joined.equals("observer:id0"),"Selected StarDroid observer request");
+    h.nearby.connected=true;h.render(c);need(!h.action("Join as observer").enabled,"Already connected observer request");h.nearby.connected=false;h.render(c);
+    h.tap("Next");h.render(c);h.tap(121,108);need(h.selectedNearby.equals("id8"),"Next page lost room identity");
+    h.roomOffset199=RoomPicker199.clampOffset(h.roomOffset199+13,24);h.render(c);h.tap(121,91);need(h.selectedNearby.equals("id8"),"Clipped row escaped viewport");
+    h.tap(121,109);need(h.selectedNearby.equals("id9"),"Partial scroll hit wrong room");h.render(c);
+    for(int i=0;i<h.hits.size();i++){Hit left=h.hits.get(i);RectF a=left.rect;need(a.left>=0&&a.top>=0&&a.right<=640&&a.bottom<=480,"Off-board "+left.label);
+      for(int j=i+1;j<h.hits.size();j++){RectF b=h.hits.get(j).rect;need(a.left>=b.right||b.left>=a.right||a.top>=b.bottom||b.top>=a.bottom,"Overlapping controls "+left.label+"/"+h.hits.get(j).label);}}
+    // Verify physical coordinates map back to the identical logical hit target.
+    h.tap((ox+110*scale-ox)/scale,(oy+131*scale-oy)/scale);need(h.selectedNearby.equals("id10"),"Physical tap disagreed with list");
+    h.render(c);ImageIO.write(c.screen,"png",new File(out,mode+"-"+width+"x"+height+".png"));++captures;
+    h.nearbyGames.remove(h.selectedNearby);h.render(c);need(h.selectedNearby.isEmpty()&&!h.action("Join").enabled,"Expired host remained actionable");
+    h.tap("Next");h.render(c);h.tap("Next");h.render(c);need(!h.action("Next").enabled,"List moved beyond last room");h.tap("Previous");h.render(c);need(h.action("Next").enabled,"Previous page stuck");
+    h.tap("Search Again");h.tap("Cancel");need(h.radio.refresh==1&&h.back==1,"Fallback navigation missing");
+  }
+  static RemasteredMdns200.Room room(byte[] data)throws Exception{
+    RemasteredMdns200 browser=new RemasteredMdns200();browser.receive(data,data.length,java.net.InetAddress.getLoopbackAddress(),1000);
+    return browser.rooms(1000).values().iterator().next();
+  }
+  public static void main(String[]args)throws Exception{File out=new File(args[0]),stock=args.length==3?new File(args[2]):null;out.mkdirs();
+    byte[] announcement=java.nio.file.Files.readAllBytes(new File(args[1]).toPath());
+    observed=room(announcement);
+    need(ScrRoomMap200.supported(observed),"Recorded PC game no longer qualifies");
+    byte[] changed=announcement.clone();
+    String original=new String(changed,java.nio.charset.StandardCharsets.ISO_8859_1);
+    int typeAt=original.indexOf("_type"+(char)18+(char)2+"13");
+    need(typeAt>=0,"Recorded SDK type is missing");
+    changed[typeAt+7]='9';changed[typeAt+8]='9';unsupported=room(changed);
+    need(!ScrRoomMap200.supported(unsupported),"Unknown PC game type accepted");
+    for(int[] size:new int[][]{{640,480},{1280,720},{720,1280}})for(String mode:new String[]{"classic-stock","classic-3x","stale-classic","missing-frame","missing-all","hd","partial-hd"})run(out,size[0],size[1],mode,stock);System.out.println("PASS room picker: "+assertions+" assertions, "+captures+" raster captures");}
+}

@@ -1,0 +1,60 @@
+// Production authored Classic SPK over actual CPU/GLES composition backends.
+#define main retained_gpu132_main
+#include "native_gpu132.cpp"
+#undef main
+#include "../native/classic_stars157.h"
+#include <fstream>
+#include <iterator>
+#define STARDROID_HD2_RUNTIME 1
+/* INDEXED_WRITES */
+static Bytes original157;
+static stardroid::ClassicStars157 stars157;
+static unsigned oracleChecks157=0,negativeControls157=0;
+static int u16157(size_t at){return original157.at(at)|(int(original157.at(at+1))<<8);}
+static unsigned u32157(size_t at){return unsigned(u16157(at))|(unsigned(u16157(at+2))<<16);}
+static void ground157(Frame& f) {
+ for(int y=0;y<f.h;++y)for(int x=0;x<f.w;++x)f.indexed[size_t(y)*f.pitch+x]=(x<f.w/4||((x/32+y/32)%17==0))?73:0;
+}
+// Independent reader/raster: raw file records, floating floor for negative
+// parallax, ascending repetition cells and normal authored star order.
+static Bytes oracle157(const Frame& f,int cx,int cy) {
+ Bytes out=f.indexed;const int count=u16157(0);std::vector<size_t> starts;size_t at=2+size_t(count)*2;
+ for(int l=0;l<count;++l){starts.push_back(at);at+=size_t(u16157(2+l*2))*8;}
+ for(int l=count-1;l>=0;--l) {
+  const double rate=(36-l*5)/256.0;const int dx=int(std::floor(-cx*rate)),dy=int(std::floor(-cy*rate));
+  for(int n=0;n<u16157(2+l*2);++n){at=starts[l]+size_t(n)*8;const size_t image=u32157(at+4);const int iw=u16157(image),ih=u16157(image+2);
+   int sx=(u16157(at)+dx)%648,sy=(u16157(at+2)+dy)%488;if(sx<0)sx+=648;if(sy<0)sy+=488;sx-=8;sy-=8;
+   for(int iy=-1;iy<=(f.h+487)/488;++iy)for(int ix=-1;ix<=(f.w+647)/648;++ix)for(int py=0;py<ih;++py)for(int px=0;px<iw;++px){
+    const int x=sx+ix*648+px,y=sy+iy*488+py;const int64_t wx=int64_t(cx)+x,wy=int64_t(cy)+y;
+    if(x<0||y<0||x>=f.w||y>=f.h||wx<0||wy<0||wx>=8192||wy>=8192)continue;
+    auto& dest=out[size_t(y)*f.pitch+x];if(!dest)dest=original157[image+4+size_t(py)*iw+px];
+   }
+  }
+ }
+ return out;
+}
+static void foregroundAndFog157(Frame& f) {
+ // Foreground must remain above stars, then fog must conceal both. Exact
+ // production indexed writes and DetailPlane fog interface are used.
+ {hd::ObserveFrame observe(&f.detail);for(int y=35;y<std::min(f.h,80);++y)fill_indexed(f.indexed.data()+size_t(y)*f.pitch+20,119,std::min(41,f.w-20));}
+ std::array<uint8_t,32*256> dark{};for(int l=1;l<32;++l)for(int c=0;c<256;++c)dark[l*256+c]=uint8_t(c);
+ f.detail.begin_fog();for(int y=0;y<f.h;++y)for(int x=0;x<f.w;++x){const int level=x>=f.w*3/4?0:31;f.detail.fog(x,y,level);auto& pixel=f.indexed[size_t(y)*f.pitch+x];pixel=dark[level*256+pixel];}f.detail.end_fog(dark.data());
+}
+static Bytes draw157(bool gpuMode,int cx,int cy,int w,int h,bool skip=false) {
+ Frame f(gpuMode,false,w,h,h-13);ground157(f);const Bytes before=f.indexed;const Bytes oracle=oracle157(f,cx,cy);
+ {hd::ObserveFrame observe(&f.detail);if(!skip)stars157.draw(cx,cy,8192,8192,f.indexed.data(),f.pitch,f.w,f.h,[](uint8_t* dest,uint8_t color){put_indexed(dest,color);});}
+ if(!skip){need(f.indexed==oracle,"Production SPK differs from independent authored raster");++oracleChecks157;}
+ for(int y=0;y<f.h;++y)for(int x=f.w;x<f.pitch;++x)need(f.indexed[size_t(y)*f.pitch+x]==before[size_t(y)*f.pitch+x],"star wrote row padding");
+ foregroundAndFog157(f);return f.output();
+}
+int main(int argc,char** argv){try{
+ need(argc==2,"Usage stars-gpu157 ORIGINAL_SPK");std::ifstream in(argv[1],std::ios::binary);original157=Bytes((std::istreambuf_iterator<char>(in)),{});need(stars157.load(original157.data(),original157.size())&&stars157.star_count()==425,"Original SPK missing");
+ Gpu132Egl egl;palette.prepare(wpe.data());
+ const int views[][4]={{0,0,640,480},{37,53,641,481},{-19,-27,700,510},{8055,8080,640,480},{4071,3105,1301,985},{0,0,157,115}};
+ for(const auto& v:views){const auto cpu=draw157(false,v[0],v[1],v[2],v[3]);const auto gpu=draw157(true,v[0],v[1],v[2],v[3]);compare("classic-stars-"+std::to_string(v[0])+","+std::to_string(v[1]),cpu,gpu,0);}
+ Fixture art(64,false);run("HD-frame-before-return-to-classic",[&](Frame& f){f.draw(art.pose,17,19);});
+ compare("classic-stars-after-HD",draw157(false,37,53,641,481),draw157(true,37,53,641,481),0);
+ for(bool gpuMode:{false,true}){need(draw157(gpuMode,0,0,640,480)!=draw157(gpuMode,0,0,640,480,true),"Negative control did not detect missing stars");++negativeControls157;}
+ need(glGetError()==GL_NO_ERROR,"GL error after star frames");gpu::release();
+ std::cout<<"RESULT {\"passed\":"<<(failures?"false":"true")<<",\"checks\":"<<checks<<",\"cases\":"<<cases<<",\"independentOriginalRasterChecks\":"<<oracleChecks157<<",\"negativeControls\":"<<negativeControls157<<",\"realGLES\":true,\"maxChannelDelta\":0,\"renderer\":\""<<egl.renderer()<<"\",\"glVersion\":\""<<egl.version()<<"\"}\n";return failures?1:0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';gpu::release();return 1;}}

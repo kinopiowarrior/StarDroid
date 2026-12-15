@@ -1,0 +1,38 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -28,6 +28,7 @@
+ 	a_vector<vr4_entry> vr4;
+ 	a_vector<vx4_entry> vx4;
+ 	pcx_image dark_pcx;
++	pcx_image shift_pcx103;
+ 	std::array<pcx_image, 7> light_pcx;
+ 	grp_t creep_grp;
+ 	int resource_minimap_color;
+@@ -259,6 +260,10 @@
+ 	for (size_t x = 0; x != 256; ++x) {
+ 		img.dark_pcx.data[256 * 31 + x] = (uint8_t)x;
+ 	}
++	// RLE_SHIFT / image modifier16 uses the tileset's 256-byte pixel remap.
++	img.shift_pcx103 = load_pcx_file(format("Tileset/%s/shift.pcx", tileset_name));
++	if (img.shift_pcx103.width != 256 || img.shift_pcx103.height != 1)
++		error("invalid shift.pcx");
+ 
+ 	std::array<const char*, 7> light_names = {"ofire", "gfire", "bfire", "bexpl", "trans50", "red", "green"};
+ 	for (size_t i = 0; i != 7; ++i) {
+@@ -1314,6 +1319,16 @@
+ 			auto& texture_frame = global_st.image_grp[(size_t)ImageTypes::IMAGEID_Warp_Texture]->frames.at(image->modifier_data1);
+ 			draw_frame(texture_frame, false, temporary_warp_texture_buffer.data(), frame.size.x, 0, 0, frame.size.x, frame.size.y);
+ 			draw_frame_textured(frame, temporary_warp_texture_buffer.data(), i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height);
++		} else if (image->modifier == 16) {
++			// The classic handler selects shift.pcx + 256*coloringData. Only
++			// selector0 belongs to that table; other selectors enter adjacent
++			// unrelated process memory, not additional hallucination palettes.
++			if (image->modifier_data1 != 0 || image->modifier_data2 != 0)
++				error("Unsupported hallucination palette selector %d:%d", image->modifier_data1, image->modifier_data2);
++			if (tileset_img.shift_pcx103.data.size() != 256) error("invalid hallucination palette");
++			const uint8_t* shift = tileset_img.shift_pcx103.data.data();
++			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch,
++				offset_x, offset_y, width, height, [shift](uint8_t pixel, uint8_t) { return shift[pixel]; });
+ 		} else if (image->modifier == 17) {
+ 			auto& data = tileset_img.light_pcx.at(0).data;
+ 			uint8_t* ptr = &data.at(256u * (image->modifier_data1 - 1));

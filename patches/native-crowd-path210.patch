@@ -1,0 +1,35 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -10082,6 +10082,9 @@
+ 		static_vector<node_t*, 150> open;
+ 
+ 		static_vector<node_t, 250> all_nodes;
++		// all_nodes only grows. Index zero is the start node, which the original
++		// duplicate search excludes. The table never changes heap or traversal order.
++		std::array<uint8_t, 512> node_index{};
+ 		all_nodes.emplace_back();
+ 		node_t* start_node = &all_nodes.back();
+ 		start_node->pos = pf.source;
+@@ -10991,14 +10994,17 @@
+ 					cost *= 2;
+ 				}
+ 				fp8 total_cost = cur->total_cost + cost;
++				uint32_t key = (uint32_t(v.pos.x) * 0x9e3779b1u) ^ (uint32_t(v.pos.y) * 0x85ebca77u);
++				size_t slot = key >> 23;
+ 				node_t* n = nullptr;
+-				for (auto i = std::next(all_nodes.begin()); i != all_nodes.end(); ++i) {
+-					if (i->pos == v.pos) {
+-						n = &*i;
+-						break;
+-					}
++				while (node_index[slot]) {
++					n = &all_nodes[node_index[slot]];
++					if (n->pos == v.pos) break;
++					n = nullptr;
++					slot = (slot + 1) & (node_index.size() - 1);
+ 				}
+ 				if (!n) {
++					node_index[slot] = static_cast<uint8_t>(all_nodes.size());
+ 					all_nodes.emplace_back();
+ 					n = &all_nodes.back();
+ 					n->prev = cur;

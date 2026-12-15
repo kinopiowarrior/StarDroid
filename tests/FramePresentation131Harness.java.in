@@ -1,0 +1,140 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Execute production presentation/selection methods without allocating a phone framebuffer. */
+public final class FramePresentation131Harness {
+  MainActivity activity;
+  String activeHd2Directory,preparedHd2Directory="",activeInterfaceDirectory="";
+  boolean activeGame=true,wide=true,foreground,desktopMouseActive,desktopInside,menuBehindModal;
+  volatile boolean multiplayerGame;
+  boolean placement,interruptedPlacement136;
+  int placeX,placeY;
+  float cameraBottom(float x){return NativeHud.WORLD_BOTTOM;}
+  void refreshGraphicsMemory133(boolean remastered){} // Memory policy has a separate orchestration gate.
+  int worldWidth=1040,worldHeight=480,maxBitmapWidth=2048,maxBitmapHeight=2048,logicalWidth=1040;
+  int physicalWidth=2080,physicalHeight=960,draws,unavailable;
+  double accumulator=7,lastTime=1;float zoom=1,desktopX,desktopY;
+  String modal="",desktopPrimary="",page="game";float frontendWidth131=640;Object placementButtonRow,desktopHudHit,commandMaps;
+  Bitmap world;NativeArt art=new NativeArt();NativeHud hud=new NativeHud(art,2,null,new Object());
+  final List<Object>buttons=new ArrayList<>(),menuCaptions=new ArrayList<>();
+  final Map<String,Object>menuLayouts=new HashMap<>();
+  final Reset cameraPan=new Reset(),eudDesktopScroll102=new Reset(),eudTouchScroll102=new Reset(),eudPadScroll102=new Reset(),commandHover=new Reset();
+  final Queue<Runnable>tasks=new ArrayDeque<>();Audio audio=new Audio();
+  void enqueue(Runnable task){tasks.add(task);}void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+  void syncAudio(){}void syncControls(){}void flushMenuButtons(){}void syncSelectionOcclusion113(boolean ignored){}
+  void drawGamepadCursor(Canvas c){}void drawPointer(Canvas c,float x,float y,boolean world){}boolean gamepadWorld(float x,float y){return false;}
+  void draw(Canvas canvas,double dt){draws++;}
+  boolean gpuWorldVisible132(){return false;} // CPU density/pack scope; GPU dispatch has its own gate.
+  /* METHODS */
+
+  static int checks;
+  static void need(boolean condition,String message){checks++;if(!condition)throw new AssertionError(message);}
+  static void size(Bitmap bitmap,int width,int height){need(bitmap!=null&&bitmap.width==width&&bitmap.height==height,"Wrong frame dimensions");}
+  static class Reset {void reset(){}void cancel(){}}
+  static class Audio {void foreground(boolean foreground){}}
+  static class MainActivity {
+    final File root;int unavailable;
+    MainActivity(File root){this.root=root;}
+    File hd2SpriteRoot(){return root;}void hd2Unavailable(){unavailable++;}
+  }
+  static class AppDiagnostics {static void recordFailure(String where,Throwable error){}}
+  static class NativeBridge {
+    static int eud,mode,configurations,resizes,commands;static boolean enabled;static String path="";
+    static int value(int query,int index){if(query==0)return mode;if(query!=41)throw new AssertionError("Unexpected query");return eud;}
+    static int setHd2Sprites(String directory,boolean use){configurations++;path=directory;enabled=use;return directory.isEmpty()?0:999;}
+    static void resize(int width,int height,double zoom){resizes++;}
+    static void command(int command,int a,int b,int c,int d){commands++;}
+  }
+  static class NativeArt {static final Object PIXELS=new Object();}
+  static class RemasteredArt {static File root;static void configure(File path){root=path;}static boolean enabled(){return root!=null;}}
+  static class NativeHud {
+    static final int WORLD_BOTTOM=376;final int race;final Object portrait;int page,previous;
+    NativeHud(NativeArt art,int race,Object commands,Object portrait){this.race=race;this.portrait=portrait;}
+  }
+  static class Bitmap {
+    enum Config {ARGB_8888}
+    static int created,failed;static boolean refuseHd;
+    final int width,height;
+    Bitmap(int w,int h){width=w;height=h;}
+    static Bitmap createBitmap(int width,int height,Config config){
+      if(refuseHd&&height>960){failed++;throw new OutOfMemoryError("Injected HD allocation failure");}
+      created++;return new Bitmap(width,height);
+    }
+    int getWidth(){return width;}int getHeight(){return height;}
+  }
+  static class Canvas {
+    final Bitmap target;int maxW=8192,maxH=8192,copies;int saves;
+    Canvas(Bitmap target){this.target=target;}
+    int getMaximumBitmapWidth(){return maxW;}int getMaximumBitmapHeight(){return maxH;}
+    int getWidth(){return target.width;}int getHeight(){return target.height;}
+    void drawColor(int c){}void drawColor(int c,PorterDuff.Mode mode){}int save(){return ++saves;}void translate(float x,float y){}void scale(float x,float y){}
+    void clipRect(int x,int y,int right,int bottom){}void clipRect(RectF rect){}void restoreToCount(int count){}
+    void drawBitmap(Bitmap old,Object source,Rect dest,Object paint){need(old!=null,"Lost frame during surface resize");copies++;}
+  }
+  static class Color {static final int BLACK=0xff000000,TRANSPARENT=0;}
+  static class PorterDuff {enum Mode {CLEAR}}
+  static class Rect {Rect(int left,int top,int right,int bottom){}}
+  static class RectF {RectF(float left,float top,float right,float bottom){}}
+  static final class Summary {
+    /* SUMMARY */
+  }
+
+  public static void main(String[]args)throws Exception {
+    File root=Paths.get(args[0]).toFile();Files.createDirectories(root.toPath());
+    File pack=new File(root,"pack-131");Files.createDirectories(pack.toPath());
+    Files.write(new File(pack,"main_000.anim").toPath(),new byte[]{1});Hd2SpritePack.select(root,pack,true);
+    FramePresentation131Harness surface=new FramePresentation131Harness();surface.activity=new MainActivity(root);
+    surface.world=new Bitmap(1040,480);surface.hud.page=4;surface.hud.previous=2;Object portrait=surface.hud.portrait;
+    surface.applyHd2Selection();size(surface.world,1040,480); // Conservative pre-Canvas 2048 texture limit.
+    need(NativeBridge.configurations==1&&NativeBridge.enabled,"HD selection did not activate once");
+    need(surface.hud.page==4&&surface.hud.previous==2&&surface.hud.portrait==portrait,"Selection reset HUD state");
+    Canvas canvas=new Canvas(new Bitmap(2080,960));surface.renderCanvas(canvas,16);size(surface.world,2080,960);
+    int allocations=Bitmap.created,configurations=NativeBridge.configurations;Bitmap retained=surface.world;
+    for(int i=0;i<1000;i++){surface.applyHd2Selection();surface.renderCanvas(canvas,16);surface.allocateWorldBitmap();}
+    need(surface.world==retained&&Bitmap.created==allocations,"Unchanged frames allocated or changed density");
+    need(NativeBridge.configurations==configurations&&NativeBridge.enabled,"Unchanged frames reconfigured/disabled HD");
+    for(int i=0;i<100;i++){surface.resume();surface.drain();}
+    need(surface.world==retained&&NativeBridge.configurations==configurations,"Resume of unchanged pack reconfigured rendering");
+    need(surface.foreground&&surface.lastTime==0,"Resume did not reset elapsed time");
+
+    surface.physicalWidth=3200;surface.physicalHeight=960;surface.zoom=.5f;surface.resizeWorld();
+    need(surface.logicalWidth==1600&&surface.worldWidth==3200&&surface.worldHeight==960,"Wide zoom changed logical bounds");
+    size(surface.world,3200,960);need(surface.accumulator==0,"Resize retained simulation backlog");
+    need((long)surface.world.width*surface.world.height*4==12288000L,"Zoom-out should use display-density output");
+    need(NativeBridge.enabled,"One-times output disabled selected HD graphics");
+    allocations=Bitmap.created;retained=surface.world;
+    for(int i=0;i<1000;i++)surface.renderCanvas(canvas,16);
+    need(surface.world==retained&&Bitmap.created==allocations,"Wide stable frames changed allocation/density");
+    // A larger physical display still benefits from the original doubled target.
+    surface.physicalWidth=6400;surface.physicalHeight=1920;surface.allocateWorldBitmap();size(surface.world,6400,1920);
+    canvas.maxW=4096;surface.renderCanvas(canvas,16);size(surface.world,3200,960);
+    need(NativeBridge.enabled&&surface.activeHd2Directory.equals(pack.getAbsolutePath()),"Texture limit changed selected graphics mode");
+    canvas.maxW=8192;surface.renderCanvas(canvas,16);size(surface.world,6400,1920);
+
+    surface.world=new Bitmap(3200,960);Bitmap.refuseHd=true;surface.allocateWorldBitmap();
+    size(surface.world,3200,960);need(Bitmap.failed==1&&NativeBridge.enabled,"Allocation failure disabled graphics selection");
+    allocations=Bitmap.created;int failures=Bitmap.failed;retained=surface.world;
+    for(int i=0;i<1000;i++)surface.renderCanvas(canvas,16);
+    need(surface.world==retained&&Bitmap.failed==failures&&Bitmap.created==allocations,"Allocation fallback retried/flickered every display frame");
+    Bitmap.refuseHd=false;surface.allocateWorldBitmap();size(surface.world,6400,1920);
+
+    NativeBridge.eud=1;surface.allocateWorldBitmap();surface.applyInterfaceGraphicsPolicy();size(surface.world,3200,960);
+    need(RemasteredArt.root==null&&NativeBridge.enabled,"EUD policy changed installed selection");
+    NativeBridge.eud=0;surface.allocateWorldBitmap();surface.applyInterfaceGraphicsPolicy();size(surface.world,6400,1920);
+    need(RemasteredArt.root.equals(pack),"Leaving EUD did not restore interface art");
+    Hd2SpritePack.setEnabled(root,false);surface.applyHd2Selection();size(surface.world,3200,960);
+    need(!NativeBridge.enabled&&surface.activeHd2Directory.isEmpty(),"Explicit classic switch failed");
+    Hd2SpritePack.setEnabled(root,true);surface.applyHd2Selection();size(surface.world,6400,1920);
+    need(NativeBridge.enabled&&NativeBridge.configurations==3,"Explicit HD switch reloaded unexpectedly");
+    Summary.Result summary=new Summary.Result(pack,999);
+    need(summary.summary().contains("999 sprite animation types")&&!summary.summary().contains("sprite images"),"Count labels individual frames");
+    need(surface.activity.unavailable==0,"Normal presentation signalled unavailable data");
+    surface.interruptedPlacement136=true;surface.placeX=99999;surface.placeY=99999;NativeBridge.mode=2;
+    surface.physicalWidth=1280;surface.physicalHeight=960;surface.resizeWorld();
+    need(surface.placeX==surface.worldWidth-1&&surface.placeY==Math.round(NativeHud.WORLD_BOTTOM/surface.zoom)-1,"Interrupted preview not clamped after resize");
+    need(NativeBridge.mode==2&&NativeBridge.enabled,"Resizing interrupted preview cancelled placement or HD");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"steadyFrames\":3000,\"resumes\":100,\"zoomOutOutput\":[3200,960],\"zoomOutOutputBytes\":12288000,\"widestOutput\":[6400,1920],\"widestOutputBytes\":49152000}");
+  }
+}

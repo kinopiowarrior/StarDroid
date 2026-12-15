@@ -1,0 +1,43 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1398,6 +1398,7 @@
+ 	a_vector<const unit_t*> current_selection_sprites_set = a_vector<const unit_t*>(5000);
+ 	a_vector<const sprite_t*> current_selection_sprites;
+ 	a_vector<uint8_t> fog_hidden_sprite = a_vector<uint8_t>(5000);   // sprite index -> fog-hidden
++    a_vector<uint8_t> live_unit_sprite115 = a_vector<uint8_t>(5000); // per-frame ownership, not simulation state
+ 	a_vector<uint8_t> cloak_shimmer_sprite = a_vector<uint8_t>(5000);
+ 	a_vector<uint8_t> fog_frozen_sprite = a_vector<uint8_t>(5000);   // sprite index -> draw frozen
+ 	struct fog_snapshot_t {
+@@ -1415,6 +1416,7 @@
+         if(count>limit)error("Sprite renderer index exceeds native pool capacity");
+         if(current_selection_sprites_set.size()<count)current_selection_sprites_set.resize(count,nullptr);
+         if(fog_hidden_sprite.size()<count)fog_hidden_sprite.resize(count,0);
++        if(live_unit_sprite115.size()<count)live_unit_sprite115.resize(count,0);
+         if(cloak_shimmer_sprite.size()<count)cloak_shimmer_sprite.resize(count,0);
+         if(fog_frozen_sprite.size()<count)fog_frozen_sprite.resize(count,0);
+         if(fog_snapshots.size()<count)fog_snapshots.resize(count);
+@@ -1760,8 +1762,11 @@
+ 			current_selection_sprites.push_back(u->sprite);
+ 		}
+ 
++        std::fill(live_unit_sprite115.begin(),live_unit_sprite115.end(),0);
+ 		for (size_t i = 0; i != 12; ++i)
+ 			for (unit_t* u : ptr(st.player_units[i])) {
++                live_unit_sprite115.at(u->sprite->index)=1;
++                if(u->subunit)live_unit_sprite115.at(u->subunit->sprite->index)=1;
+ 				if (unit_has_cloak_shimmer(u)) {
+ 					cloak_shimmer_sprite.at(u->sprite->index)=1;
+ 					if(u->subunit)cloak_shimmer_sprite.at(u->subunit->sprite->index)=1;
+@@ -1781,6 +1786,12 @@
+ 			if (fog_player >= 0) {
+ 				if (!sprite_position_explored(v.second)) continue;
+ 				if (fog_frozen_sprite[v.second->index]) { draw_fog_snapshot(v.second, data, data_pitch); continue; }
++                // Unit bodies have the ownership/detection/snapshot rules above.
++                // Iscript afterimages, projectiles and dying sprites have no live
++                // unit entry. Exploration alone must not expose their movement.
++                // Doodads retain native all-player visibility in explored terrain.
++                if(!live_unit_sprite115[v.second->index]
++                    && !(v.second->visibility_flags & (1u<<fog_player)))continue;
+ 			}
+ 			draw_sprite(v.second, data, data_pitch);
+ 		}

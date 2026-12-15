@@ -1,0 +1,62 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** Recording Android/provider adapters; production activity methods and mutation lease execute unchanged. */
+public final class ImportLifecycle145Harness {
+  static int checks; static boolean worker;
+  static void need(boolean value,String text){checks++;if(!value)throw new AssertionError(text);}
+  static final class Uri {final String name;Uri(String name){this.name=name;}}
+  static List<Uri> uris(String... names){List<Uri> out=new ArrayList<>();for(String name:names)out.add(new Uri(name));return out;}
+  static final class Queue {final Deque<Runnable> pending=new ArrayDeque<>();void execute(Runnable r){pending.add(r);}void run(){need(pending.size()==1,"one queued worker");worker=true;try{pending.remove().run();}finally{worker=false;}}}
+  static final class Game {Consumer<Boolean> callback;int checks;void checkDataMove(Consumer<Boolean> value){checks++;callback=value;}void answer(boolean allowed){callback.accept(allowed);}}
+  static final class GameDataStorage {static boolean live=true;static boolean available(Object a){return live;}}
+  static final class ImportDocuments {
+    static int queries,sourceCalls,grants,closes;static boolean failNames;
+    static List<ArchiveImports.Source> sources(Object ignored,List<Uri> uris){sourceCalls++;need(worker,"provider source creation runs on worker");List<ArchiveImports.Source> result=new ArrayList<>();for(Uri uri:uris)result.add(new ArchiveImports.Source(){String cached;public String name(){if(cached==null){need(worker,"provider query runs on worker");queries++;if(failNames)throw new IllegalStateException("provider failed");cached=uri.name;}return cached;}public InputStream open(){throw new AssertionError("Lifecycle test must not decode assets");}});return result;}
+    static final class Grants implements AutoCloseable {boolean closed;public void close(){need(!closed,"grant released once");closed=true;closes++;}}
+    static Grants acquire(Object ignored,List<Uri> uris){grants++;return new Grants();}
+    static void reset(){queries=sourceCalls=grants=closes=0;failNames=false;}
+  }
+  static final class RemasteredPack {
+    interface Progress {boolean update(String m,long d,long t);}
+    static final class Source {final List<ArchiveImports.Source> all;Source(List<ArchiveImports.Source> all){this.all=all;}}
+    static final class Result {String contentSummary="Classic and patch imported";}
+    static Source archiveSource(List<ArchiveImports.Source> files,File cache){need(worker,"installation preparation runs on worker");return new Source(new ArrayList<>(files));}
+  }
+  boolean occupied,importing,destroyed,cancel;String notice="",dataRecoveryIssue="";Game game;Queue io=new Queue();List<Runnable> main=new ArrayList<>();
+  int home,recovered,language,installed;List<String> imports=new ArrayList<>(),selectedInstallation=new ArrayList<>(),logs=new ArrayList<>();String installFailure="";
+  boolean busy(){return occupied||importing||GameDataOperation.busy();}Object getContentResolver(){return this;}File getCacheDir(){return new File("unused");}
+  void showHome(){home++;}void runOnUiThread(Runnable r){main.add(r);}boolean isDestroyed(){return destroyed;}void recoverGameData(){recovered++;}void refreshLanguage(){language++;}void log(String s){logs.add(s);}
+  ArchiveImports.Progress archiveProgress(GameDataOperation.Lease lease,Object view){return (message,done,total)->{GameDataOperation.update(lease,message);return !cancel;};}
+  String importContent(ArchiveImports.Group group,ArchiveImports.Progress progress)throws IOException {
+    need(worker&&GameDataOperation.busy()&&importing,"import owns lease on worker");imports.add(group.name);ArchiveImports.check(progress,"reading",0,0);
+    if(group.name.startsWith("bad"))throw new IOException("broken file");if(group.name.startsWith("runtime"))throw new IllegalStateException("decode error");if(group.name.startsWith("oom"))throw new OutOfMemoryError();return "Imported";
+  }
+  RemasteredPack.Result installRemastered145(RemasteredPack.Source source,RemasteredPack.Progress progress)throws IOException{
+    installed++;need(worker&&GameDataOperation.busy()&&importing,"installation shares live import lease");for(ArchiveImports.Source s:source.all)selectedInstallation.add(s.name());
+    if(!progress.update("installing",1,1))throw new IOException("cancelled");if(!installFailure.isEmpty())throw new IOException(installFailure);return new RemasteredPack.Result();
+  }
+  /* PRODUCTION_METHODS */
+  void finish(){io.run();need(!importing&&!GameDataOperation.busy(),"worker always releases lease/flag");need(ImportDocuments.closes==ImportDocuments.grants,"all acquired grants released");for(Runnable r:main)r.run();main.clear();}
+  static ImportLifecycle145Harness fresh(){need(!GameDataOperation.busy(),"no leaked mutation lease");ImportDocuments.reset();GameDataStorage.live=true;return new ImportLifecycle145Harness();}
+  public static void main(String[] args)throws Exception {
+    {var a=fresh();a.importGameData145(uris());need(a.io.pending.isEmpty()&&ImportDocuments.grants==0,"empty selection no import");a.occupied=true;a.importGameData145(uris("patch_rt.mpq"));need(a.io.pending.isEmpty(),"busy guard");a.occupied=false;GameDataStorage.live=false;a.importGameData145(uris("patch_rt.mpq"));need(a.io.pending.isEmpty()&&ImportDocuments.queries==0,"storage guard before provider");}
+    {var a=fresh();a.game=new Game();a.importGameData145(uris("patch_rt.mpq"));need(a.game.checks==1&&a.io.pending.isEmpty()&&ImportDocuments.grants==0,"main-menu check precedes mutation");a.game.answer(false);need(a.home==1&&a.notice.contains("main menu")&&ImportDocuments.queries==0,"active match import denied");}
+    {var a=fresh();a.game=new Game();List<Uri> selected=uris("patch_rt.mpq");a.importGameData145(selected);selected.clear();selected.add(new Uri("bad.mpq"));a.game.answer(true);need(GameDataOperation.busy()&&a.importing&&ImportDocuments.queries==0,"lease and progress precede provider queries");a.finish();need(a.imports.equals(Arrays.asList("patch_rt.mpq")),"picker result snapshot stable across async guard");need(a.recovered==1&&a.language==1&&a.notice.contains("Imported"),"successful import refreshes content/language");}
+    {var a=fresh();a.game=new Game();a.importGameData145(uris("patch_rt.mpq"));GameDataOperation.Lease competing=GameDataOperation.begin("other");a.game.answer(true);need(a.io.pending.isEmpty()&&ImportDocuments.grants==0,"deferred guard rechecks shared lease");GameDataOperation.finish(competing,"done");}
+    {var a=fresh();a.game=new Game();a.importGameData145(uris("patch_rt.mpq"));GameDataStorage.live=false;a.game.answer(true);need(a.io.pending.isEmpty()&&ImportDocuments.grants==0,"deferred guard rechecks storage");}
+    {var a=fresh();a.importGameData145(uris("hd.part02.rar",".BUILD.INFO","hd.part01.rar"));need(ImportDocuments.queries==0&&a.home==1,"no metadata queries on UI");a.finish();need(a.installed==1&&a.imports.isEmpty(),"companion metadata routes as one installation");need(a.selectedInstallation.equals(Arrays.asList("hd.part02.rar",".BUILD.INFO","hd.part01.rar")),"all RAR volumes and metadata retained");need(ImportDocuments.sourceCalls==1&&ImportDocuments.queries==3,"metadata queried once per URI");need(ImportDocuments.grants==1&&ImportDocuments.closes==1,"one grant owner for entire installation");}
+    {var a=fresh();a.importGameData145(uris("hd.part02.rar","hd.part01.rar","patch_rt.mpq"));a.finish();need(a.installed==0&&a.imports.size()==2&&a.imports.contains("patch_rt.mpq"),"without companion regular grouping keeps patch and RAR set");need(ImportDocuments.queries==3,"grouping reuses cached names");}
+    for(String name:Arrays.asList("bad.mpq","runtime.mpq")){var a=fresh();a.importGameData145(uris(name,"patch_rt.mpq"));a.finish();need(a.imports.size()==2&&a.logs.size()==1&&a.notice.contains("Imported"),"one group error does not skip unrelated groups");}
+    {var a=fresh();a.installFailure="damaged installation";a.importGameData145(uris(".build.info","hd.rar"));a.finish();need(a.notice.contains("damaged installation")&&a.recovered==1,"installation error surfaced and cleanup/recovery complete");}
+    {var a=fresh();ImportDocuments.failNames=true;a.importGameData145(uris("patch_rt.mpq"));a.finish();need(a.notice.contains("provider failed")&&a.imports.isEmpty(),"provider failure bounded by worker catch/cleanup");}
+    {var a=fresh();a.importGameData145(uris("oom.mpq"));a.finish();need(a.notice.contains("Not enough memory")&&a.recovered==1,"OOM releases operation/grants and reports");}
+    for(boolean install:new boolean[]{false,true}){var a=fresh();a.cancel=true;a.importGameData145(install?uris(".build.info","hd.rar"):uris("patch_rt.mpq"));a.finish();need(a.notice.toLowerCase(Locale.ROOT).contains("cancel"),"progress cancellation propagated through selected route");}
+    {var a=fresh();a.importGameData145(uris("patch_rt.mpq"));a.destroyed=true;a.finish();need(a.recovered==0&&a.language==0&&a.home==1,"destroyed activity receives no completion UI");}
+    {var a=fresh();a.dataRecoveryIssue="recover first";a.importGameData145(uris("patch_rt.mpq"));a.finish();need(a.recovered==1&&a.language==0,"recovery failure avoids language activation");}
+    {var a=fresh();need(!a.installationProgress145((m,d,t)->{throw new IOException("cancel");}).update("x",0,0),"checked progress error becomes decoder cancellation");}
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

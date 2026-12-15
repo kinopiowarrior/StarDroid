@@ -1,0 +1,56 @@
+package org.openbw.androidtest;
+import java.nio.file.*;import java.util.*;import java.io.*;import java.security.*;
+class RectF {float left,top,right,bottom;RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}}
+class Canvas {float x,y,sx=1,sy=1;final ArrayList<float[]> stack=new ArrayList<>();final ArrayList<String>trace=new ArrayList<>();void save(){stack.add(new float[]{x,y,sx,sy});}void restore(){float[]s=stack.remove(stack.size()-1);x=s[0];y=s[1];sx=s[2];sy=s[3];}void translate(float a,float b){x+=a*sx;y+=b*sy;}void scale(float a,float b){sx*=a;sy*=b;}}
+class RemasteredArt {static boolean hd;static boolean enabled(){return hd;}}
+class NativeBridge {static byte[] archiveText(String path){throw new AssertionError("Archive text is outside the menu geometry test");}}
+class MenuGeometry146 {
+ String name="glumain";NativeArt.Dialog layout;final ArrayList<Layer>layers=new ArrayList<>(),hdLayers=new ArrayList<>();int hot=-1;boolean slide,exiting;double elapsed=1000;float viewportSide;static final int ENTER_MS=670,EXIT_MS=365;
+ final NativeArt.Font tiny=new NativeArt.Font(8),small=new NativeArt.Font(10),large=new NativeArt.Font(16),button=new NativeArt.Font(16),mainButton=new NativeArt.Font(14);
+ static class Movie {int closed;void close(){closed++;}float menuCenterX(){return Float.NaN;}}
+ static class Layer {NativeArt.Widget widget;NativeArt.Anim spec;Movie movie=new Movie();}
+ MenuGeometry146(byte[]bin){layout=new NativeArt.Dialog(bin);}
+ void apply(){mainMenuControls140();}
+ /* PRODUCTION_GLUE */
+ void baseline(){baselineMainMenuControls140();}
+ /* BASELINE_GLUE */
+}
+public final class MainMenu146Harness {
+ static int checks,cases;static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+ static String geometry(NativeArt.Widget w){return w.type+":"+w.x+","+w.y+","+w.w+","+w.h+":"+w.tx+","+w.ty+","+w.rw+","+w.rh+":"+w.rx+","+w.ry+","+w.rx2+","+w.ry2+":"+w.flags+":"+w.smk;}
+ static String exceptPointer(NativeArt.Widget w){String g=geometry(w);return g.substring(0,g.lastIndexOf(':'));}
+ static List<String> snapshot(MenuGeometry146 g){List<String>s=new ArrayList<>();for(NativeArt.Widget w:g.layout.widgets)s.add(w.id+":"+geometry(w)+":"+w.text);return s;}
+ static Canvas caption(MenuGeometry146 g){Canvas c=new Canvas();g.labelCaption(c,5,"App Options",true);check(c.trace.size()==1,"One caption draw");return c;}
+ static MenuGeometry146 load(byte[]b,boolean hd){RemasteredArt.hd=hd;MenuGeometry146 g=new MenuGeometry146(b);g.apply();return g;}
+ static void verify(byte[]legacy,byte[]modern,Path output)throws Exception{
+  MenuGeometry146 l=new MenuGeometry146(legacy);NativeArt.Widget authored=l.layout.get(5);check(authored.x==375&&authored.y==104&&authored.w==225&&authored.h==148,"Legacy reference geometry");check(authored.smk!=0,"Legacy editor movie distinguishes authored BIN");
+  MenuGeometry146 before=new MenuGeometry146(modern);NativeArt.Widget retail=before.layout.get(5);check(retail.x==0&&retail.y==345&&retail.smk==0,"Actual retail options shape changed; review detector");
+  RemasteredArt.hd=false;before.baseline();check(before.layout.get(5).x==0&&before.layout.get(5).y==345,"Baseline fails at expected imported coordinate");check(!caption(before).trace.equals(caption(l).trace),"Baseline caption differs from original Classic");
+  MenuGeometry146 fixed=load(modern,false);check(exceptPointer(fixed.layout.get(5)).equals(exceptPointer(authored)),"Converted geometry matches original BIN, textbox, flags and hitbox");
+  RectF expected=authored.hit(),actual=fixed.layout.get(5).hit();check(expected.left==actual.left&&expected.top==actual.top&&expected.right==actual.right&&expected.bottom==actual.bottom,"Classic hit target matches reference");
+  for(NativeArt.Widget w:before.layout.widgets)if(w.id!=5)check(geometry(w).equals(geometry(fixed.layout.get(w.id))),"Unrelated control changed "+w.id);
+  Canvas newCaption=caption(fixed),oldCaption=caption(l);check(newCaption.trace.equals(oldCaption.trace),"Caption draw position/font matches existing Classic");
+  List<String> once=snapshot(fixed);fixed.apply();check(once.equals(snapshot(fixed)),"Idempotent Classic repair");cases++;
+  for(String language:new String[]{"en","ru","de","es","fr","it","ko","ja","zh"}){
+   MenuGeometry146 g=new MenuGeometry146(modern);g.layout.get(5).text="translated-"+language;RemasteredArt.hd=false;g.apply();check(exceptPointer(g.layout.get(5)).equals(exceptPointer(authored)),"Caption-independent detection "+language);check(g.layout.get(5).text.equals("translated-"+language),"Imported label mutated");cases++;
+  }
+  for(boolean hd:new boolean[]{false,true})for(byte[]data:new byte[][]{legacy,modern}){
+   MenuGeometry146 reference=new MenuGeometry146(data),candidate=new MenuGeometry146(data);RemasteredArt.hd=hd;
+   // A real original-editor layer must be retained for Classic and closed for HD.
+   if(data==legacy){for(MenuGeometry146 g:new MenuGeometry146[]{reference,candidate}){MenuGeometry146.Layer a=new MenuGeometry146.Layer();a.widget=g.layout.get(5);a.spec=new NativeArt.Anim();a.spec.name="glue/mainmenu/editor.smk";g.layers.add(a);g.hdLayers.add(a);}}
+   reference.baseline();candidate.apply();if(hd||data==legacy)check(snapshot(reference).equals(snapshot(candidate)),"Existing Classic or HD layout changed");
+   if(hd){NativeArt.Widget o=candidate.layout.get(5),credits=candidate.layout.get(9),intro=candidate.layout.get(8);check(o.x==credits.x&&o.y+o.h<=credits.y&&intro.y+intro.h<=o.y,"HD dock order");check(reference.layers.size()==candidate.layers.size()&&candidate.layers.isEmpty(),"HD editor removal");}
+   else if(data==legacy)check(candidate.layers.size()==1&&candidate.layers.get(0).movie.closed==0,"Original Classic movie was disturbed");cases++;
+  }
+  // Recreated dialogs restore the correct independent geometry on every mode switch.
+  for(int i=0;i<20;i++){boolean hd=i%2==1;MenuGeometry146 g=load(modern,hd);check(g.layout.get(5).x==(hd?g.layout.get(9).x:375),"Graphics mode toggle x");check(g.layout.get(5).y==(hd?g.layout.get(9).y-30:104),"Graphics mode toggle y");cases++;}
+  for(String scene:new String[]{"glucmpgn","glurdyz","glucustm"}){MenuGeometry146 g=new MenuGeometry146(modern);g.name=scene;List<String> unchanged=snapshot(g);g.apply();check(unchanged.equals(snapshot(g)),"Other screen touched");cases++;}
+  for(int variant=0;variant<3;variant++){MenuGeometry146 g=new MenuGeometry146(modern);NativeArt.Widget o=g.layout.get(5);if(variant==0)o.x=10;if(variant==1)o.y=344;if(variant==2)o.smk=999;List<String> unchanged=snapshot(g);RemasteredArt.hd=false;g.apply();check(unchanged.equals(snapshot(g)),"Custom/animated layout rewritten");cases++;}
+  Files.write(output.resolve("caption-before.txt"),caption(before).trace);Files.write(output.resolve("caption-after.txt"),newCaption.trace);Files.write(output.resolve("caption-original.txt"),oldCaption.trace);
+ }
+ public static void main(String[]args)throws Exception{
+  Path out=Paths.get(args[3]);Files.createDirectories(out);byte[] original=Files.readAllBytes(Paths.get(args[0]));byte[] json=Files.readAllBytes(Paths.get(args[1]));Map<String,String> labels=ClassicLayouts140.labels(Files.readAllBytes(Paths.get(args[2])));
+  byte[] converted=ClassicLayouts140.convert("glumain",json,labels);Files.write(out.resolve("glumain-converted.bin"),converted);verify(original,converted,out);
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cases\":"+cases+",\"baselineOptions\":[0,345],\"classicOptions\":[375,104]}");
+ }
+}

@@ -1,0 +1,152 @@
+package org.openbw.androidtest;
+import java.io.*;import java.util.*;import org.json.*;
+public class CampaignProgress152Test {
+  static int checks;
+  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static class Operation {static boolean busy;}
+  static class GameDataOperation {static boolean busy(){return Operation.busy;}}
+  static class Activity {void runOnUiThread(Runnable done){done.run();}}
+  static class Prefs {
+    String value;boolean fail,throwing;String pending;
+    Prefs edit(){return this;}Prefs putString(String key,String v){pending=v;return this;}
+    boolean commit(){value=pending;if(throwing){throwing=false;throw new RuntimeException("disk failure");}if(fail){fail=false;return false;}return true;}
+  }
+  static class Surface {
+    CampaignProgress campaignProgress;Prefs prefs=new Prefs();Activity activity=new Activity();
+    boolean running=true;String modal="missions";int listRace,refreshes;ArrayDeque<Runnable> tasks=new ArrayDeque<>();
+    Surface(){campaignProgress=new CampaignProgress("",Arrays.asList("Alice","Bob"));prefs.value=campaignProgress.serialize();}
+    void enqueue(Runnable r){tasks.add(r);}void run(){while(!tasks.isEmpty())tasks.remove().run();}
+    void missionList(int race){refreshes++;}
+@LIVE_METHOD@
+  }
+  static class Campaign {String next="";}
+  static class Flow {
+    CampaignProgress campaignProgress=fresh();String selectedProfile="Bob",campaignProfile=campaignProgress.playerId("Alice");
+    Campaign campaign=new Campaign();JSONObject currentMission;JSONArray missions;boolean replayGame,multiplayerGame;int writes;
+    Flow(String json)throws Exception{missions=new JSONArray(json);}
+    void saveCampaignProgress(){writes++;}
+    boolean installed(JSONObject mission){return true;}
+@FLOW_METHODS@
+  }
+  static final String[][] ROUTES={
+    {"terran01","terran02","terran03","terran04","terran05","terran06","terran08","terran09","terran11","terran12"},
+    {"zerg01","zerg02","zerg03","zerg04","zerg05","zerg06","zerg07","zerg08","zerg09","zerg10"},
+    {"protoss01","protoss02","protoss03","protoss04","protoss05","protoss06","protoss07","protoss08","protoss09","protoss10"},
+    {"expprotoss01","expprotoss02","expprotoss03","expprotoss04","expprotoss05","expprotoss06","expprotoss07","expprotoss08"},
+    {"expterran01","expterran02","expterran03","expterran04","expterran05a","expterran06","expterran07","expterran08"},
+    {"expzerg01","expzerg02","expzerg03","expzerg04a","expzerg05","expzerg06","expzerg07","expzerg08","expzerg09","expzerg10"}
+  };
+  static CampaignProgress fresh(){return new CampaignProgress("",Arrays.asList("Alice","Bob"));}
+  static void graph()throws Exception {
+    CampaignProgress p=fresh();String alice=p.playerId("Alice"),bob=p.playerId("Bob");
+    check(p.missionUnlocked("Alice","terrantutorial"),"Tutorial unavailable");
+    for(String[] route:ROUTES){check(p.missionUnlocked("Alice",route[0]),"First mission gated by previous campaign");check(!p.missionUnlocked("Alice",route[1]),"New profile unlocked second mission");}
+    check(!p.missionUnlocked("Alice","expbonus"),"Secret mission unlocked by default");
+    for(int c=0;c<ROUTES.length;c++) {
+      String[] route=ROUTES[c];
+      for(int i=0;i<route.length;i++) {
+        check(p.missionUnlocked("Alice",route[i]),"Campaign graph blocked "+route[i]);
+        if(i+1<route.length)check(!p.missionUnlocked("Alice",route[i+1]),"Future stage unlocked too early");
+        check(p.record(alice,route[i],1,true,false,false),"Victory not recorded");
+        check(p.completed("Alice",route[i])&&!p.completed("Bob",route[i]),"Completion leaked");
+      }
+      check(p.campaignComplete("Alice",CampaignProgress.CAMPAIGNS[c]),"Final mission not recognized");
+    }
+    check(!p.missionUnlocked("Alice","expbonus"),"Finishing BW Zerg unlocks secret unconditionally");
+    check(p.incompletePreviousCampaign("Alice","protoss").isEmpty(),"Completed predecessor warning remains");
+    check("terran".equals(p.incompletePreviousCampaign("Bob","protoss")),"Wrong first unfinished episode");
+    check(p.incompletePreviousCampaign("Bob","terran").isEmpty()&&p.incompletePreviousCampaign("Bob","expprotoss").isEmpty(),"First campaign warned about other game's episodes");
+    CampaignProgress q=fresh();String id=q.playerId("Alice");
+    q.record(id,"expterran04",1,true,false,false);
+    check(q.missionUnlocked("Alice","expterran05a")&&q.missionUnlocked("Alice","expterran05b"),"Terran branch split lost");
+    q.record(id,"expterran05b",1,true,false,false);
+    check(q.missionUnlocked("Alice","expterran06")&&!q.completed("Alice","expterran05a"),"Terran branch join/completion conflated");
+    for(char branch='a';branch<='f';branch++) {
+      q=fresh();id=q.playerId("Alice");String mission="expzerg04"+branch;
+      q.unlockScenario(id,mission);
+      check(q.missionUnlocked("Alice",mission)&&!q.completed("Alice",mission),"Authored branch grant counted as win");
+      check(q.missionVariant("Alice","expzerg04a").equals(mission),"Canonical fourth mission lost branch");
+      q.record(id,mission,1,true,false,false);
+      check(q.completedStage("Alice","expzerg04a")&&q.missionUnlocked("Alice","expzerg05"),"Zerg branch failed to join/canonical mark");
+      if(branch!='a')check(!q.completed("Alice","expzerg04a"),"Exact branch completion ID changed");
+    }
+    q=fresh();id=q.playerId("Alice");q.unlockScenario(id,"expbonus");
+    check(q.missionUnlocked("Alice","expbonus")&&!q.missionUnlocked("Alice","expzerg10"),"Secret entry unlocked final stage");
+    q.record(id,"expbonus",1,true,false,false);
+    check(q.missionUnlocked("Alice","expzerg10")&&!q.campaignComplete("Alice","expzerg"),"Secret exit/finale completion incorrect");
+    q=fresh();id=q.playerId("Alice");q.record(id,"terran05",1,true,false,false);
+    check(q.missionUnlocked("Alice","terran01")&&q.missionUnlocked("Alice","terran06")&&!q.missionUnlocked("Alice","terran08"),"Existing completion migration lost progress");
+    JSONObject saved=new JSONObject(q.serialize());JSONObject entry=saved.getJSONArray("players").getJSONObject(0);entry.remove("unlockAll");entry.remove("unlocked");
+    CampaignProgress old=new CampaignProgress(saved.toString(),Arrays.asList("Alice","Bob"));
+    check(old.playerId("Alice").equals(id)&&old.completed("Alice","terran05")&&old.missionUnlocked("Alice","terran06")&&!old.unlockAll("Alice"),"Version1 migration changed identity/wins");
+    for(int outcome:new int[]{0,2,3})check(!old.record(id,"terran06",outcome,true,false,false),"Nonwin gave progression");
+    check(!old.record(id,"terran06",1,true,true,false)&&!old.record(id,"terran06",1,true,false,true)&&!old.record(id,"terran06",1,false,false,false),"Replay/multiplayer/custom progress");
+    check(old.setUnlockAll("Alice",true),"Override did not enable");
+    for(Object[] row:CampaignCatalog.ALL){String mission=(String)row[1];check(old.missionUnlocked("Alice",mission),"Override omitted "+mission);check(old.completed("Alice",mission)==mission.equals("terran05"),"Override fabricated wins");}
+    check(!old.unlockAll("Bob")&&!old.missionUnlocked("Bob","expbonus"),"Override leaked profile");
+    old.unlockScenario(id,"expbonus");old.setUnlockAll("Alice",false);
+    check(old.missionUnlocked("Alice","expbonus")&&!old.missionUnlocked("Alice","expzerg10"),"Disabling override lost actual grants or kept all missions");
+    CampaignProgress round=new CampaignProgress(old.serialize(),Arrays.asList("Alice","Bob"));
+    check(round.playerId("Alice").equals(id)&&round.missionUnlocked("Alice","expbonus")&&!round.unlockAll("Alice"),"Access persistence mismatch");
+    round.synchronize(Arrays.asList("Bob"));round.synchronize(Arrays.asList("Alice","Bob"));
+    check(!round.playerId("Alice").equals(id)&&!round.completed("Alice","terran05")&&!round.missionUnlocked("Alice","expbonus"),"Deleted ID resurrected progress");
+    check(!round.unlockScenario(id,"expbonus")&&!round.record(id,"terran01",1,true,false,false),"Retired owner earned progress");
+    check(!round.setUnlockAll("Missing",true)&&!round.missionUnlocked("Missing","terran01")&&!round.missionUnlocked("Alice","unknown"),"Unknown profile/mission accepted");
+  }
+  static void live()throws Exception {
+    Surface s=new Surface();int[] done={0},failed={0};java.util.function.Consumer<String> error=x->{failed[0]++;};
+    s.setCampaignUnlockAll152("Bob",true,()->done[0]++,error);
+    check(!s.campaignProgress.unlockAll("Bob"),"Mutation escaped worker queue");s.run();
+    check(done[0]==1&&failed[0]==0&&s.campaignProgress.unlockAll("Bob")&&!s.campaignProgress.unlockAll("Alice")&&s.refreshes==1,"Live selected profile toggle failed");
+    String alice=s.campaignProgress.playerId("Alice");s.campaignProgress.record(alice,"terran01",1,true,false,false);s.prefs.edit().putString(CampaignProgress.KEY,s.campaignProgress.serialize()).commit();
+    CampaignProgress saved=new CampaignProgress(s.prefs.value,Arrays.asList("Alice","Bob"));
+    check(saved.unlockAll("Bob")&&saved.completed("Alice","terran01")&&!saved.completed("Bob","terran01"),"Later victory overwrote override");
+    s.prefs.fail=true;s.setCampaignUnlockAll152("Bob",false,()->done[0]++,error);s.run();
+    check(done[0]==1&&failed[0]==1&&s.campaignProgress.unlockAll("Bob")&&new CampaignProgress(s.prefs.value,Arrays.asList("Alice","Bob")).unlockAll("Bob"),"Commit false did not rollback");
+    s.prefs.throwing=true;s.setCampaignUnlockAll152("Bob",false,()->done[0]++,error);s.run();
+    check(done[0]==1&&failed[0]==2&&s.campaignProgress.unlockAll("Bob"),"Commit exception did not rollback");
+    s.setCampaignUnlockAll152("Bob",false,()->done[0]++,error);s.run();
+    check(done[0]==2&&!s.campaignProgress.unlockAll("Bob")&&!s.campaignProgress.missionUnlocked("Bob","terran02"),"Normal progression not restored");
+    s.setCampaignUnlockAll152("Missing",true,()->done[0]++,error);s.run();check(done[0]==2&&failed[0]==3,"Missing profile claimed success");
+    s.setCampaignUnlockAll152("Bob",true,()->done[0]++,error);s.campaignProgress.synchronize(Arrays.asList("Alice"));s.run();check(done[0]==2&&failed[0]==4,"Deleted queued profile claimed success");
+    s.setCampaignUnlockAll152("Alice",true,()->done[0]++,error);Operation.busy=true;s.run();Operation.busy=false;check(done[0]==2&&failed[0]==5,"Busy queued change claimed success");
+    s.setCampaignUnlockAll152("Alice",true,()->done[0]++,error);s.running=false;s.run();check(done[0]==2&&failed[0]==6,"Queued shutdown claimed success");
+    s.setCampaignUnlockAll152("Alice",true,()->done[0]++,error);check(done[0]==2&&failed[0]==7&&s.tasks.isEmpty(),"Closed worker accepted change");
+  }
+  static void flow(String missions)throws Exception {
+    Flow f=new Flow(missions);
+    f.currentMission=f.missionById152("expterran04");f.campaign.next="campaign/expterran/terran05b.scx";
+    f.recordCampaignCompletion(1);
+    check(f.campaignProgress.completed("Alice","expterran04")&&!f.campaignProgress.completed("Bob","expterran04"),"Production result hook lost save owner");
+    check(f.nextCampaignMission152().optString("id").equals("expterran05b")&&f.campaignProgress.missionUnlocked("Alice","expterran05b"),"Production branch path not unlocked");
+    f.currentMission=f.missionById152("expzerg03");f.campaign.next="campaign\\expzerg\\zerg04f.scx";f.recordCampaignCompletion(1);
+    check(f.campaignProgress.missionVariant("Alice","expzerg04a").equals("expzerg04f"),"Production slash-normalized Zerg variant lost");
+    f.currentMission=f.missionById152("expzerg09");f.campaign.next="bonus.scx";f.recordCampaignCompletion(1);
+    check(f.campaignProgress.missionUnlocked("Alice","expbonus")&&!f.campaignProgress.completed("Alice","expbonus"),"Production secret unlock confused with win");
+    Flow ordinary=new Flow(missions);ordinary.currentMission=ordinary.missionById152("expzerg09");ordinary.recordCampaignCompletion(1);
+    check(!ordinary.campaignProgress.missionUnlocked("Alice","expbonus")&&ordinary.nextCampaignMission152().optString("id").equals("expzerg10"),"Fallback mission9 path incorrectly unlocked secret");
+    for (String episode:new String[]{"protoss","expprotoss"}) {
+      Flow localized=new Flow(missions);
+      localized.currentMission=localized.missionById152(episode+"06");
+      for (String stale:new String[]{"terran07.scx","protoss08.scx","zerg01.scm","Миссия 07.scx",""}) {
+        localized.campaign.next=stale;
+        check(localized.nextCampaignMission152().optString("id").equals(episode+"07"),"Localized route changed Protoss stage: "+stale);
+      }
+    }
+    Flow orphan=new Flow(missions);orphan.campaignProfile="";orphan.currentMission=orphan.missionById152("expzerg09");orphan.campaign.next="bonus.scx";
+    String before=orphan.campaignProgress.serialize();orphan.recordCampaignCompletion(1);
+    check(before.equals(orphan.campaignProgress.serialize())&&orphan.writes==0,"Orphan save awarded current profile");
+    Flow excluded=new Flow(missions);excluded.currentMission=excluded.missionById152("expzerg09");excluded.campaign.next="bonus.scx";
+    excluded.replayGame=true;excluded.recordCampaignCompletion(1);excluded.replayGame=false;excluded.multiplayerGame=true;excluded.recordCampaignCompletion(1);
+    excluded.multiplayerGame=false;excluded.recordCampaignCompletion(2);
+    check(excluded.writes==0&&!excluded.campaignProgress.missionUnlocked("Alice","expbonus"),"Production replay/multiplayer/defeat granted access");
+    Flow cinema=new Flow(missions);cinema.selectedProfile="Alice";JSONObject film=CinematicCatalog.row(CinematicCatalog.after(2));
+    check(!cinema.missionAvailable152(film),"Locked cinematic launch available");
+    cinema.campaignProgress.record(cinema.campaignProfile,"terran02",1,true,false,false);
+    check(cinema.missionAvailable152(film),"Won mission cinematic unavailable");
+    cinema.selectedProfile="Bob";check(!cinema.missionAvailable152(film),"Cinematic unlock leaked Player ID");
+    cinema.campaignProgress.setUnlockAll("Bob",true);
+    check(cinema.missionAvailable152(film)&&!cinema.campaignProgress.completed("Bob","terran02"),"Override cinematic fabricated win");
+  }
+  public static void main(String[] args)throws Exception{graph();live();flow(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),"UTF-8"));System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");}
+}

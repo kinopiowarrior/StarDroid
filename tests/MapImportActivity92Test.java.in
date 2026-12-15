@@ -1,0 +1,111 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Production Activity routing methods; Android view/provider primitives are doubles. */
+final class MapImportActivity92Test extends MapImportActivity92Base {
+  static int checks;
+  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static final int PICK_MAP=44,RESULT_OK=-1;
+  final File cache,files;
+  final Root root=new Root();
+  final Worker io=new Worker();
+  final ArrayDeque<Runnable> ui=new ArrayDeque<>();
+  final Runnable operationRefresh=()->{};
+  NativeSurface game;
+  boolean optionsVisible=true,activityResumed,waitingForDataOperation,storageSuspendedGame;
+  boolean pendingMapMultiplayer,pendingMapExpansion=true,destroyed,ready=true,importing,workerExecuting,pickerUnavailable;
+  int homeCalls,storageCalls,displayQueries,mainThreadQueries,pickerCalls,focusCalls;
+  MapImportActivity92Test(File cache,File files){this.cache=cache;this.files=files;}
+  boolean isDestroyed(){return destroyed;}boolean ready(){return ready;}
+  boolean busy(){return importing||GameDataOperation.busy();}
+  void showHome(){homeCalls++;optionsVisible=true;}void showStorageUnavailable(){storageCalls++;showHome();}
+  void refreshDisplayArea(){}void fullscreen(){}void watchInputDevices(boolean enabled){}
+  File getCacheDir(){return cache;}File gameDataDir(){return files;}
+  String displayName(Uri uri){displayQueries++;if(!workerExecuting)mainThreadQueries++;return uri.name;}
+  Resolver getContentResolver(){return new Resolver();}
+  void runOnUiThread(Runnable action){ui.add(action);}
+  void drainUi(){while(!ui.isEmpty())ui.removeFirst().run();}
+  void startActivityForResult(Intent intent,int request){pickerCalls++;if(pickerUnavailable)throw new IllegalStateException("No picker");}
+  final class Worker {
+    final ArrayDeque<Runnable> jobs=new ArrayDeque<>();
+    void execute(Runnable job){jobs.add(job);}
+    void runAll(){workerExecuting=true;try{while(!jobs.isEmpty())jobs.removeFirst().run();}finally{workerExecuting=false;}}
+  }
+  static final class Root {
+    NativeSurface child;int removes,posts,removedCallbacks;
+    void removeAllViews(){removes++;if(child!=null)child.parent=null;child=null;}
+    void addView(NativeSurface surface,FrameLayout.LayoutParams params){child=surface;surface.parent=this;}
+    void removeCallbacks(Runnable action){removedCallbacks++;}
+    void postDelayed(Runnable action,int delay){posts++;}
+  }
+  static final class FrameLayout {static final class LayoutParams{LayoutParams(int w,int h){}}}
+  static final class NativeSurface {
+    Root parent;int resumes,focuses,updates;MapImportState.Snapshot state;
+    NativeSurface(MapImportActivity92Test activity){}
+    Object getParent(){return parent;}void mapImportChanged(MapImportState.Snapshot next){state=next;updates++;}
+    void resume(){resumes++;}void requestFocus(){focuses++;}
+  }
+  static final class Uri {final String name;final byte[] bytes;final IOException failure;Uri(String name,byte[] bytes){this.name=name;this.bytes=bytes;failure=null;}Uri(String name,IOException error){this.name=name;bytes=null;failure=error;}}
+  static final class Resolver {InputStream openInputStream(Uri uri)throws IOException{if(uri.failure!=null)throw uri.failure;return uri.bytes==null?null:new ByteArrayInputStream(uri.bytes);}}
+  static final class Intent {
+    static final String ACTION_OPEN_DOCUMENT="open",EXTRA_ALLOW_MULTIPLE="multi",CATEGORY_OPENABLE="openable";
+    Uri uri;ClipData clip;Intent(){}Intent(String action){}Intent(Uri uri){this.uri=uri;}Intent(List<Uri> uris){clip=new ClipData(uris);}
+    Intent putExtra(String key,boolean value){return this;}Intent setType(String type){return this;}Intent addCategory(String category){return this;}
+    Uri getData(){return uri;}ClipData getClipData(){return clip;}
+  }
+  static final class ClipData {final List<Uri> uris;ClipData(List<Uri> list){uris=list;}int getItemCount(){return uris.size();}Item getItemAt(int index){return new Item(uris.get(index));}static final class Item{final Uri uri;Item(Uri value){uri=value;}Uri getUri(){return uri;}}}
+  static final class GameDataStorage {static boolean available=true;static boolean available(Object context){return available;}}
+  static final class AppDiagnostics {static void foreground(boolean active){}}
+  static final class NativeBridge {static byte[] mapScenario(String path)throws IOException{return Files.readAllBytes(Paths.get(path));}}
+  static final class NativeMapCheck {static void validate(byte[] bytes)throws IOException{if(bytes.length==0||bytes[0]!=1)throw new IOException("Invalid scenario fixture");}}
+
+  /* REFRESH_FIELD */
+  /* ACTIVITY_METHODS */
+  void mapResult(int result,Intent data) {
+    int request=PICK_MAP;
+    /* MAP_RESULT */
+  }
+  static void dismiss(){MapImportState.Snapshot state=MapImportState.snapshot();check(state!=null&&!state.running,"Expected terminal import");check(MapImportState.dismiss(state.id),"Could not dismiss result");check(!GameDataOperation.busy(),"Lease still busy at dismissal");}
+  public static void main(String[] args)throws Exception {
+    Path temp=Files.createTempDirectory("stardroid-activity92-");File cache=Files.createDirectory(temp.resolve("cache")).toFile(),files=Files.createDirectory(temp.resolve("files")).toFile();
+    try {
+      MapImportActivity92Test first=new MapImportActivity92Test(cache,files);first.activityResumed=true;first.optionsVisible=false;first.game=new NativeSurface(first);first.root.addView(first.game,new FrameLayout.LayoutParams(-1,-1));
+      first.mapResult(0,null);first.mapResult(RESULT_OK,new Intent());check(MapImportState.snapshot()==null&&!GameDataOperation.busy()&&first.io.jobs.isEmpty(),"Cancel/empty picker result starts an import");check(first.homeCalls==0,"Cancelled picker navigates to App Options");
+      first.pickNativeMap(true,false);check(first.pendingMapMultiplayer&&!first.pendingMapExpansion&&first.pickerCalls==1,"Picker lost originating settings");
+      first.mapResult(RESULT_OK,new Intent(new Uri("Defense.scx",new byte[]{1,2,3})));
+      check(MapImportState.snapshot()!=null&&MapImportState.snapshot().running&&GameDataOperation.busy(),"Picker success does not start shared progress");
+      check(!first.optionsVisible&&first.homeCalls==0&&first.game.state.running,"Import launches App Options instead of themed menu");
+      check(first.mainThreadQueries==0&&first.displayQueries==0,"Provider name queried on UI thread");
+      first.onResume();check(first.homeCalls==0&&!first.optionsVisible&&first.game.resumes>0,"Returning from picker routes a map import to App Options");
+      int resumes=first.game.resumes;first.mapImportRefresh.run();first.mapImportRefresh.run();check(first.game.resumes==resumes,"Polling repeatedly resumes native engine");
+      first.destroyed=true;first.io.runAll();
+      check(!GameDataOperation.busy()&&!MapImportState.snapshot().running&&MapImportState.snapshot().accepted==1,"Destroyed Activity leaves worker busy");
+      check(first.displayQueries>0&&first.mainThreadQueries==0,"Provider names not resolved on worker");
+      first.drainUi();check(first.homeCalls==0,"Destroyed Activity completion navigates App Options");
+      MapImportActivity92Test recreated=new MapImportActivity92Test(cache,files);recreated.onResume();
+      check(!recreated.optionsVisible&&recreated.homeCalls==0&&recreated.game!=null,"Recreated Activity fails to restore themed map menu");
+      check(!recreated.game.state.running&&recreated.game.state.multiplayer&&!recreated.game.state.expansion,"Recreated Activity lost completed result/origin");
+      check(recreated.game.state.message.contains("1 map imported."),"Completion status still says reading data");dismiss();
+      recreated.mapImportRefresh.run();check(recreated.homeCalls==0,"Dismissed popup refresh navigates to App Options");
+
+      MapImportActivity92Test partial=new MapImportActivity92Test(cache,files);partial.activityResumed=true;
+      partial.mapResult(RESULT_OK,new Intent(Arrays.asList(new Uri("Missing.scx",new IOException("Provider disconnected")),new Uri("Valid.scx",new byte[]{1,44}),new Uri("Broken.scx",new byte[]{0,44}))));
+      partial.io.runAll();partial.drainUi();MapImportState.Snapshot outcome=MapImportState.snapshot();
+      check(outcome.accepted==1&&outcome.rejected==1&&outcome.sourceFailures==1,"Activity lost partial success/failure counts");
+      check(partial.homeCalls==0&&!partial.optionsVisible&&!partial.game.state.running,"Partial result navigates to App Options or stays reading");dismiss();
+
+      MapImportActivity92Test noPicker=new MapImportActivity92Test(cache,files);noPicker.pickerUnavailable=true;noPicker.pickNativeMap(false,true);
+      check(MapImportState.snapshot()!=null&&!MapImportState.snapshot().running&&MapImportState.snapshot().message.contains("No file picker"),"Missing file picker leaves no terminal explanation");check(noPicker.homeCalls==0&&!noPicker.optionsVisible,"Missing picker error uses App Options");dismiss();
+
+      MapImportActivity92Test other=new MapImportActivity92Test(cache,files);GameDataOperation.Lease general=GameDataOperation.begin("Importing game archives");other.onResume();check(other.homeCalls==1,"Unrelated game-data operations lost their existing status screen");GameDataOperation.finish(general,"");
+      check(cache.list().length==0,"Activity import fixtures left temporary files");
+      System.out.println("PASS "+checks+" production Activity routing checks: cancellation, lazy provider access, themed progress, partial result, missing picker, resume/recreation, absent completion target and generic-operation isolation");
+    } finally {
+      try(java.util.stream.Stream<Path> paths=Files.walk(temp)){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.delete(p);}catch(IOException e){throw new UncheckedIOException(e);}});}
+    }
+  }
+}
+class MapImportActivity92Base {protected void onResume(){}}

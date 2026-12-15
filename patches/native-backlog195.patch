@@ -1,0 +1,806 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -216,6 +216,10 @@
+ 	bool hero_mode = false;
+ 	bool updated_ai193 = true;
+ 	bool updated_rules194 = true;
++	bool updated_rules195 = true;
++	// Ordinary UMS owns one copy per active slot. Shared-team replay headers
++	// replace this walk with the original leaders in force order.
++	std::array<int, 12> trigger_slots195 = all_player_slots;
+     // Set only by the admitted Remastered replay loader; ordinary games retain
+     // their existing pools and overflow thresholds.
+     bool remastered_replay159 = false;
+@@ -1190,7 +1194,15 @@
+ 		if (u_burrowed(source_unit)) {
+ 			damage(source_unit);
+ 		} else if (u_loaded(source_unit)) {
+-			if (source_unit->connected_unit) damage(source_unit->connected_unit);
++			auto* transport = source_unit->connected_unit;
++			if (!transport) return;
++			if (game_st.updated_rules195) {
++				// Snapshot the slots: lethal damage can remove a passenger.
++				const auto passengers = transport->loaded_units;
++				for (const auto id : passengers) {
++					if (auto* passenger = get_unit(id)) damage(passenger);
++				}
++			} else damage(transport);
+ 		} else {
+ 			for (unit_t* n : find_units_noexpand(square_at(source_unit->sprite->position, 160))) {
+ 				damage(n);
+@@ -2152,16 +2164,24 @@
+ 		if (tile_bb.to.y >= game_st.map_tile_height) tile_bb.to.y = game_st.map_tile_height - 1;
+ 		size_t tile_width = (u->unit_type->dimensions.from.x + u->unit_type->dimensions.to.x + 1) / 32u;
+ 		size_t tile_height = (u->unit_type->dimensions.from.y + u->unit_type->dimensions.to.y + 1) / 32u;
+-		size_t top_index = tile_bb.from.y * game_st.map_tile_width + (tile_bb.from.x + 1);
+-		size_t bottom_index = tile_bb.to.y * game_st.map_tile_width + (tile_bb.from.x + 1);
++		// Along a clamped map edge, the first column belongs to the footprint
++		// itself. Advancing from the clamped left border skips this column.
++		const size_t first_x = game_st.updated_rules195 ? size_t(std::max(0, unit_bb.from.x) / 32) : tile_bb.from.x + 1;
++		const size_t first_y = game_st.updated_rules195 ? size_t(std::max(0, unit_bb.from.y) / 32) : tile_bb.from.y + 1;
++		if (game_st.updated_rules195) {
++			tile_width = std::min(tile_width, game_st.map_tile_width - first_x);
++			tile_height = std::min(tile_height, game_st.map_tile_height - first_y);
++		}
++		size_t top_index = tile_bb.from.y * game_st.map_tile_width + first_x;
++		size_t bottom_index = tile_bb.to.y * game_st.map_tile_width + first_x;
+ 		for (size_t i = 0; i != tile_width; ++i) {
+ 			if (~st.tiles.at(top_index).flags & tile_t::flag_occupied) return true;
+ 			if (~st.tiles.at(bottom_index).flags & tile_t::flag_occupied) return true;
+ 			++top_index;
+ 			++bottom_index;
+ 		}
+-		size_t left_index = (tile_bb.from.y + 1) * game_st.map_tile_width + tile_bb.from.x;
+-		size_t right_index = (tile_bb.from.y + 1) * game_st.map_tile_width + tile_bb.to.x;
++		size_t left_index = first_y * game_st.map_tile_width + tile_bb.from.x;
++		size_t right_index = first_y * game_st.map_tile_width + tile_bb.to.x;
+ 		for (size_t i = 0; i != tile_height; ++i) {
+ 			if (~st.tiles.at(left_index).flags & tile_t::flag_occupied) return true;
+ 			if (~st.tiles.at(right_index).flags & tile_t::flag_occupied) return true;
+@@ -5812,6 +5832,52 @@
+ 		}
+ 	}
+ 
++	void order_pickup_wait(unit_t* u) {
++		if (u->owner == 11) {
++			if (u_loaded(u)) set_unit_order(u, get_order_type(Orders::Nothing));
++			else order_done(u);
++			return;
++		}
++		if (u_loaded(u)) return;
++
++		auto available = [&](const unit_t* ship) {
++			return ship->owner == u->owner && !unit_dying(ship) && u_flying(ship) &&
++				unit_provides_space(ship) && unit_can_load_target(ship, u) &&
++				ship->order_type->id != Orders::Unload && ship->order_type->id != Orders::MoveUnload &&
++				(ship->order_type->id != Orders::PickupTransport || ship->order_target.unit == u);
++		};
++		unit_t* ship = u->order_target.unit;
++		if (ship && !available(ship)) {
++			u->order_target.unit = nullptr;
++			return;
++		}
++		if (!ship) {
++			ship = find_nearest_unit(u, map_bounds(), available);
++			if (!ship) {
++				order_done(u);
++				return;
++			}
++			u->order_target.unit = ship;
++		}
++		if (unit_target_in_range(u, ship, 1)) {
++			const auto destination = u->order_target.pos;
++			const auto origin = ship->position;
++			unit_load_target(ship, u);
++			set_unit_order(ship, get_order_type(Orders::MoveUnload), destination);
++			if (st.players[ship->owner].controller == player_t::controller_computer_game)
++				queue_order_back(ship, get_order_type(Orders::Move), {origin, nullptr});
++		} else {
++			if (ship->order_type->id != Orders::PickupTransport || ship->order_target.unit != u) {
++				queue_order_front(ship, get_order_type(Orders::PickupTransport), {u->position, u});
++				activate_next_order(ship);
++			}
++			if (is_reachable(u, ship->position)) {
++				set_next_target_waypoint(u, ship->position);
++				try_follow_unit(u, ship);
++			}
++		}
++	}
++
+ 	void order_PickupIdle(unit_t* u) {
+ 		unit_t* target = u->order_target.unit;
+ 		if (target) {
+@@ -8390,7 +8456,7 @@
+ 			order_PickupBunker(u);
+ 			break;
+ 		case Orders::Pickup4:
+-			error("Pickup4");
++			order_pickup_wait(u);
+ 			break;
+ 		case Orders::WatchTarget:
+ 			order_WatchTarget(u);
+@@ -13593,8 +13659,8 @@
+ 	}
+ 
+ 	auto active_players() const {
+-		return make_filter_range(all_player_slots, [this](int n) {
+-			return player_slot_active(n);
++		return make_filter_range(game_st.trigger_slots195, [this](int n) {
++			return n >= 0 && player_slot_active(n);
+ 		});
+ 	}
+ 
+@@ -13707,10 +13773,8 @@
+         // results remain in players; state4 continues playing without a popup.
+ 
+ 		bool any_triggers_executed = false;
+-		for (int i = 0; i < 8; ++i) {
+-			// Neutral/rescuable players can own triggers and are retained in
+-			// the original active-player mask used for all-winner settlement.
+-			if (!player_slot_active(i)) continue;
++		for (int i : active_players()) {
++			if (i >= 8) continue;
+ 			if (scenario_eud_triggers95(i, ets)) { any_triggers_executed = true; continue; }
+ 			for (auto& rt : st.running_triggers[i]) {
+ 				if (rt.flags & 8) continue;
+@@ -18105,7 +18169,21 @@
+         // cloaked units are already handled by complete_unit().
+         const auto cloak_tech=unit_is_wraith(u)?TechTypes::Cloaking_Field:TechTypes::Personnel_Cloaking;
+         if ((valid&1) && (flags&1) && unit_can_use_tech(u,get_tech_type(cloak_tech))) {
+-            cloak_unit(u);
++            if (game_st.updated_rules195) {
++                // A map property describes the settled state at creation. Link it
++                // before setting requires_detector, as the real cloak order does.
++                if (!u_requires_detector(u)) set_unit_cloaked(u);
++                auto settle = [&](unit_t* part) {
++                    u_set_status_flag(part,unit_t::status_flag_requires_detector);
++                    u_set_status_flag(part,unit_t::status_flag_cloaked);
++                    set_sprite_cloak_modifier(part->sprite,true,true,false,0,0);
++                    part->detected_flags = 0x80000000;
++                };
++                settle(u);
++                if (u->subunit) settle(u->subunit);
++                update_unit_detected_flags(u);
++                u->secondary_order_timer = 30;
++            } else cloak_unit(u);
+             set_secondary_order(u,get_order_type(Orders::Cloak));
+         }
+         if ((valid&2) && (flags&2) && ut_can_burrow(u) && !u_burrowed(u)
+@@ -22502,7 +22580,7 @@
+ 		return u;
+ 	}
+ 
+-	void create_starting_units(int owner, xy position, race_t race) {
++	void create_starting_depot(int owner, xy position, race_t race) {
+ 
+ 		const unit_type_t* resource_depot_type;
+ 		if (race == race_t::zerg) resource_depot_type = get_unit_type(UnitTypes::Zerg_Hatchery);
+@@ -22535,6 +22613,10 @@
+ 			create_starting_unit(get_unit_type(UnitTypes::Zerg_Overlord), overlord_pos, owner);
+ 		}
+ 
++	}
++
++	void create_starting_units(int owner, xy position, race_t race) {
++		if (setup_info.starting_units != 1) create_starting_depot(owner, position, race);
+ 		const unit_type_t* worker_type;
+ 		if (race == race_t::zerg) worker_type = get_unit_type(UnitTypes::Zerg_Drone);
+ 		else if (race == race_t::terran) worker_type = get_unit_type(UnitTypes::Terran_SCV);
+@@ -23411,8 +23493,8 @@
+ 		// Link runtime records once, after all TRIG copies have appended. Vector
+ 		// growth must finish before storing pointers into game_st.triggers.
+ 		for (auto& t : game_st.triggers) {
+-			for (int i = 0; i != 8; ++i) {
+-				if (!player_slot_active(i)) continue;
++			for (int i : active_players()) {
++				if (i >= 8) continue;
+ 				int force = st.players[i].force;
+ 				bool for_force = force >= 1 && force <= 4 && t.enabled[17 + force];
+ 				// Each checked owner hands out its own independent trigger copy.
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -68,6 +68,8 @@
+     // Session settings: bit0 skips selected unsupported trigger operations;
+     // bit1 selects the expanded wireframe ABI. They are never map-writable.
+     uint32_t options109=0, recovered109=0, last_recovery_kind109=0, last_recovery_address109=0;
++    int32_t first_recovery_frame195 = -1;
++    uint32_t first_recovery_kind195 = 0, first_recovery_address195 = 0;
+     // Fresh109 uses a low allocation readable by classic bounded EPD readers.
+     // Genuine older saves retain their previously published high pointer.
+     uint32_t repulse_layout109=1;
+@@ -96,6 +98,10 @@
+ };
+ inline bool eud109_valid_options(const eud_state95& e) {
+     if((e.options109&~3u)||e.recovered109>0x7fffffffu||e.last_recovery_kind109>7||e.repulse_layout109>1)return false;
++    if (e.first_recovery_frame195 < -1 || e.first_recovery_kind195 > 7) return false;
++    if (e.first_recovery_frame195 == -1) {
++        if (e.first_recovery_kind195 || e.first_recovery_address195) return false;
++    } else if (!e.recovered109 || !e.first_recovery_kind195) return false;
+     if(!e.recovered109)return !e.last_recovery_kind109&&!e.last_recovery_address109;
+     return (e.options109&1u)&&e.last_recovery_kind109;
+ }
+--- a/replay.h
++++ b/replay.h
+@@ -97,6 +97,7 @@
+ struct replay_functions: action_functions {
+     std::function<void(unit_t*)> eud95_initial_kill;
+     bool extended_unit_limits = false;
++    bool legacy_starting_units195 = false;
+     bool remastered_scv159 = false;
+     bool remastered_replay159 = false, external_forces159 = false, top_bottom159 = false;
+ 	replay_state& replay_st;
+@@ -220,6 +221,11 @@
+             if (remastered_replay159 && extended_unit_limits) st.bullets_container.allocation_limit = 400;
+             game_load_funcs.setup_info.victory_condition = victory_condition;
+ 			game_load_funcs.setup_info.starting_units = create_initial_units;
++            // Older StarDroid melee recordings stored zero for a full base.
++            if (game_type != 10) {
++                if (legacy_starting_units195) game_load_funcs.setup_info.starting_units = 2;
++                else game_load_funcs.setup_info.create_no_units = create_initial_units != 1 && create_initial_units != 2;
++            }
+ 			game_load_funcs.setup_info.tournament_mode = tournament_mode;
+ 			game_load_funcs.setup_info.resource_type = resource_type;
+ 			game_load_funcs.setup_info.starting_minerals = starting_minerals;
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1452,6 +1452,7 @@
+         size_t color = 0;
+         std::array<uint8_t,8> ramp{};
+         uint32_t depth = 0;
++        int warp_frame = -1;
+         unit_id subject{};
+         int viewer = -1;
+         bool expired = false;
+@@ -1484,6 +1485,43 @@
+         else release_hd2_memory133();
+     }
+ 
++    xy hd_image_center(const image_t* image) const {
++        xy center = get_image_center_map_position(image) - screen_pos;
++        const auto id = image->image_type->id;
++        if (id == ImageTypes::IMAGEID_Arbiter_Engines && (image->offset.y == 1 || image->offset.y == 2)) {
++            center.y -= image->offset.y;
++        }
++        if (id == ImageTypes::IMAGEID_Bunker_Overlay) {
++            const unsigned direction = image->frame_index % 17;
++            const unsigned port = i_flag(image, image_t::flag_horizontally_flipped)
++                ? (32 - direction) / 4 - 1 : direction / 4;
++            const auto* offsets = global_st.image_lo_offsets.at(size_t(ImageTypes::IMAGEID_Bunker))[0];
++            if (offsets && !offsets->empty() && port < (*offsets)[0].size()) {
++                center -= (*offsets)[0][port];
++            }
++        }
++        if (i_flag(image, image_t::flag_y_frozen)) {
++            const auto& frame = image->grp->frame_at105(image->frame_index);
++            center.y = image->frozen_y_value - (int(frame.offset.y) - int(image->grp->height / 2)) - screen_pos.y;
++        }
++        return center;
++    }
++
++    template<class Rectangle>
++    void place_hd_image(const image_t* image, uint32_t flags, Rectangle& rect) const {
++        if (flags & stardroid::remastered::Frame::canvas_placed) return;
++        const auto& classic = image->grp->frame_at105(image->frame_index);
++        const int half_width = image->grp->width / 2;
++        rect.left = 2 * (int(classic.offset.x) - half_width);
++        rect.top = 2 * (int(classic.offset.y) - int(image->grp->height / 2));
++        if (i_flag(image, image_t::flag_horizontally_flipped)) {
++            // The compositor mirrors the HD rectangle itself. Place its left
++            // edge on the mirrored Classic frame even when their widths differ.
++            const int mirrored = 2 * (half_width - int(classic.offset.x) - int(classic.size.x));
++            rect.left = -mirrored - int(rect.width);
++        }
++    }
++
+     bool draw_hd2_image(const image_t* image, uint8_t* data, size_t pitch, size_t player_color,
+                         const fog_appearance* observed, bool cloak_shimmer = false) {
+         namespace hd2 = stardroid::remastered::live;
+@@ -1499,11 +1537,7 @@
+         if (image->modifier == 11 || image->modifier == 15 || image->modifier > 17) return false;
+         if (image->grp->width != expected.grp_width || image->grp->height != expected.grp_height ||
+             image->grp->frames.size() != expected.frames || image->frame_index >= expected.frames) return false;
+-        auto center = get_image_center_map_position(image) - screen_pos;
+-        if (image->flags & image_t::flag_y_frozen) {
+-            const auto& frame = image->grp->frame_at105(image->frame_index);
+-            center.y = image->frozen_y_value - int(frame.offset.y-image->grp->height/2) - screen_pos.y;
+-        }
++        const auto center = hd_image_center(image);
+         // The native renderer may submit offscreen sprites. Do not populate
+         // the texture cache for objects whose expanded canvas cannot be seen.
+         const int margin = int(std::max(expected.grp_width, expected.grp_height))*2 + 64;
+@@ -1524,29 +1558,7 @@
+         auto pose = sprite->poses[0];
+         // A legal empty HD frame intentionally draws nothing.
+         if (pose.empty()) return true;
+-        // These shipped shadow ranges mix Classic offsets with HD-sized pixels.
+-        // A late burrow frame is still visible briefly before iscript hides it;
+-        // centering that frame against its shared HD canvas makes it jump away.
+-        // Validate against the current GRP instead of assigning undocumented
+-        // frame flags a global meaning or changing other skins/effects.
+-        const bool legacy_shadow_range198 =
+-            (id==9 && image->frame_index>=136 && image->frame_index<=237) ||
+-            (id==14 && image->frame_index>=272 && image->frame_index<=288) ||
+-            (id==18 && image->frame_index>=374 && image->frame_index<=390) ||
+-            (id==30 && image->frame_index>=280 && image->frame_index<=296) ||
+-            (id==922 && image->frame_index>=408 && image->frame_index<=424);
+-        if(shadow && legacy_shadow_range198) {
+-            const auto& raw=sprite->source_frame198;
+-            const auto& classic=image->grp->frame_at105(image->frame_index);
+-            if(raw.flags==8 && raw.x_off==int(classic.offset.x) && raw.y_off==int(classic.offset.y)
+-                && raw.width==unsigned(classic.size.x)*4 && raw.height==unsigned(classic.size.y)*4
+-                && pose.width==int(classic.size.x)*2 && pose.height==int(classic.size.y)*2) {
+-                // draw() mirrors this local rectangle. The center's frozen-Y
+-                // adjustment above already uses the same Classic frame offset.
+-                pose.left=(int(classic.offset.x)-int(image->grp->width/2))*2;
+-                pose.top=(int(classic.offset.y)-int(image->grp->height/2))*2;
+-            }
+-        }
++        place_hd_image(image, sprite->source_frame198.flags, pose);
+ 
+         unsigned owner = image->sprite->owner;
+         if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12) {
+@@ -1560,6 +1572,17 @@
+         std::shared_ptr<const hd2::Sprite> warp_texture179;
+         options.phase = unsigned(st.current_frame);
+         // Visible cloaks follow Classic trans50, not terrain-only distortion.
++        const auto* primary = image->sprite->main_image;
++        const int warp_frame = observed ? observed->warp_frame :
++            (primary && primary->modifier == 12 ? primary->modifier_data1 : -1);
++        if (shadow && pack->shadow_relation[id] && warp_frame >= 0) {
++            const unsigned texture = unsigned(ImageTypes::IMAGEID_Warp_Texture);
++            if (pack->source[texture] >= 0) {
++                const int frames = hd2::bodies[texture].frames;
++                const int phase = std::min(warp_frame, frames);
++                options.opacity = unsigned((phase * 255 + frames / 2) / frames);
++            }
++        }
+         if (cloak_shimmer || image->modifier == 8)
+             options.effect = hd2::SpriteEffect::Cloak;
+         else if (image->modifier == 3 || image->modifier == 6)
+@@ -1581,17 +1604,10 @@
+             options.effect=hd2::SpriteEffect::Warp;
+             options.warp_texture179=&warp_texture179->poses[0];
+         } else if (image->modifier == 17) {
+-            // A separate white silhouette fades over the already drawn body.
+-            // Reuse the original light-table envelope, which starts at white
+-            // and approaches identity as the animation advances from48 to63.
+-            const int phase=image->modifier_data1;
+-            if(phase<48 || phase>63)return false;
+-            const auto& light=tileset_img.light_pcx[0].data;
+-            const size_t at=size_t(phase-1)*256;
+-            if(at>=light.size())return false;
+-            const uint8_t* color=tileset_img.wpe.data()+size_t(light[at])*4;
+-            options.effect=hd2::SpriteEffect::Brighten;
+-            options.opacity=(unsigned(color[0])*77+unsigned(color[1])*151+unsigned(color[2])*28+128)/256;
++            const unsigned phase = uint8_t(image->modifier_data1);
++            if (phase < 48 || phase > 63) return true;
++            options.effect = hd2::SpriteEffect::Brighten;
++            options.opacity = unsigned(std::lround(255.0 * (1.0 - std::sqrt((phase - 48) / 15.0))));
+         } else if (image->modifier == 16) options.effect=hd2::SpriteEffect::Blue;
+         else if (image->modifier == 13) {
+             const unsigned selector=uint8_t(image->modifier_data1);
+@@ -1602,7 +1618,10 @@
+         }
+         const auto* colors = tileset_img.wpe.data();
+         const bool flipped = i_flag(image, image_t::flag_horizontally_flipped);
+-        const uint8_t* tint = colors + size_t(ramp[4]) * 4;
++        const uint8_t white[] = {255, 255, 255};
++        const bool diffuse_only = want_material && (sprite->source_frame198.flags & stardroid::remastered::Frame::unlit);
++        options.flat_terrain_lighting = diffuse_only;
++        const uint8_t* tint = diffuse_only ? white : colors + size_t(ramp[4]) * 4;
+         if (!hd2_details.draw(pose, center.x, center.y, flipped, tint, hd2_palette, colors, data, shadow, options)) {
+             if (shadow || options.effect != hd2::SpriteEffect::Normal || options.opacity != 255) return false; // low-memory / 1x: use the original shadow lookup once
+             hd2::blit_reduced(pose, center.x, center.y, flipped, tint, hd2_palette, colors,
+@@ -2215,6 +2234,8 @@
+             seen.color = display_player_color(st.players[seen.owner].color, seen.owner);
+             seen.ramp = unit_player_colors101(seen.owner, seen.color);
+             seen.depth = sprite_depth_order(sprite);
++            seen.warp_frame = sprite->main_image && sprite->main_image->modifier == 12
++                ? sprite->main_image->modifier_data1 : -1;
+             seen.subject = get_unit_id(subject);
+             seen.viewer = fog_player;
+             seen.expired = false;
+@@ -2450,12 +2471,10 @@
+                 if(image->grp->width!=expected.grp_width || image->grp->height!=expected.grp_height ||
+                     image->grp->frames.size()!=expected.frames || image->frame_index>=expected.frames)continue;
+                 stardroid::remastered::FramePlacement rect;
+-                if(!pack->frame_placement133(id,image->frame_index,rect))continue;
+-                auto center=get_image_center_map_position(image)-screen_pos;
+-                if(image->flags & image_t::flag_y_frozen){
+-                    const auto& original=image->grp->frame_at105(image->frame_index);
+-                    center.y=image->frozen_y_value-int(original.offset.y-image->grp->height/2)-screen_pos.y;
+-                }
++                uint32_t flags;
++                if(!pack->frame_placement133(id,image->frame_index,rect,&flags))continue;
++                place_hd_image(image, flags, rect);
++                const auto center = hd_image_center(image);
+                 const bool flip=i_flag(image,image_t::flag_horizontally_flipped);
+                 // LIT positions are HD4 crop offsets. Radius and intensity are
+                 // calibrated world-space values; conversions stay presentation-only.
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -19,6 +19,9 @@
+     bool use_map_settings = false;
+     bool network_scenario = false;
+     int scenario_view_player = -1; // Local replay view; never simulation or save state.
++    int scenario_presentation_viewer() const {
++        return playback100.active ? scenario_view_player : my_player;
++    }
+     int score_cpu_difficulty117(int owner) const override {
+         if(!melee_ai||use_map_settings||presentation_mission||
+            !valid_ai_difficulty112(melee_ai_level)||!score_player_visible(owner))return -1;
+@@ -147,7 +150,7 @@
+     }
+     void on_cinematic_skip111(int owner) override {
+         scenario_stop_center_view111(owner);
+-        const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++        const int viewer=scenario_presentation_viewer();
+         if(owner==viewer)events += "216\t0\t0\t0\t0\n";
+     }
+     int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+@@ -640,8 +643,9 @@
+             eud95_camera_dirty[owner]=false;
+         }
+         if(a.type==9||a.type==7)eud96_capture_display_text(owner,a.string_index,a.type==7?duration:0);
+-        const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++        const int viewer=scenario_presentation_viewer();
+         if(owner!=viewer)return a.type==7?duration:0;
++        if(playback100.active && a.type==8)return 0; // Play WAV is live-only.
+         objectives=scenario_objectives[owner];
+         campaign_speech_muted=scenario_speech_muted[owner];
+         if(a.type==28 && a.location>0 && size_t(a.location)<=st.locations.size()) {
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1695,6 +1695,16 @@
+                 if(target&&unit_is_mineral_field(target))++assigned160[target];
+             }
+         }
++        int local_workers = 0;
++        a_unordered_set<const unit_t*> claimed;
++        if (game_st.updated_rules195) {
++            for (auto* worker : ptr(st.player_units[owner])) {
++                if (!ut_worker(worker) || unit_dying(worker)) continue;
++                if (ai_local(owner,worker)) ++local_workers;
++                const auto* resource = ai_resource_target160(worker);
++                if (resource && unit_is_mineral_field(resource)) claimed.insert(resource);
++            }
++        }
+         int gas_workers=0;
+         for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)&&gas
+             &&(gasRecovery160?ai_resource_target160(u)==gas:(ai_local(owner,u)&&(u->worker.gather_target==gas || (u->order_type->id>=Orders::MoveToGas && u->order_type->id<=Orders::ReturnGas)))))++gas_workers;
+@@ -1718,7 +1728,31 @@
+             if(!idle&&!redirect)continue;
+             unit_t* target=nullptr;
+             if(gas&&gas_workers<2){target=gas;++gas_workers;}
+-            else if(!minerals.empty())target=minerals[u->index%minerals.size()];
++            else if(!minerals.empty()) {
++                if (!game_st.updated_rules195) target=minerals[u->index%minerals.size()];
++                else {
++                    const bool few_workers = local_workers <= 12;
++                    const auto center = u->position;
++                    const int height = get_ground_height_at(center);
++                    auto find_field = [&](int radius, bool prefer_idle) {
++                        return find_nearest_unit(center, square_at(center,radius), [&](const unit_t* field) {
++                            if (!unit_is_mineral_field(field) || field->owner!=11 || unit_dying(field) ||
++                                !u_completed(field) || field->building.resource.resource_count<=0) return false;
++                            if (prefer_idle && (field->building.resource.is_being_gathered ||
++                                (few_workers && claimed.count(field)))) return false;
++                            const auto pos = field->position;
++                            return unit_position_is_explored(u,pos) && get_ground_height_at(pos)==height &&
++                                any_neighbor_tile_unoccupied(field) && is_reachable(u,pos) &&
++                                unit_long_path_distance(field,pos,u->position)<=2*radius;
++                        });
++                    };
++                    target = find_field(few_workers ? 512 : 256, true);
++                    // A worker without a preferred patch can use any nearby
++                    // accessible field, including one another worker is mining.
++                    if (!target) target = find_field(384, false);
++                    if (target) claimed.insert(target);
++                }
++            }
+             else if(depleted160&&idle) {
+                 int distance=0x7fffffff;
+                 auto choose=[&](const a_vector<unit_t*>& fields){for(auto* r:fields)if(is_reachable(u,r->position)) {
+@@ -2115,7 +2149,17 @@
+             for(auto* near:find_units(square_at(u->position,192)))if(ai_spell_enemy(u,near)){enemy=near;break;}
+             if(!enemy)continue;
+             action_functions af(st,ai_actions);af.action_select(owner,u);
+-            if(!u->stim_timer&&u->hp>fp8::integer(30)&&(unit_is_marine(u)||unit_is_firebat(u)))af.action_stim_pack(owner);
++            if (!u->stim_timer && (unit_is_marine(u) || unit_is_firebat(u))) {
++                bool should_stim = u->hp > fp8::integer(30);
++                if (game_st.updated_rules195 && !custom_melee_ai112()) {
++                    auto* target = u->order_target.unit;
++                    should_stim = target && ai_spell_enemy(u,target) &&
++                        u->hp >= u->unit_type->hitpoints / 2 &&
++                        target->hp + target->shield_points >= fp8::integer(100) &&
++                        unit_can_attack_target(target,u) && unit_target_in_weapon_movement_range(u,target);
++                }
++                if (should_stim) af.action_stim_pack(owner);
++            }
+             if((unit_is_wraith(u)||unit_is_ghost(u)||unit_is(u,UnitTypes::Hero_Infested_Kerrigan))
+                 &&!u_requires_detector(u)&&u->secondary_order_type->id!=Orders::Cloak&&u->energy>=fp8::integer(75))af.action_cloak(owner);
+         }
+@@ -2571,7 +2615,13 @@
+             &&u_completed(u)&&!unit_dying(u)&&!unit_is_disabled(u)&&ai_idle(u)
+             &&u->energy>=fp8::integer(50)&&game_st.tech_available[owner][TechTypes::Scanner_Sweep]) {
+             af.action_select(owner,u);
+-            if(af.action_order(owner,get_order_type(Orders::CastScannerSweep),source->position,nullptr,nullptr,false))return;
++            if(af.action_order(owner,get_order_type(Orders::CastScannerSweep),source->position,nullptr,nullptr,false)) {
++                // The cast is ground-targeted. Keep the attacker for the AI's
++                // pending-order record while retaining the sampled coordinates.
++                if (game_st.updated_rules195 && u->order_type->id == Orders::CastScannerSweep)
++                    u->order_target.unit = source;
++                return;
++            }
+         }
+         // Hard armies can call the nearest available detector from across a
+         // large map. Existing scans and responders above reserve the incident.
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -59,7 +59,7 @@
+     eud95_camera_baseline_size={int(view_width),int(camera_height())};
+ }
+ void eud95_project_camera95(int owner) {
+-    const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++    const int viewer=scenario_presentation_viewer();
+     if(owner<0||owner>=8||owner!=viewer)return;
+     auto pos=st.eud_cameras95[owner];
+     // Raw camera-memory writes remain readable byte-for-byte. Only their
+@@ -133,10 +133,35 @@
+     eud109_unsupported_memory(const std::string& text,uint32_t at,bool store):std::runtime_error(text),address(at),write(store) {}
+ };
+ [[noreturn]] void eud109_memory_fault(uint32_t address,bool write) const {
+-    throw eud109_unsupported_memory(eud95_fault_message(write?"memory write":"memory read",address),address,write);
++    // These classic tables have real addresses but no backing store in this engine.
++    // Look them up only after all implemented map memory regions have declined access.
++    struct region { uint32_t base, size; const char* name; };
++    static constexpr region known[] = {
++        {0x629c90, 0x100, "draw-order buckets"},
++        {0x63ff78, 0x33c, "Terran sound preload list"},
++        {0x6402b8, 0x290, "Zerg sound preload list"},
++        {0x640550, 0x31a, "Protoss sound preload list"},
++        {0x6caf98, 4, "path search band count"},
++        {0x6cafa0, 0x2a00, "visited path records"},
++        {0x6cd9a0, 0x204, "visited path boundaries"},
++        {0x6cdba8, 0x204, "visited path bands"},
++    };
++    std::string detail = eud95_fault_message(write ? "memory write" : "memory read", address);
++    for (const auto& entry : known) {
++        if (address >= entry.base && address - entry.base < entry.size) {
++            detail += std::string(" Unimplemented classic table: ") + entry.name + ".";
++            throw eud109_unsupported_memory(detail, address, write);
++        }
++    }
++    throw eud109_unsupported_memory(detail + " Unmapped address.", address, write);
+ }
+ bool eud109_recover(unsigned kind,uint32_t address) {
+     auto& e=st.eud95;if(!(e.options109&1u))return false;
++    if (!e.recovered109) {
++        e.first_recovery_frame195 = st.current_frame;
++        e.first_recovery_kind195 = kind;
++        e.first_recovery_address195 = address;
++    }
+     if(e.recovered109<0x7fffffffu)++e.recovered109;
+     e.last_recovery_kind109=kind;e.last_recovery_address109=address;
+     return true;
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -153,7 +153,7 @@
+     else if(owner==my_player){error_text=text;++error_seq;}
+ }
+ void eud96_finish_text(int owner) {
+-    const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++    const int viewer=scenario_presentation_viewer();
+     if(owner<0||owner>=8||!eud96_status_dirty[owner])return;
+     eud96_status_dirty[owner]=false;
+     if(owner!=viewer)return;
+@@ -181,7 +181,7 @@
+ }
+ const char* eud96_text_view96() {
+     eud96_text_snapshot.clear();if(!game_st.eud_enabled95)return "";
+-    const int owner=scenario_view_player>=0?scenario_view_player:my_player;
++    const int owner=scenario_presentation_viewer();
+     if(owner<0||owner>=8)return "";
+     // Hex keeps legacy codepage bytes out of JNI NewStringUTF. The Java side
+     // uses the same strict UTF-8/fallback decoder as imported CHK strings.
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -46,7 +46,7 @@
+ 		// made fog non-per-player. victory_condition 1 loads the built-in melee triggers.
+ 		game_load.setup_info.victory_condition = 1;
+ 		game_load.setup_info.tournament_mode = 0;
+-		game_load.setup_info.starting_units = 0;
++		game_load.setup_info.starting_units = 2;
+ 		game_load.setup_info.resource_type = 1;         // standard melee resources
+ 		game_load.setup_info.starting_minerals = 50;   // authentic melee start
+ 		for (int i = 0; i != 12; ++i) {
+@@ -3407,20 +3407,70 @@
+ 		return nullptr;
+ 	}
+ 
+-	// Use fixed-point health so small damage/healing is not rounded away. The
+-	// region order is stable for this unit and never consumes simulation RNG.
+-    int wire_damage_band(int64_t current,int64_t maximum,int bands) const {
+-        if(maximum<=0)return 0;
+-        int64_t missing=maximum-std::max<int64_t>(0,std::min(current,maximum));
+-        return std::min(bands-1,int(missing*bands/maximum));
+-    }
+-    void wire_state(unit_t* u,int& steps,int& heat,int& shield) const {
+-        int64_t maximum=u->unit_type->hitpoints.raw_value;
+-        int64_t missing=maximum-std::max<int64_t>(0,std::min<int64_t>(u->hp.raw_value,maximum));
+-        steps=maximum>0?int((missing*8+maximum-1)/maximum):0;
+-        heat=wire_damage_band(u->hp.raw_value,maximum,6);
+-        shield=u->unit_type->has_shield?
+-            wire_damage_band(u->shield_points.raw_value,int64_t(u->unit_type->shield_points)*256,8):7;
++    // The status frame follows a building morph. Group and cargo frames still
++    // identify the actual unit. Colors index the player's installed twire.pcx.
++    const unit_type_t* wire_display_type(const unit_t* u) const {
++        return unit_is_morphing_building(u) ? u->build_queue.front() : u->unit_type;
++    }
++
++    static std::array<int, 6> wire_entries(int frame, int hp, int maximum,
++            int shields, int shield_max, unsigned randomizer) {
++        // sc4j-scr Wireframe, Apache-2.0. The four tables are contiguous:
++        // authored over-max values can select the adjacent table.
++        static const uint8_t tints[] = {
++            10, 10, 10, 10, 10, 10, 10, 0,
++            10, 10, 0, 0, 10, 10, 0, 1,
++            10, 10, 1, 1, 10, 0, 1, 1,
++            10, 1, 1, 1, 0, 1, 1, 1,
++            0, 1, 1, 1, 1, 1, 1, 1,
++            10, 10, 10, 10, 10, 10, 10, 0,
++            10, 10, 0, 0, 10, 0, 0, 0,
++            10, 0, 0, 1, 0, 0, 0, 1,
++            0, 0, 1, 1, 0, 1, 1, 1,
++            0, 1, 1, 1, 1, 1, 1, 1,
++            2, 2, 9, 2, 8, 9, 7, 8,
++            6, 7, 5, 6, 4, 5, 3, 4,
++            14, 6, 7, 8, 19, 11, 13, 6,
++            19, 11, 10, 16, 1, 18, 20, 16,
++            1, 18, 20, 12, 0, 1, 18, 10,
++        };
++        auto tint = [&](int64_t index) -> int {
++            return index >= 0 && index < int64_t(sizeof(tints)) ? tints[index] : 0;
++        };
++        if (!maximum) maximum = hp ? hp : 1;
++        int64_t random_row = int64_t(hp) * 9 / maximum;
++        int64_t fixed_row = int64_t(hp) * 5 / maximum;
++        int order[] = {0, 1, 2, 3};
++        for (int bit = 0; bit < 8; ++bit) {
++            if (randomizer & (1u << bit)) {
++                int i = bit < 4 ? bit : 0;
++                std::swap(order[i], order[(i + 1) % 4]);
++            }
++        }
++        bool gas_tank = frame == 226 || frame == 227;
++        bool fixed = (frame >= 35 && frame <= 57) || frame == 59 || frame == 62 ||
++            frame == 63 || frame == 68 || frame == 76 || (frame >= 89 && frame <= 97) ||
++            frame == 103 || (frame >= 130 && frame <= 152) || frame == 173 ||
++            (frame >= 176 && frame <= 178) || frame == 187 || frame == 188 ||
++            frame == 194 || frame == 197 || frame == 201 || frame == 216 || frame == 220 || gas_tank;
++
++        std::array<int, 6> entries{};
++        for (int cell = 0; cell < 4; ++cell) {
++            entries[cell] = fixed && !(gas_tank && cell == 0)
++                ? tint(96 + 4 * fixed_row + cell)
++                : tint((randomizer & 1 ? 0 : 40) + 4 * random_row + order[cell]);
++        }
++        for (int cell = 0; cell < 2; ++cell) {
++            entries[4 + cell] = shield_max ? tint(80 + 2 * (int64_t(shields) * 7 / shield_max) + cell) : -1;
++        }
++        return entries;
++    }
++
++    std::array<int, 6> wire_cell_colors(const unit_t* u, int frame) const {
++        auto* displayed = wire_display_type(u);
++        return wire_entries(frame, u->hp.ceil().integer_part(), u->unit_type->hitpoints.integer_part(),
++            u->shield_points.integer_part(), u->unit_type->has_shield ? displayed->shield_points : 0,
++            u->wireframe_randomizer);
+     }
+ 
+ 	// One line per selected unit: "id \t name \t hp \t maxhp \t state". `state` changes iff
+@@ -3433,13 +3483,14 @@
+ 			unit_t* u = get_unit(uid);
+ 			if (!u) continue;
+ 			if (n++ == 12) break;
+-			int steps,heat,shield;
+-			wire_state(u,steps,heat,shield);
++			int displayed = int(current_selection.size() == 1 ? wire_display_type(u)->id : u->unit_type->id);
++            unsigned state = 0;
++            for (int color : wire_cell_colors(u, displayed)) state = (state << 5) | unsigned(color + 1);
+ 			// Morphing preserves the unit ID and often HP; include the type in redraws.
+ 			int frame = u_hallucination(u) ? 31 : ut_hero(u) ? 19 : u->parasite_flags ? 25 : 13;
+ 			wires_text += format("%u\t%s\t%d\t%d\t%d\t%d\t%d\n", (unsigned)get_unit_id(u).raw_value,
+ 				unit_name(u->unit_type->id), u->hp.ceil().integer_part(),
+-				u->unit_type->hitpoints.ceil().integer_part(), steps | (heat << 4) | (shield << 7) | ((u->wireframe_randomizer & 3) << 10), (int)u->unit_type->id, frame);
++				u->unit_type->hitpoints.ceil().integer_part(), int(state), displayed, frame);
+ 		}
+ 		return wires_text.c_str();
+ 	}
+@@ -3453,7 +3504,25 @@
+ 		unit_t* u = selected_nth(i);
+ 		if (!u) return nullptr;
+ 		size_t box = (size_t)wire_box();
+-        if(current_selection.size()==1&&eud96_unit_panel96(u)==3){wire_rgba.assign(box*box*4,0);return wire_rgba.data();}
++        // Scenario-authored EUD name-only callbacks explicitly hide other dialogs.
++        if (box == 64 && eud96_unit_panel96(u) == 3) {
++            wire_rgba.assign(box * box * 4, 0);
++            return wire_rgba.data();
++        }
++        if (box == 32 && size_t(u->unit_type->id) >= wire_grp.frames.size()) {
++            // The stock group sheet ends before most buildings. Shrink the
++            // installed full-size picture when a group includes one of them.
++            if (!render_wireframe_unit(u, wire_big_grp, 64, 0, false)) return nullptr;
++            for (size_t y = 0; y < 32; ++y) for (size_t x = 0; x < 32; ++x) {
++                size_t source = 4 * (2 * y * 64 + 2 * x), best = source;
++                for (size_t offset : {size_t(4), size_t(256), size_t(260)}) {
++                    if (wire_rgba[source + offset + 3] > wire_rgba[best + 3]) best = source + offset;
++                }
++                for (size_t c = 0; c < 4; ++c) wire_rgba[4 * (y * 32 + x) + c] = wire_rgba[best + c];
++            }
++            wire_rgba.resize(32 * 32 * 4);
++            return wire_rgba.data();
++        }
+         return render_wireframe_unit(u, box == 64 ? wire_big_grp : wire_grp, box, box==64?0:1);
+     }
+     const uint8_t* render_cargo_wireframe(size_t index) {
+@@ -3464,8 +3533,8 @@
+             return render_wireframe_unit(passenger,wire_transport_grp,64,2);
+         return nullptr;
+     }
+-    const uint8_t* render_wireframe_unit(unit_t* u, const grp_t& grp, size_t box, unsigned graphics_kind=0) {
+-		size_t fi = (size_t)u->unit_type->id;
++    const uint8_t* render_wireframe_unit(unit_t* u, const grp_t& grp, size_t box, unsigned graphics_kind=0, bool status_frame=true) {
++		size_t fi = size_t(graphics_kind == 0 && status_frame ? wire_display_type(u)->id : u->unit_type->id);
+ 		if (fi >= grp.frames.size()) return nullptr;
+ 		const auto& f = eud96_wire_frame96(graphics_kind,fi,grp);
+ 		wire_index.assign(box * box, 0);
+@@ -3475,29 +3544,18 @@
+ 		if(f.offset.x<box&&f.offset.y<box)
+ 			draw_frame(f, false, wire_index.data() + f.offset.y * box + f.offset.x, box,
+ 			           0, 0, std::min(f.size.x,box-f.offset.x), std::min(f.size.y,box-f.offset.y), [](uint8_t c, uint8_t) { return c; });
+-        int steps,heat,shield;
+-        wire_state(u,steps,heat,shield);
+-        int rnd=u->wireframe_randomizer&3;
+-        // twire PCX positions documented by the Stargus palette investigation:
+-        // github.com/andreas-volz/stargus/wiki/Starcraft-Palettes
+-        static const uint8_t parts[]={1,0,10};
+-        static const uint8_t shields[2][8]={{3,4,5,6,7,8,9,2},{4,5,6,7,8,9,2,2}};
+-        static const uint8_t heatmap[4][6]={
+-            {0,1,1,19,19,14},{1,18,18,11,11,6},
+-            {18,20,20,10,13,7},{10,12,16,16,6,8}};
++        auto colors = wire_cell_colors(u, int(fi));
+         wire_rgba.assign(box*box*4,0);
+         for(size_t p=0;p<box*box;++p){
+             uint8_t c=wire_index[p];if(!c)continue;
+             int palette=c;
+-            if(c==192||c==193){
+-                if(!u->unit_type->has_shield)continue;
+-                palette=wire_colors[shields[c-192][shield]];
+-            }else if(c>=216&&c<=219){
+-                palette=wire_colors[heatmap[c-216][heat]];
+-            }else if(c>=208&&c<=211){
+-                int rank=((c-208)+rnd)%4;
+-                int state=std::min(2,steps/4+(rank<steps%4?1:0));
+-                palette=wire_colors[parts[state]];
++            int cell = -1;
++            if (c == 192 || c == 193) cell = 4 + c - 192;
++            else if (c >= 208 && c <= 211) cell = c - 208;
++            else if (c >= 216 && c <= 219) cell = c - 216;
++            if (cell >= 0) {
++                if (colors[cell] < 0) continue;
++                palette = wire_colors[colors[cell]];
+             }
+             uint8_t* o=&wire_rgba[p*4];
+             o[0]=tileset_img.wpe[palette*4];
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -391,7 +391,7 @@
+ 		// Must mirror setup_melee_slots, or a replayer rebuilds a different game.
+ 		r.setup_info.victory_condition = use_map_settings ? 0 : 1;
+ 		r.setup_info.tournament_mode = 0;
+-		r.setup_info.starting_units = 0;
++		r.setup_info.starting_units = use_map_settings ? 0 : 2;
+ 		r.setup_info.resource_type = use_map_settings ? 0 : 1;
+ 		r.setup_info.starting_minerals = use_map_settings ? 0 : 50;
+ 		for (size_t i = 0; i != 12; ++i) {

@@ -1,0 +1,124 @@
+{
+  "aiTick": 1808,
+  "units": 730,
+  "regions": 1474,
+  "owners": [
+    {
+      "owner": 0,
+      "offset": 22377,
+      "campaign": true,
+      "hostNextTick": 1839,
+      "hostRegion": -1,
+      "pc": {
+        "advance": false,
+        "selectedRegion": 344,
+        "state": 8
+      },
+      "pcNoEnemy": {
+        "advance": true,
+        "selectedRegion": -1,
+        "state": null
+      },
+      "varySeed": {
+        "0": {
+          "advance": false,
+          "selectedRegion": 344,
+          "state": 8
+        },
+        "1": {
+          "advance": false,
+          "selectedRegion": 327,
+          "state": 8
+        },
+        "123456789": {
+          "advance": false,
+          "selectedRegion": 344,
+          "state": 8
+        },
+        "3735928559": {
+          "advance": false,
+          "selectedRegion": 344,
+          "state": 8
+        }
+      }
+    },
+    {
+      "owner": 1,
+      "offset": 23361,
+      "campaign": true,
+      "hostNextTick": 1839,
+      "hostRegion": -1,
+      "pc": {
+        "advance": false,
+        "selectedRegion": 238,
+        "state": 8
+      },
+      "pcNoEnemy": {
+        "advance": true,
+        "selectedRegion": -1,
+        "state": null
+      },
+      "varySeed": {
+        "0": {
+          "advance": false,
+          "selectedRegion": 238,
+          "state": 8
+        },
+        "1": {
+          "advance": false,
+          "selectedRegion": 327,
+          "state": 8
+        },
+        "123456789": {
+          "advance": false,
+          "selectedRegion": 344,
+          "state": 8
+        },
+        "3735928559": {
+          "advance": false,
+          "selectedRegion": 344,
+          "state": 8
+        }
+      }
+    },
+    {
+      "owner": 6,
+      "offset": 24530,
+      "campaign": true,
+      "hostNextTick": 1839,
+      "hostRegion": -1,
+      "pc": {
+        "advance": false,
+        "selectedRegion": 322,
+        "state": 8
+      },
+      "pcNoEnemy": {
+        "advance": true,
+        "selectedRegion": -1,
+        "state": null
+      },
+      "varySeed": {
+        "0": {
+          "advance": false,
+          "selectedRegion": 322,
+          "state": 8
+        },
+        "1": {
+          "advance": false,
+          "selectedRegion": 327,
+          "state": 8
+        },
+        "123456789": {
+          "advance": false,
+          "selectedRegion": 322,
+          "state": 8
+        },
+        "3735928559": {
+          "advance": false,
+          "selectedRegion": 322,
+          "state": 8
+        }
+      }
+    }
+  ]
+}

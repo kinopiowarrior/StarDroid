@@ -1,0 +1,32 @@
+StarDroid 1.9.78 • Android release • Build 259
+
+Use the source directory as the working directory. Keep the original PC
+game data and the Android signing configuration outside it. Use Linux,
+Python 3.12, GNU make, patch, and a C++17 toolchain.
+
+Prepare the native source
+    python3 scripts/prepare_native.py
+
+To compile for Android 8 or newer on ARM64 and x86-64
+    python3 scripts/setup_toolchain161.py
+    python3 scripts/build_test259.py --build-native --jobs 2
+
+For a signed APK, supply the existing external signing configuration
+    python3 scripts/build_test259.py --config /external/signing.json --output /external/StarDroid-1.9.78.apk
+
+The public APK, its checksum and the source archive are available at
+https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.78
+
+See validation/android-native259.json and validation/android-default259.json
+for the official build hashes. Older records cover their named versions.
+
+To test paper debris placement on Linux with Mesa EGL and OpenGL ES 3
+    python3 tests/run_debris259.py
+    python3 tests/run_foliage209.py
+
+To include a comparison with the previous full source archive
+    python3 tests/run_debris259.py --baseline /path/to/StarDroid-1.9.77
+
+The tests generate synthetic art. See docs/CHANGES-1.9.78.md and
+validation/debris259.json for results and limitations. The Android build
+number is 259. Simulation, replay and network protocols remain at 258.

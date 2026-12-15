@@ -1,0 +1,257 @@
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+public class MultiplayerMenus200 {
+  static int checks, captures, hdPanelDraws;
+  static boolean stockAssets;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class RectF {
+    final float left,top,right,bottom;
+    RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+    float width(){return right-left;}float height(){return bottom-top;}
+    boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}
+  }
+  static final class NativeArt {
+    static int u16(byte[] b,int at){return (b[at]&255)|((b[at+1]&255)<<8);}
+    static final class Font {
+      int height;Font(int height){this.height=height;}
+      int measure(String s){return s.length()*8;}
+      void draw(Canvas c,String s,float x,float y,int w,int align,int color,int lineHeight){
+        check(align==0,"list caption left alignment");
+        originalCaption(c,s,x,y,height,color);
+      }
+    }
+    static final class Widget{int id,type,x,y,w,h,flags;RectF rect(){return new RectF(x,y,x+w,y+h);}}
+    byte[] sheet;
+    byte[] read(String ignored){return sheet;}
+  }
+  final class Glue{
+    Map<Integer,NativeArt.Widget> layout=new HashMap<>();Map<Integer,Boolean> panels=new HashMap<>();
+    NativeArt.Font large=new NativeArt.Font(19),small=new NativeArt.Font(13),dialogue=new NativeArt.Font(16),
+      tiny=new NativeArt.Font(9),button=new NativeArt.Font(19),mainButton=button;
+    NativeArt art=new NativeArt();int connectionBarHeight202=-1;String paletteName="palnl",name="gluconn";
+    /* ROW_HEIGHT */
+    /* LABEL_FONT */
+    void label(Canvas c,int id,String s,boolean enabled){
+      NativeArt.Widget w=layout.get(id);NativeArt.Font font=labelFont(w);
+      if(id==65535&&s.equals("Select Connection"))check(font==button,"header uses its RC_BIGGERTEXT face");
+      font.draw(c,s,w.x,w.y,w.w,0,2,0);
+    }
+  }
+  static final class MenuHotkeys{static String fit(NativeArt.Font f,String s,int w){return s;}}
+  static final class Bitmap {
+    final BufferedImage img;
+    Bitmap(BufferedImage img){this.img=img;}
+    int getWidth(){return img.getWidth();}int getHeight(){return img.getHeight();}
+  }
+  static final class RemasteredArt {
+    static boolean enabled(){return false;}
+    static final Map<Bitmap,Bitmap> replacements=new IdentityHashMap<>();
+    /* HD_PANEL */
+  }
+  static final class Paint{int color;void setColor(int c){color=c;}}
+  static final class Canvas{
+    BufferedImage img;Graphics2D g;float scale,ox,oy;
+    Canvas(int w,int h){img=new BufferedImage(w,h,BufferedImage.TYPE_INT_RGB);g=img.createGraphics();scale=Math.min(w/640f,h/480f);ox=(w-scale*640)/2;oy=(h-scale*480)/2;g.translate(ox,oy);g.scale(scale,scale);}
+    Deque<Graphics2D> stack=new ArrayDeque<>();
+    void save(){stack.push(g);g=(Graphics2D)g.create();}
+    void restore(){g.dispose();g=stack.pop();}
+    void clipRect(float l,float t,float r,float b){g.clip(new java.awt.geom.Rectangle2D.Float(l,t,r-l,b-t));}
+    void drawRect(float x,float y,float r,float b,Paint p){g.setColor(new Color(p.color,true));g.fillRect((int)x,(int)y,(int)(r-x),(int)(b-y));}
+    void drawBitmap(Bitmap b,Object ignored,RectF dst,Paint p){
+      g.drawImage(b.img,(int)dst.left,(int)dst.top,(int)dst.width(),(int)dst.height(),null);hdPanelDraws++;
+    }
+    int rgb(int x,int y){return img.getRGB(Math.round(ox+x*scale),Math.round(oy+y*scale));}
+  }
+  static final class PackageManager{
+    static final String FEATURE_BLUETOOTH="bluetooth",FEATURE_WIFI_DIRECT="direct";boolean bt=true,direct=true;
+    boolean hasSystemFeature(String key){return key.equals(FEATURE_BLUETOOTH)?bt:direct;}
+  }
+  static final class Build{static final class VERSION{static int SDK_INT=35;}}
+  static final class MainActivity{boolean lan=true;PackageManager p=new PackageManager();PackageManager getPackageManager(){return p;}}
+  static final class NativeNearby{
+    static final int BLUETOOTH199=0,DIRECT199=1,LAN199=2;
+    static Object lanInterface199(MainActivity a,Object ignored){return a.lan?new Object():null;}
+    /* RADIO */
+  }
+  static final class Prefs{Object stored;int getInt(String key,int fallback){return stored instanceof Integer?(int)stored:fallback;}
+    Prefs edit(){return this;}Prefs putInt(String key,int value){stored=value;return this;}void apply(){}}
+  static final class PortText{static String text(String label){return label;}}
+  static final class MatchSetup{boolean useMapSettings;int humanSlots(){return 4;}}
+  static final class Item{String name;RectF r;Runnable action;Item(String n,RectF bounds,Runnable cb){name=n;r=bounds;action=cb;}}
+  static final Map<String,BufferedImage> glyphs=new HashMap<>();
+  final ArrayList<Item> hits=new ArrayList<>(),texts=new ArrayList<>();final Prefs prefs=new Prefs();final MainActivity activity=new MainActivity();
+  final Paint paint=new Paint();final MatchSetup nearbySetup=new MatchSetup();Glue glue;int customStarts=8,actions;
+  boolean ordinaryLan198,nearbyWifi,multiplayerSaves;String roomPassword198="",customName="Very long saved game name: "+String.join("",Collections.nCopies(20,"玩家 Café map "));
+  void navigate(Runnable a){a.run();}void hostCustom(){actions=1;}void joinNearby(){actions=2;}void openSaves(boolean save){actions=3;}void showMain(){actions=4;}
+  void showNearby(){actions=5;}void showNearbyLobby(){}void openNearby(boolean host){actions=6;}void roomField198(boolean address){actions=7;}
+  void add(RectF r,Runnable a,boolean enabled){hits.add(new Item("row",r,enabled?a:null));}
+  void label(Canvas c,String s,float x,float y,int w,int h,int color,boolean wrap){label(c,s,x,y,w,h,color,wrap,false);}
+  void label(Canvas c,String s,float x,float y,int w,int h,int color,boolean wrap,boolean centered){
+    texts.add(new Item(s,new RectF(x,y,x+w,y+h),null));
+    Graphics2D g=(Graphics2D)c.g.create();g.clipRect((int)x,(int)y,w,h);g.setColor(color==4?Color.WHITE:new Color(215,205,166));
+    g.setFont(new Font("SansSerif",Font.PLAIN,13));FontMetrics m=g.getFontMetrics();float top=y+Math.max(m.getAscent(),wrap?m.getAscent():(h+m.getAscent()-m.getDescent())/2);
+    if(wrap){String line="";for(String word:s.split(" ")){if(!line.isEmpty()&&m.stringWidth(line+" "+word)>w){g.drawString(line,x,top);top+=m.getHeight();line="";}line+=line.isEmpty()?word:" "+word;}g.drawString(line,x,top);}
+    else g.drawString(s,centered?x+(w-m.stringWidth(s))/2f:x,top);g.dispose();
+  }
+  static void originalCaption(Canvas c,String s,float x,float y,int height,int color){
+    BufferedImage original=height==19?glyphs.get(s+"-"+color):null;
+    if(original!=null){c.g.drawImage(original,java.awt.geom.AffineTransform.getTranslateInstance(x,y),null);return;}
+    c.g.setColor(new Color(color==4?0xffb4fc74:color==3?0xff4cc428:0xffa4b4f8));c.g.setFont(new Font("SansSerif",Font.PLAIN,Math.min(14,height)));
+    c.g.drawString(s,x,y+Math.min(14,height));
+  }
+  void fallback(Canvas c,String s,float x,float y,int size,int color){
+    if(s.equals("Select Connection")){label(c,s,x,y,220,20,2,false);return;}
+    check(color==0xffb4fc74||color==0xff4cc428,"fallback green palette");
+    originalCaption(c,s,x,y,size,color==0xffb4fc74?4:3);
+  }
+  void uiLine(Canvas c,String s,Object f,float x,float y,int w,int h,int align,int color){label(c,s,x,y,w,h,color,false,align==1);}
+  void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){label(c,s,x,y,w,h,color,false,true);}
+  void body(Canvas c,String s,float x,float y,int w,int h){label(c,s,x,y,w,h,2,true);}
+  void customLabel(Canvas c,int id,String s,Object f,int a){NativeArt.Widget w=glue.layout.get(id);if(w!=null)uiLine(c,s,f,w.x,w.y,w.w,w.h,a,2);}
+  /* ORIGINAL_BORDER */
+  int menuColor(float x,float y,int w,int h,boolean enabled){return enabled?3:5;}
+  void queueMenuButton(RectF r,Runnable run,boolean enabled,String label,boolean nav,java.util.function.Consumer<String> draw){
+    hits.add(new Item(label,r,enabled?run:null));draw.accept(label);
+  }
+  void button(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e,boolean nav){
+    hits.add(new Item(s,new RectF(x,y,x+w,y+h),e?a:null));redBorder(c,x,y,w,h,false);label(c,s,x+4,y,w-8,h,3,false);}
+  void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e,boolean nav){button(c,s,x,y,w,h,a,e,nav);}
+  void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e,false);}
+  void glueButton(Canvas c,int id,String s,Runnable a,boolean nav){NativeArt.Widget w=glue.layout.get(id);button(c,s,w.x,w.y,w.w,w.h,a,a!=null,nav);}
+
+  /* MENU */
+
+  int mode(){return ordinaryLan198?2:nearbyWifi?1:0;}
+  void widget(int... d){NativeArt.Widget w=new NativeArt.Widget();w.id=d[0];w.type=d[1];w.x=d[2];w.y=d[3];w.w=d[4];w.h=d[5];w.flags=d.length>6?d[6]:0;glue.layout.put(w.id,w);if(w.type==5)glue.panels.put(w.id,true);}
+  void art(Canvas c,Path dir,String screen,String style)throws Exception{
+    hits.clear();texts.clear();c.g.setColor(new Color(11,18,34));c.g.fillRect(0,0,640,480);glue=null;
+    if(style.equals("missing-all"))return;glue=new Glue();
+    if(stockAssets)glue.art.sheet=Files.readAllBytes(dir.resolve("dialog.grp"));
+    else{glue.art.sheet=new byte[6+78*8];glue.art.sheet[0]=78;glue.art.sheet[6+77*8+3]=16;}
+    Path meta=dir.resolve(screen+".tsv"), raster=dir.resolve(screen+".png");
+    if(stockAssets&&Files.exists(meta)){for(String line:Files.readAllLines(meta)){String[] fields=line.split("\t");int[] row=new int[7];for(int i=0;i<7;i++)row[i]=(int)Long.parseLong(fields[i]);widget(row);}
+      if(style.equals("stock"))c.g.drawImage(ImageIO.read(raster.toFile()),0,0,null);}
+    else{widget(5,12,53,92,280,134,0x818);widget(65535,9,50,59,220,20,0x4008);widget(14,9,35,255,220,20);widget(1,5,0,0,356,224);widget(19,5,0,285,360,193);}
+    if(style.equals("hd-panels")){
+      // Each supplied 2x fixture passes through the production Remastered panel placement.
+      if(stockAssets&&Files.exists(meta)){
+        c.g.drawImage(ImageIO.read(dir.resolve("backdrop.png").toFile()),0,0,null);
+        for(String line:Files.readAllLines(meta)){
+          String[] fields=line.split("\t");NativeArt.Widget panel=glue.layout.get(Integer.parseInt(fields[0]));
+          if(panel.type!=5)continue;
+          Bitmap classic=new Bitmap(ImageIO.read(dir.resolve(screen).resolve(panel.id+".png").toFile()));
+          BufferedImage doubled=new BufferedImage(classic.getWidth()*2,classic.getHeight()*2,BufferedImage.TYPE_INT_ARGB);
+          Graphics2D h=doubled.createGraphics();h.drawImage(classic.img,0,0,doubled.getWidth(),doubled.getHeight(),null);
+          if(screen.equals("gluconn")&&panel.id==1){h.setColor(new Color(0,229,253));h.fillRect(166,406,20,8);}
+          h.dispose();
+          Bitmap hd=new Bitmap(doubled);RemasteredArt.replacements.put(classic,hd);
+          check(RemasteredArt.drawMenuPanel(c,classic,panel.x,panel.y,panel.w,false,paint),"HD texture used");
+          RemasteredArt.replacements.clear();
+        }
+      } else {
+        Bitmap classic=new Bitmap(new BufferedImage(320,170,BufferedImage.TYPE_INT_ARGB));
+        RemasteredArt.replacements.put(classic,new Bitmap(new BufferedImage(640,340,BufferedImage.TYPE_INT_ARGB)));
+        check(RemasteredArt.drawMenuPanel(c,classic,5,32,320,false,paint),"generated HD panel used");RemasteredArt.replacements.clear();
+      }
+    }
+    if(style.equals("shifted")){widget(5,12,77,100,242,76,0x400);glue.art.sheet[6+77*8+3]=22;}
+    if(style.equals("missing-panel"))glue.art.sheet=null;
+    if(style.equals("bad-widget"))glue.art.sheet=new byte[]{0,0};
+    if(style.equals("bad-widget"))widget(5,13,600,300,180,200);
+    if(!style.equals("stock")&&!style.equals("hd-panels"))glue.panels.clear();
+  }
+  Item item(ArrayList<Item> list,String name){for(Item e:list)if(e.name.equals(name))return e;throw new AssertionError(name);}
+  // Both native pointer paths check the registered logical hit rectangle on press and release.
+  void activate(Canvas c,float px,float py){float x=(px-c.ox)/c.scale,y=(py-c.oy)/c.scale;for(int i=hits.size()-1;i>=0;i--){Item e=hits.get(i);if(e.r.contains(x,y)){if(e.action!=null)e.action.run();return;}}}
+  void click(Canvas c,Item e){activate(c,c.ox+(e.r.left+e.r.right)*.5f*c.scale,c.oy+(e.r.top+e.r.bottom)*.5f*c.scale);}
+  void capture(Canvas c,Path work,String name)throws Exception{ImageIO.write(c.img,"png",work.resolve(name+".png").toFile());captures++;}
+  void preferenceTests(){
+    for(int expected=0;expected<3;expected++){prefs.stored=expected;restoreConnection200();check(mode()==expected,"valid preference");}
+    for(Object invalid:new Object[]{"2",-2,3,4,200,null}){prefs.stored=invalid;restoreConnection200();check(mode()==2,"invalid preference uses LAN default");}
+    activity.lan=false;prefs.stored=null;restoreConnection200();check(mode()==1,"Direct default");activity.p.direct=false;prefs.stored=1;restoreConnection200();check(mode()==0,"stored Direct without Wi-Fi Direct");activity.p.bt=false;prefs.stored=0;restoreConnection200();check(mode()==2,"no Bluetooth");
+    activity.p.bt=true;activity.p.direct=true;Build.VERSION.SDK_INT=28;prefs.stored=1;restoreConnection200();check(mode()==0,"pre-29");Build.VERSION.SDK_INT=35;activity.lan=true;prefs.stored=null;
+  }
+  void scenario(Path dir,String style,int w,int h)throws Exception{
+    Canvas c=new Canvas(w,h);String suffix=style+"-"+w+"x"+h;
+    final int[] modes={1,0,2};
+    boolean shifted=style.equals("shifted");
+    int x=shifted?77:53,y=shifted?100:92,rh=shifted?25:19,rw=shifted?242:280;
+    int listHeight=shifted?76:134,fontHeight=style.equals("missing-all")?14:shifted?13:19;
+    String[] labels={"Bluetooth + Wi-Fi Direct","Bluetooth","Wi-Fi LAN"};
+    prefs.stored=null;restoreConnection200();check(mode()==2,"default on entry");
+    art(c,dir,"gluconn",style);drawConnection200(c);
+    check(hits.size()==7,"three rows, create/join/load/cancel");
+    if(style.equals("hd-panels")&&stockAssets)
+      check(c.rgb(88,205)==0xff00e5fd,"diagnostic at 2x panels' authored position");
+    for(int i=0;i<labels.length;i++){
+      RectF r=hits.get(i).r;check(r.left==x&&r.top==y+i*rh&&r.height()==rh&&r.width()==rw,"imported list row bounds");
+      check(labels[i].equals(hits.get(i).name),"historical order");
+    }
+    for(int i=-1;i<labels.length;i++){
+      if(i!=-1){click(c,hits.get(i));check(mode()==modes[i]&&prefs.stored.equals(modes[i]),"pointer activates correct row");}
+      art(c,dir,"gluconn",style);drawConnection200(c);
+      // Independently place only the original glyphs on the imported panel. Compare the whole list, including its empty area.
+      Canvas reference=new Canvas(w,h);art(reference,dir,"gluconn",style);
+      if(glue==null||!glue.panels.containsKey(1))roomBacking199(reference,x-12,y-44,rw+16,listHeight+48);
+      for(int j=0;j<labels.length;j++){
+        int top=y+j*rh,color=(j==(i<0?2:i))?4:3;
+        reference.save();reference.clipRect(x,top,x+rw,Math.min(y+listHeight,top+rh+1));
+        originalCaption(reference,labels[j],x+2,top,fontHeight,color);reference.restore();
+      }
+      int left=Math.round(c.ox+c.scale*x),right=Math.round(c.ox+c.scale*(x+rw));
+      int py0=Math.round(c.oy+c.scale*y),py1=Math.round(c.oy+c.scale*(y+listHeight));
+      for(int py=py0;py<py1;py++)for(int px=left;px<right;px++)
+        if(c.img.getRGB(px,py)!=reference.img.getRGB(px,py))throw new AssertionError("transparent list pixels "+suffix+" at "+px+","+py);
+      check(true,"entire list agrees with unframed left-aligned captions");
+      reference.g.dispose();art(c,dir,"gluconn",style);drawConnection200(c);
+    }
+    for(int j=0;j<labels.length;j++){
+      int top=y+j*rh;
+      for(int[] edge:new int[][]{{x,top},{x+rw-1,top+rh-1}}){
+        activate(c,c.ox+edge[0]*c.scale,c.oy+edge[1]*c.scale);check(mode()==modes[j],"in-bounds corner");
+      }
+      for(int side:new int[]{x-1,x+rw}){
+        prefs.stored=null;activate(c,c.ox+side*c.scale,c.oy+top*c.scale);check(prefs.stored==null,"outside list width");
+      }
+    }
+    for(int outsideY:new int[]{y-1,y+labels.length*rh,y+listHeight}){
+      prefs.stored=null;activate(c,c.ox+(x+4)*c.scale,c.oy+outsideY*c.scale);check(prefs.stored==null,"outside list entries");
+    }
+    check(hits.stream().noneMatch(item->item.name.equals("Internet")||item.name.equals("Network setup")),"Internet mode removed");
+    String[] actionsByName={"Host Game","Join Game","Load Saved","Cancel"};
+    for(int i=0;i<actionsByName.length;i++){click(c,item(hits,actionsByName[i]));check(actions==i+1,"navigation target");}check(multiplayerSaves,"load saved is multiplayer");
+    capture(c,dir,"connection-"+suffix);
+    for(boolean ums:new boolean[]{false,true}){nearbySetup.useMapSettings=ums;roomPassword198="protected";
+      art(c,dir,"glucustm",style);drawHostSummary200(c,nearbySetup);
+      RectF a=item(texts,ums?"Human slots: 4":"Starting locations: 8").r,b=null;
+      for(Item t:texts)if(t.name.contains("positions"))b=t.r;
+      RectF password=item(hits,"Room password: On").r,change=item(hits,"Change password").r;
+      check(b!=null&&a.bottom<=b.top&&b.bottom+7==password.top&&b.bottom<change.top,"both buttons below both text areas");
+      check(password.right<change.left&&change.right==352&&change.bottom<=478,"password inside original bottom-left panel");
+      click(c,item(hits,"Change password"));check(actions==7,"edit callback");click(c,item(hits,"Room password: On"));check(roomPassword198.isEmpty(),"off callback");
+      capture(c,dir,(ums?"ums-":"melee-")+suffix);
+    }
+    roomPassword198="protected";art(c,dir,"gluconn",style);drawResumeHost200(c);
+    RectF title=item(texts,customName).r,slots=item(texts,"Human slots: 4").r,change=item(hits,"Change password").r;
+    check(title.right<=333&&title.bottom<slots.top&&slots.bottom<change.top&&change.right<=333,"saved name, slots and secret fit within the panel");
+    click(c,item(hits,"Host Game"));check(actions==6,"saved host action");click(c,item(hits,"Back"));check(actions==5,"saved back action");
+    capture(c,dir,"resume-"+suffix);c.g.dispose();
+  }
+  public static void main(String[] args)throws Exception{
+    stockAssets=args[1].equals("stock");
+    MultiplayerMenus200 h=new MultiplayerMenus200();h.preferenceTests();
+    for(String name:new String[]{"Bluetooth + Wi-Fi Direct","Bluetooth","Wi-Fi LAN"})for(int color:new int[]{3,4}){
+      Path glyph=Paths.get(args[0],name.replace(' ','_')+"-"+color+".png");
+      if(args.length>2&&args[2].equals("font")&&Files.exists(glyph))h.glyphs.put(name+"-"+color,ImageIO.read(glyph.toFile()));
+    }
+    Path heading=Paths.get(args[0],"Select_Connection-2.png");
+    if(args.length>2&&args[2].equals("font")&&Files.exists(heading))glyphs.put("Select Connection-2",ImageIO.read(heading.toFile()));
+    for(String style:new String[]{args[1],"hd-panels","missing-panel","missing-all","shifted","bad-widget"})
+      for(int[] size:new int[][]{{640,480},{1280,720},{720,1280}})h.scenario(Paths.get(args[0]),style,size[0],size[1]);
+    System.out.printf("{\"pass\":true,\"checks\":%d,\"captures\":%d,\"remasteredPanelDraws\":%d}%n",checks,captures,hdPanelDraws);
+  }
+}

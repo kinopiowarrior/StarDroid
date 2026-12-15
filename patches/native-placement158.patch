@@ -1,0 +1,132 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -290,6 +290,10 @@
+ 	int place_ok_color = -1, place_bad_color = -1;
+ 	a_vector<uint8_t> ghost_ok, ghost_bad;   // src palette index -> tinted+dimmed index
+ 	a_vector<uint8_t> ghost_buf;             // scratch for the rendered ghost frame
++    std::array<uint8_t, 1024> placement_palette158{};
++    std::array<std::array<uint8_t, 256>, 2> placement_original158{}, placement_lut158{};
++    std::array<bool, 2> placement_has_original158{};
++    bool placement_lut_ready158 = false;
+ 
+ 	int icon_w = 0, icon_h = 0;              // size of the last render_icon() result
+ 	a_vector<uint8_t> icon_index, icon_rgba; // scratch: 8-bit frame, then RGBA
+@@ -3118,26 +3122,14 @@
+         return origin.x >= 0 && origin.y >= 0;
+     }
+ 
+-	// The tile a building would be placed at for cursor map position `map_pos`.
+-	// Refineries (Assimilator / Refinery / Extractor) must sit exactly on a geyser,
+-	// so snap to the geyser under the cursor rather than centering on the cursor.
++	// The preview and committed order use the same ordinary tile rounding.
++    // Geyser/add-on guides are visual only; they never pull the pointer's site
++    // onto an existing resource or detached add-on.
+ 	void placement_tile(xy map_pos, int& tx, int& ty) {
+-		unit_t* g;
+-        int anchor_x, anchor_y;
+-        auto* builder = primary_selected();
+-		if (unit_is_refinery(pending_build) && (g = select_get_unit_at(map_pos)) &&
+-		    unit_is(g, UnitTypes::Resource_Vespene_Geyser)) {
+-			tx = (g->sprite->position.x - g->unit_type->placement_size.x / 2) / 32;
+-			ty = (g->sprite->position.y - g->unit_type->placement_size.y / 2) / 32;
+-		} else if (pending_land && (g = select_get_unit_at(map_pos))
+-            && placement_anchor136(g, builder, anchor_x, anchor_y)) {
+-            tx = anchor_x; ty = anchor_y;
+-        } else {
+-			tx = (map_pos.x - pending_build->placement_size.x / 2 + 16) / 32;   // +16 = round to nearest tile
+-			ty = (map_pos.y - pending_build->placement_size.y / 2 + 16) / 32;
+-		}
+-		if (tx < 0) tx = 0;
+-		if (ty < 0) ty = 0;
++        tx = (map_pos.x - pending_build->placement_size.x / 2 + 16) / 32;
++        ty = (map_pos.y - pending_build->placement_size.y / 2 + 16) / 32;
++        if (tx < 0) tx = 0;
++        if (ty < 0) ty = 0;
+ 	}
+ 
+ 	bool placement_valid(int mx, int my) {
+@@ -4007,6 +3999,42 @@
+         return result;
+     }
+ 
++    // Half-strength authored tint. Cache the 256-entry result rather than
++    // doing RGB-to-palette searches for every preview pixel. Palette or PCX
++    // changes (including custom maps) invalidate the cache automatically.
++    void build_placement_luts158() {
++        const auto& wpe = tileset_img.wpe;
++        bool changed = !placement_lut_ready158
++            || !std::equal(placement_palette158.begin(), placement_palette158.end(), wpe.begin());
++        for (int kind = 0; kind < 2; ++kind) {
++            const auto& original = tileset_img.light_pcx[kind + 5].data;
++            const bool present = original.size() >= 256;
++            changed = changed || present != placement_has_original158[kind]
++                || (present && !std::equal(placement_original158[kind].begin(),
++                    placement_original158[kind].end(), original.begin()));
++        }
++        if (!changed) return;
++        std::copy_n(wpe.begin(), 1024, placement_palette158.begin());
++        for (int kind = 0; kind < 2; ++kind) {
++            const auto& original = tileset_img.light_pcx[kind + 5].data;
++            const bool present = original.size() >= 256;
++            placement_has_original158[kind] = present;
++            if (present) std::copy_n(original.begin(), 256, placement_original158[kind].begin());
++            for (int i = 0; i < 256; ++i) {
++                const int r = wpe[i * 4], g = wpe[i * 4 + 1], b = wpe[i * 4 + 2];
++                const int mapped = present ? original[i] : nearest_palette_color(
++                    (r * 45 + (kind ? 20 : 235) * 55) / 100,
++                    (g * 45 + (kind ? 235 : 40) * 55) / 100,
++                    (b * 45 + (kind ? 60 : 40) * 55) / 100);
++                placement_lut158[kind][i] = uint8_t(nearest_palette_color(
++                    (r + wpe[mapped * 4] + 1) / 2,
++                    (g + wpe[mapped * 4 + 1] + 1) / 2,
++                    (b + wpe[mapped * 4 + 2] + 1) / 2));
++            }
++        }
++        placement_lut_ready158 = true;
++    }
++
+     void draw_placement_tiles156(const PlacementTiles156& tiles, int tx, int ty, uint8_t* data, size_t pitch) {
+         // The original preview is a continuous translucent wash: adjacent
+         // 32-pixel cells touch, without outlines, inset edges or hatch marks.
+@@ -4014,6 +4042,7 @@
+         const int x0 = std::max(0, -ox / 32), y0 = std::max(0, -oy / 32);
+         const int x1 = std::min(tiles.width, (int(screen_width) - ox + 31) / 32);
+         const int y1 = std::min(tiles.height, (int(screen_height) - oy + 31) / 32);
++        bool classic_luts_prepared = false;
+         for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+             const int left = ox + x * 32, top = oy + y * 32;
+             const bool bad = tiles.blocked_at(x, y);
+@@ -4033,19 +4062,17 @@
+                 const uint8_t white[3] = {255, 255, 255};
+                 hd2::DrawOptions options;
+                 options.effect = hd2::SpriteEffect::Solid;
+-                options.opacity = 128;
++                options.opacity = 64;
+                 options.solid = {{uint8_t(bad ? 255 : 0), uint8_t(bad ? 0 : 255), 0}};
+                 hd2::LightingScope unlit(nullptr);
+                 if (hd2_details.draw(square, left, top, false, white, hd2_palette,
+                     tileset_img.wpe.data(), data, false, options)) continue;
+             }
+ #endif
+-            // Classic uses the tileset's original red/green remaps so snow,
+-            // creep, units and the ghost remain visible through the tint.
+-            const auto& original = tileset_img.light_pcx[bad ? 5 : 6].data;
+-            if (original.size() < 256 && ghost_ok.empty()) build_ghost_luts();
+-            const uint8_t* remap = original.size() >= 256 ? original.data()
+-                : (bad ? ghost_bad : ghost_ok).data();
++            // Preserve the underlying texture: half of the authored wash,
++            // with the same solid cell geometry and no hatch/outline pixels.
++            if (!classic_luts_prepared) { build_placement_luts158(); classic_luts_prepared = true; }
++            const uint8_t* remap = placement_lut158[bad ? 0 : 1].data();
+             for (int py = std::max(0, top); py < std::min(int(screen_height), top + 32); ++py) {
+                 uint8_t* row = data + size_t(py) * pitch;
+                 for (int px = std::max(0, left); px < std::min(int(screen_width), left + 32); ++px)
+@@ -4071,7 +4098,7 @@
+ 		if (ghost_ok.empty()) build_ghost_luts();
+ 
+ 		int tx, ty;
+-		placement_tile(screen_to_map(mouse_x, mouse_y), tx, ty);   // snaps refineries to the geyser
++		placement_tile(screen_to_map(mouse_x, mouse_y), tx, ty);   // ordinary tile rounding only
+ 		unit_t* builder = primary_selected();
+ 
+         // Keep target guides visible while the cursor is between valid spots.

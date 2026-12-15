@@ -1,0 +1,195 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -3897,6 +3897,135 @@
+ 		}
+ 	}
+ 
++    // Local presentation only. Collect the same obstructions as the placement
++    // validator without issuing orders or changing its simulation rules. Keep
++    // individual cells so moving units do not tint an otherwise clear footprint.
++    struct PlacementTiles156 {
++        int width = 0, height = 0;
++        bool all_bad = false;
++        std::vector<uint8_t> blocked;
++        bool blocked_at(int x, int y) const {
++            return all_bad || x < 0 || y < 0 || x >= width || y >= height
++                || blocked[size_t(y) * width + x] != 0;
++        }
++        bool any_blocked() const {
++            return all_bad || std::find(blocked.begin(), blocked.end(), uint8_t(1)) != blocked.end();
++        }
++        bool any_clear() const {
++            return !all_bad && std::find(blocked.begin(), blocked.end(), uint8_t(0)) != blocked.end();
++        }
++    };
++
++    PlacementTiles156 placement_tiles156(const unit_t* builder, const unit_type_t* type, int tx, int ty) const {
++        PlacementTiles156 result;
++        if (!type) { result.all_bad = true; return result; }
++        result.width = type->placement_size.x / 32;
++        result.height = type->placement_size.y / 32;
++        // Bad/custom dimensions must not allocate unbounded memory in a draw.
++        if (!builder || result.width <= 0 || result.height <= 0
++            || result.width > int(game_st.map_tile_width) || result.height > int(game_st.map_tile_height)) {
++            result.all_bad = true; return result;
++        }
++        result.blocked.assign(size_t(result.width) * result.height, 0);
++        const xy origin(tx * 32, ty * 32), center = origin + type->placement_size / 2;
++        auto mark = [&](int x, int y) { result.blocked[size_t(y) * result.width + x] = 1; };
++        auto in_map = [&](int x, int y) {
++            return x >= 0 && y >= 0 && x < int(game_st.map_tile_width) && y < int(game_st.map_tile_height);
++        };
++        const int visibility = 1 << my_player;
++        for (int y = 0; y < result.height; ++y) for (int x = 0; x < result.width; ++x)
++            if (!in_map(tx + x, ty + y)) mark(x, y);
++        if (!in_map(tx, ty)) { result.all_bad = true; return result; }
++        if (!u_flying(builder) && !u_grounded_building(builder) && !is_reachable(builder, origin)) {
++            result.all_bad = true; return result;
++        }
++        if (unit_is_refinery(type)) {
++            const xy gas_size = get_unit_type(UnitTypes::Resource_Vespene_Geyser)->placement_size;
++            // Original refinery and geyser footprints agree. A custom size
++            // still gets the authoritative all-or-nothing alignment result.
++            if (gas_size != type->placement_size) {
++                result.all_bad = !can_place_building(builder, my_player, type, center, false, false);
++                return result;
++            }
++            bool any_visible = false;
++            for (int y = 0; y < result.height; ++y) for (int x = 0; x < result.width; ++x) {
++                if (!in_map(tx + x, ty + y)) continue;
++                const auto& tile = st.tiles[size_t(ty + y) * game_st.map_tile_width + tx + x];
++                if (tile.explored & visibility) mark(x, y);
++                if (!(tile.visible & visibility)) any_visible = true;
++            }
++            if (any_visible && !get_building_at_center_position(origin + gas_size / 2,
++                get_unit_type(UnitTypes::Resource_Vespene_Geyser))) result.all_bad = true;
++            return result;
++        }
++        if (ut_requires_psionic_matrix(type) && !is_in_psionic_matrix(my_player, center)) {
++            result.all_bad = true; return result;
++        }
++        const bool nydus_exit = unit_is_nydus(builder);
++        const bool creep_required = ut_requires_creep(type) || nydus_exit;
++        const bool check_unk4 = !unit_is_non_flag_beacon(type), depot = ut_resource_depot(type);
++        int terrain_flags = tile_t::flag_partially_walkable | tile_t::flag_unbuildable;
++        if (unit_race(type) != race_t::zerg) terrain_flags |= tile_t::flag_has_creep;
++        for (int y = 0; y < result.height; ++y) for (int x = 0; x < result.width; ++x) {
++            const int mx = tx + x, my = ty + y;
++            if (!in_map(mx, my)) continue;
++            const auto& tile = st.tiles[size_t(my) * game_st.map_tile_width + mx];
++            // Explored/visible masks are inverted in the engine: set is unseen.
++            if (tile.explored & visibility) mark(x, y);
++            if (creep_required) {
++                if ((nydus_exit || !(tile.visible & visibility)) && !(tile.flags & tile_t::flag_has_creep)) mark(x, y);
++            } else if ((tile.visible & visibility) || !(tile.flags & terrain_flags)
++                || (check_unk4 && (tile.flags & tile_t::flag_unk4))) {
++                if (depot) {
++                    const rect area{xy(32 * (mx - 3), 32 * (my - 3)), xy(32 * (mx + 4), 32 * (my + 4))};
++                    for (const unit_t* other : find_units_noexpand(area))
++                        if (ut_resource(other)) { mark(x, y); break; }
++                }
++            } else mark(x, y);
++            if (!(tile.visible & visibility) && (tile.flags & tile_t::flag_occupied)) {
++                const auto& box = builder->unit_finder_bounding_box;
++                if (!u_grounded_building(builder) || nydus_exit || us_hidden(builder)
++                    || box.from.x >= mx * 32 + 32 || box.to.x <= mx * 32
++                    || box.from.y >= my * 32 + 32 || box.to.y <= my * 32) mark(x, y);
++            }
++        }
++        const rect search = unit_type_inner_bounding_box(type, center);
++        const bool addon = ut_addon(type);
++        for (const unit_t* other : find_units_noexpand(search)) {
++            if (other == builder || (addon && u_can_move(other)) || u_flying(other) || u_grounded_building(other)
++                || unit_is(other, UnitTypes::Spell_Dark_Swarm) || unit_is(other, UnitTypes::Spell_Disruption_Web)
++                || unit_target_is_undetected(builder, other)) continue;
++            const auto& box = other->unit_finder_bounding_box;
++            for (int y = 0; y < result.height; ++y) for (int x = 0; x < result.width; ++x) {
++                const int mx = tx + x, my = ty + y;
++                if (!in_map(mx, my)) continue;
++                const auto& tile = st.tiles[size_t(my) * game_st.map_tile_width + mx];
++                if (!(tile.visible & visibility) && box.from.x < mx * 32 + 32 && box.to.x > mx * 32
++                    && box.from.y < my * 32 + 32 && box.to.y > my * 32) mark(x, y);
++            }
++        }
++        return result;
++    }
++
++    void draw_placement_tiles156(const PlacementTiles156& tiles, int tx, int ty, uint8_t* data, size_t pitch) {
++        // Intersect before iterating, including oversized custom footprints.
++        const int ox = tx * 32 - screen_pos.x, oy = ty * 32 - screen_pos.y;
++        const int x0 = std::max(0, -ox / 32), y0 = std::max(0, -oy / 32);
++        const int x1 = std::min(tiles.width, (int(screen_width) - ox + 31) / 32);
++        const int y1 = std::min(tiles.height, (int(screen_height) - oy + 31) / 32);
++        for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
++            const int left = ox + x * 32, top = oy + y * 32;
++            const bool bad = tiles.blocked_at(x, y);
++            const uint8_t color = uint8_t(bad ? place_bad_color : place_ok_color);
++            if (bad) {
++                for (int py = std::max(0, top + 1); py < std::min(int(screen_height), top + 31); ++py)
++                    for (int px = std::max(0, left + 1); px < std::min(int(screen_width), left + 31); ++px)
++                        if (((px ^ py) & 3) == 0) put_indexed(data + size_t(py) * pitch + px, color);
++            }
++            line_rectangle(data, pitch, {{left, top}, {left + 32, top + 32}}, color);
++        }
++    }
++
+ 	// Placement preview: a faded, tinted silhouette of the actual building, plus a
+ 	// footprint outline so the exact tiles it will occupy are unambiguous.
+ 	void draw_callback(uint8_t* data, size_t data_pitch) override {
+@@ -3915,10 +4044,6 @@
+ 		int tx, ty;
+ 		placement_tile(screen_to_map(mouse_x, mouse_y), tx, ty);   // snaps refineries to the geyser
+ 		unit_t* builder = primary_selected();
+-		auto ok_at = [&](const unit_type_t* t, int px, int py) {
+-			xy c(32 * px + t->placement_size.x / 2, 32 * py + t->placement_size.y / 2);
+-			return builder && can_place_building(builder, my_player, t, c, false, false);
+-		};
+ 
+         // Keep target guides visible while the cursor is between valid spots.
+         // Do not double-blend the guide currently occupied by the cursor ghost.
+@@ -3929,25 +4054,26 @@
+                 const int left = ax * 32 - screen_pos.x, top = ay * 32 - screen_pos.y;
+                 if (left + pending_build->placement_size.x <= 0 || top + pending_build->placement_size.y <= 0
+                     || left >= int(screen_width) || top >= int(screen_height)) continue;
+-                draw_placement_ghost(pending_build, ax, ay, ok_at(pending_build, ax, ay), data, data_pitch);
++                draw_placement_ghost(pending_build, ax, ay, data, data_pitch);
+             }
+         }
+ 
+ 		if (pending_addon) {
+ 			int ax = tx + pending_addon->addon_position.x / 32, ay = ty + pending_addon->addon_position.y / 32;
+-			// One placement: both the parent's new footprint and the addon's must be clear,
+-			// so a bad spot for either shows the whole thing red.
+-			bool ok = ok_at(pending_build, tx, ty) && ok_at(pending_addon, ax, ay);
+-			draw_placement_ghost(pending_build, tx, ty, ok, data, data_pitch);
+-			draw_placement_ghost(pending_addon, ax, ay, ok, data, data_pitch);
++            // Both parts remain one authoritative placement order, but their
++            // previews show the obstruction only in the footprint it affects.
++			draw_placement_ghost(pending_build, tx, ty, data, data_pitch);
++			draw_placement_ghost(pending_addon, ax, ay, data, data_pitch);
+ 		} else {
+-			draw_placement_ghost(pending_build, tx, ty, ok_at(pending_build, tx, ty), data, data_pitch);
++			draw_placement_ghost(pending_build, tx, ty, data, data_pitch);
+ 		}
+ 	}
+ 
+ 	// One placement ghost: a faded, tinted silhouette of the building's first frame plus a
+ 	// footprint outline so the exact tiles it will occupy are unambiguous.
+-	void draw_placement_ghost(const unit_type_t* type, int tx, int ty, bool ok, uint8_t* data, size_t data_pitch) {
++	void draw_placement_ghost(const unit_type_t* type, int tx, int ty, uint8_t* data, size_t data_pitch) {
++        const auto tiles = placement_tiles156(primary_selected(), type, tx, ty);
++        const bool ok = tiles.any_clear();
+ 		int w = type->placement_size.x, h = type->placement_size.y;
+ 		xy center(32 * tx + w / 2, 32 * ty + h / 2);
+ 
+@@ -4006,9 +4132,7 @@
+ 		}
+ 
+         }
+-		int ox = tx * 32 - screen_pos.x, oy = ty * 32 - screen_pos.y;
+-		line_rectangle(data, data_pitch, {{ox, oy}, {ox + w, oy + h}},
+-		               (uint8_t)(ok ? place_ok_color : place_bad_color));
++        draw_placement_tiles156(tiles, tx, ty, data, data_pitch);
+ 	}
+ 
+ 	// Render a frame, then rebuild the command card so it tracks live state — a

@@ -91,10 +91,13 @@ static void sound56(){
  }
  auto clip=[&](const char* path){a_vector<uint8_t>b;g_ui->load_data_file(b,path);return naudio::wav(b.data(),b.size());};
  auto fill=clip("sound/glue/scorefill.wav"),end=clip("sound/glue/scorefillend.wav");
- auto score=naudio::score_clip(*fill,*end,2200);require(score->pcm.size()/score->channels==size_t(score->rate)*2200/1000,"Score clip not exactly count duration");
- require(score->pcm.back()==0,"Score clip cuts off without fade");naudio::clear();naudio::play_clip(score,57);
- std::vector<int16_t> pcm(48000*2);naudio::mix(pcm.data(),48000,48000);require(std::abs(naudio::position_ms(57)-1000)<.1,"Score playback clock drift");
- naudio::mix(pcm.data(),48000,48000);naudio::mix(pcm.data(),9602,48000);require(!naudio::playing(57),"Score audio outlasts counter");
+ naudio::clear();naudio::effects=1;
+ naudio::play_clip(fill,57,true);
+ std::vector<int16_t> pcm(48000*2);naudio::mix(pcm.data(),48000,48000);
+ require(naudio::playing(57),"Looping score fill stopped before timer completion");
+ naudio::stop(57);naudio::play_clip(end,57);
+ for(int i=0;i<10&&naudio::playing(57);i++)naudio::mix(pcm.data(),48000,48000);
+ require(!naudio::playing(57),"Score ending did not finish");
  auto swish=clip("sound/glue/swishin.wav"),lock=clip("sound/glue/swishlock.wav");naudio::play_clip(swish,58);naudio::play_clip(lock,60);naudio::clear_game();require(naudio::playing(58)&&naudio::playing(60),"Lobby reload interrupts menu audio");
  naudio::mix(pcm.data(),48000,48000);require(!naudio::playing(58)&&!naudio::playing(60),"Menu sounds fail to finish");
  std::cout<<"PASS original Ultralisk selection/annoyed/normal cycle; original score fill/end composed to 2200 ms; playback clock; independent complete lobby sounds\n";close_game();

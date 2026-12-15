@@ -1,0 +1,82 @@
+import java.util.*;
+
+class Hud224Harness {
+  static class NativeBridge {
+    static String raw = "";
+    static String text(int which) { return raw; }
+    static int value(int which, int ignored) { return 0; }
+  }
+  static class Canvas {
+    void save() {} void restore() {} void translate(float x, float y) {} void scale(float x, float y) {}
+  }
+  static class RectF {
+    float left, top, right, bottom;
+    float width() { return right-left; } float height() { return bottom-top; }
+    void setEmpty() { set(0,0,0,0); }
+    void set(float a,float b,float c,float d) { left=a;top=b;right=c;bottom=d; }
+  }
+  static class Font {
+    List<String> labels = new ArrayList<>();
+    void draw(Canvas c,String s,float x,float y,float w,int a,int b,int d) { labels.add(s); }
+    int measure(String s) { return s.length()*6; }
+  }
+  static class Fields { String[] read(String s) { return s.split("\\t",-1); } }
+  static class Rows {
+    String[] lines; String[][] fields;
+    void read(String s) {
+      lines=s.split("\\n"); fields=new String[lines.length][];
+      for(int i=0;i<fields.length;i++) fields[i]=lines[i].split("\\t",-1);
+    }
+  }
+  static class Hit { RectF rect; String help; }
+  final List<Hit> hits = new ArrayList<>();
+  final List<Integer> images = new ArrayList<>();
+  final Fields resourceFields165 = new Fields();
+  final Rows detailRows165 = new Rows();
+  final Font tiny=new Font(),small=new Font();
+  final RectF resourceBounds113=new RectF();
+  final int[] resources={100,101},supplyIcons={200,201,202};
+  int race=1,resourceOwner224=-1;
+  long minerals224,gas224;
+  float resourceScale=1,resourceRightInset=0;
+  void image(Canvas c,int image,float x,float y) { images.add(image); }
+  String string(int index,String fallback) { return index+" "+fallback; }
+  String unitName(int index,String fallback) { return index+" "+fallback; }
+  int frame(int id) { return 1000+id; }
+  int icon(int id,int variant) { return id; }
+  float infoOffset136(float n) { return 0; }
+  RectF detailIconRect157(int n,int count,float right) { return new RectF(); }
+  /* PRODUCTION */
+  int checks=0;
+  void check(boolean ok,String why) { if(!ok)throw new AssertionError(why);checks++; }
+  void run() {
+    Canvas c=new Canvas();
+    check(resourceAmount224("Gas 0").equals("797 Depleted"),"Missing localized depleted string");
+    check(resourceAmount224("Gas 988").equals("796 Vespene Gas: 988"),"Gas label");
+    check(resourceAmount224("Minerals 500").equals("795 Minerals: 500"),"Mineral label");
+    NativeBridge.raw="500\t500\t0\t0\t1\t5\t80\t0\t0\t0\t0\t0";
+    drawResources(c,640);
+    check(small.labels.equals(Arrays.asList("500","500","5/80")),"Own counters and race mask");
+    NativeBridge.raw="612\t400\t0\t0\t1\t5\t80\t0\t0\t0\t0\t0";
+    small.labels.clear();drawResources(c,640);
+    check(small.labels.equals(Arrays.asList("508","493","5/80")),"First count step");
+    for(int i=0;i<150;i++)drawResources(c,640);
+    check(minerals224==612 && gas224==400,"Counters must settle exactly");
+    NativeBridge.raw="4294967295\t1\t0\t0\t0\t0\t0\t0\t0\t0\t0\t1";
+    small.labels.clear();drawResources(c,640);
+    check(small.labels.equals(Arrays.asList("4294967295","1")),"Viewer switch and zero capacity");
+    NativeBridge.raw="";small.labels.clear();drawResources(c,640);
+    check(small.labels.isEmpty() && resourceBounds113.width()==0,"Empty replay strip keeps hit area");
+    String head="1\t-1\t0\t-1\t0\t";
+    drawDetails(c,head+"1\t0\t8\t5\t80\t2\t0\t80\t0\nshield\t9\t0\t0\t0\t1\t10",0);
+    check(tiny.labels.contains("825 Max: 80") && hits.size()==1 && images.contains(9),"Pylon shields or actual supply maximum");
+    hits.clear();small.labels.clear();drawDetails(c,head+"0\t0\t0\t0\t0\t0\t0\t0\t1",0);
+    check(small.labels.equals(Arrays.asList("763 Kills: 1")),"Caster kill line");
+    small.labels.clear();drawDetails(c,head+"0\t0\t0\t0\t0\t0\t0\t0\t0\nweapon\t2\t0\t1\t0\t1\t1",0);
+    check(small.labels.isEmpty(),"Suicide unit kill line leaked");
+    hits.clear();drawDetails(c,head+"1\t0\t0\t0\t0\t0\t0\t0\t0\ncount\t14\t1\t0\t0\t1\t0",0);
+    check(hits.size()==1 && hits.get(0).help.equals("14 Nuclear Missile: 1"),"Nuke icon tooltip");
+    System.out.println("PASS "+checks+" production HUD presentation cases");
+  }
+  public static void main(String[] args) { new Hud224Harness().run(); }
+}

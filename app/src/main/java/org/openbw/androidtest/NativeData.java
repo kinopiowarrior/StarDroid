@@ -22,11 +22,21 @@ final class NativeData {
     return t;
   }
 
-  private static int hash(String name) {return hash(name,3);}
-  private static int hash(String name,int kind) {
+  private static String assetKey116(String name) {
+    StringBuilder result = new StringBuilder(name.length());
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i); if (c == '/') c = '\\';
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A'; result.append(c);
+    }
+    return result.toString();
+  }
+
+  static int hash(String name) {return hash(name,3);}
+  static int hash(String name,int kind) {
     int a = 0x7fed7fed, b = 0xeeeeeeee;
-    for (byte value : name.replace('/', '\\').toUpperCase(Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)) {
+    for (byte value : name.replace('/', '\\').getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)) {
       int c = value & 255;
+      if (c >= 'a' && c <= 'z') c -= 32;
       a = CRYPT[256 * kind + c] ^ (a + b);
       b = c + a + b + (b << 5) + 3;
     }
@@ -44,7 +54,7 @@ final class NativeData {
     for (int k = 0; k < 4; k++) b[p + k] = (byte) (v >>> (k * 8));
   }
 
-  private static byte[] cipher(byte[] b, int key, boolean encode) {
+  static byte[] cipher(byte[] b, int key, boolean encode) {
     byte[] out = Arrays.copyOf(b, b.length);
     int seed = 0xeeeeeeee;
     for (int p = 0; p + 4 <= b.length; p += 4) {
@@ -74,9 +84,23 @@ final class NativeData {
     }
   }
 
-  /** Minimal classic MPQ containing the verified scenario only; no paths from the peer. */
+  /** Preserve UMS archives (including sounds); wrap legacy scenario-only transfers. */
   static File nearbyMap(byte[] chk,File directory) throws Exception {
     if(chk==null || chk.length<8 || chk.length>NearbyProtocol.MAX_MAP)throw new IOException("Invalid nearby map");
+    boolean archive=false;
+    for(int at=0;at+32<=chk.length&&at<=1024*1024;at+=512) {
+      if(u32(chk,at)==0x1a51504dL){archive=true;break;}
+    }
+    if(archive) {
+      if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Could not create map cache");
+      File pending=new File(directory,"nearby-map.pending"),dest=new File(directory,"nearby-map.mpq");
+      try {
+        try(FileOutputStream out=new FileOutputStream(pending)){out.write(chk);out.getFD().sync();}
+        NativeMapArchive.inspect(pending,NearbyProtocol.MAX_MAP+1024*1024);
+        java.nio.file.Files.move(pending.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        return dest;
+      } finally {if(pending.exists())pending.delete();}
+    }
     int position=0;boolean dimensions=false,terrain=false;
     while(position<chk.length) {
       if(chk.length-position<8)throw new IOException("Truncated nearby map");
@@ -153,7 +177,9 @@ final class NativeData {
           throw new IOException("Invalid encrypted sector offset");
         for (int i = 1; i <= sectors; i++) {
           long next = u32(table, i * 4);
-          if (next <= previous || next > packed)
+          // Equal offsets represent a zero-filled decoded sector. Rekeying an
+          // empty byte span must preserve that sparse entry unchanged.
+          if (next < previous || next > packed)
             throw new IOException("Invalid encrypted sector offset");
           previous = next;
         }
@@ -172,13 +198,24 @@ final class NativeData {
   }
 
   static File prepare(File bundle, File directory, String slot) throws Exception {
-    return prepare(bundle, directory, slot, null);
+    return prepare(bundle, directory, slot, null, null);
+  }
+
+  /** Optional observer for the existing cache I/O. No Android dependency for MPQ tools. */
+  interface CacheTrace {
+    void stage(String name);
+    void outcome(String name);
+    void payload(int blocks, long packedBytes);
+  }
+
+  static File prepare(File bundle, File directory, String slot, CacheTrace trace) throws Exception {
+    return prepare(bundle, directory, slot, null, trace);
   }
 
   /** One requested asset only; used for a cinematic during decoder initialization. */
   static File prepareEntry(File bundle, File directory, String slot, String name) throws Exception {
     if (name == null || name.isEmpty()) throw new IOException("Missing requested asset");
-    return prepare(bundle, directory, slot, name.replace('/', '\\').toLowerCase(Locale.ROOT));
+    return prepare(bundle, directory, slot, assetKey116(name), null);
   }
 
   /** Call only after its native archive slot has been closed. Imported bundles are untouched. */
@@ -186,17 +223,27 @@ final class NativeData {
     for (String suffix : new String[]{".mpq", ".stamp", ".tmp"}) new File(directory, slot + suffix).delete();
   }
 
-  private static File prepare(File bundle, File directory, String slot, String requested) throws Exception {
+  private static File prepare(File bundle, File directory, String slot, String requested, CacheTrace trace) throws Exception {
+    if (trace != null) trace.stage("Inspect compact cache stamp");
     directory.mkdirs();
     File dest = new File(directory, slot + ".mpq"), stamp = new File(directory, slot + ".stamp");
-    if (!bundle.isFile()) {dest.delete(); stamp.delete(); return null;}
+    if (!bundle.isFile()) {
+      if (trace != null) trace.outcome("bundle absent");
+      dest.delete(); stamp.delete(); return null;
+    }
     String identity =
-        bundle.getName() + ":" + bundle.length() + ":" + bundle.lastModified() + ":compact80"
+        bundle.getCanonicalPath() + ":" + bundle.length() + ":" + bundle.lastModified() + ":compact149"
             + (requested == null ? "" : ":" + requested);
     if (dest.isFile()
         && stamp.isFile()
-        && identity.equals(new String(read(new FileInputStream(stamp), 1024), "UTF-8")))
+        && identity.equals(new String(read(new FileInputStream(stamp), 1024), "UTF-8"))) {
+      if (trace != null) trace.outcome("reused compact cache");
       return dest;
+    }
+    if (trace != null) {
+      trace.outcome("compact cache rebuild needed");
+      trace.stage("Read bundle manifest, header and MPQ tables");
+    }
     File temp = new File(directory, slot + ".tmp");
     try (ZipFile z = new ZipFile(bundle);
         RandomAccessFile out = new RandomAccessFile(temp, "rw")) {
@@ -236,9 +283,10 @@ final class NativeData {
       out.write(header);
       long compactOffset = 32;
       byte[] buffer = new byte[65536];
+      if (trace != null) trace.stage("Copy and verify compressed asset blocks");
       for (int i = 0; i < entries.length(); i++) {
         JSONObject item = entries.getJSONObject(i);
-        if (requested != null && !requested.equals(item.getString("name").replace('/', '\\').toLowerCase(Locale.ROOT))) continue;
+        if (requested != null && !requested.equals(assetKey116(item.getString("name")))) continue;
         int block = item.getInt("block");
         long offset = item.getLong("offset"), packed = item.getLong("packedSize");
         if (block < 0
@@ -274,6 +322,10 @@ final class NativeData {
         if (compactOffset + hashes.length + blocks.length > 0xffffffffL)
           throw new IOException("Archive cache is too large");
       }
+      if (trace != null) {
+        trace.payload(selected.size(), compactOffset - 32);
+        trace.stage("Write tables and sync compact archive");
+      }
       if (requested != null && selected.isEmpty()) throw new IOException("Requested asset is unavailable: " + requested);
       for (int h = 0; h < hn; h++)
         if (!slots.contains(h) && u32(hashes, h * 16 + 12) != 0xffffffffL)
@@ -293,6 +345,7 @@ final class NativeData {
       temp.delete();
       throw e;
     }
+    if (trace != null) trace.stage("Commit compact archive and cache stamp");
     java.nio.file.Files.move(
         temp.toPath(),
         dest.toPath(),

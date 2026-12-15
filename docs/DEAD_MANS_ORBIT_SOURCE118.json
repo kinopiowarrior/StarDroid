@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "title": "Dead Man's Orbit - Poker Defense",
+  "license": "CC0-1.0",
+  "mapPath": "dist/DeadMansOrbit-PokerDefense-v1.scx",
+  "mapSha256": "2a7a34c5cff933e864e3ed4b89b192703af239ae774632d98673858c5f395dd0",
+  "sourceArchive": "dist/DeadMansOrbit-map-source-v1.zip",
+  "archivePrefix": "DeadMansOrbit-source/",
+  "files": {
+    "scripts/create_orbit118.py": "2f723241aad0c81fd2f82920c0dc2583952908ee1c0315a8e09265eaafd222e9",
+    "scripts/orbit_layout118.py": "dcae04ce13021638bd24e4ff17f925fcacdb7481fbe147886f7c9f48ff0c6243",
+    "scripts/package_orbit118.py": "80cb797f841e116614a3a5c1a1b75b96676b505b89f4d564e2042601461e07e2",
+    "docs/DEAD_MANS_ORBIT118.md": "cae9553b47b0b1b76bdfdba13a3b523f3a2755e89870b8b631223bec6411a857",
+    "docs/DEAD_MANS_ORBIT_RUNTIME118.json": "0063baa5a94004350bb2703b69c14fad6932aa428bcc3daa633a6db0944e6c90",
+    "docs/DEAD_MANS_ORBIT_CONTRACT118.json": "a86fe5cbd59689a58cb633441b8a223fe40e749cb3b84a4b8da6aa831ce7910d"
+  },
+  "reproductionCommand": [
+    "python3",
+    "scripts/create_orbit118.py",
+    "--output",
+    "{output}"
+  ],
+  "reproductionWorkingDirectory": "DeadMansOrbit-source",
+  "requirements": "Python 3.8+ standard library; no game archives or private helpers"
+}

@@ -1,0 +1,110 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production Video/Interface options with retail fonts and a host Canvas. */
+public final class VideoOptions138Harness {
+  static int checks, frames, clicks;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class Surface {
+    NativeArt art=new NativeArt();NativeGlue glue;NativeHud hud=new NativeHud();
+    Paint paint=new Paint();Button pressed;
+    boolean largeGroupIcons,orderLines,wide,overCamera,showGraphicsSwitch,enhancedEffects=true,smoothGraphics=true,allowZoom=true;
+    boolean multiplayer,muted,nearbyDefenders=true,networkStats;float zoom=1,music=.65f,effects=1;double speed=42;
+    int rendererMode, fps=60,resourcePercent=100,commandPercent=100,groupPercent=100,descriptionPercent=100,touchPercent=100;
+    String page="game",modal="video";int resizes;Activity activity=new Activity();
+    static final class Activity {int diagnostics,refreshes;void runOnUiThread(Runnable r){r.run();}void requestDiagnostics(){diagnostics++;}void refreshDisplayArea(){refreshes++;}}
+    static final class Preferences {
+      Map<String,Object> values=new HashMap<>();int applies;
+      Preferences edit(){return this;}Preferences putInt(String k,int v){values.put(k,v);return this;}
+      Preferences putBoolean(String k,boolean v){values.put(k,v);return this;}Preferences putFloat(String k,float v){values.put(k,v);return this;}
+      Preferences remove(String k){values.remove(k);return this;}void apply(){applies++;}
+    }
+    Preferences prefs=new Preferences();
+    static final class Button {
+      RectF rect;Runnable action;boolean enabled;String label="";
+      Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}
+    }
+    List<Button> buttons=new ArrayList<>();
+    void queueMenuButton(RectF r,Runnable a,boolean e,String label,boolean n,java.util.function.Consumer<String>d){
+      Button b=new Button(r,a,e);b.label=label;buttons.add(b);d.accept(label);
+    }
+    void syncAudio(){}void resizeWorld(){resizes++;}void setRendererMode(int mode){rendererMode=mode;}
+    boolean graphicsChangesAllowed133(){return !multiplayer;}
+    void setup()throws Exception {
+      glue=new NativeGlue(art,"glucustm","palnl",false);hud.glue=glue;
+      NativeArt.PCX colors=art.pcx("game/tfontgam.pcx",false,-1);
+      byte[] wpe=art.read("tileset/badlands.wpe");int[] palette=new int[256];
+      for(int i=0;i<256;i++)palette[i]=Color.rgb(wpe[i*4]&255,wpe[i*4+1]&255,wpe[i*4+2]&255);
+      hud.menuSmall=art.font("10",colors,palette,0).presentation(false);
+      hud.menuLarge=art.font("16",colors,palette,1).presentation(false);
+    }
+    Bitmap render(int width,int height){
+      Bitmap b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);
+      float scale=height/480f;c.translate((width-640*scale)/2,0);c.scale(scale,scale);
+      float x=136,y=modal.equals("video")?4:32;
+      paint.setColor(0xff101728);c.drawRect(x,y,x+368,y+(modal.equals("video")?472:330),paint);
+      uiLine(c,modal.equals("video")?"Video Options":"Interface Sizes",hud.menuLarge,x,y+8,368,24,1,2);
+      buttons.clear();
+      if(modal.equals("video"))drawVideo(c,x,y);else drawSizes(c,x,y);
+      float backY=y+(modal.equals("video")?438:290);
+      option(c,"Previous",x+72,backY,224,()->modal=modal.equals("video")?"options":"video");
+      frames++;return b;
+    }
+    Button find(String label){for(Button b:buttons)if(b.label.startsWith(label))return b;return null;}
+    void click(Button b){check(b!=null&&b.enabled,"Missing enabled option");b.action.run();clicks++;}
+    /* METHODS */
+    void drawVideo(Canvas c,float x,float y){/* VIDEO */}
+    void drawSizes(Canvas c,float x,float y){/* SIZES */}
+  }
+  static boolean intersects(RectF a,RectF b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}
+  static void geometry(Surface s){
+    for(int i=0;i<s.buttons.size();i++){
+      RectF a=s.buttons.get(i).rect;
+      check(a.left>=136&&a.right<=504&&a.top>=4&&a.bottom<=476,"Option outside panel");
+      for(int j=0;j<i;j++)check(!intersects(a,s.buttons.get(j).rect),"Overlapping option targets: "+i+"/"+j);
+    }
+  }
+  static int at(Bitmap b,int x,int y){return b.getPixel(x,y);}
+  public static void main(String[] args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path pack=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+    for(boolean hd:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?pack.toFile():null);
+      for(boolean mp:new boolean[]{false,true}){
+        Surface s=new Surface();s.setup();s.multiplayer=mp;
+        Bitmap before=s.render(640,480);geometry(s);
+        check(s.buttons.size()==(mp?15:16),"Video option count changed unexpectedly: "+s.buttons.size());
+        for(String language:PortText.availableLanguages(true)){
+          PortText.select(language);
+          for(int fps:new int[]{30,60,90,120})for(int z:new int[]{50,67,100,125,150}){
+            check(s.hud.menuSmall.measure("View zoom: "+z+"%")<=304,"Zoom label clipped");
+            check(s.hud.menuSmall.measure("Frame rate: "+fps)<=304,"Frame-rate label clipped");
+          }
+          check(s.hud.menuSmall.measure("Large unit group icons")<=296,"Large icon label clipped");
+        }
+        PortText.select("en");
+        Surface.Button group=null;for(Surface.Button b:s.buttons)if(b.rect.contains(162,338))group=b;
+        check(group!=null,"Large group checkbox missing from Video");
+        s.click(group);Bitmap after=s.render(640,480);geometry(s);
+        check(s.largeGroupIcons&&Boolean.TRUE.equals(s.prefs.values.get("large-group-icons")),"Toggle not persisted");
+        int different=0;for(int x=162;x<=176;x++)for(int y=340;y<=354;y++)if(at(before,x,y)!=at(after,x,y))different++;
+        check(different>5,"Checkbox did not visibly update on next frame");
+        s.click(s.find("Interface sizes"));check(s.modal.equals("ui-sizes"),"Interface submenu inaccessible");
+        s.resourcePercent=s.commandPercent=s.groupPercent=s.descriptionPercent=s.touchPercent=125;
+        s.render(640,480);geometry(s);check(s.buttons.size()==7,"Old duplicate checkbox remains");
+        s.click(s.find("Reset interface sizes"));
+        check(s.largeGroupIcons&&Boolean.TRUE.equals(s.prefs.values.get("large-group-icons")),"Size reset changed independent Video setting");
+        check(s.resourcePercent==100&&s.commandPercent==100&&s.groupPercent==100&&s.descriptionPercent==100&&s.touchPercent==100,"Size reset failed");
+        s.click(s.find("Previous"));check(s.modal.equals("video"),"Back route failed");
+        s.render(640,480);geometry(s);
+        ImageIO.write(s.render(1536,709).image,"png",out.resolve((hd?"hd":"classic")+(mp?"-multiplayer":"")+"-video.png").toFile());
+        s.click(group);check(!s.largeGroupIcons&&Boolean.FALSE.equals(s.prefs.values.get("large-group-icons")),"Checkbox cannot be disabled");
+        s.render(640,480);s.click(s.find("Graphics diagnostics"));check(s.activity.diagnostics==1,"Diagnostics unreachable");
+        s.glue.close();
+      }
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"frames\":"+frames+",\"clicks\":"+clicks+"}");
+  }
+}

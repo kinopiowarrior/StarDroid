@@ -1,0 +1,160 @@
+package org.openbw.androidtest;
+import android.graphics.Bitmap;
+import java.util.*;
+
+public final class Hud165Harness {
+  static int checks, commandCases, pixelCases, textCases;
+  static long allocatedCached, allocatedBaseline, allocatedFontCached, allocatedFontBaseline;
+  static void check(boolean ok,String name){checks++;if(!ok)throw new AssertionError(name);}
+  static String row(int id,int hp,int state,int type){return id+"\tUnit\t"+hp+"\t100\t"+state+"\t"+type+"\t13";}
+  static Bitmap bitmap(){return Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);}
+  static void textCache(){
+    HudCache165.Rows r=new HudCache165.Rows();
+    String raw="Dropship\tHP 150/150\t\nM\tMove\t1\t\nS\tStop\t0\t";
+    r.read(raw);String[] lines=r.lines;String[][] fields=r.fields;
+    for(int i=0;i<1000;i++){r.read(new String(raw));check(lines==r.lines&&fields==r.fields,"identical text preserves parsed arrays");}
+    check(Arrays.equals(lines,raw.split("\n")),"lines exact");
+    for(int i=0;i<lines.length;i++)check(Arrays.equals(fields[i],lines[i].split("\t",-1)),"trailing fields preserved");
+    r.read(raw.replace("Stop","Arrêter"));check(r.fields!=fields&&r.fields[2][1].equals("Arrêter"),"language update");
+    r.read("Unit\tHP 1/100\nM\tMove\t0");check(r.fields[1][2].equals("0"),"paused command update");
+    HudCache165.Fields f=new HudCache165.Fields();String[] first=f.read("100\t200\t4\t9");
+    for(int i=0;i<1000;i++)check(first==f.read("100\t200\t4\t9"),"resource fields reused");
+    check(f.read("99\t200\t4\t9")[0].equals("99"),"resources live");
+  }
+  static String commands165(NativeHud h,String card,int type){
+    StringBuilder out=new StringBuilder();for(int i=0;i<9;i++){NativeHud.Hit hit=h.commandHitForSlot(i,card,type);if(hit!=null)out.append(i).append(':').append(hit.more).append(':').append(Arrays.toString(hit.fields)).append(';');}return out.toString();
+  }
+  static String commands164(NativeHud164 h,String card,int type){
+    StringBuilder out=new StringBuilder();for(int i=0;i<9;i++){NativeHud164.Hit hit=h.commandHitForSlot(i,card,type);if(hit!=null)out.append(i).append(':').append(hit.more).append(':').append(Arrays.toString(hit.fields)).append(';');}return out.toString();
+  }
+  static void commands(){
+    NativeHud h=new NativeHud();NativeHud164 old=new NativeHud164();
+    String many="Build\tHP 100/100";for(int i=0;i<18;i++)many+="\n"+(char)('A'+i)+"\tTerran Building "+i+"\t1\t"+(106+i);
+    String[] cards={"Unit\tHP 100/100\nM\tMove\t1\t-1\nS\tStop\t1\t-1",
+      "Ghost\nC\tCloak\t1\t-1\nL\tLockdown\t0\t-1", "Ghost\nC\tDecloak\t1\t-1",
+      "Worker\nP\tPatrol\t1\t-1\nH\tHold Position\t1\t-1\nM\tMove\t1\t-1",
+      "Build\nB\tBuilding\t0\t106",many,"Unit\nX\tAction\t1\t-1\t\t", "Build\nB\tBâtiment\t1\t106"};
+    for(int cursor:new int[]{0,2})for(int type:new int[]{0,1,7,16,51,99,116})for(String card:cards)for(int pass=0;pass<3;pass++){
+      NativeBridge.cursor=cursor;h.page=pass;old.page=pass;
+      check(commands165(h,card,type).equals(commands164(old,card,type)),"command output exact including pages/cursor/paused change");commandCases++;
+    }
+    // External, uncached line arrays remain valid for callers/tests of the shared layout method.
+    check(h.cardRows165.tail(new String[]{"title","a","b"}).equals("a\nb"),"uncached lines fallback");
+  }
+  static void nativeWire(){
+    NativeHud h=new NativeHud();Bitmap b=bitmap();String state=row(100,100,0,1);NativeBridge.wireCalls=0;
+    h.prepareCpuCaches165();h.prepareWire165(b,0,state,false);
+    for(int i=0;i<1000;i++){NativeBridge.frame++;h.prepareCpuCaches165();h.prepareWire165(b,0,state,false);}
+    check(NativeBridge.wireCalls==1,"1001 displays same selected wire needs one native raster");
+    String[] changes={row(100,99,0,1),row(100,99,1,1),row(100,99,128,1),row(101,99,128,1),row(101,99,128,16)};
+    for(String change:changes){h.prepareWire165(b,0,change,false);state=change;}
+    check(NativeBridge.wireCalls==6,"HP shield randomizer identity and morph invalidate");
+    h.prepareWire165(bitmap(),0,state,false);check(NativeBridge.wireCalls==7,"new bitmap/size invalidates");
+    h.prepareWire165(b,0,state,true);h.prepareWire165(b,0,state,true);check(NativeBridge.wireCalls==9,"EUD always live");
+    h.prepareWire165(b,0,state,false);int before=NativeBridge.wireCalls;
+    NativeBridge.frame=0;h.prepareCpuCaches165();h.prepareWire165(b,0,state,false);check(NativeBridge.wireCalls==before+1,"replay rewind invalidates");
+    before=NativeBridge.wireCalls;NativeBridge.life++;h.prepareCpuCaches165();h.prepareWire165(b,0,state,false);check(NativeBridge.wireCalls==before+1,"same-frame restart/restore/seek generation invalidates");
+    before=NativeBridge.wireCalls;RemasteredArt.artRevision165++;h.prepareCpuCaches165();h.prepareWire165(b,0,state,false);check(NativeBridge.wireCalls==before+1,"pack/language asset reload invalidates");
+    h.invalidateCpuCaches165();before=NativeBridge.wireCalls;h.prepareWire165(b,0,state,false);check(NativeBridge.wireCalls==before+1,"explicit lifecycle invalidation");
+  }
+  static byte[] grp(){
+    // Three valid frames with transparent, literal and repeat RLE runs.
+    byte[] b=new byte[6+3*8+3*8*12];put16(b,0,3);put16(b,2,64);put16(b,4,64);int offset=30;
+    for(int id=0;id<3;id++){int at=6+id*8;b[at]=2;b[at+1]=2;b[at+2]=8;b[at+3]=6;put32(b,at+4,offset);
+      for(int y=0;y<6;y++){put16(b,offset+y*2,12+y*10);int p=offset+12+y*10;b[p++]=8;for(int x=0;x<8;x++)b[p++]=(byte)(x<4?(id==1?216:208)+x:x<6?192+x-4:0);}
+      offset+=72;
+    }return Arrays.copyOf(b,offset);
+  }
+  static void put16(byte[]b,int p,int v){b[p]=(byte)v;b[p+1]=(byte)(v>>8);}static void put32(byte[]b,int p,int v){put16(b,p,v);put16(b,p+2,v>>16);}
+  static void atlas(String kind,int id){
+    Bitmap b=Bitmap.createBitmap(kind.equals("wirefram")?1024:16,kind.equals("wirefram")?128:12,Bitmap.Config.ARGB_8888);
+    for(int i=0;i<b.pixels.length;i++)b.pixels[i]=(i%11==0?0:((i%5+1)*50)<<24)|0xffffff;
+    String key="hd2/unit/wirefram/"+kind+".dds.grp:"+id;RemasteredArt.atlases.put(key,b);RemasteredArt164.atlases.put(key,b);
+  }
+  static void pixels(Bitmap b,int variation){
+    Arrays.fill(b.pixels,0);for(int y=2;y<8;y++)for(int x=2;x<10;x++)b.pixels[y*64+x]=0xff000000|((x*35+variation*11)&255)<<16|((y*31+variation*7)&255)<<8|((x+y)*9+variation)&255;
+  }
+  static void compare(Bitmap current,Bitmap old,byte[]g,int id,String kind){
+    RemasteredArt.wire(current,g,id,kind);RemasteredArt164.wire(old,g,id,kind);
+    Bitmap a=RemasteredArt.replacements.get(current),b=RemasteredArt164.replacements.get(old);
+    check((a==null)==(b==null),"replacement availability exact");
+    if(a!=null)check(Arrays.equals(a.pixels,b.pixels),"HD damage/shield pixels equal delivered164");pixelCases++;
+  }
+  static void recolor(){
+    byte[] g=grp();for(String kind:new String[]{"wirefram","grpwire","tranwire"})for(int id=0;id<3;id++)atlas(kind,id);
+    Bitmap current=bitmap(),old=bitmap();
+    for(String kind:new String[]{"wirefram","grpwire","tranwire"})for(int id=0;id<3;id++)for(int damage=0;damage<9;damage++){
+      pixels(current,damage);pixels(old,damage);RemasteredArt.dirtyWire165(current);compare(current,old,g,id,kind);
+    }
+    pixels(current,2);pixels(old,2);RemasteredArt.dirtyWire165(current);compare(current,old,g,0,"wirefram");
+    int reads=Bitmap.reads,groups=RemasteredArt.groups,writes=Bitmap.writes;
+    for(int i=0;i<1000;i++)RemasteredArt.wire(current,g,0,"wirefram");
+    check(Bitmap.reads==reads&&RemasteredArt.groups==groups&&Bitmap.writes==writes,"1000 repeated HD wires skip pixel reads/atlas lookup/write");
+    com.sun.management.ThreadMXBean mx=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();
+    check(mx.isThreadAllocatedMemorySupported(),"host allocation measurement supported");
+    mx.setThreadAllocatedMemoryEnabled(true);long thread=Thread.currentThread().getId();
+    long start=mx.getThreadAllocatedBytes(thread);
+    for(int i=0;i<1000;i++)RemasteredArt.wire(current,g,0,"wirefram");
+    allocatedCached=mx.getThreadAllocatedBytes(thread)-start;
+    start=mx.getThreadAllocatedBytes(thread);
+    for(int i=0;i<1000;i++)RemasteredArt164.wire(old,g,0,"wirefram");
+    allocatedBaseline=mx.getThreadAllocatedBytes(thread)-start;
+    check(allocatedCached<allocatedBaseline/10,"unchanged HD allocation workload cut at least90percent");
+    reads=Bitmap.reads;writes=Bitmap.writes;
+    Object state=RemasteredArt.wireStates.get(current);
+    for(int i=0;i<100;i++){RemasteredArt.dirtyWire165(current);RemasteredArt.wire(current,g,0,"wirefram");}
+    check(RemasteredArt.wireStates.get(current)==state,"unchanged JNI writes retain buffers/state");
+    check(Bitmap.reads==reads+100&&Bitmap.writes==writes,"unchanged live cargo needs only one classic read, no recolor/atlas read");
+    pixels(current,8);pixels(old,8);RemasteredArt.dirtyWire165(current);compare(current,old,g,0,"wirefram");
+    // Java-side changes invalidate even if no native dirty notification was needed.
+    pixels(current,6);pixels(old,6);current.generation++;compare(current,old,g,0,"wirefram");
+    RemasteredArt.replacements.remove(current);compare(current,old,g,0,"wirefram");
+    RemasteredArt.wireStates.clear();compare(current,old,g,0,"wirefram");
+    byte[] next=g.clone();compare(current,old,next,0,"wirefram");
+    RemasteredArt.on=false;RemasteredArt164.on=false;compare(current,old,g,0,"wirefram");
+    RemasteredArt.on=true;RemasteredArt164.on=true;compare(current,old,g,0,"wirefram");
+  }
+
+  static void fontCache() {
+    NativeArt.Font font=new NativeArt.Font(); NativeArt164.Font old=new NativeArt164.Font();
+    String[] texts={"", "Ready", "Hello world  ", "line1\n\nline3\r\n", "caf\u00e9", "cafe\u0301", "\u0414\u0435\u0441\u0430\u043d\u0442", "\u4e2d\u6587\u6d4b\u8bd5\u3002\u7b2c\u4e8c\u884c", "\ud83d\ude80\ud83d\ude00space", "\u0003Green\u0002 normal\tvalue", "averylongwordwithoutanyspaces"};
+    for(boolean hd:new boolean[]{false,true})for(String language:new String[]{"en","fr"})for(String data:new String[]{"en","ru"})for(int width:new int[]{-1,0,1,10,40,640})for(String text:texts){
+      RemasteredArt.on=hd;PortText.language=language;GameLanguage.code=data;
+      for(int i=0;i<3;i++){
+        check(font.measure(text)==old.measure(text),"font measure exact across glyph/locale/mode/control codes");
+        check(font.lines(text,width).equals(old.lines(text,width)),"font wrapping exact across glyph/locale/mode/width");textCases++;
+      }
+    }
+    String stable="Stable HUD title";font.measure(stable);font.lines(stable,120);int calls=font.calls;
+    for(int i=0;i<1000;i++){font.measure(stable);font.lines(stable,120);}
+    check(font.calls==calls,"1000 unchanged font measure/wrap skip glyph metrics and wrapping");
+    com.sun.management.ThreadMXBean mx=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();
+    long thread=Thread.currentThread().getId(),start=mx.getThreadAllocatedBytes(thread);
+    for(int i=0;i<1000;i++){font.measure(stable);font.lines(stable,120);}
+    allocatedFontCached=mx.getThreadAllocatedBytes(thread)-start;
+    start=mx.getThreadAllocatedBytes(thread);
+    for(int i=0;i<1000;i++){old.measure(stable);old.lines(stable,120);}
+    allocatedFontBaseline=mx.getThreadAllocatedBytes(thread)-start;
+    check(allocatedFontCached<allocatedFontBaseline/5,"stable text layout allocation reduced at least80percent");
+    List<String> a=font.lines("cafe\u0301",100),b=font.lines("caf\u00e9",100);
+    check(a==b,"normalized text shares layout");
+    int before=font.measure("Ready");PortText.language="fr";check(font.measure("Ready")==old.measure("Ready"),"translation before cache lookup");
+    NativeArt.Font.metrics++;NativeArt164.Font.metrics++;RemasteredArt.artRevision165++;
+    check(font.measure(stable)==old.measure(stable),"asset generation invalidates widths");
+    NativeArt.Font.metrics++;NativeArt164.Font.metrics++;GameLocales149.current=new java.io.File("generation2");
+    check(font.measure(stable)==old.measure(stable),"localized data generation invalidates widths");
+    font.clearTextCaches165();calls=font.calls;font.measure(stable);check(font.calls>calls,"HUD lifecycle invalidation reaches fonts");
+    NativeArt.Font other=new NativeArt.Font();other.face=2;
+    check(font.measure(stable)!=other.measure(stable),"font instance identity separates different metrics");
+    HudCache165.Text<String> bounded=new HudCache165.Text<>();
+    for(int i=0;i<100;i++)bounded.put("text"+i,i,"value",10);
+    check(bounded.get("text0",0)==null&&bounded.get("text99",99)!=null,"LRU entry cap");
+    bounded.clear();String huge=new String(new char[9000]);bounded.put(huge,1,huge,huge.length());
+    check(bounded.get(huge,1)==null,"oversized text bypasses retention");
+    bounded.put("first",1,"value",5000);bounded.put("second",1,"value",5000);
+    check(bounded.get("first",1)==null&&bounded.get("second",1)!=null,"retained character cap");
+  }
+  public static void main(String[]args){textCache();commands();nativeWire();recolor();fontCache();
+    System.out.println("RESULT {\"checks\":"+checks+",\"commandComparisons\":"+commandCases+",\"pixelComparisons\":"+pixelCases+",\"textComparisons\":"+textCases+",\"stableDisplays\":1001,\"stableNativeWireRasters\":1,\"unchangedHdCalls\":1000,\"unchangedHdPixelReads\":0,\"unchangedHdAtlasLookups\":0,\"unchangedHdWrites\":0,\"liveCargoComparisons\":100,\"liveCargoRecolors\":0,\"allocatedBytes1000CachedHdCalls\":"+allocatedCached+",\"allocatedBytes1000BaselineHdCalls\":"+allocatedBaseline+",\"fontLayoutStableRepeats\":1000,\"fontLayoutRepeatGlyphMetricCalls\":0,\"allocatedBytes1000CachedTextCalls\":"+allocatedFontCached+",\"allocatedBytes1000BaselineTextCalls\":"+allocatedFontBaseline+"}");
+  }
+}

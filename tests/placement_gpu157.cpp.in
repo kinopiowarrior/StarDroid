@@ -1,0 +1,139 @@
+// Exact production placement fills over CPU HD and real Mesa GLES HD.
+#define main retained_gpu132_main
+#include "native_gpu132.cpp"
+#undef main
+#define STARDROID_HD2_RUNTIME 1
+/* INDEXED_WRITES */
+struct Overlay157 {
+    struct xy { int x, y; };
+    struct rect { xy from, to; };
+    struct Pcx { std::vector<uint8_t> data; };
+    struct Tiles { std::array<Pcx,7> light_pcx; std::array<uint8_t,1024> wpe; } tileset_img;
+    struct { bool eud_enabled95 = false; } game_st;
+    int screen_width, screen_height;
+    xy screen_pos;
+    bool hd2_output_requested, use_new_images = false;
+    hd::DetailPlane& hd2_details;
+    hd::Palette& hd2_palette;
+    std::vector<uint8_t> ghost_ok, ghost_bad;
+    int place_bad_color = 224, place_ok_color = 28;
+    Overlay157(Frame& f,int cx,int cy):screen_width(f.w),screen_height(f.h),screen_pos{cx,cy},
+      hd2_output_requested(f.hdEnabled),hd2_details(f.detail),hd2_palette(palette) {
+        tileset_img.wpe=wpe;
+        // Deliberately arbitrary imported remaps: a hand-derived RGB wash
+        // cannot accidentally pass the check for using the actual PCX table.
+        for(int k:{5,6}) {
+            tileset_img.light_pcx[k].data.resize(256);
+            for(int i=0;i<256;++i)tileset_img.light_pcx[k].data[i]=uint8_t(i*37+(k==5?103:59));
+        }
+        ghost_ok.assign(256,1);ghost_bad.assign(256,2);
+    }
+    void build_ghost_luts(){throw std::runtime_error("Imported remaps unexpectedly bypassed");}
+    /* TILE_MASK */
+    /* LINE_RECTANGLE */
+    /* DRAW_TILES */
+};
+static unsigned fillChecks157=0, negativeControls157=0;
+static Overlay157::PlacementTiles156 mask157(int state) {
+    Overlay157::PlacementTiles156 mask;
+    mask.width=4;mask.height=3;mask.blocked.assign(12,0);
+    if(state==1)mask.blocked[1]=1;
+    if(state==2)mask.blocked[2]=1;
+    if(state==3)mask.all_bad=true;
+    return mask;
+}
+static void ground157(Frame& f,Fixture& terrain,Fixture& ghost) {
+    if(!f.hdEnabled)return;
+    hd::DrawOptions opaque;opaque.opaque_terrain=true;opaque.flat_terrain_lighting=true;
+    for(int y=0;y<f.shown;y+=32)for(int x=0;x<f.w;x+=32)f.draw(terrain.pose,x,y,opaque);
+    hd::DrawOptions translucent;translucent.opacity=144;
+    f.draw(ghost.pose,35,22,translucent);
+}
+// Independent screen-to-tile classification: every footprint pixel is filled,
+// including shared edges; no copy of the production loops or clipping math.
+static int cell157(int x,int y,int cx,int cy,const Overlay157::PlacementTiles156& mask) {
+    const int mx=x+cx-32,my=y+cy-32;
+    if(mx<0||my<0||mx>=mask.width*32||my>=mask.height*32)return -1;
+    return mask.all_bad||mask.blocked[size_t(my/32)*mask.width+mx/32]?1:0;
+}
+static bool expected157(const Bytes& base,const Bytes& output,int state,int cx,int cy,bool hdMode,int w=157,int shown=99) {
+    if(base.size()!=output.size())return false;
+    const auto mask=mask157(state);const int scale=hdMode?2:1;
+    for(int y=0;y<shown;++y)for(int x=0;x<w;++x)for(int sy=0;sy<scale;++sy)for(int sx=0;sx<scale;++sx)for(int c=0;c<4;++c) {
+        const size_t at=(size_t(y*scale+sy)*w*scale+x*scale+sx)*4+c;
+        const int cell=cell157(x,y,cx,cy,mask);
+        uint8_t wanted=base[at];
+        if(cell>=0) {
+            if(hdMode) {
+                const unsigned tint=c==3?255u:((cell==1&&c==0)||(cell==0&&c==1)?255u:0u);
+                wanted=c==3?255:uint8_t((tint*128+unsigned(base[at])*127+127)/255);
+            } else {
+                const uint8_t source=uint8_t(x*11+y*19);
+                const uint8_t index=uint8_t(source*37+(cell==1?103:59));
+                wanted=wpe[size_t(index)*4+c];
+            }
+        }
+        if(output[at]!=wanted)return false;
+    }
+    return true;
+}
+static void oldOutline157(Overlay157& o,const Overlay157::PlacementTiles156& mask,uint8_t* data,size_t pitch) {
+    // Negative control: the rejected 156 presentation. It must differ from the
+    // independent full-cell oracle even if both backends render it identically.
+    for(int y=0;y<mask.height;++y)for(int x=0;x<mask.width;++x) {
+        const int left=32-o.screen_pos.x+x*32,top=32-o.screen_pos.y+y*32;
+        const bool bad=mask.blocked_at(x,y);const uint8_t color=bad?o.place_bad_color:o.place_ok_color;
+        if(bad)for(int py=std::max(0,top+1);py<std::min(o.screen_height,top+31);++py)
+            for(int px=std::max(0,left+1);px<std::min(o.screen_width,left+31);++px)
+                if(((px^py)&3)==0)put_indexed(data+size_t(py)*pitch+px,color);
+        o.line_rectangle(data,pitch,{{left,top},{left+32,top+32}},color);
+    }
+}
+static Bytes frame157(bool gpuMode,bool hdMode,int state,int cx,int cy,bool old,Fixture& terrain,Fixture& ghost) {
+    Frame f(gpuMode,hdMode,157,115,99);
+    ground157(f,terrain,ghost);
+    const Bytes paddingBefore=f.indexed;
+    Overlay157 overlay(f,cx,cy);
+    const auto mask=mask157(state);
+    {
+        hd::ObserveFrame observe(&f.detail);
+        if(old)oldOutline157(overlay,mask,f.indexed.data(),f.pitch);
+        else overlay.draw_placement_tiles156(mask,1,1,f.indexed.data(),f.pitch);
+    }
+    for(int y=0;y<f.h;++y)for(int x=f.w;x<f.pitch;++x)
+        need(f.indexed[size_t(y)*f.pitch+x]==paddingBefore[size_t(y)*f.pitch+x],"Placement wrote row padding");
+    return f.output();
+}
+int main() {try {
+    Gpu132Egl egl;
+    palette.prepare(wpe.data());
+    Fixture terrain(64,false),ghost(87,true);
+    terrain.pose.left=terrain.pose.top=0;for(auto& pixel:terrain.pixels)pixel.team=0;
+    const int views[][2]={{16,24},{45,49},{-115,-65},{184,140}};
+    for(bool hdMode:{false,true})for(const auto& camera:views) {
+        Frame base(false,hdMode,157,115,99);ground157(base,terrain,ghost);const auto baseline=base.output();
+        Bytes first,previous;
+        for(int state:{0,1,2,3,0}) {
+            const auto cpu=frame157(false,hdMode,state,camera[0],camera[1],false,terrain,ghost);
+            const auto gpu=frame157(true,hdMode,state,camera[0],camera[1],false,terrain,ghost);
+            compare("placement-mode"+std::to_string(hdMode)+"-camera"+std::to_string(camera[0])+","+std::to_string(camera[1])+"-mask"+std::to_string(state),cpu,gpu,0);
+            need(expected157(baseline,cpu,state,camera[0],camera[1],hdMode),"CPU placement differs from independent full-cell transparency oracle");++fillChecks157;
+            need(expected157(baseline,gpu,state,camera[0],camera[1],hdMode),"GPU placement differs from independent full-cell transparency oracle");++fillChecks157;
+            if(previous.empty())first=cpu;
+            else if(state==0)need(cpu==first,"Red obstruction remains after mask clears at stationary cursor");
+            else if(camera[0]==16&&camera[1]==24)need(cpu!=previous,"Moving/changed obstruction did not update preview");
+            previous=cpu;
+        }
+    }
+    for(bool gpuMode:{false,true}) {
+        Frame base(false,true,157,115,99);ground157(base,terrain,ghost);const auto baseline=base.output();
+        const auto old=frame157(gpuMode,true,1,16,24,true,terrain,ghost);
+        need(!expected157(baseline,old,1,16,24,true),"Negative control failed to reject old borders/hatching");++negativeControls157;
+    }
+    const auto stats=gpu::statistics();
+    need(stats.draws>0&&stats.uploads>0,"Real GPU never submitted drawing work");
+    need(glGetError()==GL_NO_ERROR,"GL error after placement frames");
+    gpu::release();
+    std::cout<<"RESULT {\"passed\":"<<(failures?"false":"true")<<",\"checks\":"<<checks<<",\"cases\":"<<cases<<",\"independentFillChecks\":"<<fillChecks157<<",\"negativeControls\":"<<negativeControls157<<",\"realGLES\":true,\"maxChannelDelta\":0,\"renderer\":\""<<egl.renderer()<<"\",\"glVersion\":\""<<egl.version()<<"\"}\n";
+    return failures?1:0;
+} catch(const std::exception& e) {std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

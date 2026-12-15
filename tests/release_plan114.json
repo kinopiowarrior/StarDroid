@@ -1,0 +1,30 @@
+{
+  "build": 114,
+  "reports": [
+    "validation/map-filters114.json",
+    "validation/list-options114.json",
+    "validation/options-ui114.json",
+    "validation/multiplayer-navigation114.json",
+    "validation/campaign-buttons114.json",
+    "validation/eud-korean114.json",
+    "validation/prerequisites114.json",
+    "validation/ums-regression114.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Targeted map classification/cache migration, actual-font popup layouts and callbacks, multiplayer menu navigation, all stock campaign mission availability rules, and retained Korean, prerequisite and UMS save/replay/lockstep regressions. Historical community-map playthrough evidence remains historical."
+  },
+  "limits": [
+    "Actual stock campaign mission rules and command cards are audited, but full mission playthroughs and exact retail AI equivalence are not claimed.",
+    "Production Java layouts execute with original fonts on a host graphics adapter. No physical Android input or two-phone radio test is claimed.",
+    "The reference Blood Bath archive is unmodified; user-edited variants can legitimately classify differently.",
+    "Protected or unreadable maps can remain Unclassified. Detection cannot prove every arbitrary protected map is free of EUD behavior.",
+    "New UMS browser selections use classic Match Options; existing saves and replays retain their recorded choices and remain readable under schema22.",
+    "Map-authored EUD buttons and requirement programs remain authoritative. This release does not flatten arbitrary EUD conditions into stock rules.",
+    "The 32-map community pack is unchanged from test111 and is not newly playthrough-tested in this cycle.",
+    "Keys Movement, Bounce Ball, Windows code/DLL execution, arbitrary native callbacks/client layouts and previously documented bounded EUD gaps remain outside this cycle."
+  ]
+}

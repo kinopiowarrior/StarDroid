@@ -1,0 +1,192 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -120,6 +120,7 @@
+ 	image_types_t image_types;
+ 	order_types_t order_types;
+ 	iscript_t iscript;
++    size_t empty_attack245 = 0;
+ 
+ 	a_vector<grp_t> grps;
+ 	a_vector<grp_t*> image_grp;
+@@ -224,6 +225,7 @@
+ 	bool retail_parity242 = true;
+ 	bool retail_parity243 = true;
+ 	bool retail_parity244 = true;
++	bool retail_parity245 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -6974,6 +6976,10 @@
+             && u->order_type->id == Orders::ZergBirth;
+     }
+ 
++    bool stock_rules245() const {
++        return game_st.retail_parity245 && stock_rules244();
++    }
++
+     bool stock_rules244() const {
+         return game_st.retail_parity244 && stock_rules243();
+     }
+@@ -7459,6 +7465,8 @@
+             get_order_type(Orders::ComputerAI) : &*u->unit_type->return_to_idle);
+ 	}
+ 
++    virtual void on_morph_supply_denied245(int owner, const unit_type_t* type) {}
++
+ 	void order_ZergUnitMorph(unit_t* u) {
+ 		if (u->build_queue.empty()) error("order_ZergUnitMorph: empty build queue");
+ 		const unit_type_t* unit_type = u->build_queue.front();
+@@ -7470,6 +7478,7 @@
+ 			if (!egg_type) error("order_ZergUnitMorph: no egg type");
+ 			if (!has_available_supply_for(u->owner, unit_type, true)) {
+ 				cancel_build_queue(u);
++                if (stock_rules245()) on_morph_supply_denied245(u->owner, unit_type);
+ 				set_unit_order(u, u->unit_type->return_to_idle);
+ 				return;
+ 			}
+@@ -15231,8 +15240,13 @@
+ 		on_unit_damage(u, source_unit, reveal_source);
+         if (game_st.retail_parity225 && notify && reveal_source) {
+             auto* before = u->unit_type;
++            // A self-destructing unit stays targetable by projectiles already
++            // in flight until Die actually runs. A last hit in this window
++            // can still earn a kill. A cancellation during this call cannot.
++            const bool pending = stock_rules245() && unit_dying(u) && !unit_dead(u)
++                              && u_lifetime_expired(u) && (u->user_action_flags & 4);
+             cancel_damaged_building223(u, source_unit);
+-            if (unit_dying(u) || u->unit_type != before || u->hp == 0_fp8) return;
++            if ((unit_dying(u) && !pending) || u->unit_type != before || u->hp == 0_fp8) return;
+         }
+ 		if (damage < u->hp) {
+ 			u->hp -= damage;
+@@ -15255,6 +15269,8 @@
+                     kill_unit(n);
+                 }
+ 			}
++            if (stock_rules245() && unit_dying(u) && u_lifetime_expired(u) && (u->user_action_flags & 4))
++                u->user_action_flags |= 1;
+             credit_unit_kill(source_unit,u);
+ 			on_scenario_kill(source_owner, u);
+ 			u->hp = 0_fp8;
+@@ -16945,9 +16961,17 @@
+ 		if (new_anim == AirAttkRpt && old_anim != AirAttkRpt) {
+ 			if (old_anim != AirAttkInit) new_anim = AirAttkInit;
+ 		}
+-		const size_t animation_pc=iscript_animation_pc98(image->iscript_state,new_anim);
+-		// Optional entries retain the currently running animation.
+-		if(!animation_pc)return true;
++		size_t animation_pc=iscript_animation_pc98(image->iscript_state,new_anim);
++        // PC 4D84D3 replaces walking even for a zero attack entry. A
++        // still-running walk script would issue another MOVE after stopping.
++        if (!animation_pc) {
++            if (!stock_rules245() || !global_st.empty_attack245 || !iscript_unit ||
++                !iscript_unit->sprite || image != iscript_unit->sprite->main_image ||
++                iscript_unit->flingy_movement_type != 2 ||
++                (new_anim != GndAttkInit && new_anim != AirAttkInit &&
++                 new_anim != GndAttkRpt && new_anim != AirAttkRpt)) return true;
++            animation_pc = global_st.empty_attack245;
++        }
+ 		if(animation_pc&iscript_raw_tag98)iscript_prepare_raw98(image->iscript_state);
+ 		image->iscript_state.animation = new_anim;
+ 		image->iscript_state.program_counter = animation_pc;
+@@ -19318,7 +19342,7 @@
+         }
+     }
+ 
+-	unit_t* create_initial_unit(const unit_type_t* unit_type, xy pos, int owner) {
++	unit_t* create_initial_unit(const unit_type_t* unit_type, xy pos, int owner, bool terrain_object245=false) {
+ 		unit_t* u = create_unit(unit_type, pos, owner);
+ 		if (!u) {
+ 			display_last_error_for_player(owner);
+@@ -19328,7 +19352,12 @@
+ 			spread_creep_completely(u, u->sprite->position);
+ 		}
+ 		finish_building_unit(u);
+-		if (!place_completed_unit(u)) {
++        // Neutral doors in the THG2 layer can straddle unwalkable terrain.
++        // They are fixed map objects, not ground troops looking for a free tile.
++        // Recycling their slots changes the tags of subsequently trained units.
++        const bool door = terrain_object245 && stock_rules245() && owner == 11 && unit_is_door(u)
++            && is_in_bounds(unit_inner_bounding_box(u,pos),{{0,0},{int(game_st.map_width)-1,int(game_st.map_height)-1}});
++		if (!door && !place_completed_unit(u)) {
+ 			// Retail discards an unplaceable editor unit; one decoration on a
+ 			// wall or water tile must not prevent the entire scenario starting.
+ 			kill_unit(u);
+@@ -24143,7 +24172,7 @@
+ 					if (unit_type == UnitTypes::Special_Pit_Door) owner = 11;
+ 					if (unit_type == UnitTypes::Special_Right_Pit_Door) owner = 11;
+ 					if (use_map_settings || owner == 11) {
+-						auto* u=create_initial_unit(get_unit_type(unit_type), xy(x, y), owner);
++						auto* u=create_initial_unit(get_unit_type(unit_type), xy(x, y), owner, !use_map_settings);
+ 						if (u) {
+                             u->map_owner = uint8_t(map_owner);
+                             if (flags & 0x80) set_doodad_state(u,false,true);
+@@ -25004,6 +25033,34 @@
+ 			}
+ 		}
+ 
++        // A zero attack offset on the 1.16.1 file runs into the header
++        // before the first animation. Decode only its simulation effects:
++        // two waits with turns between them, then a stationary loop. Never
++        // execute directory bytes, invalid frame numbers or unknown opcodes.
++        // Keep ordinary compiled addresses stable for previous recordings.
++        st.empty_attack245 = 0;
++        if (data.size() >= 1423) {
++            uint32_t prefix = 2166136261u;
++            for (size_t i=0; i<1423; ++i) prefix = (prefix ^ uint8_t(data[i])) * 16777619u;
++            if (prefix == 0xa00b4e51u) {
++                auto append = [&](size_t at,int op,int operand) {
++                    raw_pc98.emplace(program_data.size(),uint32_t(at));
++                    program_data.push_back(op + 0x808091);
++                    program_data.push_back(operand);
++                };
++                st.empty_attack245 = program_data.size();
++                for (size_t at=1381; at<1405;) {
++                    const int op=data[at];
++                    if (op==opc_wait || op==opc_turncwise) {
++                        append(at,op,data[at+1]);
++                        at+=2;
++                    } else at+=op==opc_playfram ? 3 : 1;
++                }
++                int hold=int(program_data.size());
++                append(1414,opc_wait,1);
++                append(1420,opc_goto,hold);
++            }
++        }
+ 		st.iscript.program_data = std::move(program_data);
+ 		st.iscript.raw_pc98.assign(st.iscript.program_data.size(),0);
+ 		for(const auto& entry:raw_pc98)if(entry.first<st.iscript.raw_pc98.size())st.iscript.raw_pc98[entry.first]=entry.second;
+--- a/actions.h
++++ b/actions.h
+@@ -1001,7 +1001,15 @@
+ 				if (!unit_can_build(u, unit_type)) continue;
+ 			} else continue;
+ 			if (u->order_type->id == Orders::ZergUnitMorph) continue;
+-			if(race!=race_t::none&&required>fp1::zero()&&st.supply_used[owner][(size_t)race]+reserved_supply+required>std::min(available_supply(owner,(size_t)race),fp1::integer(200))){shortage=supply_shortage=true;continue;}
++            // PC 004C1990 charges each affordable producer immediately.
++            // Supply is consumed later in unit-update order. Excess orders
++            // are refunded by order_ZergUnitMorph, even with reversed selection.
++            if (!stock_rules245() && race != race_t::none && required > fp1::zero() &&
++                st.supply_used[owner][(size_t)race] + reserved_supply + required >
++                    std::min(available_supply(owner, (size_t)race), fp1::integer(200))) {
++                shortage = supply_shortage = true;
++                continue;
++            }
+             if (!build_queue_push(u, unit_type)) {shortage=true;continue;}
+             reserved_supply+=required;
+ 			set_unit_order(u, get_order_type(Orders::ZergUnitMorph));
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2916,6 +2916,12 @@
+ 		    !has_available_supply_for(my_player, ut, false)) { error_supply_race=int(unit_race(ut)); return E_SUPPLY; }
+ 		return E_NONE;
+ 	}
++
++    void on_morph_supply_denied245(int owner, const unit_type_t* type) override {
++        if (owner != my_player || spectator) return;
++        error_supply_race = int(unit_race(type));
++        raise_error(E_SUPPLY);
++    }
+ 
+     void on_morph_shortage(int owner, const unit_type_t* type, bool supply_shortage) override {
+         if(owner!=my_player||spectator)return;

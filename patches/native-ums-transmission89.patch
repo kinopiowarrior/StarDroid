@@ -1,0 +1,32 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -367,6 +367,7 @@
+ 	virtual void on_victory_state(int owner, int state) {}
+ 	// Presentation supplied by the campaign host; ordinary games keep their path.
+ 	virtual int on_scenario_action(int owner, const trigger::action& a) { return a.time_n; }
++    virtual bool scenario_transmission_applicable(int owner, const trigger::action& a) const { return true; }
+ 	virtual bool scenario_units_paused() const { return false; }
+ 	virtual int on_scenario_condition(int owner, const trigger::condition& c) const { return -1; }
+     virtual void apply_scenario_unit_properties(unit_t*, int) {}
+@@ -19644,6 +19645,8 @@
+ 			return false;
+ 		case 7: // transmission: present once and resume this action after its wait
+             if (rt.flags & 0x10) return true;
++            // Inapplicable transmissions must not enter the owner's shared Wait slot.
++            if (!scenario_transmission_applicable(owner, a)) return true;
+             // Zero-wait transmissions highlight units, often with a rescue sound.
+             // Set To 0 must not join an unrelated dialogue wait (Tarsonis handover).
+             if (!a.group2_n && (a.num_n == 7 || !a.sound_index)) { on_scenario_action(owner, a); return true; }
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -296,6 +296,10 @@
+         a_string result=format("%d\t%d\t%u",b.type,b.text,b.goal);
+         for(const auto& row:rows)result+=format("\n%d\t%d\t%u",row.second,std::max(0,std::min(11,st.players[row.second].color)),row.first);
+         return result;
++    }
++    bool scenario_transmission_applicable(int owner, const trigger::action& a) const override {
++        return !use_map_settings || (owner >= 0 && owner < 8 && a.location > 0
++            && st.players[owner].controller == player_t::controller_occupied);
+     }
+ 	int on_scenario_action(int owner, const trigger::action& a) override {
+         if(a.type==14)timer_visible=true;

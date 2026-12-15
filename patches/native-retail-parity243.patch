@@ -1,0 +1,157 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -222,6 +222,7 @@
+ 	bool retail_parity240 = true;
+ 	bool retail_parity241 = true;
+ 	bool retail_parity242 = true;
++	bool retail_parity243 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -6962,6 +6963,9 @@
+ 		}
+ 	}
+ 
++    bool stock_rules243() const {
++        return game_st.retail_parity243 && stock_rules242();
++    }
+     bool stock_rules242() const {
+         return game_st.retail_parity242 && stock_rules241();
+     }
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2704,7 +2704,9 @@
+         return unit->unit_type->group_flags & GroupFlags::Building;
+     }
+ 	void on_kill_unit(unit_t* u) override {
+-		if (u->map_owner || u->owner >= 12 || ut_turret(u) || ut_resource(u) || u_hallucination(u) || unit_is_special_beacon(u)) return;
++        // Working gas structures have the resource flag too. Classify them
++        // by score group so bare geysers and mineral fields still score zero.
++		if (u->map_owner || u->owner >= 12 || ut_turret(u) || (!stock_rules243() && ut_resource(u)) || u_hallucination(u) || unit_is_special_beacon(u)) return;
+ 		// Cancellation is not a loss; combat damage sets HP to zero before this callback.
+ 		if (!u_completed(u) && u->hp != 0_fp8) return;
+         const int group = combat_score_group223(u, false);
+@@ -2721,7 +2723,7 @@
+         scored_losses.erase(get_unit_id(u).raw_value);
+     }
+ 	void on_scenario_kill(int owner, const unit_t* u) override {
+-		if (owner < 0 || owner >= 12 || owner == u->owner || ut_turret(u) || ut_resource(u) || u_hallucination(u)) return;
++		if (owner < 0 || owner >= 12 || owner == u->owner || ut_turret(u) || (!stock_rules243() && ut_resource(u)) || u_hallucination(u)) return;
+         if (game_st.retail_parity223 && !can_score_combat_kill223(owner)) return;
+         const int group = combat_score_group223(u, true);
+         if (group == GroupFlags::Men) { ++score_killed[owner]; score_kills[owner] += u->unit_type->destroy_score; }
+@@ -2781,20 +2783,27 @@
+             if(!st.alliances[a][b]||!st.alliances[b][a])return 0;
+         return alive;
+     }
++    virtual uint32_t score_adjustment243(int player, int type) const { return 0; }
+ 	const char* stats_text() {
+ 		stats_out = format("%d\t%d", defeated_observer169?4:outcome, (int)st.current_frame);
+         // Existing non-observer headers and every player column stay intact.
+         if(observer159 || defeated_observer169)stats_out += format("\t%u",observer_result_mask163());
+ 		for (int i = 0; i != 8; ++i) {
+ 			if (!score_player_visible(i)) continue;
++            // UMS Set Score alters the same component counters the results
++            // dialog uses. Keep amounts as DWORDs until writing the signed wire.
++            const uint32_t units = uint32_t(st.unit_score[i]) + score_adjustment243(i,1);
++            const uint32_t buildings = uint32_t(st.building_score[i]) + score_adjustment243(i,2);
++            const uint32_t kills = uint32_t(score_kills[i]) + score_adjustment243(i,4);
++            const uint32_t razings = uint32_t(score_razings[i]) + score_adjustment243(i,5);
+ 			stats_out += format("\n%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
+ 				!observer159 && !defeated_observer169 && i == my_player ? 1 : 0, (int)st.players[i].race, st.players[i].color,
+ 				st.total_non_buildings_ever_completed[i], st.total_buildings_ever_completed[i],
+ 				st.total_minerals_gathered[i], st.total_gas_gathered[i],
+-				st.unit_score[i] + st.building_score[i]);
++				int(units + buildings));
+ 			stats_out += format("\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
+ 				score_killed[i],score_lost[i],score_razed[i],score_buildings_lost[i],
+-				st.unit_score[i]+score_kills[i],st.building_score[i]+score_razings[i],
++				int(units + kills),int(buildings + razings),
+ 				// Clamp the combined balance once at display time. Either resource
+                 // can include free grants or a refund.
+                 int(std::clamp<int64_t>(int64_t(st.total_minerals_gathered[i])-st.current_minerals[i], INT32_MIN, INT32_MAX)),
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -291,11 +291,15 @@
+     }
+     // Scenario counters can belong to unused player slots. Campaign maps use
+     // those slots as variables (Dylarian's fourth platform is Player 4).
+-    a_vector<int> scenario_counter_players(int owner,int group) const {
++    a_vector<int> scenario_counter_players(int owner,int group,bool read_deaths=false) const {
+         a_vector<int> result;
+         if(group>=0&&group<12)result.push_back(group);
+         else if(group==13)result.push_back(owner);
+-        else if(group==17){for(int p=0;p<12;++p)if(!game_st.retail_parity223 || player_slot_active(p))result.push_back(p);}
++        else if(group==17){
++            // All Players includes the four extra death rows on reads only.
++            for(int p=0;p<12;++p)if(!game_st.retail_parity223 || player_slot_active(p)
++                || (p>=8 && read_deaths && stock_rules243()))result.push_back(p);
++        }
+         else if(group>=18&&group<=21) {for(int p=0;p<8;++p)if(st.players[p].force==group-17 && (!game_st.retail_parity223 || player_slot_active(p)))result.push_back(p);}
+         else for(int p:trigger_players(owner,group))result.push_back(p);
+         return result;
+@@ -326,7 +330,13 @@
+     }
+     uint32_t scenario_kill_count95(int p, int type) const {
+         if (p < 0 || p >= 8) return 0;
++        // Any Unit is the wrapping sum of Men and Buildings, even when
++        // another unit type has earned individual kill credit.
++        if (type == 229 && stock_rules243()) return uint32_t(kills[p][230]) + uint32_t(kills[p][231]);
+         return uint32_t(kills[p][type]) + (game_st.eud_enabled95 && type == 232 ? st.eud_owner_aux95[1][p] : 0);
++    }
++    uint32_t score_adjustment243(int p, int type) const override {
++        return stock_rules243() ? uint32_t(scores[p][type]) : 0u;
+     }
+     uint32_t scenario_score_base(int p, int type) const {
+         uint32_t value = game_st.eud_enabled95 && type == 7 ? st.eud_owner_aux95[2][p] : 0;
+@@ -351,7 +361,9 @@
+         return value;
+     }
+     template<typename Value> bool scenario_extreme(int owner, bool most, const Value& value) const {
+-        const uint32_t current = value(owner);
++        // The PC fills the owner value only while visiting active players.
++        const uint32_t current = stock_rules243() && (owner < 0 || owner >= 8 || !player_slot_active(owner))
++            ? (most ? 0u : ~uint32_t(0)) : value(owner);
+         for (int p = 0; p < 8; ++p) if (player_slot_active(p)) {
+             const uint32_t other = value(p);
+             if (most ? other > current : other < current) return false;
+@@ -366,7 +378,7 @@
+         if (c.type == 5 || c.type == 15) {
+             if (c.unit_id < 0 || c.unit_id >= 233) return 0;
+             uint32_t total = 0;
+-            for (int p : scenario_counter_players(owner, c.group)) {
++            for (int p : scenario_counter_players(owner, c.group, c.type == 15)) {
+                 if (c.type == 15) total += c.unit_id == 229 ? uint32_t(deaths[p][230]) + uint32_t(deaths[p][231]) : scenario_death_count95(p,c.unit_id);
+                 else if (p < 8) total += scenario_kill_count95(p,c.unit_id);
+             }
+@@ -763,7 +775,8 @@
+         if (a.type == 45 || a.type == 27) {
+             for (int p : scenario_counter_players(owner, a.group_n)) {
+                 if (a.extra_n < 0 || a.extra_n >= (a.type == 45 ? 233 : 8)) continue;
+-                if (game_st.retail_parity223 && a.type == 27 && p >= 8) continue;
++                if (p >= 8 && ((game_st.retail_parity223 && a.type == 27)
++                    || (stock_rules243() && a.type == 45))) continue;
+                 if (a.type == 45) {
+                     if (a.extra_n == 229) continue; // Any Unit is the sum of Men and Buildings lost.
+                     auto& value = deaths[p][a.extra_n];
+@@ -818,8 +831,18 @@
+             const int status=a.extra_n==1||a.extra_n==2?a.extra_n:0;
+             // Allied Victory is one mode for all of this player's alliances.
+             // Resolve the target group before changing it (Allies/Neutral/Foes).
+-            if(status&&!targets.empty())for(auto& value:alliances)if(value)value=status;
+-            for(int p:targets)alliances[p]=status;
++            if (stock_rules243()) {
++                for (int p : targets) {
++                    if (p == owner) continue;
++                    alliances[p] = status;
++                    // A change of the owner's victory mode updates all allies.
++                    if (status && alliances[owner] != status)
++                        for (auto& value : alliances) if (value) value = status;
++                }
++            } else {
++                if(status&&!targets.empty())for(auto& value:alliances)if(value)value=status;
++                for(int p:targets)alliances[p]=status;
++            }
+             // Use the ordinary alliance action so existing enemy attack orders
+             // drop their target when the mission makes that player an ally.
+             action_functions(st,ai_actions).action_set_alliances(owner,alliances);

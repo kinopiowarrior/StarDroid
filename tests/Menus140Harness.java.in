@@ -1,0 +1,143 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import org.json.*;import java.io.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;
+
+/** Exact production menu drawing and empty-filter status, using actual imported art. */
+public final class RemasteredUiHarness {
+  static int checks,renders;
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  static void near(double a,double b,String message){check(Math.abs(a-b)<.01,message+": "+a+" / "+b);}
+  static void wire(Bitmap b,int id){}
+  static final class Surface {
+    NativeArt art;NativeGlue glue;Hud hud;Paint paint=new Paint();Bitmap mapThumbnail;
+    String customName="Weave",customTileset="Badlands",mapPreviewError="Preview unavailable",mapImportStatus="",hint="";
+    String customDescription="",mapDetailsText;
+    int logicalWidth=640,customWidth=128,customHeight=128,customStarts=8,customRace=1,movingSlot=-1,nearbyPage=0;
+    boolean multiplayerSetup,nearbyExpansion=true,expansion=true,nearbyWifi=true,multiplayerSaves,chatEditing,replayGame,menuBehindModal;
+    String page="nearby",modal="",selectedProfile="Commander",nearbyStage="lobby",nearbyStatus="Waiting for players",selectedNearby="",chatDraft="";
+    Runnable pendingScreen;float menuHoverX=-1,menuHoverY=-1;long clock=1000;
+    File customMap;List<File>customMaps=new ArrayList<>();final LinkedHashMap<String,String>nearbyGames=new LinkedHashMap<>();
+    MatchSetup customSetup=new MatchSetup(false),nearbySetup=new MatchSetup(true);NativeMapInfo customMapInfo;
+    final Activity activity=new Activity();Radio nearbyRadio;RoomMatch nearby;
+    final ArrayList<Button>buttons=new ArrayList<>();final ArrayList<MenuCaption>menuCaptions=new ArrayList<>();
+    final MenuHotkeys menuHotkeys=new MenuHotkeys(),backgroundMenuHotkeys=new MenuHotkeys();int[]lobbyColors;
+    static final class Hud {NativeArt.Font menuSmall,menuLarge;Bitmap panel(int w,int h,boolean b,boolean e){throw new AssertionError("Unexpected in-game panel");}}
+    static final class Activity {void runOnUiThread(Runnable r){r.run();}void requestAppOptions(){}void requestDiagnostics(){}void requestExit(){}}
+    static final class Radio {void refresh(){}void join(String id){}}
+    static final class RoomMatch {MatchSetup setup=new MatchSetup(true);boolean host=true,closed,resuming,ready=true,playing;int countdown,localSlot;int[]occupants=new int[8];String[]names=new String[8];String status="Players connected";ArrayList<String>chat=new ArrayList<>();void changeRace(int slot){}void changeColor(int slot,int color){setup.setColor(slot,color);}void fail(String message){}void settingsChanged(){}void start(){}}
+    static final class Button {RectF rect;Runnable action;boolean enabled,vertical;java.util.function.Consumer<Float>slider;int key;String page,modal;Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+    static final class MenuCaption {final Button button;final MenuHotkeys.Entry entry;final boolean highlight,navigation;final java.util.function.Consumer<String>draw;MenuCaption(Button b,MenuHotkeys.Entry e,boolean h,boolean n,java.util.function.Consumer<String>d){button=b;entry=e;highlight=h;navigation=n;draw=d;}}
+    void showMain(){}void showCampaign(){}void showNearby(){}void hostCustom(){}void joinNearby(){}void openSaves(boolean save){}void openChat(){}void sendChat(){}void lobbySlot(int slot){}void changeLobbySetting(int field){}void cycleCustomMode(){}void createNearby(){}void startSkirmish(int race,File map){}void validateCustomSetup(MatchSetup setup,boolean multiplayer){}void navigate(Runnable action){}void openMapDetails(){}void openMatchOptions113(boolean room){}void openEudOptions107(boolean room){}void openLobbyColors(MatchSetup setup,int slot,float x,float y,boolean room){}
+    void drawMapBrowser(Canvas c){}void drawMapTeam(Canvas c,int force,float x,float y,int w,int h){uiLine(c,"Team "+(force+1),glue.small,x,y,w,h,1,2);}
+    void drawMenuUnavailable(Canvas c,Runnable r){throw new AssertionError("No original menu");}
+    void fallback(Canvas c,String text,float x,float y,int size,int color){throw new AssertionError("Missing original font");}
+    void panel(Canvas c,float x,float y,float w,float h){throw new AssertionError("Unexpected fallback panel");}
+    void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){throw new AssertionError("Missing original font");}
+    final Map<String,NativeArt.Dialog>menuLayouts=new HashMap<>();final List<JSONObject>visibleMissions=new ArrayList<>();
+    RectF missionViewport=new RectF();float missionOffset,listVelocity;int listScroll,chosenMission;long downAt;
+    boolean installed(JSONObject mission){return true;}boolean missionCompleted(JSONObject mission){return mission.optInt("number")<=2;}void chooseMission(JSONObject mission){}
+    NativeCampaign campaign;int lastBriefRevision=-1;double transmissionStart,transmissionLength,briefManualUntil,briefDrawTime;float briefScroll,briefManual=-1;
+    /* PRODUCTION_SURFACE_METHODS */
+    Bitmap render(boolean hd,String scene,Path out)throws Exception {
+      int width=1536,height=709;float scale=height/480f,viewport=FrontendViewport131.width(width,height,hd);
+      Bitmap b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(Color.BLACK);
+      c.translate((width-640*scale)/2,0);c.scale(scale,scale);c.clipRect((640-viewport)/2,0,(640+viewport)/2,480);
+      buttons.clear();menuCaptions.clear();glue.draw(c,1000,viewport);
+      if(scene.equals("main")){for(int id:new int[]{3,4,8,9,2})glueButton(c,id,null,()->{});glueButton(c,5,"App Options",()->{});}
+      else if(scene.equals("empty-custom"))drawCustom(c);
+      else if(scene.equals("missions")){
+        for(int id:new int[]{5,6,7,8,9,10,11})glueButton(c,id,null,()->{});
+        flushMenuButtons();buttons.clear();menuBehindModal=false;
+        paint.setColor(0x80000000);c.drawRect((640-viewport)/2,0,(640+viewport)/2,480,paint);
+        check(drawHistory(c),"Mission popup failed to draw");
+      } else if(scene.startsWith("briefing-")){drawBriefingText140(c);glue.label(c,65535,null,true);for(int id:new int[]{13,14,20})glueButton(c,id,null,()->{});}
+      else drawNearby(c);
+      flushMenuButtons();
+      for(Button button:buttons){check(button.rect.left>=0&&button.rect.right<=640&&button.rect.top>=0&&button.rect.bottom<=480,"Outside button in "+scene);}
+      ImageIO.write(b.image,"png",out.resolve((hd?"hd-":"classic-")+scene+".png").toFile());renders++;
+      return b;
+    }
+  }
+  static void corners(NativeGlue glue,Path out,boolean hd)throws Exception {
+    int[]widths={160,164,165,170,172,197,207};
+    for(boolean smooth:new boolean[]{false,true}){
+      NativeArt.setSmoothGraphics(smooth);
+      for(boolean button:new boolean[]{false,true}){
+        Bitmap full=glue.panel(208,40,button);Bitmap reference=RemasteredArt.replacement(full);if(reference==null)reference=full;
+        int edgePixels=0;for(int y=0;y<reference.getHeight();y++)for(int x=Math.max(0,reference.getWidth()-(hd?16:8));x<reference.getWidth();x++)if((reference.getPixel(x,y)>>>24)!=0)edgePixels++;
+        check(edgePixels>8,"Missing original panel border artwork "+glue.paletteName+" button="+button);
+        for(int width:widths){Bitmap p=glue.panel(width,40,button);Bitmap actual=RemasteredArt.replacement(p);if(actual==null)actual=p;
+          int scale=hd?2:1;
+          for(int y=0;y<40*scale;y++)for(int x=0;x<8*scale;x++)check(actual.getPixel(actual.getWidth()-8*scale+x,y)==reference.getPixel(reference.getWidth()-8*scale+x,y),"Right cap changes with width "+width+" hd="+hd+" smooth="+smooth);
+          if(width==164&&button&&!smooth){ImageIO.write(actual.image,"png",out.resolve((hd?"hd":"classic")+"-"+glue.paletteName+"-button164.png").toFile());renders++;}
+        }
+      }
+    }
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);Path pack=Paths.get(args[1]),out=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));PortText.select("en");GameLanguage.selectDataLanguage("ru");Hd2Movie.root=pack;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");
+    String converted=System.getProperty("stardroid.layoutOverrides");
+    if(converted!=null)try(java.util.stream.Stream<Path>files=Files.list(Paths.get(converted))){for(Path file:(Iterable<Path>)files.filter(f->f.toString().endsWith(".bin"))::iterator)NativeBridge.overrides.put("2/rez/"+file.getFileName(),Files.readAllBytes(file));}
+    String classicMovies=System.getProperty("stardroid.classicMovies");if(classicMovies!=null){ClassicMovies140.configure(new File(classicMovies));Hd2Movie.classicRoot140=Paths.get(classicMovies).resolve("classic-webm");}
+    byte[]chk=Files.readAllBytes(Paths.get(args[4]));RemasteredArt.setMemoryLimit(96L<<20);
+    for(boolean hd:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?pack.toFile():null);NativeArt.setSmoothGraphics(false);
+      Surface surface=new Surface();surface.art=new NativeArt();surface.customMapInfo=NativeMapInfo.parse(chk);surface.mapThumbnail=new NativeMapPreview().create(chk);
+      for(String scene:new String[]{"main","connection","join","lobby","empty-custom","missions"}){
+        String menu=scene.equals("main")?"glumain":scene.equals("connection")?"gluconn":scene.equals("lobby")?"gluchat":scene.equals("join")?"glujoin":scene.equals("missions")?"gluexpcmpgn":"glucustm";
+        surface.glue=new NativeGlue(surface.art,menu,scene.equals("main")?"palmm":scene.equals("missions")?"palcs":"palnl",false);
+        check(!surface.glue.small.fallback&&!surface.glue.large.fallback,"Real fonts missing");
+        surface.page=scene.equals("main")?"main":scene.equals("empty-custom")?"custom":"nearby";surface.nearbyStage=scene;
+        if(scene.equals("join")){surface.nearbyGames.put("test-host","Test host");surface.selectedNearby="test-host";surface.nearbyRadio=new Surface.Radio();}
+        if(scene.equals("lobby")){
+          surface.nearby=new Surface.RoomMatch();surface.nearby.setup.starts=8;
+          for(int i=0;i<8;i++){surface.nearby.names[i]=i==0?"Commander":"Player "+(i+1);surface.nearby.occupants[i]=i;surface.nearby.setup.controllers[i]=1;}
+          surface.nearby.chat.add("Commander: Ready for launch.");surface.nearby.chat.add("Player 2: Ready.");
+          if(hd){check(surface.glue.remastered.rightAnchor(1)&&surface.glue.remastered.rightAnchor(3),"Lobby edge anchors missing");near(surface.glue.remastered.anchorWidth(3,0),372,"Lobby authored width");}
+        }
+        if(scene.equals("connection")&&hd){
+          Bitmap expected=RemasteredArt.group("hd2/glue/battlenet/connection/pgateway.dds",-1),actual=RemasteredArt.replacement(surface.glue.panels.get(11).image);
+          check(actual==expected,"Connection uses obsolete opaque grey panel");check((actual.getPixel(0,100)>>>24)==0,"Expected gateway margin is not transparent");
+        }
+        if(scene.equals("main")){
+          NativeArt.Widget options=surface.glue.layout.get(5),credits=surface.glue.layout.get(9),intro=surface.glue.layout.get(8);
+          if(hd){check(options.y+options.h<=credits.y,"App Options must be above Credits");check(intro.y+intro.h<=options.y,"Intro overlaps App Options");near(options.x,credits.x,"App Options alignment");check(options.hit().height()<=30,"Old oversized settings hit box");}
+          else near(options.y,104,"Classic App Options moved");
+        }
+        if(scene.equals("empty-custom")){
+          surface.customSetup.useMapSettings=true;surface.customMapInfo=NativeMapInfo.parse(chk);surface.clearMapPreview113();
+          check(surface.customMapInfo==null,"Empty filter failed to clear selection");check(surface.customMapStatus140().equals("No readable map selected."),"Empty filter status");
+          surface.mapImportStatus="Importing maps";check(surface.customMapStatus140().equals("Importing maps"),"Import status precedence");surface.mapImportStatus="";
+        }
+        if(scene.equals("missions")){
+          if(!hd){
+            NativeArt.PCX historyPanel=surface.art.pcx("glue/campaign/phist.pcx",true,138);
+            check(historyPanel.image.getPixel(80,80)==0xff000000,"Classic history list interior must be opaque black");
+            check((historyPanel.image.getPixel(0,0)>>>24)==0,"History panel rounded corner must stay transparent");
+            Bitmap underlay=Bitmap.createBitmap(historyPanel.width,historyPanel.height,Bitmap.Config.ARGB_8888);Canvas occlusion=new Canvas(underlay);occlusion.drawColor(0xffff00ff);occlusion.drawBitmap(historyPanel.image,0,0,NativeArt.PIXELS);
+            check(underlay.getPixel(80,80)==0xff000000,"Campaign text can show through classic mission list");
+          }
+          surface.modal="missions";surface.page="campaign";surface.visibleMissions.clear();
+          String[]titles={"First Strike","The Dylarian Shipyards","Ruins of Tarsonis","Assault on Korhal","Emperor's Fall (Ground Zero)","Emperor's Fall (Birds of War)","Emperor's Flight","Patriot's Blood","To Chain the Beast"};
+          for(int i=0;i<titles.length;i++)surface.visibleMissions.add(new JSONObject().put("title",titles[i]).put("number",i<5?i+1:i));
+        }
+        surface.render(hd,scene,out);
+        if(scene.equals("join")){
+          RectF search=surface.glue.layout.get(15).hit();boolean found=false;
+          for(Surface.Button b:surface.buttons)if(Math.abs(b.rect.left-search.left)<.01&&Math.abs(b.rect.top-search.top)<.01&&Math.abs(b.rect.right-search.right)<.01&&Math.abs(b.rect.bottom-search.bottom)<.01){found=true;check(b.enabled,"Search must be enabled with an active radio");}
+          check(found,"Search Again does not use its authored artwork/hitbox");
+        }
+        if(scene.equals("connection")||scene.equals("missions"))corners(surface.glue,out,hd);
+        surface.glue.close();
+      }
+      for(int i=5;i<args.length-1;i++){
+        Surface brief=new Surface();brief.art=new NativeArt();brief.glue=new NativeGlue(brief.art,"glurdyt","palrt",false);
+        brief.campaign=new NativeCampaign(Files.readAllBytes(Paths.get(args[i])),0,true);brief.campaign.replay();brief.campaign.tick(0);
+        check(brief.campaign.message.contains("EMPEROR MENGSK:")&&brief.campaign.message.contains("Commander,"),"Enslavers first speech text is missing");
+        brief.page="briefing";brief.render(hd,"briefing-"+Paths.get(args[i]).getFileName().toString().replace(".chk",""),out);brief.glue.close();
+      }
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+"}");
+  }
+}

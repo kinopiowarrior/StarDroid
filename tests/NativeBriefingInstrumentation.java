@@ -4,7 +4,7 @@ import android.graphics.*;
 import android.os.*;
 import java.io.*;
 import java.util.*;
-/** Original ready-room artwork, moving panel separation and hover compositing. */
+/** Original ready-room artwork, complete moving panels and hover compositing. */
 public final class NativeBriefingInstrumentation extends NativeInstrumentation {
   private Bundle args;
   @Override public void onCreate(Bundle b){args=b;super.onCreate(b);}
@@ -26,16 +26,18 @@ public final class NativeBriefingInstrumentation extends NativeInstrumentation {
     NativeArt art=new NativeArt();set(game,"art",art);set(game,"modal","");set(game,"page","briefing");
     for(String race:new String[]{"t","z","p"}){
       NativeGlue glue=new NativeGlue(art,"glurdy"+race,"palr"+race,true);set(game,"glue",glue);
-      if(race.equals("p")){check(!glue.fixedPanelDecorations.containsKey(5)&&!glue.movingPanels.containsKey(5),"Protoss replay base is still split");pass("protossReplayBaseSlidesWithButton");}else{
-      Bitmap moving=glue.movingPanels.get(5),fixed=glue.fixedPanelDecorations.get(5);check(moving!=null&&fixed!=null,"Replay support was not separated");
-      int supportPixels=0,buttonPixels=0;for(int y=0;y<moving.getHeight();y++)for(int x=0;x<moving.getWidth();x++){
-        if(y>=Math.min(moving.getHeight(),glue.layout.get(20).y+glue.layout.get(20).h+8-glue.layout.get(5).y)){check((moving.getPixel(x,y)>>>24)==0,"Scenery still slides with Replay");if((fixed.getPixel(x,y)>>>24)!=0)supportPixels++;}
-        else{check((fixed.getPixel(x,y)>>>24)==0,"Stationary decoration duplicates Replay frame");if((moving.getPixel(x,y)>>>24)!=0)buttonPixels++;}
+      NativeArt.PCX panel=glue.panels.get(5);
+      NativeArt.Widget panelWidget=glue.layout.get(5), replayButton=glue.layout.get(20);
+      check(panel!=null && panelWidget!=null && replayButton!=null,"Full replay panel is missing");
+      check(panel.image.getWidth()==panel.width && panel.image.getHeight()==panel.height,"Replay PCX was clipped");
+      for(double time:new double[]{0,100,250,1000}){
+        glue.elapsed=time;
+        check(glue.shift(panelWidget)==glue.shift(replayButton),"Replay support and caption drift apart");
+        if(time==0)check(glue.shift(panelWidget)!=0,"Ready-room replay assembly did not enter from the edge");
       }
-      check((race.equals("t")||supportPixels>200)&&buttonPixels>200,"Panel separation lost artwork");pass(race+"ReplaySupportStaysFixed");
-      }
+      pass(race+"WholeReplayPanelSharesButtonTransform");
       render(glue,250,-1,race+"-sliding").recycle();
-      for(NativeGlue.Layer l:glue.layers)check(glue.shift(l.widget)==0,"Background animation slides with controls");Bitmap idle=render(glue,1000,-1,race+"-idle");
+      for(NativeGlue.Layer l:glue.layers)if(l.widget.id==1||l.widget.id==13)check(glue.shift(l.widget)==0,"Room or Start scenery slides with controls");Bitmap idle=render(glue,1000,-1,race+"-idle");
       RectF start=glue.layout.get(13).hit();call(game,"updateHover",new Class<?>[]{float.class,float.class,boolean.class},start.centerX(),start.centerY(),false);
       check(glue.hot==13,"Start response region does not activate hover");
       Bitmap hot=render(glue,1000,13,race+"-hover");NativeGlue.Layer layer=null;

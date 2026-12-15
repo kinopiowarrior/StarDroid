@@ -1,0 +1,11 @@
+--- a/data_loading.h
++++ b/data_loading.h
+@@ -386,7 +386,7 @@
+ 	uint32_t r = 0x7FED7FED;
+ 	uint32_t add_n = 0xeeeeeeee;
+ 	for (;*str; ++str) {
+-		char c = *str;
++		uint8_t c = uint8_t(*str);
+ 		if (c == '/') c = '\\';
+ 		else if (c >= 'a' && c <= 'z') c += 'A' - 'a';
+ 		r = (r + add_n) ^ crypt_table[256 * n + c];

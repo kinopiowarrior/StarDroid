@@ -1,0 +1,47 @@
+{
+  "reports": [
+    "validation/eud-status108.json",
+    "validation/eud-status108-reference.json",
+    "validation/eud-commands108.json",
+    "validation/eud-graphics108.json",
+    "validation/eud-graphics108-reference.json",
+    "validation/eud-sniper108.json",
+    "validation/sniper-diagnostic108.json",
+    "validation/multiplayer108.json",
+    "validation/eud-migration108.json",
+    "validation/ums-retained108.json",
+    "validation/eud-options108.json",
+    "validation/eud-detection108.json"
+  ],
+  "corpora": [],
+  "newRegressionMaps": [
+    {
+      "path": "build-native/status108/fixtures/eud-status108.scx",
+      "packPath": "Regression tests/EUD status timers108.scx",
+      "report": "validation/eud-status108.json",
+      "generator": "tests/create_eud_status108.py"
+    },
+    {
+      "path": "build-native/eud-commands108/fixtures/eud108-production-authored.scx",
+      "packPath": "Regression tests/eud108-production-authored.scx",
+      "report": "validation/eud-commands108.json",
+      "generator": "tests/create_eud_commands108.py"
+    }
+  ],
+  "limits": [
+    "Current evidence targets nine classic spell/status timer-byte consumers, authored Train/Archon/Dark Archon commands and selection ownership, two bounded sprite pixel-hit rules, unchanged Sniper controls and their exact failure cause, plus retained UMS, save, protocol and menu behavior. No fresh full corpus is claimed.",
+    "The proposed undeclared nonempty GRP decoder was withdrawn after the original loader reference contradicted its pointer interpretation. No such implementation or invented positive fixture is admitted.",
+    "Sniper safe controls and saved/replay continuation are bounded gameplay evidence. Its separate diagnostic trace retains mapCompatibilityPassed=false; a correctly reproduced authored defeat is not counted as a win.",
+    "Eighteen genuine schema15-18 saves include three actual delivered107 upgrade inputs. State and continuation are checked under the current implementation; old and new protocol hashes are not required to be identical.",
+    "All107 baseline maps remain byte-identical:28 original maps and79 regression maps. Two positive CC0 status/command fixtures bring the separate pack to109 maps.",
+    "Native behavior and EUD synchronization hashing changed. Room protocol77 rejects delivered107 Room76; Nearby/replay build108 also require current peers. Save schema18 is retained because the affected persistent fields already existed.",
+    "Host rendering and simulated transport do not establish physical Android controls, two-phone radio behavior or full winning playthroughs.",
+    "Keys Movement, Bounce Ball and Universe retain their documented reference/scope boundaries. Larger features remain deferred; original maps and trigger records are unchanged."
+  ],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current bounded timer, authored command, sprite-hit and Sniper control/causal checks with retained ordinary UMS, eighteen genuine upgrade saves, protocol77, unchanged EUD popup and admission classification. Static classic-reference gates and diagnostic-only evidence retain their exact scope. Full105 corpus and older map traces remain historical."
+  }
+}

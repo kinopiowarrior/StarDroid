@@ -1,0 +1,43 @@
+--- a/eud_commands105.h
++++ b/eud_commands105.h
+@@ -21,6 +21,8 @@
+     if(p[1]>12)return fail("selection count exceeds12",at);
+     size=2+unsigned(p[1])*2;break;
+    case 17:size=1;break; // Real Resume; dispatch already requires an unpaused world.
++   case 31:size=3;break; // Train unit: opcode + little-endian unit WORD.
++   case 42:case 90:size=1;break; // Archon / Dark Archon merge.
+    case 19:size=3;break;
+    case 20:size=10;break;
+    case 21:size=11;break;
+@@ -28,6 +30,7 @@
+    default:return fail("unsupported opcode",at);
+   }
+   if(size>remaining)return fail("truncated command",at);
++  if(p[0]==31&&(unsigned(p[1])|(unsigned(p[2])<<8))>=228)return fail("invalid trained unit type",at);
+   if(p[0]==19&&(p[1]>2||p[2]>=10))return fail("invalid control group",at);
+   if((p[0]==20||p[0]==21)&&(unsigned(p[7])|(unsigned(p[8])<<8))>228)return fail("invalid target unit type",at);
+   if(p[0]==21&&p[9]>=189)return fail("invalid order type",at);
+--- a/actions.h
++++ b/actions.h
+@@ -302,7 +302,9 @@
+ 		for (unit_t* u : units) {
+ 			if (u && u->unit_type->id != UnitTypes::Terran_Nuclear_Missile) {
+ 				if (std::find(selection.begin(), selection.end(), u) == selection.end()) {
+-					if (!us_hidden(u) && (selection.empty() || unit_can_be_multi_selected(u))) {
++					// Classic Select/ShiftSelect allow inspection of a foreign first unit,
++					// but every additional unit must belong to the command owner.
++					if (!us_hidden(u) && (selection.empty() || (u->owner == owner && unit_can_be_multi_selected(u)))) {
+ 						if (selection.size() == 12) error("action_select: attempt to select more than 12 units");
+ 						selection.push_back(u);
+ 						retval = true;
+@@ -325,7 +327,9 @@
+ 		for (unit_t* u : units) {
+ 			if (u) {
+ 				if (std::find(selection.begin(), selection.end(), u) == selection.end()) {
+-					if (!us_hidden(u) && (selection.empty() || unit_can_be_multi_selected(u))) {
++					// Classic Select/ShiftSelect allow inspection of a foreign first unit,
++					// but every additional unit must belong to the command owner.
++					if (!us_hidden(u) && (selection.empty() || (u->owner == owner && unit_can_be_multi_selected(u)))) {
+ 						if (selection.size() == 12) error("action_shift_select: attempt to select more than 12 units");
+ 						selection.push_back(u);
+ 						retval = true;

@@ -1,0 +1,87 @@
+// Compile exact production selection methods on the real native unit/state types.
+// Drawing, DAT loading and command-card/audio callbacks are outside this fixture.
+#include "ui.h"
+#include <iostream>
+#include <stdexcept>
+namespace bwgame { namespace ui { void log_str(a_string s){std::cerr<<s;} } }
+extern "C" {
+int js_sound_load(const void*,unsigned){throw std::runtime_error("Unexpected audio");}
+void js_sound_free(int){}void js_sound_play(int,int,int,int){throw std::runtime_error("Unexpected audio");}
+int js_sound_is_playing(int){return 0;}void js_sound_stop(int){}void js_sound_set_volume(int,int){}
+}
+using namespace bwgame;
+static unsigned checks=0,cases=0;
+static void need(bool ok,const char* text){++checks;if(!ok)throw std::runtime_error(text);}
+struct Selection145 : ui_functions {
+ int my_player=0;bool spectator=false;std::chrono::steady_clock::time_point notice_portrait_until223{};int ready_portrait_type=-1;
+ Selection145(game_player p):ui_functions(std::move(p)){}
+ /* PRODUCTION_METHODS */
+};
+struct Fixture {
+ std::unique_ptr<global_state> global=std::make_unique<global_state>();
+ std::unique_ptr<game_state> game=std::make_unique<game_state>();
+ std::unique_ptr<state> world=std::make_unique<state>();
+ std::unique_ptr<Selection145> ui;
+ unit_type_t mobile{},building{};order_type_t idle{},dead{};std::array<sprite_t,100> sprites{};
+ unsigned next=0;
+ Fixture(){
+  world->global=global.get();world->game=game.get();game_player player;player.set_st(*world);ui=std::make_unique<Selection145>(std::move(player));
+  ui->fog_player=-1;ui->screen_width=640;ui->screen_height=480;ui->view_scale=fp16::integer(1);
+  game->map_width=game->map_height=2048;game->map_tile_width=game->map_tile_height=64;
+  mobile.id=UnitTypes::Terran_Marine;building.id=UnitTypes::Terran_Barracks;building.flags=unit_type_t::flag_building;
+  idle.id=Orders::Nothing;dead.id=Orders::Die;
+ }
+ unit_t* make(int owner=0,bool structure=false){
+  unsigned index=next++;need(index<sprites.size(),"Fixture overflow");auto* u=world->units_container.get(index);
+  u->index=index;u->status_flags=0;u->order_state=0;u->unit_id_generation=1;u->unit_type=structure?&building:&mobile;u->owner=owner;u->order_type=&idle;
+  u->sprite=&sprites[index];u->sprite->position=xy(320,200);u->sprite->visibility_flags=0xffff;return u;
+ }
+ void add(unit_t* u){ui->current_selection_add(u);}
+ void mobileGroup(int n=16){for(int i=0;i<n;++i)add(make());}
+ void normalize(){ui->normalize_current145();++cases;}
+ void twelve(){need(ui->current_selection.size()==12,"Expected twelve eligible units");for(auto id:ui->current_selection){auto* u=ui->get_unit(id);need(u&&u->owner==0&&!ui->ut_building(u)&&!ui->unit_dying(u)&&!ui->u_loaded(u),"Invalid selected member");}}
+};
+int main(){try{
+ // Exact released method reproduces the reported 11, before changing code.
+ {Fixture f;f.add(f.make(0,true));f.mobileGroup();f.ui->normalize_baseline145();need(f.ui->current_selection.size()==11,"Baseline no longer reproduces eleven selected units");std::cout<<"BASELINE building +16 mobile units selected11\n";}
+ {Fixture f;for(int i=0;i<12;++i)f.add(f.make(1));f.mobileGroup();f.ui->normalize_baseline145();need(f.ui->current_selection.size()==1&&f.ui->get_unit(f.ui->current_selection[0])->owner==1,"Baseline foreign-first defect not reproduced");}
+ // Full candidate ordering, interleaved buildings/enemies/neutrals, both sides of cap.
+ for(int owner:{0,1,11})for(int position:{0,1,10,11,12,16}){
+  Fixture f;for(int i=0;i<17;++i){if(i==position)f.add(f.make(owner,owner==0));f.add(f.make());}f.normalize();f.twelve();
+ }
+ {Fixture f;for(int i=0;i<20;++i)f.add(f.make(1));f.mobileGroup();f.normalize();f.twelve();}
+ // Ordinary drag replaces previous selection, regardless of its owner/type/count.
+ for(int previous:{0,1,12})for(int kind:{0,1,2}){
+  Fixture f;for(int i=0;i<previous;++i)f.add(f.make(kind==1?1:0,kind==2));f.ui->current_selection_clear();f.mobileGroup();f.normalize();f.twelve();
+ }
+ // Shift-box preserves valid selected units, deduplicates overlap, and appends to12.
+ for(int previous:{1,6,11,12}){
+  Fixture f;std::vector<unit_t*> keep;for(int i=0;i<previous;++i){auto* u=f.make();keep.push_back(u);f.add(u);}
+  for(auto* u:keep){f.add(u);f.add(u);}f.mobileGroup();f.normalize();f.twelve();
+  for(int i=0;i<previous;++i)need(f.ui->current_selection[i]==f.ui->get_unit_id(keep[i]),"Shift selection reordered existing units");
+ }
+ // A stale selection must not reserve one of the12 slots during additive drag.
+ for(int kind=0;kind<5;++kind){
+  Fixture f;auto* stale=f.make();f.add(stale);
+  if(kind==0)stale->unit_id_generation++;
+  if(kind==1)stale->order_type=&f.dead;
+  if(kind==2){stale->order_type=&f.dead;stale->order_state=1;}
+  if(kind==3)stale->status_flags|=unit_t::status_flag_loaded;
+  if(kind==4)f.ui->current_selection[0]=unit_id(0);
+  f.mobileGroup();f.normalize();f.twelve();
+ }
+ // Same existing rules for short selections and only structures/foreign units.
+ for(int count:{0,1,2,11,12,13,30}){Fixture f;f.mobileGroup(count);f.normalize();need(f.ui->current_selection.size()==size_t(std::min(count,12)),"Short/large group count incorrect");}
+ for(int owner:{0,1,11})for(bool structure:{false,true}){
+  if(owner==0&&!structure)continue;Fixture f;auto* first=f.make(owner,structure);f.add(first);for(int i=0;i<15;++i)f.add(f.make(owner,structure));f.normalize();need(f.ui->current_selection.size()==1&&f.ui->current_selection.front()==f.ui->get_unit_id(first),"Single foreign/building rule changed");
+ }
+ // Control-group retained owned units may remain selected while self vision is off.
+ {Fixture f;f.ui->fog_player=0;f.world->shared_vision[0]=0;f.mobileGroup();for(auto id:f.ui->current_selection)f.ui->get_unit(id)->sprite->visibility_flags=0;f.normalize();f.twelve();}
+ {Fixture f;f.ui->fog_player=0;auto* hidden=f.make(1);hidden->sprite->visibility_flags=0;f.add(hidden);f.mobileGroup();f.normalize();f.twelve();}
+ // Native pointer predicates remain independent of zoom/HUD artwork mode.
+ for(double zoom:{.5,1.,2.,3.}){Fixture f;f.ui->screen_width=int(640/zoom);f.ui->screen_height=int(480/zoom);auto* u=f.make();u->sprite->position=xy(int(350/zoom),int(280/zoom));
+  f.ui->selection_occlusion113.push_back({xy(int(320/zoom),int(250/zoom)),xy(int(380/zoom),int(310/zoom))});
+  need(f.ui->unit_can_be_box_selected121(u),"Box cannot select under HUD");need(!f.ui->unit_can_be_selected(u),"Point selects through HUD");
+ }
+ std::cout<<"RESULT {\"passed\":true,\"checks\":"<<checks<<",\"cases\":"<<cases<<",\"baselineSelected\":11}\n";return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

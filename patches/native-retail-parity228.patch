@@ -1,0 +1,167 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -207,6 +207,7 @@
+ 	bool retail_parity225 = true;
+ 	bool retail_parity226 = true;
+ 	bool retail_parity227 = true;
++	bool retail_parity228 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -469,7 +470,7 @@
+     virtual int scenario_elapsed_seconds() const { return st.current_frame / 16; }
+ 	virtual int on_scenario_condition(int owner, const trigger::condition& c) const { return -1; }
+     virtual void apply_scenario_unit_properties(unit_t*, int) {}
+-    virtual void scenario_unplaceable_building(const unit_type_t*, xy) {}
++    virtual void scenario_unplaceable_unit(const unit_type_t*, xy) {}
+ 	virtual void on_scenario_kill(int owner, const unit_t* u) {}
+ 	virtual void on_units_rescued(int old_owner, int new_owner, race_t race) {}
+     virtual void on_units_rescued(int old_owner, int new_owner, race_t race, unit_t*) {
+@@ -18672,7 +18673,9 @@
+ 			if (image->image_type->always_visible) continue;
+ 			hide_image(image);
+ 		}
+-		if (burrowed) {
++		// Both order-completed and preplaced Burrow run the settled
++        // cloak draw mode. Only non-cloak burrow transitions reset it.
++        if (burrowed && !(game_st.retail_parity228 && requires_detector && cloaked)) {
+ 			for (image_t* image : ptr(sprite->images)) {
+ 				if (image->modifier >= 2 && image->modifier <= 7) set_image_modifier(image, 0);
+ 			}
+@@ -18695,7 +18698,8 @@
+ 		} else {
+ 			for (image_t* image : ptr(sprite->images)) {
+ 				if (image->modifier == 0 || image->modifier == 2 || image->modifier == 4) {
+-					image->modifier = 3;
++					if (game_st.retail_parity228) set_image_modifier(image,3);
++                    else image->modifier = 3;
+ 				}
+ 			}
+ 		}
+@@ -18836,24 +18840,33 @@
+         // Initial map/UPRP states obey the owner's technology restrictions,
+         // including the existing hero and Lurker research exemptions. Innately
+         // cloaked units are already handled by complete_unit().
++        // PC 49B2B0 marks an initial cloak for detection on the next
++        // scheduled update. Do not erase target references mid-trigger or
++        // restart an existing cloak. Live units set their own detection timers.
++        auto settle_initial_cloak=[&]() {
++            if (!u_requires_detector(u)) set_unit_cloaked(u);
++            auto settle = [&](unit_t* part) {
++                u_set_status_flag(part,unit_t::status_flag_requires_detector);
++                u_set_status_flag(part,unit_t::status_flag_cloaked);
++                set_sprite_cloak_modifier(part->sprite,true,true,false,0,0);
++                part->detected_flags = 0x80000000;
++            };
++            settle(u);
++            if (u->subunit) settle(u->subunit);
++            set_secondary_order(u,get_order_type(Orders::Cloak));
++        };
+         const auto cloak_tech=unit_is_wraith(u)?TechTypes::Cloaking_Field:TechTypes::Personnel_Cloaking;
+         if ((valid&1) && (flags&1) && unit_can_use_tech(u,get_tech_type(cloak_tech))) {
+             if (game_st.updated_rules195) {
+-                // A map property describes the settled state at creation. Link it
+-                // before setting requires_detector, as the real cloak order does.
+-                if (!u_requires_detector(u)) set_unit_cloaked(u);
+-                auto settle = [&](unit_t* part) {
+-                    u_set_status_flag(part,unit_t::status_flag_requires_detector);
+-                    u_set_status_flag(part,unit_t::status_flag_cloaked);
+-                    set_sprite_cloak_modifier(part->sprite,true,true,false,0,0);
+-                    part->detected_flags = 0x80000000;
+-                };
+-                settle(u);
+-                if (u->subunit) settle(u->subunit);
+-                update_unit_detected_flags(u);
+-                u->secondary_order_timer = 30;
+-            } else cloak_unit(u);
+-            set_secondary_order(u,get_order_type(Orders::Cloak));
++                if (!game_st.retail_parity228 || !u_requires_detector(u)) settle_initial_cloak();
++                if (!game_st.retail_parity228) {
++                    update_unit_detected_flags(u);
++                    u->secondary_order_timer = 30;
++                }
++            } else {
++                cloak_unit(u);
++                set_secondary_order(u,get_order_type(Orders::Cloak));
++            }
+         }
+         if ((valid&2) && (flags&2) && ut_can_burrow(u) && !u_burrowed(u)
+             && unit_can_use_tech(u,get_tech_type(TechTypes::Burrowing))) {
+@@ -18880,7 +18893,9 @@
+             }
+             u_set_status_flag(u,unit_t::status_flag_no_collide);
+             set_unit_burrowed(u);
+-            cloak_unit(u);
++            if (game_st.retail_parity228) {
++                if (!u_requires_detector(u)) settle_initial_cloak();
++            } else cloak_unit(u);
+             u->order_signal&=~4;
+             u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
+             set_unit_order(u,get_order_type(Orders::Burrowed));
+@@ -20832,7 +20847,7 @@
+ 			xy top_left = restrict_pos_to_map_bounds(pos - unit_type->placement_size / 2);
+ 			pos = top_left / 32 * 32 + unit_type->placement_size / 2;
+ 			if (!can_place_building(nullptr, owner, unit_type, pos, true, false, true)) {
+-                if (game_st.retail_parity223) scenario_unplaceable_building(unit_type, pos);
++                if (game_st.retail_parity223) scenario_unplaceable_unit(unit_type, pos);
+ 				return nullptr;
+ 			}
+ 		}
+@@ -20852,7 +20867,9 @@
+ 
+ 		finish_building_unit(u);
+ 		if (!place_completed_unit(u)) {
+-			// todo: show error?
++            // The trigger path also emits the localized seven-second
++            // map warning after final unit placement fails (PC 4A0D10).
++            if (game_st.retail_parity228) scenario_unplaceable_unit(unit_type,u->sprite->position);
+ 			kill_unit(u);
+ 			return nullptr;
+ 		}
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -422,7 +422,7 @@
+         }
+         output+='\n';
+     }
+-    void scenario_unplaceable_building(const unit_type_t* type, xy position) override {
++    void scenario_unplaceable_unit(const unit_type_t* type, xy position) override {
+         a_string pattern;
+         try { pattern=eud96_network_error(18); }
+         catch (const std::exception&) { /* A partial installation can still show the fallback warning. */ }
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1708,14 +1708,25 @@
+             if (u->owner!=owner || unit_dying(u) || u_loaded(u) || us_hidden(u) ||
+                 ut_turret(u) || !unit_is_at_elevation_flags(u,elevation)) continue;
+             unit_t* best=nullptr;
+-            int distance=std::numeric_limits<int>::max();
+-            for (auto* ship:ptr(st.player_units[owner])) {
+-                if (ship==u || unit_dying(ship) || us_hidden(ship)) continue;
+-                if (bunkers) {
+-                    if (!unit_is(ship,UnitTypes::Terran_Bunker)) continue;
+-                } else if (!unit_provides_space(ship) || !unit_can_load_target(ship,u)) continue;
+-                int d=units_distance(u,ship);
+-                if (d<distance) { best=ship;distance=d; }
++            if (game_st.retail_parity228) {
++                // EnBk and EnTr use the four-way finder with sprite centers.
++                // It also defines the tie break. Only EnTr tests eligibility
++                // during the search, so a disabled Bunker can block EnBk.
++                best=find_nearest_unit(u,map_bounds(),[&](const unit_t* ship) {
++                    if (ship==u || ship->owner!=owner || unit_dying(ship) || us_hidden(ship)) return false;
++                    if (bunkers) return unit_is(ship,UnitTypes::Terran_Bunker);
++                    return unit_provides_space(ship) && unit_can_load_target(ship,u);
++                });
++            } else {
++                int distance=std::numeric_limits<int>::max();
++                for (auto* ship:ptr(st.player_units[owner])) {
++                    if (ship==u || unit_dying(ship) || us_hidden(ship)) continue;
++                    if (bunkers) {
++                        if (!unit_is(ship,UnitTypes::Terran_Bunker)) continue;
++                    } else if (!unit_provides_space(ship) || !unit_can_load_target(ship,u)) continue;
++                    int d=units_distance(u,ship);
++                    if (d<distance) { best=ship;distance=d; }
++                }
+             }
+             if (!best || !unit_can_load_target(best,u)) continue;
+             ai_release_lift95(owner,u);

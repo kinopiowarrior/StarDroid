@@ -1,0 +1,61 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.lang.reflect.*;
+
+/** Real portrait owner with a manually delayed asynchronous decoder. */
+public final class PortraitHandoff151Harness {
+  static int checks;
+  static final Canvas canvas = new Canvas();
+  static void check(boolean value, String why) { checks++; if (!value) throw new AssertionError(why); }
+  static Object get(Object owner, String name) throws Exception {
+    Field field = owner.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(owner);
+  }
+  static NativeArt.Movie movie(NativePortrait p) throws Exception { return (NativeArt.Movie)get(p, "movie"); }
+  static Bitmap draw(NativePortrait p, double now) {
+    canvas.last = null; p.draw(canvas, 0, 0, 60, 56, now, false, true); return canvas.last;
+  }
+  static void u32(byte[] b, int at, int value) { for (int i=0; i<4; i++) b[at+i]=(byte)(value >>> (8*i)); }
+  public static void main(String[] args) throws Exception {
+    byte[] data = new byte[24]; u32(data,0,1); u32(data,4,3); u32(data,8,2); u32(data,12,4);
+    data[16]=data[17]=100;
+    NativePortrait p = new NativePortrait(new NativeArt(), data, new String[]{"idle", "talk", "otheridle", "othertalk"});
+    p.target(0,false,0);
+    check(draw(p,0)==null,"initial asynchronous load has no invented frame");
+    NativeArt.Movie initial=movie(p); initial.complete(); Bitmap first=draw(p,10);
+    check(first!=null,"initial Classic frame displayed");
+    // Speech frequently starts/stops while the Classic decoder is loading.
+    p.target(0,true,0); NativeArt.Movie talk=movie(p);
+    check(initial.classicMovie140.held,"retired decoder is held");
+    for(int i=0;i<20;i++)check(draw(p,20+i)==first,"talk handoff keeps exact previous raster");
+    p.target(0,false,0); NativeArt.Movie idle=movie(p);
+    check(talk.closed,"superseded pending decoder closed");
+    check(draw(p,50)==first,"rapid toggle preserves the last ready raster");
+    idle.complete(); Bitmap second=draw(p,60);
+    check(second!=null&&second!=first,"new frame takes over");
+    check(initial.closed&&get(p,"previousClassic151")==null,"old frame released after handoff");
+    // Ordinary end-of-clip idle changes use the same handoff.
+    draw(p,160);draw(p,260);draw(p,360); NativeArt.Movie next=movie(p);
+    check(next!=idle&&idle.classicMovie140.held,"clip end holds former Classic frame");
+    check(draw(p,370)==second,"loop boundary does not blink black");
+    // Failed/missing next clips keep the last good picture without a queue.
+    next.classicMovie140.failed=true;
+    check(draw(p,380)==second,"failed next variant keeps previous frame");
+    p.target(1,false,1);
+    check(draw(p,390)==null,"different graphic never displays previous unit");
+    check(idle.closed&&next.closed,"different graphic closes old ownership");
+    movie(p).complete(); check(draw(p,400)!=null,"new unit displays when ready");
+    p.target(1,true,1); NativeArt.Movie pending=movie(p); p.close();
+    check(pending.closed&&get(p,"previousClassic151")==null,"close releases pending and held clips");
+    check(NativeArt.Movie.live==0,"all async movie owners released");
+    // Smacker is synchronous: it needs neither an extra clip nor an extra frame.
+    NativeArt.async=false;
+    NativePortrait sync = new NativePortrait(new NativeArt(),data,new String[]{"idle","talk","otheridle","othertalk"});
+    sync.target(0,false,0); check(draw(sync,0)!=null,"Smacker initial frame");
+    NativeArt.Movie old=movie(sync); sync.target(0,true,0);
+    check(old.closed&&get(sync,"previousClassic151")==null,"Smacker doesn't retain redundant frames");
+    check(draw(sync,10)!=null,"Smacker talk frame remains immediate"); sync.close();
+    check(NativeArt.Movie.live==0,"Smacker owners released");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"liveMovies\":"+NativeArt.Movie.live+"}");
+  }
+}

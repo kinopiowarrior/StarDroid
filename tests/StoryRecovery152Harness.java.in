@@ -1,0 +1,132 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.charset.*;
+import java.nio.file.*;
+import java.util.*;
+import org.json.*;
+
+/** Production story routing with file/bitmap adapters; decoder/raster tests are separate. */
+public final class StoryRecovery152Harness {
+  static int checks,cases,classicPages,modernPages,failures,briefings,advances;
+  static boolean expectBroken;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class Bitmap { final byte[] bytes;Bitmap(byte[] bytes){this.bytes=bytes;} }
+  static final class StoryLayout {}
+  static final class NativeArt {
+    static String normal(String path){return path.replace('\\','/').toLowerCase(Locale.ROOT);}
+    static final class PCX {
+      static PCX blackStoryBackdrop(int[] palette){byte[] b=new byte[128];b[0]=10;return new PCX(b,false,-1);}
+
+      Bitmap image;final int[] palette=new int[256];
+      PCX(byte[] bytes,boolean alpha,int index){check(bytes!=null&&bytes.length>=128&&(bytes[0]&255)==10,"PCX resource not resolved");image=new Bitmap(bytes);}
+    }
+    static final class Font {
+      boolean modern;int color;
+      Font presentation(boolean extended){Font result=new Font();result.modern=RemasteredArt.enabled();return result;}
+      Font withColor(int value){color=value;return this;}Font withShadedColor(int value){color=value;return this;}
+    }
+    int[] pcxPalette(String path){return new int[256];}
+    PCX pcx(String path,boolean transparent,int index){return PCX.blackStoryBackdrop(pcxPalette(path));}
+    Font font(String name,PCX colors,int[] palette,int spacing){return new Font();}
+  }
+  static final class RemasteredArt {
+    static File root;static boolean hd,carbot;
+    static boolean enabled(){return hd;}
+    static File file(String name){File result=root==null?null:new File(root,NativeArt.normal(name));return result!=null&&result.isFile()?result:null;}
+    static Bitmap fullBackdrop137(Bitmap image){return image;}
+    static void pcx(String path,NativeArt.PCX image){check(path.endsWith(".pcx"),"Artwork path changed");}
+  }
+  static final class CarbotTheater148 { static CarbotTheater148 open(){return RemasteredArt.carbot?new CarbotTheater148():null;} }
+  static final class NativeBridge {
+    static Path assets;
+    static boolean coreOnly;
+    static byte[] asset(int slot,String path){if(coreOnly && path.startsWith("glue/"))return null;try{return Files.readAllBytes(assets.resolve(Integer.toString(slot)).resolve(NativeArt.normal(path)));}catch(IOException absent){return null;}}
+  }
+  static final class RemasteredStory {
+    static final int TEXT_COLOR=0xffb4ff00;
+    static final class Caption {}
+    static final class Page extends StoryScript151.Page {}
+    final List<Page> pages;int index;boolean closed;Object theater148;Clip movie;
+    Bitmap previousPicture; NativeArt.PCX background; double readyElapsed;
+    double captionDuration(double t){return t;}
+    static final class Clip {void close(){} Bitmap lastPresentedPicture(){return null;}}
+    RemasteredStory(List<Page> pages,NativeArt art,int archive){this.pages=pages;}
+    void enter(){}
+    /* STORY_METHODS */
+  }
+  static final class Surface {
+    static final class StoryPage {
+      Bitmap background;NativeArt.Font font,sourceFont;NativeArt.PCX sourceBackground;
+      String backgroundPath,text;int duration;boolean lower;StoryLayout layout;
+      RemasteredStory.Caption caption137;CarbotTheater148 theater148;
+    }
+    final NativeArt art=new NativeArt();final ArrayList<StoryPage> story=new ArrayList<>();
+    boolean expansion;RemasteredStory remasteredStory;Runnable storyContinuation;String failure="";
+    int storyIndex;double storyTime;
+    int lastOutcome,logicalWidth;String page,modal;JSONObject currentMission;
+    void showBriefing(){briefings++;}
+    void advanceMission(){advances++;}
+    void closeGlue(){}
+
+    /* SURFACE_METHODS */
+  }
+  public static void main(String[] args)throws Exception {
+    Path root=Paths.get(args[0]);NativeBridge.assets=root.resolve("assets");RemasteredArt.root=root.resolve("generation").toFile();
+    expectBroken=args.length>1&&args[1].equals("broken");
+    JSONArray inventory=new JSONArray(new String(Files.readAllBytes(root.resolve("cases.json")),StandardCharsets.UTF_8));
+    GameLocales149.clear();
+    if(!expectBroken) {
+      for(String position:new String[]{"LOWERLEFT","LEFT","CENTER","RIGHT","TOP","BOTTOM","UPPERLEFT"}) {
+        List<StoryScript151.Page> parsed=StoryScript151.parse("</FADESPEED 100>\n</SCREEN"+position+">\nCaption\n</PAGE>");
+        check(parsed.size()==1&&parsed.get(0).lower==position.equals("LOWERLEFT"),"Original screen directive rejected "+position);
+      }
+      check(StoryScript151.parse("</FADESPEED\t100>\n</FUTURE_PRESENTATION_HINT optional>\nCaption\n</PAGE>").get(0).text.equals("Caption"),"Optional presentation hints suppressed text");
+      boolean rejected=false;try{StoryScript151.parse("</BACKGROUND ../escape>\nCaption\n</PAGE>");}catch(IllegalArgumentException expected){rejected=true;}
+      check(rejected,"Permissive presentation hints weakened asset path validation");
+    }
+    for(int i=0;i<inventory.length();i++) {
+      JSONObject entry=inventory.getJSONObject(i);String opening=entry.getString("opening");
+      List<StoryScript151.Page> expected=null;
+      if(!expectBroken)expected=StoryScript151.parse(new String(NativeBridge.asset(entry.getBoolean("expansion")?8:7,opening),Charset.forName("windows-1252")));
+      for(int mode=0;mode<3;mode++) {
+        RemasteredArt.hd=mode>0;RemasteredArt.carbot=mode==2;
+        Surface surface=new Surface();surface.expansion=entry.getBoolean("expansion");
+        boolean ending=entry.has("ending");
+        NativeBridge.coreOnly=ending && mode==0;
+        if(ending) {
+          surface.lastOutcome=1;surface.currentMission=new JSONObject().put("code",entry.getInt("ending"));
+          surface.storyIndex=7;surface.storyTime=50000;
+          surface.afterVictoryMovie127();
+          if(!expectBroken)check("story".equals(surface.page)&&surface.storyIndex==0&&surface.storyTime==0,"Epilogue did not start at first page");
+        } else surface.loadStory(new JSONObject().put("opening",opening));
+        cases++;
+        if(expectBroken) {
+          if(surface.remasteredStory==null&&surface.story.isEmpty()){failures++;check(surface.failure.contains("FADESPEED"),"Regression was not original FADESPEED rejection: "+surface.failure);}
+          continue;
+        }
+        check(surface.failure.isEmpty(),"Lost story "+opening+" mode "+mode+": "+surface.failure);
+        check(surface.remasteredStory!=null||!surface.story.isEmpty(),"No pre-briefing screen "+opening+" mode "+mode);
+        int count=surface.remasteredStory==null?surface.story.size():surface.remasteredStory.pages.size();
+        if(surface.remasteredStory==null) {
+          classicPages+=count;check(count==expected.size(),"Static page count differs "+opening);
+          for(int n=0;n<count;n++) {
+            Surface.StoryPage page=surface.story.get(n);StoryScript151.Page source=expected.get(n);
+            check(page.text.equals(source.text),"Caption changed "+opening);
+            check(NativeArt.normal(page.backgroundPath).equals(source.background)&&page.lower==source.lower,"Artwork/position changed "+opening);
+            check(page.font.modern==(mode>0),"Wrong caption graphics mode "+opening);
+            check((page.theater148!=null)==(mode==2),"Carbot frame routing changed "+opening);
+          }
+        } else {
+          modernPages+=count;check(mode>0,"Classic attempted HD movie");
+          if(!entry.optBoolean("illustrated"))check(count==expected.size(),"HD static fallback page count differs "+opening);
+        }
+        int before=briefings,endingBefore=advances;for(int n=0;n<count;n++)surface.nextStory();
+        check(briefings==before+(ending?0:1)&&advances==endingBefore+(ending?1:0),"Wrong story continuation "+opening);
+        check(surface.story.isEmpty()&&surface.remasteredStory==null,"Story resources retained after continuation");
+      }
+    }
+    if(expectBroken)check(failures>0,"Baseline no longer reproduces failure");
+    System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("routingCases",cases).put("staticPages",classicPages).put("hdPages",modernPages).put("baselineFailures",failures).put("briefingContinuations",briefings));
+  }
+}

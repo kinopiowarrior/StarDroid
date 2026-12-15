@@ -6,12 +6,20 @@ public class RoomMatchTest {
  static class Engine implements RoomMatch.Engine{
   int frame,slot,collect,countdowns,starts;long state;byte[] saved;String stopped="";TreeMap<Integer,Long> trace=new TreeMap<>();
   public long[] prepare(byte[] map,MatchSetup s,int local,boolean bw)throws Exception{slot=local;frame=collect=0;state=17;trace.clear();for(int i=0;i<8;i++){state=state*31+s.controllers[i];state=state*31+s.races[i];}state=state*31+(s.freeForAll?1:0);state=state*31+(s.heroMode?1:0);state=state*31+(s.teamGame?1:0);for(int t:s.teams)state=state*31+t;return new long[]{12345,hash()};}
+  java.util.function.IntUnaryOperator pacing=index->0;
+  public int frameMs(int index){return pacing.applyAsInt(index);}
+  final ArrayList<String> mapChat=new ArrayList<>();
+  public void chat(String text){mapChat.add(text);}
+  boolean nativeChatTest203;
+  final ArrayList<String> gameLines203=new ArrayList<>();
+  public boolean nativeChat203(){return nativeChatTest203;}
+  public void gameChat203(int slot,String prefix,String name,String text){gameLines203.add(slot+"|"+prefix+"|"+name+"|"+text);}
   public byte[] collect(){return new byte[]{(byte)slot,(byte)++collect};}
   public long hash(){return state*31+frame;}
   public void apply(byte[][] commands){for(int i=0;i<8;i++){state=state*31+i;for(byte b:commands[i])state=state*31+(b&255);}}
   public void step(){state=state*31+frame;frame++;trace.put(frame,hash());}
-  public byte[] snapshot()throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();DataOutputStream o=new DataOutputStream(b);o.writeInt(frame);o.writeLong(state);o.write(new byte[28]);return b.toByteArray();}
-  public void restore(byte[] b)throws Exception{DataInputStream in=new DataInputStream(new ByteArrayInputStream(b));frame=in.readInt();state=in.readLong();trace.clear();}
+  public byte[] snapshot()throws Exception{ByteArrayOutputStream b=new ByteArrayOutputStream();DataOutputStream o=new DataOutputStream(b);o.writeInt(frame);o.writeLong(state);o.writeInt(collect);o.write(new byte[24]);return b.toByteArray();}
+  public void restore(byte[] b)throws Exception{DataInputStream in=new DataInputStream(new ByteArrayInputStream(b));frame=in.readInt();state=in.readLong();collect=in.readInt();trace.clear();}
   public void started(){starts++;}public void stopped(String r,boolean s){stopped=r;}public void countdown(int s){if(s>0)countdowns++;}public void reloading(){}
  }
  static class Packet{int from,to;byte[] data;long due,order;Packet(int f,int t,byte[] d,long time,long o){from=f;to=t;data=d;due=time;order=o;}}
@@ -32,7 +40,7 @@ public class RoomMatchTest {
   void step(){clock.now+=16;int count=0;while(!queue.isEmpty()&&queue.peek().due<=clock.now){Packet p=queue.remove();if(online[p.to]&&online[p.from])games[p.to].receive(p.from,p.data);if(++count>10000)throw new AssertionError("packet loop");}
    for(int i=0;i<games.length;i++)if(online[i]){games[i].pulse(pause[i]);games[i].tick(16);if(games[i].closed)throw new AssertionError("Device "+i+" stopped: "+engines[i].stopped+" at "+clock.now);}}
   void until(java.util.function.BooleanSupplier condition,int max,String what){for(int i=0;i<max&&!condition.getAsBoolean();i++)step();check(condition.getAsBoolean(),what+" timed out at "+clock.now+" host="+games[0].status);}
-  void lobby()throws Exception{for(int i=1;i<games.length;i++)connect(i);until(()->games[0].ready,4000,"lobby");for(int i=1;i<games.length;i++){check(games[i].ready,"guest readiness");check(games[i].setup.json().toString().equals(games[0].setup.json().toString()),"setup broadcast");}}
+  void lobby()throws Exception{for(int i=1;i<games.length;i++)connect(i);until(()->games[0].ready,4000,"lobby");for(int i=1;i<games.length;i++){check(games[i].ready,"guest readiness");check(games[i].setup.json().toString().equals(games[0].setup.json().toString()),"setup broadcast");check(Arrays.equals(games[i].names,games[0].names),"canonical roster includes identical empty slots");}}
   void start(){games[0].start();until(()->{for(int i=0;i<games.length;i++)if(online[i]&&!games[i].playing)return false;return true;},1500,"start");}
   void runFrames(int n){int target=engines[0].frame+n;until(()->{for(int i=0;i<games.length;i++)if(online[i]&&engines[i].frame<target)return false;return true;},20000,"frames");compare();}
   void compare(){for(int n:engines[0].trace.keySet())for(int i=1;i<engines.length;i++)if(online[i]&&engines[i].trace.containsKey(n))check(engines[0].trace.get(n).equals(engines[i].trace.get(n)),"world differs frame "+n+" peer "+i);}

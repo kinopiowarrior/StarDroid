@@ -1,0 +1,812 @@
+{
+  "title": "Dead Man's Orbit - Poker Defense",
+  "version": 1,
+  "players": 4,
+  "waves": 24,
+  "triggers": 4893,
+  "strings": 62,
+  "placedUnits": 109,
+  "chkSha256": "25bc0a745d3f803047d56948aee082e3a302ee1c21534b96c496f332ce85ae37",
+  "categories": [
+    "HIGH CARD",
+    "PAIR",
+    "TWO PAIR",
+    "THREE OF A KIND",
+    "STRAIGHT",
+    "FLUSH",
+    "FULL HOUSE",
+    "FOUR OF A KIND",
+    "STRAIGHT FLUSH",
+    "ROYAL FLUSH"
+  ],
+  "playerCounters": {
+    "messageTicks": 193,
+    "category": 210,
+    "redraws": 211,
+    "prepared": 212,
+    "committed": 213,
+    "active": 214,
+    "pairs": 215,
+    "trips": 216,
+    "drawIndex": 217,
+    "candidate": 218,
+    "stage": 219,
+    "flush": 220,
+    "straight": 221,
+    "inputLock": 222,
+    "holdCount": 223,
+    "commitStage": 224,
+    "plan": 225,
+    "quads": 226,
+    "royal": 227
+  },
+  "globalCounters": {
+    "phase": 100,
+    "wave": 101,
+    "ticks": 102,
+    "active": 103,
+    "ready": 104,
+    "raisers": 105,
+    "rule": 106,
+    "hull": 107,
+    "waveLeaks": 108,
+    "challenge": 109,
+    "initialized": 110,
+    "step": 111,
+    "spawned": 112,
+    "announce": 113,
+    "runFrames": 114,
+    "cleanup": 115
+  },
+  "globalOwner": 7,
+  "humanOwners": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "enemyOwner": 6,
+  "dealerUnit": 15,
+  "coreUnit": 156,
+  "armyTypes": [
+    0,
+    3,
+    5,
+    20,
+    28,
+    30,
+    32,
+    34,
+    38,
+    66,
+    68,
+    76,
+    78
+  ],
+  "armies": {
+    "0": [
+      [
+        0,
+        3
+      ]
+    ],
+    "1": [
+      [
+        32,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ],
+    "2": [
+      [
+        3,
+        4
+      ]
+    ],
+    "3": [
+      [
+        38,
+        5
+      ]
+    ],
+    "4": [
+      [
+        66,
+        4
+      ]
+    ],
+    "5": [
+      [
+        68,
+        3
+      ]
+    ],
+    "6": [
+      [
+        5,
+        3
+      ],
+      [
+        3,
+        2
+      ]
+    ],
+    "7": [
+      [
+        20,
+        2
+      ]
+    ],
+    "8": [
+      [
+        78,
+        2
+      ],
+      [
+        34,
+        2
+      ]
+    ],
+    "9": [
+      [
+        28,
+        1
+      ],
+      [
+        76,
+        1
+      ]
+    ]
+  },
+  "unitStats": {
+    "0": [
+      110,
+      0,
+      1,
+      "High Card - Deckhand"
+    ],
+    "32": [
+      190,
+      0,
+      2,
+      "Pair - Pit Crew"
+    ],
+    "3": [
+      260,
+      0,
+      2,
+      "Two Pair - Crossfire"
+    ],
+    "38": [
+      190,
+      0,
+      1,
+      "Trips - Card Shark"
+    ],
+    "66": [
+      300,
+      100,
+      2,
+      "Straight - Railgun"
+    ],
+    "68": [
+      80,
+      600,
+      3,
+      "Flush - Jackpot"
+    ],
+    "5": [
+      300,
+      0,
+      2,
+      "Full House - Heavy House"
+    ],
+    "30": [
+      300,
+      0,
+      2,
+      "Full House - Siege House"
+    ],
+    "20": [
+      600,
+      0,
+      3,
+      "Four of a Kind - Wild Ace"
+    ],
+    "78": [
+      700,
+      400,
+      3,
+      "Straight Flush - Royal Guard"
+    ],
+    "34": [
+      150,
+      0,
+      1,
+      "Hearts - Field Medic"
+    ],
+    "28": [
+      1500,
+      0,
+      4,
+      "Royal Flush - Crownship"
+    ],
+    "76": [
+      120,
+      1400,
+      4,
+      "Royal Flush - Sovereign"
+    ],
+    "15": [
+      1000,
+      0,
+      0,
+      "DEALER - move onto table pads"
+    ],
+    "156": [
+      20000,
+      20000,
+      10,
+      "THE VAULT - protect shared Hull"
+    ],
+    "194": [
+      1000,
+      0,
+      0,
+      "YOUR TABLE"
+    ],
+    "195": [
+      1000,
+      0,
+      0,
+      "HOLD - cards 1-5, left to right"
+    ],
+    "196": [
+      1000,
+      0,
+      0,
+      "DEAL / REDRAW"
+    ],
+    "197": [
+      1000,
+      0,
+      0,
+      "PLAY HAND"
+    ],
+    "198": [
+      1000,
+      0,
+      0,
+      "PLAN: SAFE / RAISE / REPAIR"
+    ],
+    "37": [
+      80,
+      0,
+      0,
+      "Debt Collector"
+    ],
+    "39": [
+      900,
+      0,
+      2,
+      "Bouncer"
+    ],
+    "43": [
+      180,
+      0,
+      0,
+      "Air Mail"
+    ],
+    "53": [
+      1600,
+      0,
+      2,
+      "The Card Shark"
+    ],
+    "48": [
+      3500,
+      0,
+      3,
+      "The Bouncer"
+    ],
+    "55": [
+      3000,
+      0,
+      2,
+      "The Auditor"
+    ],
+    "54": [
+      4000,
+      0,
+      3,
+      "The House"
+    ]
+  },
+  "playerWeapons": {
+    "0": [
+      12,
+      15
+    ],
+    "25": [
+      18,
+      22
+    ],
+    "7": [
+      28,
+      22
+    ],
+    "8": [
+      24,
+      22
+    ],
+    "38": [
+      24,
+      15
+    ],
+    "66": [
+      46,
+      30
+    ],
+    "70": [
+      65,
+      20
+    ],
+    "11": [
+      65,
+      30
+    ],
+    "27": [
+      95,
+      45
+    ],
+    "1": [
+      75,
+      15
+    ],
+    "67": [
+      100,
+      22
+    ],
+    "23": [
+      100,
+      22
+    ],
+    "24": [
+      100,
+      22
+    ],
+    "71": [
+      125,
+      18
+    ]
+  },
+  "enemyWeapons": {
+    "35": [
+      8,
+      8
+    ],
+    "40": [
+      20,
+      15
+    ],
+    "48": [
+      10,
+      30
+    ],
+    "39": [
+      24,
+      15
+    ],
+    "41": [
+      35,
+      15
+    ],
+    "49": [
+      24,
+      30
+    ],
+    "36": [
+      22,
+      8
+    ]
+  },
+  "locations": {
+    "all": 1,
+    "core": 2,
+    "leak": 3,
+    "arena": 4,
+    "portal": [
+      70,
+      71,
+      72,
+      73
+    ],
+    "army": [
+      80,
+      81,
+      82,
+      83
+    ]
+  },
+  "ticksPerSecond": 8,
+  "framesPerTriggerTick": 2,
+  "gameFramesPerSecond": 16,
+  "prepSeconds": 60,
+  "earlySeconds": 12,
+  "battleSeconds": 90,
+  "hudRows": [
+    3,
+    4,
+    5
+  ],
+  "hintRow": 11,
+  "hintTicks": 48,
+  "bossTypes": {
+    "6": 48,
+    "12": 55,
+    "18": 53,
+    "24": 54
+  },
+  "ruleNames": [
+    "OPEN TABLE",
+    "CROSSFIRE",
+    "AIR MAIL",
+    "OVERCLOCK"
+  ],
+  "prepTicks": 480,
+  "earlyTicks": 96,
+  "battleTicks": 720,
+  "layout": {
+    "map": "Dead Man's Orbit \u2014 Poker Defense",
+    "width": 128,
+    "height": 128,
+    "era": 1,
+    "tilePixels": 32,
+    "core": [
+      2048,
+      2048
+    ],
+    "portals": [
+      [
+        2048,
+        256
+      ],
+      [
+        3840,
+        2048
+      ],
+      [
+        2048,
+        3840
+      ],
+      [
+        256,
+        2048
+      ]
+    ],
+    "armySpawns": [
+      [
+        1824,
+        1824
+      ],
+      [
+        2272,
+        1824
+      ],
+      [
+        1824,
+        2272
+      ],
+      [
+        2272,
+        2272
+      ]
+    ],
+    "laneClearWidth": 768,
+    "seats": [
+      {
+        "player": 0,
+        "center": [
+          768,
+          768
+        ],
+        "camera": [
+          768,
+          768
+        ],
+        "room": [
+          320,
+          480,
+          1216,
+          1056
+        ],
+        "home": [
+          768,
+          768
+        ],
+        "holds": [
+          [
+            512,
+            656
+          ],
+          [
+            640,
+            656
+          ],
+          [
+            768,
+            656
+          ],
+          [
+            896,
+            656
+          ],
+          [
+            1024,
+            656
+          ]
+        ],
+        "actions": {
+          "redraw": [
+            544,
+            880
+          ],
+          "commit": [
+            768,
+            880
+          ],
+          "plan": [
+            992,
+            880
+          ]
+        },
+        "banner": [
+          768,
+          528
+        ],
+        "controlHalfSize": 32,
+        "interactionBounds": [
+          464,
+          608,
+          1072,
+          928
+        ],
+        "locationBase": 10
+      },
+      {
+        "player": 1,
+        "center": [
+          3328,
+          768
+        ],
+        "camera": [
+          3328,
+          768
+        ],
+        "room": [
+          2880,
+          480,
+          3776,
+          1056
+        ],
+        "home": [
+          3328,
+          768
+        ],
+        "holds": [
+          [
+            3072,
+            656
+          ],
+          [
+            3200,
+            656
+          ],
+          [
+            3328,
+            656
+          ],
+          [
+            3456,
+            656
+          ],
+          [
+            3584,
+            656
+          ]
+        ],
+        "actions": {
+          "redraw": [
+            3104,
+            880
+          ],
+          "commit": [
+            3328,
+            880
+          ],
+          "plan": [
+            3552,
+            880
+          ]
+        },
+        "banner": [
+          3328,
+          528
+        ],
+        "controlHalfSize": 32,
+        "interactionBounds": [
+          3024,
+          608,
+          3632,
+          928
+        ],
+        "locationBase": 20
+      },
+      {
+        "player": 2,
+        "center": [
+          768,
+          3328
+        ],
+        "camera": [
+          768,
+          3328
+        ],
+        "room": [
+          320,
+          3040,
+          1216,
+          3616
+        ],
+        "home": [
+          768,
+          3328
+        ],
+        "holds": [
+          [
+            512,
+            3216
+          ],
+          [
+            640,
+            3216
+          ],
+          [
+            768,
+            3216
+          ],
+          [
+            896,
+            3216
+          ],
+          [
+            1024,
+            3216
+          ]
+        ],
+        "actions": {
+          "redraw": [
+            544,
+            3440
+          ],
+          "commit": [
+            768,
+            3440
+          ],
+          "plan": [
+            992,
+            3440
+          ]
+        },
+        "banner": [
+          768,
+          3088
+        ],
+        "controlHalfSize": 32,
+        "interactionBounds": [
+          464,
+          3168,
+          1072,
+          3488
+        ],
+        "locationBase": 30
+      },
+      {
+        "player": 3,
+        "center": [
+          3328,
+          3328
+        ],
+        "camera": [
+          3328,
+          3328
+        ],
+        "room": [
+          2880,
+          3040,
+          3776,
+          3616
+        ],
+        "home": [
+          3328,
+          3328
+        ],
+        "holds": [
+          [
+            3072,
+            3216
+          ],
+          [
+            3200,
+            3216
+          ],
+          [
+            3328,
+            3216
+          ],
+          [
+            3456,
+            3216
+          ],
+          [
+            3584,
+            3216
+          ]
+        ],
+        "actions": {
+          "redraw": [
+            3104,
+            3440
+          ],
+          "commit": [
+            3328,
+            3440
+          ],
+          "plan": [
+            3552,
+            3440
+          ]
+        },
+        "banner": [
+          3328,
+          3088
+        ],
+        "controlHalfSize": 32,
+        "interactionBounds": [
+          3024,
+          3168,
+          3632,
+          3488
+        ],
+        "locationBase": 40
+      }
+    ],
+    "captureCenters": {
+      "table": [
+        768,
+        768
+      ],
+      "arena": [
+        2048,
+        2048
+      ],
+      "northGate": [
+        2048,
+        256
+      ]
+    },
+    "captureSize": [
+      1536,
+      709
+    ],
+    "geometryLicense": "CC0-1.0"
+  },
+  "license": "CC0-1.0",
+  "original": true,
+  "mapSha256": "2a7a34c5cff933e864e3ed4b89b192703af239ae774632d98673858c5f395dd0",
+  "mapBytes": 380338,
+  "chkBytes": 11824395
+}

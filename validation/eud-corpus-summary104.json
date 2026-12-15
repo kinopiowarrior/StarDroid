@@ -1,0 +1,693 @@
+{
+  "testedBuild": 104,
+  "passed": true,
+  "complete": true,
+  "sourceInputsStillMatch": true,
+  "originalMapBytesStillMatch": true,
+  "retainedLogsStillMatch": true,
+  "corpusDriverStillMatches": true,
+  "compiledBinaryStillMatches": true,
+  "binarySha256": "10d4b0c2015648ea129b2b09238fdbd3f3c9f95be7432af9df2218f671c4e54c",
+  "reports": [
+    {
+      "path": "validation/eud-corpus104.json",
+      "sha256": "329457d3b2f88d5f53ae72d12bc31e9c2d399df8786570685322e3625023d646",
+      "timingProfile": "classic",
+      "counts": {
+        "totalOriginalMapFiles": 28,
+        "existingCallerMaps": 8,
+        "internetMapFiles": 20,
+        "boundedGameplayProfilePasses": 18,
+        "existingCallerProfilePasses": 6,
+        "internetProfilePasses": 12,
+        "startupBlockedMaps": 6,
+        "runtimeBlockedMaps": 3,
+        "additionalProfileFailureMaps": 1,
+        "processRunsAttempted": 65,
+        "processRunsPassed": 54,
+        "profileRunsPassed": 54,
+        "humanViewpointsChecked": 94,
+        "exactReplayFramesChecked": 88830
+      },
+      "newlyPassingMaps": []
+    },
+    {
+      "path": "validation/eud-corpus-modern104.json",
+      "sha256": "77e493071f2ea2bc0a7f8ddf4675301d0a890310b0da6d2495f164379450de56",
+      "timingProfile": "modern",
+      "counts": {
+        "totalOriginalMapFiles": 12,
+        "existingCallerMaps": 4,
+        "internetMapFiles": 8,
+        "boundedGameplayProfilePasses": 5,
+        "existingCallerProfilePasses": 2,
+        "internetProfilePasses": 3,
+        "startupBlockedMaps": 3,
+        "runtimeBlockedMaps": 4,
+        "additionalProfileFailureMaps": 0,
+        "processRunsAttempted": 24,
+        "processRunsPassed": 16,
+        "profileRunsPassed": 16,
+        "humanViewpointsChecked": 24,
+        "exactReplayFramesChecked": 24576
+      },
+      "newlyPassingMaps": []
+    }
+  ],
+  "distinctOriginalMapsChecked": 28,
+  "distinctOriginalMapsWithAtLeastOnePassingBoundedProfile": 19,
+  "preservedBaselinePassingModes": 68,
+  "passingModes": 70,
+  "humanViewpoints": 118,
+  "exactReplayFrames": 113406,
+  "allBaselineModesPreserved": true,
+  "missingBaselineModes": [],
+  "newlyPassingModes": [
+    {
+      "timingProfile": "classic",
+      "filename": "rB64dT6R-EUD Keys Movement 003.scx",
+      "mode": "solo"
+    },
+    {
+      "timingProfile": "modern",
+      "filename": "rB64dT6R-EUD Keys Movement 003.scx",
+      "mode": "solo"
+    }
+  ],
+  "keys": {
+    "classic": {
+      "profilePassed": false,
+      "modes": {
+        "smoke": {
+          "passed": false,
+          "requestedFrames": 1600,
+          "summaries": [],
+          "failureFrame": 760,
+          "log": "validation/eud-corpus104/map19-smoke.log",
+          "logSha256": "1136be92fadb3d183651418c015629e74169da553c09a015f8168a0ec0b8b3c5",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=239,320 delta=63,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=239,320 finish=239,320 delta=0,0 target=239,320 location=239,320 held=1 targeted=0 moved=0 released=1",
+            "KEYPHASE key=A start=239,320 finish=160,320 delta=-79,0 target=144,320 location=144,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=144,320 finish=144,400 delta=0,80 target=144,416 location=144,416 held=1 targeted=1 moved=1 released=1"
+          ]
+        },
+        "solo": {
+          "passed": true,
+          "requestedFrames": 1600,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 1,
+              "providerTurnsPerSecond": 24,
+              "frames": 1600,
+              "requestedFrames": 1600,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 10,
+              "peakUnits": 10,
+              "finalUnits": 10,
+              "eudReads": 129600,
+              "eudWrites": 15,
+              "eudExecutedTriggers": 4947,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": false,
+              "authoredKeyMovementVerified": true,
+              "authoredKeyCommands": 8,
+              "authoredKeyDirections": 4,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 800,
+              "saveContinuationFrame": 1280,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1600,
+              "checks": 2274,
+              "fullPlaythrough": false
+            }
+          ],
+          "failureFrame": null,
+          "log": "validation/eud-corpus104/map19-solo.log",
+          "logSha256": "b3a8d4a9c2bb9c2ecf2b573b9c785e9c33a9bb72db90bb685482838d3f28aec8",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=256,320 delta=80,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=272,320 finish=272,240 delta=0,-80 target=272,224 location=272,224 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=A start=272,224 finish=192,224 delta=-80,0 target=176,224 location=176,224 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=176,224 finish=176,304 delta=0,80 target=176,320 location=176,320 held=1 targeted=1 moved=1 released=1"
+          ]
+        },
+        "viewpoints": {
+          "passed": false,
+          "requestedFrames": 1200,
+          "summaries": [],
+          "failureFrame": 760,
+          "log": "validation/eud-corpus104/map19-viewpoints.log",
+          "logSha256": "e57cfa37ccda6e0259e150f035d7d45ed211cde454f68f1c3d8b3e286fb03824",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=239,320 delta=63,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=239,320 finish=239,320 delta=0,0 target=239,320 location=239,320 held=1 targeted=0 moved=0 released=1",
+            "KEYPHASE key=A start=239,320 finish=160,320 delta=-79,0 target=144,320 location=144,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=144,320 finish=144,400 delta=0,80 target=144,416 location=144,416 held=1 targeted=1 moved=1 released=1"
+          ]
+        }
+      }
+    },
+    "modern": {
+      "profilePassed": false,
+      "modes": {
+        "smoke": {
+          "passed": false,
+          "requestedFrames": 1600,
+          "summaries": [],
+          "failureFrame": 760,
+          "log": "validation/eud-corpus-modern104/map19-smoke.log",
+          "logSha256": "1136be92fadb3d183651418c015629e74169da553c09a015f8168a0ec0b8b3c5",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=239,320 delta=63,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=239,320 finish=239,320 delta=0,0 target=239,320 location=239,320 held=1 targeted=0 moved=0 released=1",
+            "KEYPHASE key=A start=239,320 finish=160,320 delta=-79,0 target=144,320 location=144,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=144,320 finish=144,400 delta=0,80 target=144,416 location=144,416 held=1 targeted=1 moved=1 released=1"
+          ]
+        },
+        "solo": {
+          "passed": true,
+          "requestedFrames": 1600,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 2,
+              "providerTurnsPerSecond": 24,
+              "frames": 1600,
+              "requestedFrames": 1600,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 10,
+              "peakUnits": 10,
+              "finalUnits": 10,
+              "eudReads": 129600,
+              "eudWrites": 15,
+              "eudExecutedTriggers": 4947,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": false,
+              "authoredKeyMovementVerified": true,
+              "authoredKeyCommands": 8,
+              "authoredKeyDirections": 4,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 800,
+              "saveContinuationFrame": 1280,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1600,
+              "checks": 2274,
+              "fullPlaythrough": false
+            }
+          ],
+          "failureFrame": null,
+          "log": "validation/eud-corpus-modern104/map19-solo.log",
+          "logSha256": "3737dd57690eb440748ea398695fcec08bd03cb7d8e926afe6067cf354a2efbc",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=256,320 delta=80,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=272,320 finish=272,240 delta=0,-80 target=272,224 location=272,224 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=A start=272,224 finish=192,224 delta=-80,0 target=176,224 location=176,224 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=176,224 finish=176,304 delta=0,80 target=176,320 location=176,320 held=1 targeted=1 moved=1 released=1"
+          ]
+        },
+        "viewpoints": {
+          "passed": false,
+          "requestedFrames": 1200,
+          "summaries": [],
+          "failureFrame": 760,
+          "log": "validation/eud-corpus-modern104/map19-viewpoints.log",
+          "logSha256": "e57cfa37ccda6e0259e150f035d7d45ed211cde454f68f1c3d8b3e286fb03824",
+          "phaseEvidence": [
+            "KEYPHASE key=D start=176,320 finish=239,320 delta=63,0 target=272,320 location=272,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=W start=239,320 finish=239,320 delta=0,0 target=239,320 location=239,320 held=1 targeted=0 moved=0 released=1",
+            "KEYPHASE key=A start=239,320 finish=160,320 delta=-79,0 target=144,320 location=144,320 held=1 targeted=1 moved=1 released=1",
+            "KEYPHASE key=S start=144,320 finish=144,400 delta=0,80 target=144,416 location=144,416 held=1 targeted=1 moved=1 released=1"
+          ]
+        }
+      }
+    }
+  },
+  "binggeul": {
+    "classic": {
+      "profilePassed": true,
+      "modes": {
+        "smoke": {
+          "passed": true,
+          "requestedFrames": 6000,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 1,
+              "providerTurnsPerSecond": 24,
+              "frames": 1888,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 2,
+              "initialUnits": 60,
+              "peakUnits": 133,
+              "finalUnits": 133,
+              "eudReads": 199155125,
+              "eudWrites": 744304148,
+              "eudExecutedTriggers": 464370631,
+              "eudPayloadTriggers": 464178364,
+              "createdLiveUnits": 73,
+              "payloadTriggersAfterStartup": 449046316,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 29,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredKeyMovementVerified": false,
+              "authoredKeyCommands": 0,
+              "authoredKeyDirections": 0,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 836,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11784,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1888,
+              "checks": 1913,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        "solo": {
+          "passed": true,
+          "requestedFrames": 6000,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 1,
+              "providerTurnsPerSecond": 24,
+              "frames": 1888,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 2,
+              "initialUnits": 55,
+              "peakUnits": 78,
+              "finalUnits": 78,
+              "eudReads": 63625908,
+              "eudWrites": 283623549,
+              "eudExecutedTriggers": 170537784,
+              "eudPayloadTriggers": 170448223,
+              "createdLiveUnits": 23,
+              "payloadTriggersAfterStartup": 159147601,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 29,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredKeyMovementVerified": false,
+              "authoredKeyCommands": 0,
+              "authoredKeyDirections": 0,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 836,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11784,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1888,
+              "checks": 1913,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        "viewpoints": {
+          "passed": true,
+          "requestedFrames": 1200,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 1,
+              "providerTurnsPerSecond": 24,
+              "viewpointFrames": 1200,
+              "humanViewpoints": 6,
+              "viewpointIndependent": true,
+              "checks": 80
+            }
+          ]
+        }
+      }
+    },
+    "modern": {
+      "profilePassed": true,
+      "modes": {
+        "smoke": {
+          "passed": true,
+          "requestedFrames": 6000,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 2,
+              "providerTurnsPerSecond": 24,
+              "frames": 1888,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 2,
+              "initialUnits": 60,
+              "peakUnits": 133,
+              "finalUnits": 133,
+              "eudReads": 199155125,
+              "eudWrites": 744304148,
+              "eudExecutedTriggers": 464370631,
+              "eudPayloadTriggers": 464178364,
+              "createdLiveUnits": 73,
+              "payloadTriggersAfterStartup": 449046316,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 29,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredKeyMovementVerified": false,
+              "authoredKeyCommands": 0,
+              "authoredKeyDirections": 0,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 836,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11784,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1888,
+              "checks": 1913,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        "solo": {
+          "passed": true,
+          "requestedFrames": 6000,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 2,
+              "providerTurnsPerSecond": 24,
+              "frames": 1888,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 2,
+              "initialUnits": 55,
+              "peakUnits": 78,
+              "finalUnits": 78,
+              "eudReads": 63625908,
+              "eudWrites": 283623549,
+              "eudExecutedTriggers": 170537784,
+              "eudPayloadTriggers": 170448223,
+              "createdLiveUnits": 23,
+              "payloadTriggersAfterStartup": 159147601,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 29,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredKeyMovementVerified": false,
+              "authoredKeyCommands": 0,
+              "authoredKeyDirections": 0,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 836,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11784,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1888,
+              "checks": 1913,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        "viewpoints": {
+          "passed": true,
+          "requestedFrames": 1200,
+          "summaries": [
+            {
+              "testedBuild": 104,
+              "timingProfile": 2,
+              "providerTurnsPerSecond": 24,
+              "viewpointFrames": 1200,
+              "humanViewpoints": 6,
+              "viewpointIndependent": true,
+              "checks": 80
+            }
+          ]
+        }
+      }
+    }
+  },
+  "retainedFailures": [
+    {
+      "timingProfile": "classic",
+      "index": 0,
+      "displayName": "God Tower Defense 4 VZ001",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "timing representation rejected by authored startup check",
+        "detail": "FAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19D861D0, player 1, frame 2).",
+        "diagnosis": "Authored accelerated-speed rejection: timing ABI pair4/4 is outside all seven accepted pairs.",
+        "evidence": "docs/EUD_SPEED_GUARDS98.md",
+        "receipt": "validation/eud-speed-guards98.json",
+        "receiptSha256": "b84fce3af8bf0b5b3a4e315228eddd8dae4f8aed55c358ac1acbdc85697e5f19",
+        "diagnosticScope": "A separately instrumented trace identifies the branch; this final run independently reaches the same original guard."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 3,
+      "displayName": "God Tower Defense 5 V0.10",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "timing representation rejected by authored startup check",
+        "detail": "FAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19AC8D4C, player 1, frame 2).",
+        "diagnosis": "Authored accelerated-speed rejection: timing ABI pair4/4 is outside all seven accepted pairs.",
+        "evidence": "docs/EUD_SPEED_GUARDS98.md",
+        "receipt": "validation/eud-speed-guards98.json",
+        "receiptSha256": "b84fce3af8bf0b5b3a4e315228eddd8dae4f8aed55c358ac1acbdc85697e5f19",
+        "diagnosticScope": "A separately instrumented trace identifies the branch; this final run independently reaches the same original guard."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 10,
+      "displayName": "Personal Wall Defense VT5",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "timing representation rejected by authored startup check",
+        "detail": "FAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19421600, player 1, frame 2).",
+        "diagnosis": "Authored accelerated-speed rejection: timing ABI pair4/4 is outside all seven accepted pairs.",
+        "evidence": "docs/EUD_SPEED_GUARDS98.md",
+        "receipt": "validation/eud-speed-guards98.json",
+        "receiptSha256": "b84fce3af8bf0b5b3a4e315228eddd8dae4f8aed55c358ac1acbdc85697e5f19",
+        "diagnosticScope": "A separately instrumented trace identifies the branch; this final run independently reaches the same original guard."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 13,
+      "displayName": "Korean Zombie Invasion 2.2",
+      "status": "gameplay profile failed",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: Map showed no native gameplay activity"
+      },
+      "independentlyPassingModes": [
+        "smoke",
+        "viewpoints"
+      ]
+    },
+    {
+      "timingProfile": "classic",
+      "index": 19,
+      "displayName": "EUD Keys Movement 003",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "authored controls not demonstrated in this input sequence",
+        "detail": "FAIL: Original D/W/A/S triggers did not move civilian toward authored targets in all four directions"
+      },
+      "independentlyPassingModes": [
+        "solo"
+      ]
+    },
+    {
+      "timingProfile": "classic",
+      "index": 20,
+      "displayName": "Futbol EUD 1.16.1",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "authored controls not demonstrated in this input sequence",
+        "detail": "FAIL: Normal movement command did not move an authored co-op unit"
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 21,
+      "displayName": "EUD Sniper Sanctuary II",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory write at 0x0059CC78 (trigger 0x104584A0, player 1, frame 10)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 23,
+      "displayName": "EUD Bounce Ball II 0.8",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory write at 0x006C9884 (trigger 0x1096CB40, player 8, frame 2)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 26,
+      "displayName": "Random Ability Computer Universe v2.053",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported action player context at 0xFFFF1571 (trigger 0x193019F4, player 1, frame 2)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "classic",
+      "index": 27,
+      "displayName": "Random Hero Defense",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19A8CC28, player 1, frame 2)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 0,
+      "displayName": "God Tower Defense 4 VZ001",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "authored controls not demonstrated in this input sequence",
+        "detail": "FAIL: Normal movement command did not move an authored co-op unit"
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 3,
+      "displayName": "God Tower Defense 5 V0.10",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "authored controls not demonstrated in this input sequence",
+        "detail": "FAIL: Normal movement command did not move an authored co-op unit"
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 19,
+      "displayName": "EUD Keys Movement 003",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "authored controls not demonstrated in this input sequence",
+        "detail": "FAIL: Original D/W/A/S triggers did not move civilian toward authored targets in all four directions"
+      },
+      "independentlyPassingModes": [
+        "solo"
+      ]
+    },
+    {
+      "timingProfile": "modern",
+      "index": 21,
+      "displayName": "EUD Sniper Sanctuary II",
+      "status": "runtime blocked",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory write at 0x0059CC78 (trigger 0x104584A0, player 1, frame 10)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 23,
+      "displayName": "EUD Bounce Ball II 0.8",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory write at 0x006C9884 (trigger 0x1096CB40, player 8, frame 2)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 26,
+      "displayName": "Random Ability Computer Universe v2.053",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported action player context at 0xFFFF1571 (trigger 0x193019F4, player 1, frame 2)."
+      },
+      "independentlyPassingModes": []
+    },
+    {
+      "timingProfile": "modern",
+      "index": 27,
+      "displayName": "Random Hero Defense",
+      "status": "blocked during startup",
+      "blocker": {
+        "kind": "runtime incompatibility",
+        "detail": "FAIL: EUD compatibility: unsupported memory read at 0x006CDDC0 (trigger 0x1982E3E4, player 1, frame 2)."
+      },
+      "independentlyPassingModes": []
+    }
+  ],
+  "limits": [
+    "Timing-profile map sets overlap; pass counts do not represent independent map totals.",
+    "Keys solo all four directions passes independently; the original six-human D-then-W sequence remains a required failed gate.",
+    "Binggeul reaches authored defeat with idle peers; this is not a winning playthrough or proof of all phases.",
+    "God Tower 4/5 Modern cross sight12 and hallucination rendering but lack demonstrated authored control input in this harness.",
+    "No physical Android or two-phone test is implied."
+  ]
+}

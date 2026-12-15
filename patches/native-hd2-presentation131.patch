@@ -1,0 +1,41 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1316,9 +1316,10 @@
+     stardroid::remastered::live::Terrain hd2_terrain;
+     stardroid::remastered::live::LightingFrame hd2_lighting;
+     bool hd2_output_requested = false;
+-
+-    void present_hd2(uint8_t* destination, size_t stride, const uint8_t* classic, size_t classic_stride) const {
+-        hd2_details.present(destination, stride, classic, classic_stride, int(screen_width), int(screen_height));
++    int hd2_visible_height = -1;
++
++    void present_hd2(uint8_t* destination, size_t stride, const uint8_t* classic, size_t classic_stride, int density = 2) const {
++        hd2_details.present(destination, stride, classic, classic_stride, int(screen_width), int(screen_height), density);
+     }
+ 
+     void prepare_hd2_palette() {
+@@ -1371,10 +1372,13 @@
+             unit_player_colors101(owner, display_player_color(player_color, owner));
+         hd2::DrawOptions options;
+         options.phase = unsigned(st.current_frame);
+-        if (cloak_shimmer || image->modifier == 3 || image->modifier == 6 || image->modifier == 8)
++        // Visible cloaks follow Classic trans50, not terrain-only distortion.
++        if (cloak_shimmer || image->modifier == 8)
+             options.effect = hd2::SpriteEffect::Cloak;
++        else if (image->modifier == 3 || image->modifier == 6)
++            options.opacity = 128;
+         else if (image->modifier == 2 || image->modifier == 4 || image->modifier == 5 || image->modifier == 7)
+-            options.opacity = unsigned(255-std::max(0,std::min(8,image->modifier_data1))*27);
++            options.opacity = 255u - (unsigned(std::max(0,std::min(8,image->modifier_data1))) * 127u + 4u) / 8u;
+         else if (image->modifier == 9 && image->remap_palette104) options.effect = hd2::SpriteEffect::Additive;
+         else if (image->modifier == 12) options.effect = hd2::SpriteEffect::Warp;
+         else if (image->modifier == 16 || image->modifier == 17) {
+@@ -2982,7 +2986,7 @@
+ #ifdef STARDROID_HD2_RUNTIME
+         namespace hd2 = stardroid::remastered::live;
+         const bool observe = hd2_details.begin(hd2_output_requested && hd2_palette.ready && !game_st.eud_enabled95 && !use_new_images,
+-            data, indexed_surface->pitch, int(screen_width), int(screen_height));
++            data, indexed_surface->pitch, int(screen_width), int(screen_height), hd2_visible_height);
+         hd2::ObserveFrame coverage(observe ? &hd2_details : nullptr);
+ #endif
+ 		// A viewport can extend past the map beneath the Android console. Clear

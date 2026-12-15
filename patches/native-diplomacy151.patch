@@ -1,0 +1,44 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -790,7 +790,8 @@
+ 		// Single-player is a sandbox — a lone melee player "wins" instantly, so ignore it.
+ 		if (!competitive || outcome || state == 0 || game_st.team_game) return;
+ 		if (owner == my_player) outcome = state >= 3 ? 1 : 2;
+-		else if (state >= 3) outcome = 2;          // someone else won, so we lost
++		// A shared victory may be raised for an ally before our own trigger runs.
++		else if (state >= 3) outcome = st.alliances[my_player][owner] == 2 && st.alliances[owner][my_player] == 2 ? 1 : 2;
+ 	}
+ 	virtual void check_last_standing() {
+         if (!competitive || outcome) return;
+@@ -810,7 +811,9 @@
+         }
+ 		if (st.players[my_player].victory_state >= 3) { outcome = 1; return; }
+ 		for (int i = 0; i != 8; ++i)
+-			if (i != my_player && st.players[i].victory_state >= 3) { outcome = 2; return; }
++			if (i != my_player && st.players[i].victory_state >= 3) {
++                outcome = st.alliances[my_player][i] == 2 && st.alliances[i][my_player] == 2 ? 1 : 2; return;
++            }
+ 		// Direct defeat signal, in case the triggers haven't resolved yet: nothing left.
+ 		if (events_seeded && st.players[my_player].initially_active &&
+ 		    count_units(st, my_player) == 0) outcome = 2;
+@@ -818,14 +821,16 @@
+         // Custom games do not run the mission victory overrides. A computer
+         // slot may retain its controller after elimination; count living units
+         // rather than treating every original slot as a remaining opponent.
+-        bool had_enemy=false, enemy_alive=false, own_alive=false;
++        bool had_opponent=false, enemy_alive=false, own_alive=false;
+         for(auto* u:ptr(st.player_units[my_player]))if(!unit_dying(u))own_alive=true;
+-        for(int p=0;p<8;p++)if(p!=my_player && st.players[p].initially_active && !st.alliances[my_player][p]){
+-            had_enemy=true;
++        for(int p=0;p<8;p++)if(p!=my_player && st.players[p].initially_active){
++            had_opponent=true;
++            // A ceasefire alone does not opt either player into shared victory.
++            if(st.alliances[my_player][p]==2 && st.alliances[p][my_player]==2)continue;
+             if(player_defeated(p))continue;
+             for(auto* u:ptr(st.player_units[p]))if(!unit_dying(u)){enemy_alive=true;break;}
+         }
+-        if(own_alive && had_enemy && !enemy_alive)outcome=1;
++        if(own_alive && had_opponent && !enemy_alive)outcome=1;
+ 	}
+ 
+ 	int nearest_palette_color(int r, int g, int b) {

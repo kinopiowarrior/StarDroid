@@ -1,0 +1,31 @@
+package org.openbw.androidtest;
+import java.util.*;
+public final class DiagnosticsHooks159Harness {
+ static int checks;static void check(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
+ public static void main(String[] args){
+  Surface159 surface=new Surface159();Diagnostics159.setEnabled(false);
+  surface.setDiagnostics159(true);check(Diagnostics159.enabled()&&!NativeBridge.enabled,"JNI changed outside renderer worker");surface.drain();
+  check(NativeBridge.enabled&&NativeBridge.starts==1,"Initial recording did not start");
+  surface.setDiagnostics159(false);surface.setDiagnostics159(true);
+  check(NativeBridge.starts==1&&NativeBridge.commands.size()==1,"Queued toggles called JNI early");surface.drain();
+  check(NativeBridge.commands.equals(Arrays.asList(1,0,1)),"OFF/ON collapsed to latest flag instead of ordered transitions");
+  check(NativeBridge.starts==2,"Rapid restart did not clear native history");
+  check(Diagnostics159.report().contains("native=ON;generation=2"),"Restart retained old native snapshot");
+  surface.setDiagnostics159(false);surface.drain();check(Diagnostics159.report().contains("native=OFF;generation=2"),"Stop lost final native snapshot");
+  for(int i=0;i<1000;i++)surface.setDiagnostics159((i&1)==0);surface.drain();
+  check(!NativeBridge.enabled&&!Diagnostics159.enabled()&&NativeBridge.starts==502,"Large FIFO transition sequence diverged");
+  check(surface.published.contains("native=OFF;generation=502"),"Final copied snapshot differs from stopped generation");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+ }
+}
+final class NativeBridge {
+ static boolean enabled;static int starts;static List<Integer>commands=new ArrayList<>();
+ static void command(int command,int a,int b,int c,int d){if(command!=50)throw new AssertionError("Wrong diagnostic command");commands.add(a);if(a!=0&&!enabled)starts++;enabled=a!=0;}
+ static String text(int id){if(id!=20)throw new AssertionError("Wrong diagnostic snapshot");return "native="+(enabled?"ON":"OFF")+";generation="+starts;}
+}
+final class Surface159 {
+ final Queue<Runnable>tasks=new ArrayDeque<>();String published="";
+ void enqueue(Runnable r){tasks.add(r);}void drain(){Runnable r;while((r=tasks.poll())!=null)r.run();}
+ void refreshGraphicsDiagnostics136(){published=Diagnostics159.report();}
+ /* PRODUCTION_METHOD */
+}

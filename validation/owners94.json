@@ -1,0 +1,431 @@
+{
+  "build": 94,
+  "createdUtc": "2026-10-29T20:58:45.326916+00:00",
+  "passed": true,
+  "complete": true,
+  "sourcesUnchangedDuringRun": true,
+  "untouched93BaselineUnchanged": true,
+  "originalArchivesUnchanged": true,
+  "sourceSha256": {
+    "app/src/main/java/org/openbw/androidtest/NativeMapInfo.java": "c07f66013e603713fb001db18356578d85478603fa5af166d6b4201ecb98b356",
+    "native/audio.h": "b80165e910ca4a2a0db0869526ed624d2692e82a46c032682339d1afd707db99",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "5aa8d3a17712b78096b9c96878bd5cfb236fd323c3a8f3e2498685d15baf6691",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "db909a25d47729cb8c776285d7b7b54b071817b5914d84ec9242001c876afb83",
+    "native/replay.h": "0b0db5dd4ccf8f7952176dc6c7e7270a69c91165950f41987e41880bf7784cb8",
+    "native/runtime.cpp": "2288410e73d4b010c732089450e84d658b563ca5c2730a41b94e550d3dbc1403",
+    "native/save_state.h": "bf8c89c90e5a20380d0eb7100a5ce240f74e5e64958ba1549d04128fea838884",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native-engine/actions.h": "5785469990d3026d55de3efeff365396ebdf62409252e3b35dd84c1c1daf2c6d",
+    "native-engine/bwenums.h": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+    "native-engine/bwgame.h": "473db33c86f6304e4a56415c2a86d732414d622a0f2f45223b3bab7a7eb4197b",
+    "native-engine/circular_vector.h": "f8f5bedc30d76563639fca4abf6346ab538ce8811c9056a60419ee78744dcc68",
+    "native-engine/containers.h": "2194c3b780a39f703881c90baed28cbcf9ef3b9f67acea6a1992d913f5e75ca1",
+    "native-engine/data_loading.h": "65e6b8fbbe66248cb73a262d31fbdac9ee35494d4080eddc41bbfa4077ccdb5d",
+    "native-engine/data_types.h": "9ce5aa1ed99ce4e75bc929ee30dfeabd6d83aa291173e95048f3a49642b2f1dd",
+    "native-engine/game_types.h": "fd85e4128b3ec7476e8ef337198595064f96ffd015dbdff9498447a0942db90d",
+    "native-engine/intrusive_list.h": "104b93bfa2917560c5e38967e1b5babb331ee3f21ee9251c2aab71a54767afb7",
+    "native-engine/korean.h": "ad16286e3087b26c2315b7a45dabcce2897ac5fe1276ecd12a9590b270715a44",
+    "native-engine/replay.h": "1d91dc56f1bc095d1f66efaa15bf26e54ed7dbdcaff7aa8dd48f4e9a26051435",
+    "native-engine/replay_saver.h": "091bd9b5878f8a3c54d3078485243b71e7111fd8f74264e58db6460222db88f9",
+    "native-engine/static_vector.h": "ddd88713cafc5d93f2c8cbc049279261aed3760bf13f5b08bbe954903b3fb997",
+    "native-engine/strf.h": "7348fbc3366ae8ad7049a203ec684fcb474865c8a025d52700d8339eca3b9769",
+    "native-engine/sync.h": "a4c2cae3b6183a2146798b3b931f19d0ba7a321e9f2ddfdfc7a745441576a5b4",
+    "native-engine/sync_server_asio_local.h": "f08c408b68a61a57a842fef15f0bf1276f9dec8958f2545d5b30e2f0ad831f68",
+    "native-engine/sync_server_asio_posix_stream.h": "1d6961d2c724727f75e6ff1c1eec4ba55b724d22d03c1b55cd7242ee5d4e16ea",
+    "native-engine/sync_server_asio_socket.h": "fe2a5299b9ee9cc8d906cdb68741dc85b512514a5064a24f14d5befa23deed0d",
+    "native-engine/sync_server_asio_tcp.h": "0e1fca553dd1dc62bb3bd5037a8f95a0569e52b9577b410af6bcecdb4dba2bdc",
+    "native-engine/terrain_compat94.h": "0c47b66eeb1cfd55e9392a3c1db182840eb9038a4d6bd6c637e23dd9b79ebd65",
+    "native-engine/ui/common.h": "d6c45d3a47357ba94279c754ad3d94faae4ce528c660e1d651ae7259d6eb24ae",
+    "native-engine/ui/native_sound.h": "c93f192025bb2109cb61737538d214265e4bbb8e12175b9d2f83ba14776812f4",
+    "native-engine/ui/native_window.h": "9f04edbe6e869962bc0da62e135166d4d535180512244f521a8b943d90247093",
+    "native-engine/ui/native_window_drawing.h": "52eaa67b768d2c0bdaee0be64bcfdcd3ae79b414463749e4806cb588049ef072",
+    "native-engine/ui/ui.h": "8ae752fe01febe6cbe15f74f6a46d8c8a49f8e96c0284349b680771ae468687a",
+    "native-engine/util.h": "779cd2d92761c144b2cd31a4f5d36de468b102652bffe5a19e9150c07ba6f3e1",
+    "native-engine/web/bridge.cpp": "938aa7b24127c1c3adc6d3bc8ca2d6cec5cbac31522b41cea3fff27f2622ea03",
+    "native-engine/web/campaign.h": "5f171c68e82349207d93b19d64b46fd53525277460bf92559100943237b962ac",
+    "native-engine/web/campaign_ai.h": "82dc91061b1bbe5709f478fd330b679e4003e187afca34857cf0da67eca38461",
+    "native-engine/web/campaign_catalog.h": "47be1b51c739e6b82c3172c80d045ceb59c956ddc0d74111998b0b8c4d81083b",
+    "native-engine/web/play.cpp": "09898fbed675eb137befd824ef9dd35d3ee2a3e4ce2769b7590ba0d2e6e55e9a",
+    "native-engine/web/sandbox.h": "f7eb7bcc2f67de575d31e424bb2b9d1a4e6c89f8df0c81c7ff86eabacd7f6f20",
+    "native-engine/web/wasm_backend.cpp": "4c8343e9c7166a384aa0ecef87de9d434c8eb3ec035a9f576ea76e2a8d465f66",
+    "native-engine/web/wasm_main.cpp": "7553a6b2ae76b16f4f75641e85ad418e3bd2183e20b0d88686f53f57efb69a6c",
+    "native-engine/web/wasm_sim_test.cpp": "a93fe40e38b5f823b5c47ef9dc4cf7f255b508d892ed2038c7d5bdd76614d0cd",
+    "patches/native-owners94.patch": "9a452aea53108fcbd567adbacf81d9fe987d58b49e85dfb608c43574d873574e",
+    "tests/Owners94Test.java": "5e10967f628cd3eaedf255918fa2a117e32a0b5000d9dfb62bde1fa94ac23bdc",
+    "tests/create_owners94.py": "9c5835ff138f63391da1792b543c842eaf8568917685721b88d65514567ac9b2",
+    "tests/create_ums_fixtures89.py": "c61c71fc8a1be0bb617ffbceffa9cc9813287816c48cb4b1301368baa10c1c93",
+    "tests/native_owners94.cpp": "1031cce0c2c2e2146c806290f4d74318d9bbc5f22021d539b70ffcf1842ed928",
+    "tests/native_owners94_legacy.cpp": "516681a742749eeac6ea70d8fd8be5e40d0528c26a5efbee7ba67afe1e1d91d5",
+    "tests/native_ums_integration89.cpp": "d0831e621b655205eb82b98cfa32cc28761127c822d8c00a7a6333814a24147e",
+    "tests/run_owners94.py": "bd0050084300cf3f7db5af90481484b7957ba2dc563bf7b42754550b71a9bddf"
+  },
+  "baseline93SourceSha256": {
+    "native/audio.h": "b80165e910ca4a2a0db0869526ed624d2692e82a46c032682339d1afd707db99",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "4b61c30e495093f77338a599344f1adef55fe78d60eb74899c69a4ba73322624",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "3e7033ca39463dd90684771899ad363da90783f655a0261a926a8631d0a1a888",
+    "native/replay.h": "25e392fb2a7de066fa944c1c7672b1a0c911c9c150137f83c09a43763d4b9816",
+    "native/runtime.cpp": "7a8c271803c11794a97cbb233ab6e5be54929ddc504296094e5f4901d2461b16",
+    "native/save_state.h": "0e15aabae17e7c45db92e3ebeea1171f2a977a85d035a92250e970ef4c50f2fc",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native-engine/actions.h": "5785469990d3026d55de3efeff365396ebdf62409252e3b35dd84c1c1daf2c6d",
+    "native-engine/bwenums.h": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+    "native-engine/bwgame.h": "9b6761c3e2dee8ab2e7b78b03ce604b14a7c489a1b9b6d5bb29f5f983169d089",
+    "native-engine/circular_vector.h": "f8f5bedc30d76563639fca4abf6346ab538ce8811c9056a60419ee78744dcc68",
+    "native-engine/containers.h": "2194c3b780a39f703881c90baed28cbcf9ef3b9f67acea6a1992d913f5e75ca1",
+    "native-engine/data_loading.h": "65e6b8fbbe66248cb73a262d31fbdac9ee35494d4080eddc41bbfa4077ccdb5d",
+    "native-engine/data_types.h": "9ce5aa1ed99ce4e75bc929ee30dfeabd6d83aa291173e95048f3a49642b2f1dd",
+    "native-engine/game_types.h": "e0e7ffd8a051147f523ff80b8e76b1b44183cf334951016cdc07205a1afd708c",
+    "native-engine/intrusive_list.h": "104b93bfa2917560c5e38967e1b5babb331ee3f21ee9251c2aab71a54767afb7",
+    "native-engine/korean.h": "ad16286e3087b26c2315b7a45dabcce2897ac5fe1276ecd12a9590b270715a44",
+    "native-engine/replay.h": "1d91dc56f1bc095d1f66efaa15bf26e54ed7dbdcaff7aa8dd48f4e9a26051435",
+    "native-engine/replay_saver.h": "091bd9b5878f8a3c54d3078485243b71e7111fd8f74264e58db6460222db88f9",
+    "native-engine/static_vector.h": "ddd88713cafc5d93f2c8cbc049279261aed3760bf13f5b08bbe954903b3fb997",
+    "native-engine/strf.h": "7348fbc3366ae8ad7049a203ec684fcb474865c8a025d52700d8339eca3b9769",
+    "native-engine/sync.h": "a4c2cae3b6183a2146798b3b931f19d0ba7a321e9f2ddfdfc7a745441576a5b4",
+    "native-engine/sync_server_asio_local.h": "f08c408b68a61a57a842fef15f0bf1276f9dec8958f2545d5b30e2f0ad831f68",
+    "native-engine/sync_server_asio_posix_stream.h": "1d6961d2c724727f75e6ff1c1eec4ba55b724d22d03c1b55cd7242ee5d4e16ea",
+    "native-engine/sync_server_asio_socket.h": "fe2a5299b9ee9cc8d906cdb68741dc85b512514a5064a24f14d5befa23deed0d",
+    "native-engine/sync_server_asio_tcp.h": "0e1fca553dd1dc62bb3bd5037a8f95a0569e52b9577b410af6bcecdb4dba2bdc",
+    "native-engine/ui/common.h": "d6c45d3a47357ba94279c754ad3d94faae4ce528c660e1d651ae7259d6eb24ae",
+    "native-engine/ui/native_sound.h": "c93f192025bb2109cb61737538d214265e4bbb8e12175b9d2f83ba14776812f4",
+    "native-engine/ui/native_window.h": "9f04edbe6e869962bc0da62e135166d4d535180512244f521a8b943d90247093",
+    "native-engine/ui/native_window_drawing.h": "52eaa67b768d2c0bdaee0be64bcfdcd3ae79b414463749e4806cb588049ef072",
+    "native-engine/ui/ui.h": "788a9d01c51d127fa20f4f150f4fdfcc2479f225c560dc14e8a315f558815b92",
+    "native-engine/util.h": "779cd2d92761c144b2cd31a4f5d36de468b102652bffe5a19e9150c07ba6f3e1",
+    "native-engine/web/bridge.cpp": "938aa7b24127c1c3adc6d3bc8ca2d6cec5cbac31522b41cea3fff27f2622ea03",
+    "native-engine/web/campaign.h": "d986b893ed709dc3faf12db4e6b2f7485dc5e3eed667ed5fee9cad9059cdde6c",
+    "native-engine/web/campaign_ai.h": "82dc91061b1bbe5709f478fd330b679e4003e187afca34857cf0da67eca38461",
+    "native-engine/web/campaign_catalog.h": "47be1b51c739e6b82c3172c80d045ceb59c956ddc0d74111998b0b8c4d81083b",
+    "native-engine/web/play.cpp": "09898fbed675eb137befd824ef9dd35d3ee2a3e4ce2769b7590ba0d2e6e55e9a",
+    "native-engine/web/sandbox.h": "28c5b49887eb66c869a9e64a3d660f732443a224efc94f41887dcaff05fb2932",
+    "native-engine/web/wasm_backend.cpp": "4c8343e9c7166a384aa0ecef87de9d434c8eb3ec035a9f576ea76e2a8d465f66",
+    "native-engine/web/wasm_main.cpp": "92e1fb110651dfe4247dde8df921e1aa8cfbd52441f1487bcb934ef28c1f323c",
+    "native-engine/web/wasm_sim_test.cpp": "a93fe40e38b5f823b5c47ef9dc4cf7f255b508d892ed2038c7d5bdd76614d0cd"
+  },
+  "inputSha256": {
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx": "5f65d9a51c0b96d3996df09b73607a58d0eade81fc46a37f9294e7b056d09ec8",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx": "c58db53a77fe20d96eb19d93bc56818f45da5d2ec1758dd60d66c2d1bbb65dd8",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD\ub9b4\ub808\uc774\ucf00\ub9ac\uac74\ud0a4\uc6b0\uae305.9.scx": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+    "/work/work/game-data93/StarDat.mpq": "dede48dd9b313817b118a4c117101c9a70cf19264756e9db4e9be1af7f852e9a",
+    "/work/work/game-data93/BrooDat.mpq": "5315b4f166bd4cbb125e5009883e52975cac9a669860abc92ab718341c569a35",
+    "/work/work/game-data93/patch_rt.mpq": "58bd856aac2328b42af4b9538c248367150c876e57ec596a9f30e3e81d8ddf11"
+  },
+  "buildSkipped": false,
+  "commands": [
+    [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/create_owners94.py",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures"
+    ],
+    [
+      "gcc",
+      "-O2",
+      "-c",
+      "/work/project/StarDroid-1.1.1-UMS-test94/vendor/libsmacker/smacker.c",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/smacker.o"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-g1",
+      "-rdynamic",
+      "-pthread",
+      "-DOPENBW_ENABLE_UI",
+      "-DOPENBW_NO_SDL_IMAGE",
+      "-DOPENBW_NO_SDL_MIXER",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/ui",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/web",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_owners94.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/native/generated/wasm_backend.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/smacker.o",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/owners"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-g1",
+      "-rdynamic",
+      "-pthread",
+      "-DOPENBW_ENABLE_UI",
+      "-DOPENBW_NO_SDL_IMAGE",
+      "-DOPENBW_NO_SDL_MIXER",
+      "-DSTARDROID_BASELINE_RUNTIME=\"/work/project/StarDroid-1.1.1-UMS-test93/native/runtime.cpp\"",
+      "-I/work/project/StarDroid-1.1.1-UMS-test93/native-engine",
+      "-I/work/project/StarDroid-1.1.1-UMS-test93/native-engine/ui",
+      "-I/work/project/StarDroid-1.1.1-UMS-test93/native-engine/web",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_owners94_legacy.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test93/native/generated/wasm_backend.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/smacker.o",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/legacy"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-g1",
+      "-rdynamic",
+      "-pthread",
+      "-DOPENBW_ENABLE_UI",
+      "-DOPENBW_NO_SDL_IMAGE",
+      "-DOPENBW_NO_SDL_MIXER",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/ui",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/web",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_ums_integration89.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/native/generated/wasm_backend.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/smacker.o",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/integration"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_mission_extract.cpp",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/extract"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/legacy",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-legacy.scx",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/schema6.save"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/owners",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD\ub9b4\ub808\uc774\ucf00\ub9ac\uac74\ud0a4\uc6b0\uae305.9.scx",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/schema6.save"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/extract",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx",
+      "staredit/scenario.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/3zsxYgH3.chk"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/extract",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx",
+      "staredit/scenario.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/zhDrgBd7.chk"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/extract",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD\ub9b4\ub808\uc774\ucf00\ub9ac\uac74\ud0a4\uc6b0\uae305.9.scx",
+      "staredit/scenario.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/G4Dqc2dr.chk"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/integration",
+      "/work/work/game-data93",
+      "corpus",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/integration",
+      "/work/work/game-data93",
+      "corpus",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/integration",
+      "/work/work/game-data93",
+      "corpus",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD\ub9b4\ub808\uc774\ucf00\ub9ac\uac74\ud0a4\uc6b0\uae305.9.scx",
+      "6000"
+    ],
+    [
+      "/work/work/java93/bin/javac",
+      "--release",
+      "8",
+      "-d",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/java",
+      "/work/project/StarDroid-1.1.1-UMS-test94/app/src/main/java/org/openbw/androidtest/NativeMapInfo.java",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/Owners94Test.java"
+    ],
+    [
+      "/work/work/java93/bin/java",
+      "-cp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/java",
+      "org.openbw.androidtest.Owners94Test",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-passive.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-legacy.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-reject-armed.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-reject-memory.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-reject-live-powerup.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-reject-dying.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-pure-sprites.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/3zsxYgH3.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/zhDrgBd7.chk",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/G4Dqc2dr.chk"
+    ]
+  ],
+  "results": [
+    {
+      "name": "fixtures",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/fixtures.log",
+      "summary": []
+    },
+    {
+      "name": "smacker-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/smacker-build.log",
+      "summary": []
+    },
+    {
+      "name": "native-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/native-build.log",
+      "summary": []
+    },
+    {
+      "name": "legacy-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/legacy-build.log",
+      "summary": []
+    },
+    {
+      "name": "integration-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/integration-build.log",
+      "summary": []
+    },
+    {
+      "name": "extract-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/extract-build.log",
+      "summary": []
+    },
+    {
+      "name": "legacy-export",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/legacy-export.log",
+      "summary": []
+    },
+    {
+      "name": "native",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/native.log",
+      "summary": [
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-passive.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":245,\"peakUnits\":245,\"finalUnits\":245,\"triggers\":0,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS244 raw owners, invalid starts, neutral bounds/palette, all27group filters, Command/Bring/Kill/Remove/Give/HP/death isolation and attacker credit, statecopy, schema7/save continuation/hash/render",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-disabled.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":3,\"peakUnits\":3,\"finalUnits\":3,\"triggers\":0,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS real damage isolates passive Deaths/losses and retains normal Neutral deaths and attacker kill/raze/score credit",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-passive.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":245,\"peakUnits\":245,\"finalUnits\":245,\"triggers\":0,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS actual map/fixture passive ownership replay frames=360 passive=244",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-pure-sprites.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":1,\"peakUnits\":1,\"finalUnits\":1,\"triggers\":0,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":29,\"peakUnits\":29,\"finalUnits\":29,\"triggers\":639,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS actual map/fixture passive ownership replay frames=1200 passive=15",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":205,\"peakUnits\":205,\"finalUnits\":205,\"triggers\":322,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS actual map/fixture passive ownership replay frames=1200 passive=2",
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/owners94/fixtures/owners-legacy.scx\",\"frames\":0,\"requestedFrames\":0,\"localPlayer\":0,\"idleOpposingHuman\":false,\"keepHumanSlots\":false,\"idleHumanPeers\":0,\"initialUnits\":1,\"peakUnits\":1,\"finalUnits\":1,\"triggers\":0,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":false,\"saveContinuationVerified\":false,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS ownership94 checks=11385"
+      ]
+    },
+    {
+      "name": "extract-3zsxYgH3",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/extract-3zsxYgH3.log",
+      "summary": []
+    },
+    {
+      "name": "extract-zhDrgBd7",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/extract-zhDrgBd7.log",
+      "summary": []
+    },
+    {
+      "name": "extract-G4Dqc2dr",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/extract-G4Dqc2dr.log",
+      "summary": []
+    },
+    {
+      "name": "actual-3zsxYgH3",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/actual-3zsxYgH3.log",
+      "summary": [
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/3zsxYgH3-Random Zone Control.scx\",\"frames\":6000,\"requestedFrames\":6000,\"localPlayer\":0,\"idleOpposingHuman\":true,\"keepHumanSlots\":true,\"idleHumanPeers\":7,\"initialUnits\":113,\"peakUnits\":609,\"finalUnits\":560,\"triggers\":639,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":0,\"worldAdvanced\":true,\"saveContinuationVerified\":true,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS 57 UMS integration checks"
+      ]
+    },
+    {
+      "name": "actual-zhDrgBd7",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/actual-zhDrgBd7.log",
+      "summary": [
+        "RESULT {\"map\":\"/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/zhDrgBd7-New Guardians 4.0.scx\",\"frames\":3291,\"requestedFrames\":6000,\"localPlayer\":0,\"idleOpposingHuman\":true,\"keepHumanSlots\":true,\"idleHumanPeers\":7,\"initialUnits\":268,\"peakUnits\":415,\"finalUnits\":115,\"triggers\":322,\"aiThreads\":0,\"aiError\":\"\",\"outcome\":2,\"worldAdvanced\":true,\"saveContinuationVerified\":true,\"scriptedPlayerCommands\":0,\"difficultySelected\":false,\"factionSelected\":false,\"peakProducedMarines\":0,\"fullPlaythrough\":false}",
+        "PASS 35 UMS integration checks"
+      ]
+    },
+    {
+      "name": "actual-eud",
+      "passed": true,
+      "exitCode": 1,
+      "log": "build-native/owners94/actual-eud.log",
+      "summary": [
+        "FAIL: This map uses EUD memory triggers. EUD compatibility is not available."
+      ]
+    },
+    {
+      "name": "metadata-build",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/metadata-build.log",
+      "summary": []
+    },
+    {
+      "name": "metadata",
+      "passed": true,
+      "exitCode": 0,
+      "log": "build-native/owners94/metadata.log",
+      "summary": [
+        "PASS 13 ownership94 metadata checks"
+      ]
+    }
+  ],
+  "binarySha256": {
+    "owners": "be8dbb1607db7bdb27f82b52fdcbdb76150375c245379e373d95039fd702b8e1",
+    "legacy": "c5dd481de1e4e8fd79affc0471ba0cba08ca5d21d7b55b9fe71b124a35b5f623",
+    "integration": "91a5fe4d8fdf471cd9e537b8642fba052ad50c76811dcd14f59715ea7180d2f2"
+  },
+  "schema6FixtureSha256": "52459ca109b0e166193b0e0ab275237bb48fec144c558e72105ef6c95ffe6713",
+  "limits": [
+    "Only invincible powerups and invincible/disabled empty Bunker or Science Facility records use the passive neutral-color fallback.",
+    "Raw owner identity is excluded from ordinary player triggers until an actual ownership transfer.",
+    "Original extended-owner color/memory-overflow effects are not emulated; maps show this warning.",
+    "EUD map remains explicitly rejected, not counted as runnable.",
+    "Actual maps use idle human peers for6000-frame smoke, and single-human1200-frame replay checks; no complete human playthrough claimed.",
+    "No physical Android testing."
+  ]
+}

@@ -1,0 +1,15 @@
+BUILD-1.9.24.txt
+app/src/main/java/org/openbw/androidtest/LaunchTiming205.java
+docs/CHANGES-1.9.24.md
+scripts/package_normal1924.py
+scripts/seal_normal1924.py
+scripts/sign_normal1924.py
+scripts/source-additions1924.txt
+tests/BundledLanguage205Test.java
+tests/ClassicLocaleCache205Test.java
+tests/run_cold_menu_movies205.py
+validation/classic-locale205.json
+validation/launch-device205.json
+validation/menu-renderer205.json
+validation/normal1924-android-package.json
+validation/normal1924-signed-package.json

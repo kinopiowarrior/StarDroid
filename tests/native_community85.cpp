@@ -73,6 +73,10 @@ require(army.size()==3,"Infested queue did not finish three units");require(g_ui
 }
 static void burrow85(const char* archive,bool strict){
  setup(archive);int p=g_ui->my_player;xy at=units(U::Zerg_Hatchery,p).front()->position;
+ // This fixture checks synchronous burrow/unburrow mechanics. Research denial
+ // and per-player availability are covered separately by loader91.
+ g_ui->st.tech_researched[1][TechTypes::Burrowing]=true;
+ const_cast<game_state&>(g_ui->game_st).tech_available[1][TechTypes::Burrowing]=true;
  for(U type:{U::Zerg_Zergling,U::Zerg_Hydralisk,U::Zerg_Lurker}){
   auto* u=room(type,1,at+xy(500,300));g_ui->apply_map_unit_flags(u,2,2);
   if(strict)require(g_ui->u_burrowed(u)&&g_ui->u_requires_detector(u),"Map/UPRP spawn was not already burrowed");
@@ -117,7 +121,12 @@ static void campaign_burrow85(const char* original,const char* expansion){
   }
   for(auto& list:g_ui->st.running_triggers)list.clear();const_cast<game_state&>(g_ui->game_st).triggers.clear();g_campaign->threads.clear();g_campaign->towns={};
   auto own=g_ui->st.player_units[g_ui->my_player].begin();require(own!=g_ui->st.player_units[g_ui->my_player].end(),"Campaign fixture no local units");xy at=own->position;
-  int owner=g_ui->my_player;auto* marker=room(U::Zerg_Hydralisk,owner,at+xy(250,200));xy spawn=marker->position;g_ui->kill_unit(marker);step(72);
+  int owner=g_ui->my_player;
+  // The synthetic Create+Order probe needs Burrowing even in a non-Zerg mission.
+  // Original placed units above retain their actual map research restrictions.
+  g_ui->st.tech_researched[owner][TechTypes::Burrowing]=true;
+  const_cast<game_state&>(g_ui->game_st).tech_available[owner][TechTypes::Burrowing]=true;
+  auto* marker=room(U::Zerg_Hydralisk,owner,at+xy(250,200));xy spawn=marker->position;g_ui->kill_unit(marker);step(72);
   // Retain an actual map's burrow property when supplied; otherwise exercise
   // the same documented UPRP bit on that campaign's terrain and unit tables.
   if(!properties){g_campaign->properties.resize(20);g_campaign->properties[0]=2;g_campaign->properties[14]=2;prop.group2_n=1;}
@@ -153,7 +162,7 @@ static void presentation85(const char* archive){
   setup(archive);int p=g_ui->my_player;g_ui->fog_player=-1;auto* base=units(U::Zerg_Hatchery,p).front();select(base);g_ui->poll_events();reset_audio85();
   auto* made=room(type,p,base->position+xy(300,100));g_ui->poll_events();
   require(value_query(30,0)==int(type),"New unit ready speech did not take portrait");require(g_ui->primary_selected()==base,"Ready portrait changed selection");
-  auto serial=g_ui->ready_portrait_serial;g_ui->poll_events();require(g_ui->ready_portrait_serial==serial,"Ready portrait restarted every poll");
+  auto serial=g_ui->notice_portrait_until223;g_ui->poll_events();require(g_ui->notice_portrait_until223==serial,"Ready portrait restarted every poll");
   std::vector<int16_t> pcm(48000*20);naudio::mix(pcm.data(),48000*10,48000);require(value_query(30,0)==-1,"Portrait did not return after speech");
   reset_audio85();auto* next=room(type,p,base->position+xy(350,100));g_ui->poll_events();require(value_query(30,0)==int(type),"Second ready portrait missing");select(base);require(value_query(30,0)==-1,"New selection did not dismiss ready portrait");
   (void)made;(void)next;

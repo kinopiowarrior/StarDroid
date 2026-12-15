@@ -1,0 +1,35 @@
+{
+  "build": 113,
+  "reports": [
+    "validation/eud-korean113.json",
+    "validation/translations113.json",
+    "validation/map-options113.json",
+    "validation/match_options113.json",
+    "validation/options-ui113.json",
+    "validation/ui113.json",
+    "validation/ui-occlusion113.json",
+    "validation/gameplay113.json",
+    "validation/prerequisites113.json",
+    "validation/match-options113.json",
+    "validation/eud-migration113.json",
+    "validation/ums-regression113.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Targeted SCV and Lurker gameplay, HUD/input/layout, map browser, per-match options, prerequisites and Korean EUD text checks, with save/replay/network coverage. Historical community corpus evidence remains historical."
+  },
+  "limits": [
+    "Targeted native scenarios and production Java layout/input methods are tested. Physical Android input, two-phone radio tests and full community/campaign playthroughs are not claimed.",
+    "The 32-map community ZIP remains byte-identical to test111 with its earlier bounded evidence; test113 changes do not promote that evidence to new whole-map coverage.",
+    "Previous save schemas default to classic Match Options mask 0. Genuine test112/schema 21 contexts are migrated and continued; this is not a fresh exhaustive rerun of every earlier schema.",
+    "Smart casting affects targeted finite abilities when enabled. Continuous healing, group transformations and normal army orders retain their usual behavior; stock spell queueability remains authoritative.",
+    "Autoharvest runs only for idle human starting workers near a usable owned depot and reachable minerals; it does not override active authored orders or create units.",
+    "Stock prerequisite tooltips list direct technology, morph sources and research. Arbitrary map-authored EUD Boolean programs remain map-defined rather than receiving an incorrect stock list.",
+    "Protected maps may remain unclassified. Map deletion removes only app-owned imported copies; the packaged Weave map, original files and saved games remain.",
+    "EUD legacy text now uses Korean automatically as requested, with English and valid UTF-8 support. Wireframe layout and timing remain map-specific options.",
+    "Original AI retains the native adaptations documented in test112. Keys Movement, Bounce Ball, Windows code/DLL execution, arbitrary native callbacks/client layouts, unrestricted allocator changes and prior bounded EUD gaps remain outside this cycle."
+  ]
+}

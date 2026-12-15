@@ -1,0 +1,111 @@
+package org.openbw.androidtest;
+import java.util.*;
+
+// Actual production dispatch methods are inserted unchanged. JNI/HUD rendering
+// are recorded boundaries; this harness does not claim physical Android input.
+public final class PointerDispatch173Harness {
+  static int checks;
+  static void need(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  static final class NativeBridge {
+    static final List<String> calls=new ArrayList<>();
+    static void command(int op,int a,int b,int c,int d){calls.add(op+":"+a+":"+b+":"+c+":"+d);}
+    static int value(int a,int b){return 0;}
+  }
+  static final class NativeHud {
+    static final class Hit {
+      String[] fields;boolean diplomacy151,terrainToggle,more;
+      int centerUnit,unload=-1,selectUnit=-1,cancel=-1,slot;String help;
+    }
+    int race=2,page,hints;boolean gridHotkeys;
+    String hint(Hit hit){hints++;return "Requirement for "+hit.fields[1];}
+    static int number(String[] fields,int index,int fallback){
+      try{return Integer.parseInt(fields[index]);}catch(Exception ignored){return fallback;}
+    }
+  }
+  static final class DesktopSettings {boolean gridHotkeys=true;}
+  final NativeHud hud=new NativeHud();final DesktopSettings desktopSettings=new DesktopSettings();
+  boolean observer,replayGame,replayMapControls105;
+  String hint="prior";int hintSupplyRace=-1,renders;long clock=1000,hintUntil;
+  Object world=new Object();
+  boolean localObserver159(){return observer;}
+  boolean spectating159(){return observer||replayGame;}
+  void renderWorld132(Object ignored,int flags,long now){renders++;}
+  void centerPortrait(int unit){}void openDiplomacy151(){}void sfx(String name){}
+
+/* PRODUCTION_METHODS */
+
+  private void touchCommand173(NativeHud.Hit h) /* PRODUCTION_TOUCH_BLOCK */
+
+  static NativeHud.Hit row(String key,int index,int slot,int token,boolean enabled){
+    NativeHud.Hit hit=new NativeHud.Hit();hit.fields=new String[19];Arrays.fill(hit.fields,"");
+    hit.fields[0]=key;hit.fields[1]="row"+index;hit.fields[2]=enabled?"1":"0";
+    hit.fields[15]="1";hit.fields[16]=Integer.toString(index);hit.fields[17]=Integer.toString(token);
+    hit.fields[18]=Integer.toString(slot);hit.slot=slot;return hit;
+  }
+  void click(boolean desktop,NativeHud.Hit hit){
+    NativeBridge.calls.clear();renders=0;hud.hints=0;hint="prior";hintUntil=0;hintSupplyRace=-1;
+    if(desktop)activateDesktopHud(hit);else touchCommand173(hit);
+  }
+  static void calls(String... expected){need(NativeBridge.calls.equals(Arrays.asList(expected)),
+      "Wrong command identity: expected="+Arrays.toString(expected)+" actual="+NativeBridge.calls);}
+  static void routeChecks(boolean desktop){
+    PointerDispatch173Harness c=new PointerDispatch173Harness();
+    // Actual Poker D first-page page button: vector index6, physical slot8,
+    // duplicate 'm' with first purchase at index0. Slot is NOT vector index.
+    c.click(desktop,row("m",6,8,12031,true));calls("35:6:12031:0:0");
+    need(c.renders==1,"Exact page click did not immediately refresh presentation");
+    need(c.hint.isEmpty()&&c.hud.hints==0,"Enabled page retained stale disabled hint");
+    need(c.hintSupplyRace==1&&c.hintUntil==3400&&c.hud.gridHotkeys,"Enabled feedback state lost");
+    c.click(desktop,row("m",0,0,21001,true));calls("35:0:21001:0:0");
+    c.click(desktop,row("g",2,2,21003,true));calls("35:2:21003:0:0");
+    c.click(desktop,row("g",5,5,21005,true));calls("35:5:21005:0:0");
+    // Requirements are still native-authoritative; a disabled button still
+    // forwards its own identity and retains the existing tooltip feedback.
+    c.click(desktop,row("g",5,5,21005,false));calls("35:5:21005:0:0");
+    need(c.hud.hints==1&&c.hint.equals("Requirement for row5"),"Disabled authored tooltip lost");
+    need(c.hintSupplyRace==1&&c.hintUntil==3400,"Disabled tooltip timing/race lost");
+    // Stale tokens must reach native unchanged, never turn into a hotkey retry.
+    c.click(desktop,row("m",6,8,733,true));calls("35:6:733:0:0");
+    // Untouched stock pointer behavior includes normal keys and Escape.
+    c.click(desktop,row("m",0,-1,9001,true));calls("2:109:0:0:0");
+    need(c.renders==1&&c.hint.isEmpty(),"Stock click behavior changed");
+    c.click(desktop,row("g",1,-1,9003,false));calls("2:103:0:0:0");
+    need(c.hud.hints==1&&c.hint.equals("Requirement for row1"),"Stock disabled tooltip changed");
+    c.click(desktop,row("\u001b",2,-1,9005,true));calls("2:27:41:0:0");
+    // Existing unbound-button and replay dispatch routes remain index based.
+    c.click(desktop,row("",4,4,411,true));calls("35:4:411:0:0");
+    c.observer=true;c.click(desktop,row("m",6,8,12031,true));calls();
+    need(c.renders==0&&c.hud.hints==0&&c.hint.equals("prior"),"Observer guard leaked feedback/action");
+    c.observer=false;c.replayGame=true;c.click(desktop,row("m",6,8,12031,true));calls();
+    need(c.renders==0&&c.hud.hints==0,"Replay-disabled guard leaked action");
+    c.replayMapControls105=true;c.click(desktop,row("m",6,8,12031,true));calls("35:6:12031:0:0");
+    need(c.renders==0&&c.hud.hints==0&&c.hint.equals("prior"),"Replay inspection changed game feedback");
+    c.click(desktop,row("m",0,-1,9001,true));calls("35:0:9001:0:0");
+    c.replayGame=false;c.replayMapControls105=false;
+    String[][] bad={{"16","bad"},{"16","-1"},{"16","2147483648"},
+        {"17","bad"},{"17","0"},{"17","-1"},{"17","2147483648"},
+        {"18","bad"},{"18","-2"},{"18","9"},{"18","2147483648"},
+        {"16",null},{"17",null},{"18",null},{"0",null}};
+    for(String[] change:bad){
+      NativeHud.Hit hit=row("m",6,8,12031,true);hit.fields[Integer.parseInt(change[0])]=change[1];
+      c.click(desktop,hit);calls();
+      need(c.renders==0&&c.hud.hints==0,"Malformed identity caused rendering/feedback");
+    }
+    for(int size=0;size<19;size++){
+      NativeHud.Hit hit=row("m",6,8,12031,true);hit.fields=Arrays.copyOf(hit.fields,size);
+      c.click(desktop,hit);calls();need(c.renders==0,"Truncated row dispatched");
+    }
+    NativeHud.Hit missingUnbound=row("",6,8,12031,true);
+    missingUnbound.fields=Arrays.copyOf(missingUnbound.fields,16);
+    c.click(desktop,missingUnbound);calls();
+    need(!c.activateCardCommand105(null),"Null hit consumed");
+    NativeHud.Hit noFields=new NativeHud.Hit();need(!c.activateCardCommand105(noFields),"Non-command hit consumed");
+  }
+  public static void main(String[] args){
+    routeChecks(false);routeChecks(true);
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+
+      ",\"routes\":[\"touch\",\"desktop mouse\"],\"authoredIndexNotSlot\":true,"+
+      "\"duplicateHotkeys\":[\"M\",\"G\"],\"disabledFeedback\":true,"+
+      "\"observerReplayGuards\":true,\"stockPointerFallback\":true,\"malformedRows\":true}");
+  }
+}

@@ -1,0 +1,21 @@
+--- a/native/optional_audio102.h
++++ b/native/optional_audio102.h
+@@ -21,7 +21,9 @@
+     g_ui->note_audio_warning102(std::move(name),reason);
+ }
+ inline std::shared_ptr<naudio::Clip> clip(int index) {
+-    if(index<1||!g_campaign)return {};
++    if(!g_campaign)return {};
++    if(!g_campaign->game_st.eud_wide_strings95)index=int(uint32_t(index)&0xffffu);
++    if(index<1)return {};
+     try {
+         const auto& bytes=mission_sound(index);
+         if(revision!=g_mission_sound_revision102){clear();revision=g_mission_sound_revision102;}
+@@ -73,6 +75,7 @@
+     const int length=duration(sound);naudio::play_clip(std::move(sound),62);return length;
+ }
+ inline void effect(int index) {
++    if(g_campaign&&!g_campaign->game_st.eud_wide_strings95)index=int(uint32_t(index)&0xffffu);
+     if(auto sound=clip(index))naudio::play_effect(std::move(sound),index);
+ }
+ }

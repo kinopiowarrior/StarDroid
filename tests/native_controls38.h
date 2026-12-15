@@ -56,11 +56,11 @@ static void controls38(int starting_race) {
         require(!g_ui->u_loaded(u)&&!g_ui->targeting,"Bunker should unload immediately");select(b);press("Load");click(u->position);wait_for([&]{return g_ui->u_loaded(u);},800,"Bunker Load command failed");
         select(b);press("Unload");step(24);
     });
-    if(starting_race==0)check("Linked Nydus tap entry, Load and View Exit",[]{
+    if(starting_race==0)check("Linked Nydus tap entry and empty stock card",[]{
         auto* n=one(U::Zerg_Nydus_Canal);auto* exit=n->building.nydus.exit;require(exit,"Nydus fixture missing exit");auto* u=one(U::Zerg_Zergling);
         auto approach=[&]{openbw_debug_warp(g_ui->get_unit_id(u).raw_value,n->position.x+72,n->position.y);};
         approach();select(u);touch_at(n->position);wait_for([&]{return g_ui->units_distance(u,exit)<64;},800,"Nydus tap entry failed");
-        approach();select(n);press("Load");click(u->position);wait_for([&]{return g_ui->units_distance(u,exit)<64;},800,"Nydus Load command failed");
-        select(n);press("View Exit");require(g_ui->screen_pos.x<=exit->position.x&&g_ui->screen_pos.y<=exit->position.y,"View Exit camera failed");
+        select(n);require(g_ui->card.empty(),"Linked Nydus entrance exposes commands");
+        select(exit);require(g_ui->card.empty(),"Linked Nydus exit exposes commands");
     });
 }

@@ -1,0 +1,77 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -134,6 +134,7 @@
+ 
+ 	std::array<a_vector<uint8_t>, 8> tileset_vf4;
+ 	std::array<a_vector<uint8_t>, 8> tileset_cv5;
++	std::array<bool,8> terrain_compat110_assets_match{};
+ };
+ 
+ // Optional skirmish rules. Campaign DAT values are left untouched.
+@@ -22282,7 +22283,7 @@
+         // Geometry for verified modern definitions is appended independently
+         // of map selection. Classic maps retain their exact original CV5.
+         const auto& terrain110 = terrain_compat110::definitions.at(game_st.tileset_index);
+-        game_st.terrain_compat110_available = terrain110.megatile_count != 0 &&
++        game_st.terrain_compat110_available = global_st.terrain_compat110_assets_match.at(game_st.tileset_index) && terrain110.megatile_count != 0 &&
+             terrain_compat94::fingerprint(cv5_data) == terrain110.cv5_hash &&
+             terrain_compat94::fingerprint(vf4_data) == terrain110.vf4_hash;
+         if (game_st.terrain_compat110_available) {
+@@ -23673,6 +23674,15 @@
+ 	for (size_t i = 0; i != 8; ++i) {
+ 		load_data_file(st.tileset_vf4[i], format("Tileset/%s.vf4", tileset_names.at(i)));
+ 		load_data_file(st.tileset_cv5[i], format("Tileset/%s.cv5", tileset_names.at(i)));
++        const auto& d=terrain_compat110::definitions[i];
++        if(d.megatile_count && terrain_compat94::fingerprint(st.tileset_cv5[i])==d.cv5_hash &&
++           terrain_compat94::fingerprint(st.tileset_vf4[i])==d.vf4_hash) {
++            a_vector<uint8_t> artwork;
++            load_data_file(artwork,format("Tileset/%s.vx4",tileset_names.at(i)));
++            bool matched=terrain_compat94::fingerprint(artwork)==d.vx4_hash;
++            load_data_file(artwork,format("Tileset/%s.vr4",tileset_names.at(i)));
++            st.terrain_compat110_assets_match[i]=matched && terrain_compat94::fingerprint(artwork)==d.vr4_hash;
++        }
+ 	}
+ 
+ }
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -158,8 +158,13 @@
+ 
+     // Render each verified modern megatile using caller-owned classic pixels.
+     // Geometry is exact; the approximation affects artwork only.
++    a_vector<uint8_t> cv5_terrain110,vf4_terrain110;
++    load_data_file(cv5_terrain110,format("Tileset/%s.cv5",tileset_name));
++    load_data_file(vf4_terrain110,format("Tileset/%s.vf4",tileset_name));
+     const auto& terrain110=terrain_compat110::definitions.at(tileset_index);
+     if(terrain110.megatile_count &&
++       terrain_compat94::fingerprint(cv5_terrain110)==terrain110.cv5_hash &&
++       terrain_compat94::fingerprint(vf4_terrain110)==terrain110.vf4_hash &&
+        terrain_compat94::fingerprint(vx4_data)==terrain110.vx4_hash &&
+        terrain_compat94::fingerprint(vr4_data)==terrain110.vr4_hash) {
+         for(size_t i=0;i<terrain110.megatile_count;++i) {
+@@ -167,6 +172,14 @@
+             img.vx4.push_back(tile);
+         }
+     }
++
++    // Mismatched external newer geometry/classic graphics must fail at import,
++    // not later in draw_terrain/minimap with an out-of-range megatile lookup.
++    for(size_t group=0;group+52<=cv5_terrain110.size();group+=52)
++        for(size_t j=0;j<16;++j) {
++            size_t at=group+20+j*2,mega=cv5_terrain110[at]|(size_t(cv5_terrain110[at+1])<<8);
++            if(mega>=img.vx4.size())error("Tileset artwork does not match its terrain definitions; import matching game data.");
++        }
+ 	a_vector<uint8_t> tmp_data;
+ 	auto load_pcx_file = [&](a_string filename) {
+ 		load_data_file(tmp_data, std::move(filename));
+--- a/web/eud_terrain99.h
++++ b/web/eud_terrain99.h
+@@ -97,7 +97,7 @@
+     if(game_st.tileset_index==7&&graphics_megatiles==terrain_compat94::classic_megatiles&&
+        raw[1].size()/64>=terrain_compat94::classic_minitiles)graphics_megatiles+=terrain_compat94::pieces.size();
+     const auto& terrain110=terrain_compat110::definitions.at(game_st.tileset_index);
+-    if(terrain110.megatile_count &&
++    if(game_st.terrain_compat110_available && terrain110.megatile_count &&
+        terrain_compat94::fingerprint(raw[0])==terrain110.vx4_hash &&
+        terrain_compat94::fingerprint(raw[1])==terrain110.vr4_hash)
+         graphics_megatiles+=terrain110.megatile_count;

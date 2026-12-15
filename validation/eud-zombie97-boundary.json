@@ -1,0 +1,46 @@
+{
+  "testedBuild": 97,
+  "status": "Explicit compatibility boundary retained",
+  "mapPath": "/work/work/maps97/63gTbhtT-Korean Zombie Invasion 2.2.scx",
+  "mapSha256": "f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+  "dumpPath": "/work/work/maps97/third97/map13-probe-state.txt",
+  "dumpSha256": "7d2622cd13ef39889f6670e84205949d9ae1eecf4c539aeb5ffb31f49048bc8e",
+  "rawRuntimeReceipt": "/work/work/maps97/third97/report.json",
+  "rawRuntimeReceiptSha256": "148a068d9d6ea3557c1b2a5d2fa95c125beab0d10703d958412c3b6486819ec0",
+  "triggerFrame": 2,
+  "failure": "EUD custom button slot or icon is invalid",
+  "engineeringBay": {
+    "unitType": 122,
+    "buttonCount": 8,
+    "buttonPointer": "0x518480",
+    "lastRowAddress": "0x51850C",
+    "lastRowEndExclusive": "0x518520",
+    "lastRowAction": "0x4232F0"
+  },
+  "overlap": {
+    "start": "0x518510",
+    "endExclusive": "0x518520",
+    "bytes": 16
+  },
+  "interpretation": "The authored expanded Engineering Bay stock array overlaps the first inherited Covert Ops record. Global validation of every changed card rejects that invalid aliased row before local selection.",
+  "limits": [
+    "This is not an icon-range deficiency.",
+    "No invalid slots/callbacks were ignored or coerced into working commands.",
+    "Original failed-map runtime receipt and dump remain unchanged."
+  ],
+  "followup": "A deliberate deferred-validation design would need separate save/admission/consumption tests before admitting opaque invalid records until actual UI use.",
+  "covertOps": {
+    "unitType": 117,
+    "buttonPointer": "0x518510",
+    "entry": 0,
+    "decodedPosition": "0x8900",
+    "decodedIcon": "0x42",
+    "decodedRequirement": "0x4232F0",
+    "decodedAction": "0x0",
+    "observedUnitOwners": [
+      2,
+      3,
+      4
+    ]
+  }
+}

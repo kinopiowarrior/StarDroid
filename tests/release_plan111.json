@@ -1,0 +1,42 @@
+{
+  "build": 111,
+  "reports": [
+    "validation/eud-poker111.json",
+    "validation/ums-buttons111.json",
+    "validation/poker-card-ui111.json",
+    "validation/powerups111.json",
+    "validation/powerups-reference111.json",
+    "validation/ums-ai111.json",
+    "validation/ums-ai-reference111.json",
+    "validation/stock-ai-audit111.json",
+    "validation/ums-triggerflow111.json",
+    "validation/ums-cinematic111.json",
+    "validation/ums-cinematic111-java.json",
+    "validation/ums-cinematic-reference111.json",
+    "validation/ums-center111.json",
+    "validation/ums-center-reference111.json",
+    "validation/eud-camera111.json",
+    "validation/eud-options111.json",
+    "validation/options-defaults111.json",
+    "validation/multiplayer111.json",
+    "validation/eud-migration111.json",
+    "validation/community-maps111.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current Poker and ordinary/EUD command-card casting; common cargo and corrected CTF; ordinary AI, trigger results, cinematic input and Center View; current UI/options, multiplayer version gates, and genuine previous-build save migration. The community collection retains prior per-map evidence without representing it as a newly completed full corpus or full-map wins."
+  },
+  "limits": [
+    "Original community maps are unchanged. The 32-map community ZIP excludes regression fixtures and four unresolved originals; included maps retain explicitly bounded evidence and required settings.",
+    "Poker verifies the original Banner card and existing Scarab card exchange. Actual Mind Control ownership transfer is verified separately in original CC0 fixtures; a real human-player ban in Poker is not claimed.",
+    "CTF already existed; test111 corrects its initial deadline to600 elapsed game seconds. Older saves retain already-created flags; start a fresh CTF match to observe the corrected deadline. UMS maps author their own capture scoring and victory.",
+    "Stock StarEdit patrol is a useful native Patrol adaptation. Original AI region/attack/scouting parity, rush, set_attacks and16 opcodes not reachable in inspected stock binaries remain unresolved. Handler coverage is not semantic-equivalence coverage.",
+    "Blocking Center View applies to ordinary non-EUD single-player UMS on a deterministic clock; it does not reproduce Windows wall-clock scheduling. Cinematic Escape excludes EUD VM and respects the original built-in expansion-campaign restriction.",
+    "Full winning playthroughs, physical Android controls and two-phone radio behavior have not been established by host tests. Historical corpus results are retained unchanged, not promoted to fresh test111 coverage.",
+    "64-bit wireframes, Korean decoding and Modern timing remain selectable compatibility profiles. Forcing them globally would change classic layouts, other legacy encodings or trigger-visible timing.",
+    "Keys Movement and Bounce Ball remain skipped as requested. Windows code/DLL execution, arbitrary native callbacks/client layouts and unrestricted allocator edits remain outside the agreed scope. Existing bounded EUD API gaps remain documented in test110 notes."
+  ]
+}

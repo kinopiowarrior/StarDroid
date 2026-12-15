@@ -1,0 +1,92 @@
+package org.openbw.androidtest;
+import android.graphics.*;import android.view.*;import java.util.*;import java.io.*;import java.nio.file.*;
+public final class Selection121Harness {
+ static int checks;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static void near(float a,float b,String why){check(Math.abs(a-b)<.01f,why+" "+a+" vs "+b);}
+ static class Button {RectF rect;Runnable action,longAction;boolean enabled=true,vertical,placementButton,controlGroup;java.util.function.Consumer<Float>slider;Button(RectF r){rect=r;action=()->{};}}
+ static class Controls {float pinchSpeed=1;int selectionButton=1;boolean pinchZoom=true,confirmBuild,minimapOrders,doubleTap,holdSelect,controlGroups;long miniHoldMs=400,doubleTapMs=250,holdMs=450;float panFactor(){return 1;}int dragMode=1;String dragGesture(long t){return dragMode==1||t>=holdMs?"box":"pan";}}
+ static class Hover {void cancel(){}void begin(NativeHud.Hit h,float x,float y,long t){}void move(float x,float y,long t,float d){}NativeHud.Hit release(List<NativeHud.Hit>h,float x,float y,long t){return null;}}
+ static class Camera{double dx,dy;void reset(){}boolean pan(boolean active,double ms,float x,float y,float z,float speed){return false;}}
+ static class Glue{NativeArt.Dialog layout;int hot;}
+ static class Desktop{int buttons;}
+ static class DesktopSettings{boolean wheelZoom=true,gridHotkeys;}
+ NativeHud hud;Glue glue;List<Button>buttons=new ArrayList<>();Button pressed;Controls controls=new Controls();Hover commandHover=new Hover();Camera cameraPan=new Camera(),eudDesktopScroll102=new Camera(),eudTouchScroll102=new Camera(),eudPadScroll102=new Camera();
+ int[] selectionMask113;NativeHud selectionMaskHud113;
+ int logicalWidth=640,resourcePercent=100,commandPercent=100,touchPercent=100,descriptionPercent=100;
+ String gesture="",scrollingList="",page="game",modal="",hint="",desktopPrimary="",padDragPage="",padDragModal="";Object pendingScreen;
+ boolean wide;int physicalWidth=640,physicalHeight=480;double accumulator;
+ boolean activeGame=true,placement,oneShotSelect,targeting,allowZoom=true,desktopInside=true,profileEditing,chatEditing,padPrecision,padNativeDrag,padTouchDrag;
+ float zoom=1,pinchZoom,pinchDistance,downX,downY,lastX,lastY,lastTapX,lastTapY,listStart,listVelocity,briefManual,briefScroll,mapOffset,missionOffset,profileOffset,replayOffset,desktopX,desktopY,padX,padY;
+ long downAt,lastTapAt,listMoveTime,desktopLastClickAt,padClickAt,desktopDownAt;double clock,briefManualUntil,hintUntil;int hoverButton,hintSupplyRace,desktopNativeButtons,padGroup;
+ int resizes,saves,miniCalls,aimCalls;Bitmap world=new Bitmap();RectF placementButtonRow;
+ RectF mapViewport=new RectF(40,130,400,240),missionViewport=new RectF(),profileViewport=new RectF();List<String>profiles=new ArrayList<>();float mapDetailsLineHeight=16;
+ Desktop desktop=new Desktop();DesktopSettings desktopSettings=new DesktopSettings();GamepadControls gamepad=new GamepadControls();Map<Integer,Integer>gamepadHeld=new HashMap<>();
+ int controlGroupRows(){return 1;}float controlGroupScale(){return 1.5f;}
+ float lx(float x){return x;}float ly(float y){return y;}float physicalScale(){return 1;}
+ Object eudInput95;boolean replayGame;EudPointer105 eudPointer105=new EudPointer105();void eudPointerEvent105(int event,float x,float y){NativeBridge.command(44,event,(int)x,(int)y,1);}
+ void cancelGesture(){gesture="";pressed=null;NativeBridge.command(5,0,0,0,0);}
+ void updateHover(float x,float y,boolean leave){}float currentListOffset(){return 0;}void setListOffset(float n){}void panCamera(double x,double y){}
+ float briefScrollLimit(NativeArt.Widget w){return 0;}void syncControls(){}void saveSettings(){saves++;}void sfx(String s){}
+ void mini(float x,float y,boolean order){miniCalls++;}void aim(float x,float y){aimCalls++;}void placeBuilding(){}void centerPortrait(int n){}boolean activateCardCommand105(NativeHud.Hit h){return false;}
+ float mapMaxOffset(){return 0;}float missionMaxOffset(){return 0;}float replayMaxOffset(){return 0;}RectF replayListBounds(){return new RectF();}void scrollMapDetails(float n){}
+ boolean gamepadActionHeld(int a){return gamepadHeld.containsKey(a);}boolean gamepadDirection(int key){return false;}void back(){}void openMenu(){}void gamepadSettingsBack(){}void controlGroup(int n,boolean b){}
+ void resetGamepadDrag(){if(padNativeDrag)NativeBridge.command(5,0,0,0,0);if(padTouchDrag)cancelGesture();padNativeDrag=padTouchDrag=false;}
+ void gamepadTouch(int a,long t){touch(new MotionEvent(a,padX,padY,t));}
+
+ String desktopPage="",desktopModal="";int desktopClicks,padDevice=-1;boolean padActive=true;
+ float desktopLastClickX,desktopLastClickY,padPointerX,padPointerY,padCameraX,padCameraY,padHatX,padHatY;
+ NativeHud.Hit desktopHudHit;
+ void resetGamepad(){resetGamepadDrag();}void resizeWorld(){}void desktopTouch(int a,long t){touch(new MotionEvent(a,desktopX,desktopY,t));}void activateDesktopHud(NativeHud.Hit h){}
+ /* PRODUCTION_METHODS */
+ static int count(int op){int n=0;for(int[]c:NativeBridge.commands)if(c[0]==op)n++;return n;}
+ static int count(int op,int a,int b){int n=0;for(int[]c:NativeBridge.commands)if(c[0]==op&&c[1]==a&&c[2]==b)n++;return n;}
+ static int[]last(int op){for(int i=NativeBridge.commands.size()-1;i>=0;i--)if(NativeBridge.commands.get(i)[0]==op)return NativeBridge.commands.get(i);throw new AssertionError("missing command "+op);}
+ static void clear(){NativeBridge.commands.clear();}
+ void event(int a,float x,float y,long t){touch(new MotionEvent(a,x,y,t));}
+ void tap(float x,float y){event(0,x,y,1000);event(1,x,y,1020);}
+ static Selection121Harness fresh(int width,float zoom){Selection121Harness h=new Selection121Harness();h.logicalWidth=width;h.zoom=zoom;h.hud=new NativeHud(width);NativeBridge.values.clear();clear();return h;}
+ public static void main(String[]args){
+  for(int width:new int[]{640,853,1040})for(float zoom:new float[]{.5f,1,2,3}){
+   float wx=width/2f,wy=160;
+   float[][]areas={{width-30,12},{width-40,420},{60,420},{width/2f,440},{30,240},{350,280}};
+   for(float[]p:areas){
+    Selection121Harness h=fresh(width,zoom);h.buttons.add(new Button(new RectF(8,218,74,284)));h.buttons.add(new Button(new RectF(320,250,380,310)));
+    h.tap(p[0],p[1]);check(count(4)==0&&count(1)==0,"UI tap reached world");
+    clear();h.event(0,p[0],p[1],1100);h.event(2,wx,wy,1120);h.event(1,wx,wy,1140);check(count(4)==0&&count(1)==0,"UI-origin drag escaped to world");
+    clear();h.event(0,wx,wy,2000);h.event(2,p[0],p[1],2020);check(h.gesture.equals("box")&&count(5)==0,"First box move into UI cancelled");
+    int before=h.miniCalls;h.event(1,p[0],p[1],2040);check(count(1,1,1)==1&&count(1,0,1)==1&&count(4)==0&&count(5)==0,"HUD box release did not commit exactly once");check(h.miniCalls==before,"Box release activated minimap");
+    int[]up=last(1);check(up[3]==(int)(p[0]/zoom)&&up[4]==(int)(p[1]/zoom),"HUD endpoint clipped or zoom-mapped incorrectly");
+    clear();h.event(0,wx,wy,2500);h.event(2,wx+20,wy+20,2520);h.event(1,p[0],p[1],2540);int release=-1;for(int i=0;i<NativeBridge.commands.size();i++){int[]c=NativeBridge.commands.get(i);if(c[0]==1&&c[1]==0)release=i;}check(release>0,"Box lift missing");int[]endpoint=NativeBridge.commands.get(release-1);check(endpoint[0]==0&&endpoint[1]==(int)(p[0]/zoom)&&endpoint[2]==(int)(p[1]/zoom),"Lift endpoint was not delivered before native up");
+    clear();h.event(0,wx,wy,3000);h.event(2,p[0],p[1],3020);h.event(2,wx-80,wy-40,3040);check(h.gesture.equals("box")&&count(5)==0,"Returning from UI lost drag");h.event(1,wx-80,wy-40,3060);check(count(1,0,1)==1,"Reverse drag release missing");
+    clear();h.event(0,wx,wy,4000);h.event(2,wx+20,wy+20,4020);h.event(2,p[0],p[1],4040);check(h.gesture.equals("box")&&count(5)==0,"Established box crossing UI cancelled");h.event(3,p[0],p[1],4060);check(count(5)==1&&count(1,0,1)==0&&h.gesture.isEmpty(),"Cancel committed selection");
+    clear();h.desktopX=wx;h.desktopY=wy;h.desktopCursor();h.desktopPrimary(true,5000);h.desktopX=p[0];h.desktopY=p[1];h.desktopCursor();check(h.desktopPrimary.equals("world")&&count(5)==0,"Mouse box crossing UI cancelled");int[]move=last(0);check(move[1]==(int)(p[0]/zoom)&&move[2]==(int)(p[1]/zoom),"Mouse endpoint clipped");h.desktopPrimary(false,5040);check(count(33,0,1)==1,"Mouse release over UI missing");
+    clear();h.padX=wx;h.padY=wy;h.gamepadClick(true);h.padX=p[0];h.padY=p[1];h.advanceGamepad(16);check(h.padNativeDrag&&count(5)==0,"Controller drag crossing UI cancelled");h.gamepadClick(false);check(count(1,0,1)==1&&count(5)==0,"Controller release over UI cancelled");
+   }
+   Selection121Harness h=fresh(width,zoom);h.controls.dragMode=0;h.event(0,wx,wy,1000);h.event(2,width-30,12,1020);h.event(1,width-30,12,1040);check(count(1)==0&&count(4)==0,"Quick pan became UI selection");
+   h=fresh(width,zoom);h.desktopX=width-30;h.desktopY=12;h.desktopPrimary(true,1000);h.desktopX=wx;h.desktopY=wy;h.desktopCursor();h.desktopPrimary(false,1040);check(count(33)==0,"Mouse HUD-origin press escaped to world");
+   h=fresh(width,zoom);h.padX=width-30;h.padY=12;h.gamepadClick(true);h.padX=wx;h.padY=wy;h.padPointerX=.1f;h.advanceGamepad(16);h.gamepadClick(false);check(count(1)==0&&count(4)==0,"Controller HUD-origin press escaped to world");
+   h=fresh(width,zoom);h.event(0,wx,wy,1000);h.event(2,wx+20,wy+20,1020);h.event(2,-10,wy,1040);h.event(1,wx,wy,1060);check(count(5)==1&&count(1,0,1)==0,"Offscreen touch box committed");
+   h=fresh(width,zoom);h.event(0,wx,wy,1000);h.event(2,wx+20,wy+20,1020);MotionEvent two=new MotionEvent(5,wx+20,wy+20,1040);two.pointers=2;h.touch(two);h.event(1,wx,wy,1060);check(count(5)==1&&count(1,0,1)==0,"Multi-touch interruption committed box");
+   h=fresh(width,zoom);h.controls.dragMode=0;h.event(0,wx,wy,1000);h.event(2,width-30,12,1500);h.event(1,width-30,12,1520);check(count(1,0,1)==1,"Hold-select first HUD move lost");
+   h=fresh(width,zoom);h.controls.dragMode=0;h.oneShotSelect=true;h.event(0,wx,wy,1000);h.event(2,width-30,12,1020);h.event(1,width-30,12,1040);check(count(1,0,1)==1&&!h.oneShotSelect,"Armed select first HUD move lost");
+   h=fresh(width,zoom);h.placement=true;h.placementButtonRow=new RectF(320,250,380,310);h.event(0,wx,wy,1000);h.event(2,350,280,1020);h.event(1,350,280,1040);check(count(1,0,1)==1&&count(5)==0,"Placement row cancelled a world box");
+   h=fresh(width,zoom);h.padX=wx;h.padY=wy;h.gamepadClick(true);h.modal="menu";h.gamepadClick(false);check(count(5)==1&&count(1,0,1)==0,"Modal controller release committed");
+   h=fresh(width,zoom);h.eudInput95=new Object();h.eudPointer105.touchMode=1;h.tap(width-30,12);check(count(33)==0,"Map mouse started on HUD");h.event(0,wx,wy,2000);clear();h.event(2,width-30,12,2020);h.event(1,width-30,12,2040);check(count(33,0,1)==1&&count(34)==0&&!h.eudPointer105.touchDown,"Map left mouse box cancelled by HUD");
+   h=fresh(width,zoom);h.eudInput95=new Object();h.eudPointer105.touchMode=1;h.event(0,wx,wy,2000);clear();h.modal="menu";h.event(2,width-30,12,2020);check(count(34)==1&&!h.eudPointer105.touchDown,"Map mouse modal did not cancel");
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"widths\":[640,853,1040],\"zooms\":[0.5,1,2,3]}");
+ }
+}
+class MapDetailsLayout{RectF description=new RectF(),panel=new RectF();MapDetailsLayout(int w){}}
+class GamepadControls{boolean enabled=true;float pointerSpeed=1,cameraSpeed=1;static float limit(float x,int n){return Math.max(0,Math.min(n-1,x));}}
+class NativeArt{static class Widget{int type,id;RectF rect(){return new RectF();}}static class Dialog{Widget get(int n){return null;}}}
+class NativeHud{
+ static final int WORLD_BOTTOM=376;int page,race;boolean gridHotkeys;RectF minimap=new RectF(0,338,136,480);List<Hit>hits=new ArrayList<>();List<RectF>areas=new ArrayList<>();
+ NativeHud(int width){areas.add(new RectF(width-220,0,width,32));areas.add(new RectF(width-144,354,width,480));areas.add(minimap);areas.add(new RectF(0,376,width,480));}
+ List<RectF>selectionOcclusion113(int width){return new ArrayList<>(areas);}boolean blocksWorld113(float x,float y,int width){if(x<0||x>=width||y<0||y>=480)return true;for(RectF r:areas)if(r.contains(x,y))return true;return false;}
+ static class Hit{RectF rect;int centerUnit;boolean terrainToggle,more;int unload=-1,selectUnit=-1,cancel=-1;String help;String[]fields;}
+ Hit hit(float x,float y){for(Hit h:hits)if(h.rect.contains(x,y))return h;return null;}String hint(Hit h){return "";}static int number(String[]f,int n,int fallback){return fallback;}
+}
+class NativeBridge{
+ static List<int[]>commands=new ArrayList<>();static Map<Integer,Integer>values=new HashMap<>();static void command(int op,int a,int b,int c,int d){commands.add(new int[]{op,a,b,c,d});}static int value(int n,int p){return values.getOrDefault(n,0);}static void frame(Bitmap b,int n,double t){}
+}

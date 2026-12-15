@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Verify exact modern terrain geometry using caller-owned classic and reference assets."""
+from pathlib import Path
+import argparse,datetime,hashlib,json,re,subprocess,time
+R=Path(__file__).resolve().parents[1];p=argparse.ArgumentParser();p.add_argument('--data',type=Path,required=True);p.add_argument('--reference',type=Path,required=True);p.add_argument('--skip-build',action='store_true');p.add_argument('--output',type=Path,default=R/'build-native/terrain110-current');p.add_argument('--report',type=Path,default=R/'validation/terrain110.json');p.add_argument('--compile-lock',type=Path);a=p.parse_args();a.output=a.output.resolve();a.output.mkdir(parents=True,exist_ok=True)
+sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+engine_version=int(re.search(r'constexpr uint32_t ENGINE=(\d+);',(R/'native/replay.h').read_text()).group(1));assert engine_version==110, 'This terrain subsystem runner targets build110'
+source=[R/'tests/native_terrain110.cpp',R/'tests/native_terrain_render110.cpp',Path(__file__),R/'tests/create_terrain110.py',R/'tests/create_eud_vm95.py',R/'tests/create_ums_fixtures89.py',R/'scripts/rebuild_mission_mpq.py',R/'native/replay.h',*sorted((R/'native-engine').rglob('*.h'))];before={str(p.relative_to(R)):sha(p) for p in source};inputs={str(p.resolve()):sha(p) for p in sorted(a.reference.iterdir()) if p.suffix.lower() in ('.cv5','.vf4')};inputs.update({str(p.resolve()):sha(p) for p in sorted(a.data.iterdir()) if p.suffix.lower()=='.mpq'})
+steps=[]
+def run(n,cmd):
+ st=time.monotonic();r=subprocess.run(list(map(str,cmd)),cwd=R,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);(a.output/(n+'.log')).write_text(r.stdout);row={'name':n,'command':list(map(str,cmd)),'exitCode':r.returncode,'seconds':round(time.monotonic()-st,2),'logSha256':hashlib.sha256(r.stdout.encode()).hexdigest()};steps.append(row);print(n,r.returncode,flush=True)
+ for line in r.stdout.splitlines():
+  if line.startswith('RESULT '):row['summary']=json.loads(line[7:]);print(line,flush=True)
+ if r.returncode:print(r.stdout[-8000:],flush=True)
+ return r.returncode==0
+ok=run('fixtures',['python3',R/'tests/create_terrain110.py','--output-dir',a.output/'fixtures'])
+fixtures={str(f.resolve()):sha(f) for f in sorted((a.output/'fixtures').glob('terrain110-*.scx'))};ok=ok and len(fixtures)==8
+if ok and not a.skip_build:
+ cmd=['g++','-std=c++17','-O1','-I'+str(R/'native-engine'),R/'tests/native_terrain110.cpp','-o',a.output/'geometry110'];cmd=(['flock',a.compile_lock]+cmd) if a.compile_lock else cmd;ok=run('compile',cmd)
+if ok and not a.skip_build:
+ cmd=['g++','-std=c++17','-O1','-DOPENBW_NO_SDL_IMAGE','-DOPENBW_NO_SDL_MIXER','-I'+str(R/'native-engine'),'-I'+str(R/'native-engine/ui'),R/'tests/native_terrain_render110.cpp','-o',a.output/'render110'];cmd=(['flock',a.compile_lock]+cmd) if a.compile_lock else cmd;ok=run('compile-render',cmd)
+if ok:ok=run('geometry',[a.output/'geometry110',a.data.resolve(),a.output/'fixtures',a.reference.resolve()])
+if ok:ok=run('render',[a.output/'render110',a.data.resolve(),a.reference.resolve()])
+unchanged=all(sha(R/p)==h for p,h in before.items());inputsunchanged=all(sha(Path(p))==h for p,h in inputs.items());fixturesunchanged=len(fixtures)==8 and all(sha(Path(p))==h for p,h in fixtures.items());report={'build':110,'testedBuild':110,'subsystemOnly':True,'scope':'Native terrain geometry and tileset-loader utilities against the build110 source; not a full game-loop, map playthrough or Android/device test.','sourceDeclaredEngineVersion':engine_version,'fixtureSha256':fixtures,'fixturesUnchangedDuringRun':fixturesunchanged,'createdUtc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'passed':ok and unchanged and inputsunchanged and fixturesunchanged,'sourceSha256':before,'sourcesUnchangedDuringRun':unchanged,'inputSha256':inputs,'inputsUnchangedDuringRun':inputsunchanged,'results':steps,'limits':['Exact collision, elevation, buildability and marked-ramp geometry for verified newer terrain in seven expanded tilesets; Installation is unchanged.','Newer pieces activate on positively identified newer nonempty tile IDs; formerly empty classic groups remain classic without such evidence.','Graphics use caller-owned classic minitile recipes and approximate newer artwork. No source pixels or game archives are shipped.','Path regions are built from final loaded terrain; raw runtime EUD terrain edits retain original separate-cache behavior.','Physical Android controls, completed community map wins and unrecognized custom tileset definitions are outside this gate.']};f=a.output/'geometry110';report['binarySha256']={str((a.output/n).resolve()):sha(a.output/n) for n in ('geometry110','render110') if (a.output/n).exists()};a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2)+'\n');raise SystemExit(0 if report['passed'] else 1)

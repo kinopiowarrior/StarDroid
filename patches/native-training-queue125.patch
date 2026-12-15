@@ -1,0 +1,42 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -18253,13 +18253,13 @@
+         return hero_merge_ready(a)&&hero_merge_ready(b)&&a->owner==b->owner&&a->unit_type!=b->unit_type;
+     }
+ 
+-	bool unit_can_build(const unit_t* u, const unit_type_t* unit_type) const {
++	bool unit_can_build(const unit_t* u, const unit_type_t* unit_type, bool ignore_queue_limit = false) const {
+         if (ut_addon(u) && !addon_is_attached(u)) return false;
+ 		if (!u_completed(u)) return false;
+ 		if (unit_is_disabled(u)) return false;
+ 		int owner = u->owner;
+ 		if (!game_st.unit_type_allowed[owner][unit_type->id]) return false;
+-		if (u->build_queue.size() >= 5) {
++		if (!ignore_queue_limit && u->build_queue.size() >= 5) {
+ 			if (u->build_queue.back()->id <= UnitTypes::Spell_Disruption_Web) return false;
+ 		}
+         int requirement=eud95_requirements95(0,unsigned(unit_type->id),u);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1537,7 +1537,9 @@
+ 			// producer builds them, not a worker); the worker submenu lists real buildings.
+ 			if (buildings_only ? (!tb || addon || morph) : (tb && !addon && !morph)) continue;
+ 			if (cat && tb && bw_build_advanced(id) != (cat == 2)) continue;
+-			bool can = unit_can_build(u, t);
++			// A full training queue does not change the producer's technology.
++			// The command action still enforces its five-entry limit.
++			bool can = unit_can_build(u, t, building && !tb);
+ 			UnitTypes req = UnitTypes::None;
+             const auto* hero=game_st.hero_mode?hero_definition(id):nullptr;
+             if(hero && (int(id)!=hero->id || u->unit_type->id!=hero_producer(hero->race)))continue;
+@@ -2303,7 +2305,9 @@
+ 		}
+ 		if ((int)st.current_minerals[my_player] < minc) return E_MINERALS;
+ 		if ((int)st.current_gas[my_player] < gasc) return E_GAS;
+-		if (ut && (c.act == C_TRAIN || c.act == C_MORPH) &&
++		const auto* producer = primary_selected();
++		const bool appending_train = c.act == C_TRAIN && producer && !producer->build_queue.empty();
++		if (ut && (c.act == C_TRAIN || c.act == C_MORPH) && !appending_train &&
+ 		    !has_available_supply_for(my_player, ut, false)) { error_supply_race=int(unit_race(ut)); return E_SUPPLY; }
+ 		return E_NONE;
+ 	}

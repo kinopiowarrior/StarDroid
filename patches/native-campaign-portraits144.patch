@@ -1,0 +1,38 @@
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -58,6 +58,35 @@
+         if (character != id && name && name <= game_st.map_strings.size() && !game_st.map_strings[name - 1].empty())
+             return get_unit_type(character)->portrait;
+         return play_ui::unit_portrait(id);
++    }
++    int selection_portrait144(int type) const {
++        if (type < 0 || type >= 228) return -1;
++        const auto id = UnitTypes(type);
++        const int portrait = unit_portrait(id);
++        // This is a local HUD choice, separate from raw DAT portraits used by
++        // briefings, transmissions and unit-ready announcements. Custom maps
++        // and EUD retain their authored portraits, including live DAT changes.
++        if (melee_ai || use_map_settings || network_scenario || game_st.eud_enabled95
++            || !ut_building(get_unit_type(id))) return portrait;
++        // Exact built-in Brood War catalog, including alternate routes and
++        // the bonus mission. Unknown mission codes never inherit this rule.
++        switch (presentation_mission) {
++        case 301: case 302: case 303: case 304:
++        case 305: case 306: case 307: case 308:
++        case 401: case 402: case 403: case 404:
++        case 405: case 406: case 407: case 408: case 415:
++        case 501: case 502: case 503: case 504: case 505:
++        case 506: case 507: case 508: case 509: case 510:
++        case 514: case 524: case 534: case 544: case 554: case 599:
++            break;
++        default:
++            return portrait;
++        }
++        // Resolve replacement entries from the current imported unit table.
++        // No owner/race filter: selecting any building follows its portrait.
++        if (portrait == 38) return get_unit_type(UnitTypes(152))->portrait;
++        if (portrait == 60) return get_unit_type(UnitTypes(78))->portrait;
++        return portrait;
+     }
+     void apply_campaign_compatibility(int mission) {
+         presentation_mission = mission;

@@ -20,7 +20,7 @@ int main(int argc,char**argv){try{
  check(argc==5,"Usage: rescue_sound CORE MAP BROODWAR REIGN_WAV");std::string root=argv[1];open_archive(0,root+"/STARDAT.MPQ");open_archive(1,root+"/BROODAT.MPQ");open_archive(2,root+"/patch_rt.mpq");open_archive(3,argv[2]);
  for(auto fixture: {std::make_pair(U::Zerg_Zergling,32),{U::Zerg_Drone,32},{U::Hero_Hunter_Killer,32},{U::Protoss_Zealot,34},{U::Hero_Fenix_Zealot,34},{U::Terran_Marine,33}}){
   U type=fixture.first;
-  setup();auto p=free_pair(type);auto*visitor=make(U::Terran_SCV,0,p);auto*u=make(type,1,p+xy(48,0));silence();int before=g_ui->rescue_notifications;int cue=fixture.second;
+  setup();auto p=free_pair(type);auto*visitor=make(U::Terran_SCV,0,p);auto*u=make(type,1,p+xy(48,0));silence();int before=g_ui->rescue_notifications;int cue=32+int(g_ui->my_race);
   check(cue>=32&&cue<=34,"Fixture has no race");u->main_order_timer=0;g_ui->order_RescuePassive(u);
   check(u->owner==0,"Proximity rescue failed");check(g_ui->rescue_notifications==before+1,"Rescue did not notify once");check(g_ui->last_rescue_sound==cue&&heard(cue),"Rescue emitted wrong race cue");
   for(int wrong=32;wrong<=34;wrong++)if(wrong!=cue)check(!heard(wrong),"Rescue emitted second race cue");

@@ -1,0 +1,41 @@
+--- a/eud_image105.h
++++ b/eud_image105.h
+@@ -32,3 +32,28 @@
+        !image->grp->has_frame105(base)||!image->grp->has_frame105(base+image->frame_index_offset))return false;
+     image->frame_index_base=base;image->frame_index=frame;return true;
+ }
++
++// Candidate saves must satisfy the same frame/attachment constraints before
++// any live state is replaced. Free and retired records have no image identity.
++void eud105_validate_images105() const {
++    std::vector<uint8_t> free(st.images_container.size,0);
++    using pool_type=std::decay_t<decltype(st.images_container)>;
++    for(const auto& image:st.images_container.free_list){const size_t offset=pool_type::offset_for(image.index);if(offset<free.size())free[offset]=1;}
++    std::unordered_set<const sprite_t*> free_sprites;
++    for(const auto& sprite:st.sprites_container.free_list)free_sprites.insert(&sprite);
++    for(size_t offset=0;offset<free.size();++offset){
++        const size_t index=pool_type::index_for(offset);
++        if(free[offset]||eud95_pool_retired95(st.eud95.pools[2],index))continue;
++        const auto* image=st.images_container.try_get(index);
++        if(!image||!image->image_type||!image->sprite||!image->grp||
++           size_t(image->image_type->id)>=global_st.image_grp.size()||image->grp!=global_st.image_grp[size_t(image->image_type->id)]||
++           free_sprites.count(image->sprite)||eud95_pool_retired95(st.eud95.pools[1],image->sprite->index)||
++           image->frame_index_base>65535u||image->frame_index>65535u||
++           image->frame_index_offset>65535u-image->frame_index_base||
++           !image->grp->has_frame105(image->frame_index)||!image->grp->has_frame105(image->frame_index_base)||
++           !image->grp->has_frame105(image->frame_index_base+image->frame_index_offset))
++            error("Invalid saved CImage frame");
++        bool attached=false;for(const auto& linked:image->sprite->images)if(&linked==image){attached=true;break;}
++        if(!attached)error("Invalid saved CImage attachment");
++    }
++}
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -67,6 +67,7 @@
+     need(!e.archive_changed101||(game_st.eud_enabled95&&e.initialized&&!game_st.eud_archive95.empty()),"Unexpected saved EUD archive links");
+     need(eud99_valid_timing99(e.timing_profile99,e.provider_rate99),"Invalid saved EUD timing profile");
+     iscript_validate_state98();
++    eud105_validate_images105();
+     eud97_validate_portrait_init97();
+     need(!e.legacy_tech_flags97||(game_st.eud_enabled95&&global_st.techdata_dat.size()==44u*19u),"Invalid saved legacy technology flag baseline");
+     for(const auto& row:e.player_names96)need(!row.back(),"Invalid saved EUD player name terminator");

@@ -13,7 +13,7 @@ final class CommandSlots {
       if (label.equals("Lockdown")) return 7;
     }
 
-    if ((type == 46 || type == 52) && (label.equals("Burrow") || label.equals("Unburrow"))) return 5;
+    if ((type == 46 || type == 52) && label.equals("Consume")) return 5;
     if (type == 51) {
       if (cloak) return 6;
       if (label.equals("Psionic Storm")) return 8;

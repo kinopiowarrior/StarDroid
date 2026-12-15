@@ -1,0 +1,244 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13438,6 +13438,7 @@
+ 		}
+ 		st.trigger_timer = 30;
+ 
++		trigger_count_scope count_scope(*this);
+ 		execute_trigger_struct ets;
+         for (size_t p = 0; p < st.players.size(); ++p) ets.victory_state[p] = st.players[p].victory_state;
+ 
+@@ -19321,7 +19322,60 @@
+ 		std::array<int, 12> completed_non_building_counts;
+ 	};
+ 
++    // Retail trigger counts are snapshots within one trigger pass. The cache
++    // lives on process_triggers' stack and never becomes saved game state.
++    struct trigger_count_cache {
++        bool command_valid = false, bring_valid = false;
++        const location* bring_location = nullptr;
++        bring_unit_counters command, bring;
++    };
++    mutable trigger_count_cache* trigger_counts = nullptr;
++    struct trigger_count_scope {
++        state_functions& funcs;
++        trigger_count_cache cache;
++        trigger_count_cache* previous;
++        explicit trigger_count_scope(state_functions& f) : funcs(f), previous(f.trigger_counts) { f.trigger_counts = &cache; }
++        ~trigger_count_scope() { funcs.trigger_counts = previous; }
++    };
++    void invalidate_trigger_counts() const {
++        if (trigger_counts) trigger_counts->command_valid = trigger_counts->bring_valid = false;
++    }
++    bring_unit_counters trigger_command_snapshot() const {
++        bring_unit_counters n{};
++        // The engine census removes a dying unit on its next simulation update.
++        // Trigger Kill/Remove must disappear from the next count immediately.
++        for (int p = 0; p < 12; ++p) for (const unit_t* u : ptr(st.player_units[p])) {
++            if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) continue;
++            ++n.unit_counts[p][u->unit_type->id];
++            if (u->unit_type->group_flags & GroupFlags::Factory) ++n.factory_counts[p];
++            if (u->unit_type->group_flags & GroupFlags::Men) ++n.non_building_counts[p];
++            else if (u->unit_type->group_flags & GroupFlags::Building) ++n.building_counts[p];
++            else if (unit_is_egg(u)) ++n.non_building_counts[p];
++            if (!u_completed(u)) continue;
++            ++n.completed_unit_counts[p][u->unit_type->id];
++            if (u->unit_type->group_flags & GroupFlags::Factory) ++n.completed_factory_counts[p];
++            if (u->unit_type->group_flags & GroupFlags::Men) ++n.completed_non_building_counts[p];
++            else if (u->unit_type->group_flags & GroupFlags::Building) ++n.completed_building_counts[p];
++        }
++        return n;
++    }
++    int trigger_command_count(int owner, int player, int unit_id, bool completed_units) const {
++        if (!trigger_counts) return trigger_command_count(trigger_command_snapshot(), owner, player, unit_id, completed_units);
++        auto& cache = *trigger_counts;
++        if (!cache.command_valid) {
++            cache.command = trigger_command_snapshot();
++            cache.command_valid = true;
++        }
++        return trigger_command_count(cache.command, owner, player, unit_id, completed_units);
++    }
++
+ 	bring_unit_counters trigger_bring_count(const location& loc) const {
++        if (trigger_counts) {
++            // Asking Bring invalidates Command; Bring itself retains the last
++            // location's snapshot until another location or a mutating action.
++            trigger_counts->command_valid = false;
++            if (trigger_counts->bring_valid && trigger_counts->bring_location == &loc) return trigger_counts->bring;
++        }
+ 		bring_unit_counters r;
+ 		r.unit_counts = {};
+ 		r.completed_unit_counts = {};
+@@ -19353,6 +19407,7 @@
+ 			if (u->unit_type->group_flags & GroupFlags::Men) ++r.completed_non_building_counts[u->owner];
+ 			else if (u->unit_type->group_flags & GroupFlags::Building) ++r.completed_building_counts[u->owner];
+ 		};
++        if (loc.area.from.x <= loc.area.to.x && loc.area.from.y <= loc.area.to.y)
+ 		for (const unit_t* u : find_units(loc.area)) {
+ 			if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) continue;
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+@@ -19366,6 +19421,11 @@
+ 			if (u_completed(u)) add_completed(u);
+ 
+ 		}
++        if (trigger_counts) {
++            trigger_counts->bring = r;
++            trigger_counts->bring_location = &loc;
++            trigger_counts->bring_valid = true;
++        }
+ 		return r;
+ 	}
+ 
+@@ -19383,7 +19443,7 @@
+ 		if (custom >= 0) return custom != 0;
+ 		switch (c.type) {
+ 		case 2: // command
+-			return trigger_count_comparison(c, trigger_command_count(st, owner, c.group, c.unit_id, c.num_n != 1));
++			return trigger_count_comparison(c, trigger_command_count(owner, c.group, c.unit_id, c.num_n != 1));
+ 		case 3: // bring
+             if (c.location < 1 || size_t(c.location) > st.locations.size()) return false;
+ 			return trigger_count_comparison(c, trigger_command_count(trigger_bring_count(st.locations.at(c.location - 1)), owner, c.group, c.unit_id, c.num_n != 1));
+@@ -19604,6 +19664,7 @@
+ 	};
+ 
+ 	bool execute_trigger_action(execute_trigger_struct& ets, int owner, running_trigger& rt, running_trigger::action& ra, const trigger::action& a) {
++        if (a.type == 22 || a.type == 23 || a.type == 24 || a.type == 25 || a.type == 38 || a.type == 39) invalidate_trigger_counts();
+         // Locations and concrete unit IDs are untrusted map data. Guard the
+         // core handlers before indexing; unsupported extensions remain inert.
+         if (a.type == 25 || a.type == 38 || a.type == 44 || a.type == 46 || a.type == 52) {
+@@ -19789,39 +19850,27 @@
+                 }
+ 			}
+ 			return true;
+-		case 26: // set resources
+-			for (int p : trigger_players(owner, a.group_n)) {
+-				if (p >= 8) continue;
+-				if (a.num_n == 7) {
+-					if (a.extra_n == 0 || a.extra_n == 2) {
+-						st.current_minerals[p] = a.group2_n;
+-						st.total_minerals_gathered[p] = a.group2_n;
+-					}
+-					if (a.extra_n == 1 || a.extra_n == 2) {
+-						st.current_gas[p] = a.group2_n;
+-						st.total_gas_gathered[p] = a.group2_n;
+-					}
+-				} else if (a.num_n == 8) {
+-					if (a.extra_n == 0 || a.extra_n == 2) {
+-						st.current_minerals[p] += a.group2_n;
+-						st.total_minerals_gathered[p] += a.group2_n;
+-					}
+-					if (a.extra_n == 1 || a.extra_n == 2) {
+-						st.current_gas[p] += a.group2_n;
+-						st.total_gas_gathered[p] += a.group2_n;
+-					}
+-				} else if (a.num_n == 9) {
+-					if (a.extra_n == 0 || a.extra_n == 2) {
+-						if (st.current_minerals[p] < a.group2_n) st.current_minerals[p] = 0;
+-						else st.current_minerals[p] -= a.group2_n;
+-					}
+-					if (a.extra_n == 1 || a.extra_n == 2) {
+-						if (st.current_gas[p] < a.group2_n) st.current_gas[p] = 0;
+-						else st.current_gas[p] -= a.group2_n;
+-					}
+-				}
+-			}
+-			return true;
++		case 26: { // resources are unsigned dwords even though state stores their bits in int
++            auto modify = [&](int& value) {
++                uint32_t result = uint32_t(value), amount = uint32_t(a.group2_n);
++                if (a.num_n == 7) result = amount;
++                else if (a.num_n == 8) result += amount;
++                else if (a.num_n == 9) result = result >= amount ? result - amount : 0;
++                memcpy(&value, &result, sizeof(result));
++            };
++            for (int p : trigger_players(owner, a.group_n)) {
++                if (p >= 8) continue;
++                if (a.extra_n == 0 || a.extra_n == 2) {
++                    modify(st.current_minerals[p]);
++                    if (a.num_n != 9) modify(st.total_minerals_gathered[p]);
++                }
++                if (a.extra_n == 1 || a.extra_n == 2) {
++                    modify(st.current_gas[p]);
++                    if (a.num_n != 9) modify(st.total_gas_gathered[p]);
++                }
++            }
++            return true;
++        }
+ 		case 38: // move location
+ 			if (true) {
+ 				auto& loc = st.locations.at(a.location - 1);
+@@ -19906,7 +19955,7 @@
+                 if (a.num_n && changed >= a.num_n) break;
+ 				if (!trigger_players_pred(owner, a.group_n, u->owner)) continue;
+ 				if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) continue;
+-				set_unit_resources(u, a.group2_n);
++				set_unit_resources(u, uint16_t(a.group2_n));
+                 ++changed;
+ 			}
+ 			return true;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -164,6 +164,9 @@
+     }
+     uint32_t scenario_score(int p, int type) const {
+         if (p < 0 || p >= 12 || type < 0 || type >= 8) return 0;
++        if (type == 0) return scenario_score(p, 1) + scenario_score(p, 2) + scenario_score(p, 4) + scenario_score(p, 5);
++        if (type == 3) return scenario_score(p, 1) + scenario_score(p, 2);
++        if (type == 6) return scenario_score(p, 4) + scenario_score(p, 5);
+         return scenario_score_base(p, type) + uint32_t(scores[p][type]);
+     }
+     uint32_t scenario_resources(int p, int type) const {
+@@ -201,7 +204,7 @@
+         }
+         if (c.type == 6 || c.type == 16) {
+             if (c.unit_id < 0 || c.unit_id > 232 || c.unit_id == 228) return 0;
+-            return scenario_extreme(owner, c.type == 6, [&](int p) { return uint32_t(trigger_command_count(st, owner, p, c.unit_id, true)); });
++            return scenario_extreme(owner, c.type == 6, [&](int p) { return uint32_t(trigger_command_count(owner, p, c.unit_id, true)); });
+         }
+         if (c.type == 7 || c.type == 17) {
+             if (c.location < 1 || size_t(c.location) > st.locations.size() || c.unit_id < 0 || c.unit_id > 232 || c.unit_id == 228) return 0;
+@@ -365,8 +368,19 @@
+                     auto& value = deaths[p][a.extra_n];
+                     value = scenario_counter_bits(scenario_modify_counter(uint32_t(value), a.num_n, uint32_t(a.group2_n)));
+                 } else {
+-                    const uint32_t desired = scenario_modify_counter(scenario_score(p, a.extra_n), a.num_n, uint32_t(a.group2_n));
+-                    scores[p][a.extra_n] = scenario_counter_bits(desired - scenario_score_base(p, a.extra_n));
++                    // Composite scores write their underlying counters. Retail
++                    // rounds each component's share upwards, even for Add/Subtract.
++                    std::array<int,4> types{{a.extra_n,-1,-1,-1}};
++                    int count = 1;
++                    if (a.extra_n == 0) { types = {{1,2,4,5}}; count = 4; }
++                    else if (a.extra_n == 3) { types = {{1,2,-1,-1}}; count = 2; }
++                    else if (a.extra_n == 6) { types = {{4,5,-1,-1}}; count = 2; }
++                    const uint32_t amount = uint32_t((uint64_t(uint32_t(a.group2_n)) + count - 1) / count);
++                    for (int i = 0; i < count; ++i) {
++                        const int type = types[i];
++                        const uint32_t desired = scenario_modify_counter(scenario_score(p, type), a.num_n, amount);
++                        scores[p][type] = scenario_counter_bits(desired - scenario_score_base(p, type));
++                    }
+                 }
+             }
+             return 0;
+@@ -382,6 +396,8 @@
+             int count = 0;
+             for (auto* u : targets) {
+                 if (a.num_n && count >= a.num_n) break;
++                if (unit_is_carrier(u) ? unit_interceptor_count(u) >= unit_max_interceptor_count(u)
++                                       : unit_scarab_count(u) >= unit_max_scarab_count(u)) continue;
+                 trigger_add_unit_hangar(u, uint32_t(a.group2_n));
+                 ++count;
+             }
+@@ -401,11 +417,12 @@
+             for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+             int count=0,dest=a.group2_n==13?owner:a.group2_n,pct=std::max(0,std::min(100,a.group2_n));
+             for(auto* u:targets){
++                if(a.type==50 && !ut_has_energy(u))continue;
+                 if(a.num_n&&count++>=a.num_n)break;
+                 // The regular Give Units path restores the new owner's idle order.
+                 // Neutral Hatcheries need InitCreepGrowth to begin producing larvae.
+                 if(a.type==48){if(dest>=0&&dest<12)trigger_give_unit_to(u,dest);}
+-                else if(a.type==49)set_unit_hp(u,std::max(1_fp8,u->unit_type->hitpoints*pct/100));
++                else if(a.type==49)set_unit_hp(u,std::max(fp8::from_raw(1),u->unit_type->hitpoints*pct/100));
+                 else if(a.type==50)set_unit_energy(u,unit_max_energy(u)*pct/100);
+                 else if(u->unit_type->has_shield)set_unit_shield_points(u,fp8::integer(u->unit_type->shield_points*pct/100));
+             }return 0;

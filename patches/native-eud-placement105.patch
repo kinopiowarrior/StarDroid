@@ -1,0 +1,44 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -17239,6 +17239,9 @@
+ 			}
+ 		}
+ 
++		// Retail queries cached finder bounds but skips using current DAT extents.
++		// Shrinking an indexed unit can therefore produce a zero/backwards skip.
++		// Stop that unsupported nonprogress state without changing valid placement.
+ 		xy find_result;
+ 
+ 		auto find = [&](xy pos, int width, int height) {
+@@ -17264,6 +17267,7 @@
+ 					if (n) {
+ 						int inc = n->sprite->position.x + n->unit_type->dimensions.to.x + 1 - search_bb.from.x;
+ 						inc += (8 - ((x + inc) & 7)) & 7;
++						if (inc <= 0) error("Unsupported unit placement: non-advancing collision search (right)");
+ 						search_bb.from.x += inc;
+ 						search_bb.to.x += inc;
+ 						x += inc;
+@@ -17291,6 +17295,7 @@
+ 					if (n) {
+ 						int dec = search_bb.to.y - (n->sprite->position.y - n->unit_type->dimensions.from.y - 1);
+ 						dec += (8 - ((y - dec) & 7)) & 7;
++						if (dec <= 0) error("Unsupported unit placement: non-advancing collision search (up)");
+ 						search_bb.from.y -= dec;
+ 						search_bb.to.y -= dec;
+ 						y -= dec;
+@@ -17322,6 +17327,7 @@
+ 					if (n) {
+ 						int dec = search_bb.to.x - (n->sprite->position.x - n->unit_type->dimensions.from.x - 1);
+ 						dec += (8 - ((x - dec) & 7)) & 7;
++						if (dec <= 0) error("Unsupported unit placement: non-advancing collision search (left)");
+ 						search_bb.from.x -= dec;
+ 						search_bb.to.x -= dec;
+ 						x -= dec;
+@@ -17349,6 +17355,7 @@
+ 					if (n) {
+ 						int inc = n->sprite->position.y + n->unit_type->dimensions.to.y + 1 - search_bb.from.y;
+ 						inc += (8 - ((y + inc) & 7)) & 7;
++						if (inc <= 0) error("Unsupported unit placement: non-advancing collision search (down)");
+ 						search_bb.from.y += inc;
+ 						search_bb.to.y += inc;
+ 						y += inc;

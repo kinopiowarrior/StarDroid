@@ -84,7 +84,7 @@ class NativeNearby{void refresh(){}void join(String id){}}
 '''
 for name,text in sources.items():
  p=b/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-real=[src/n for n in ['NativeArt.java','NativeResults.java','NativeGlue.java','NativeMapPreview.java','MatchSetup.java','MatchSnapshot.java','NearbyProtocol.java','NearbyMatch.java','NearbyMapCodec.java','RoomProtocol.java','RoomSnapshot.java','RoomMatch.java']];jar=r/'build-native/json-20240303.jar'
+real=[src/n for n in ['NativeArt.java','NativeResults.java','NativeGlue.java','NativeMapPreview.java','NativeMapInfo.java','MatchSetup.java','MatchSnapshot.java','NearbyProtocol.java','NearbyMatch.java','NearbyMapCodec.java','RoomProtocol.java','RoomSnapshot.java','RoomMatch.java']];jar=r/'build-native/json-20240303.jar'
 p=subprocess.run(['java','-jar',str(r/'.tools/ecj.jar'),'-source','1.8','-target','1.8','-proc:none','-nowarn','-classpath',str(jar),'-d',str(b/'classes'),*[str(b/n)for n in sources],*map(str,real)],capture_output=True,text=True);print(p.stdout+p.stderr);p.check_returncode()
 p=subprocess.run(['java','-Djava.awt.headless=true','-cp',str(b/'classes')+':'+str(jar),'org.openbw.androidtest.Ui58Harness',str(assets),str(b)],capture_output=True,text=True);print(p.stdout+p.stderr);p.check_returncode()
 (r/'validation/ui-v58.json').write_text(json.dumps({'passed':True,'physicalPhone':False,'output':p.stdout.strip(),'sourceSha256':{str(f.relative_to(r)):hashlib.sha256(f.read_bytes()).hexdigest()for f in real+[src/'NativeSurface.java',Path(__file__)]}},indent=2)+'\n')

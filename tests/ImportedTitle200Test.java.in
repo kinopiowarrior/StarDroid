@@ -1,0 +1,157 @@
+package org.openbw.androidtest;
+
+import android.graphics.Bitmap;
+import java.io.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+
+/** Native archive calls are forwarded to the same OpenBW MPQ reader compiled for the host. */
+final class NativeBridge {
+  private static String archive="";
+  static int reads;
+  static void open(int slot,String path) {
+    if(slot!=10 || !Thread.holdsLock(NativeSurface.class))throw new AssertionError("unprotected archive slot");
+    if(!path.isEmpty() && !archive.isEmpty())throw new AssertionError("overlapping archive reads");
+    archive=path;
+  }
+  static byte[] asset(int slot,String entry) {
+    if(slot!=10 || !Thread.holdsLock(NativeSurface.class) || !entry.equals("glue/title/title.pcx"))
+      throw new AssertionError("wrong title entry/slot");
+    reads++;
+    try {
+      Path out=Files.createTempFile("pcx200",".pcx");
+      try {
+        Process reader=new ProcessBuilder(System.getProperty("mpq.extract"),archive,entry,out.toString())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        return reader.waitFor()==0?Files.readAllBytes(out):null;
+      } finally {Files.deleteIfExists(out);}
+    } catch(Exception error){throw new RuntimeException(error);}
+  }
+  static boolean closed(){return archive.isEmpty();}
+}
+
+public class ImportedTitle200Test {
+  static int checks;
+  static void require(boolean value,String reason){if(!value)throw new AssertionError(reason);checks++;}
+  static String digest(Bitmap image)throws Exception {
+    if(image==null)return "missing";
+    MessageDigest hash=MessageDigest.getInstance("SHA-256");
+    for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
+      int c=image.getPixel(x,y);
+      hash.update((byte)(c>>16));hash.update((byte)(c>>8));hash.update((byte)c);
+    }
+    StringBuilder hex=new StringBuilder();
+    for(byte b:hash.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b));
+    return hex.toString();
+  }
+  static byte[] background(boolean encoded, byte... pixels) {
+    byte[] pcx = new byte[897 + pixels.length];
+    pcx[0] = 10; pcx[2] = (byte)(encoded ? 1 : 0); pcx[3] = 8;
+    pcx[8] = 2; pcx[65] = 1; pcx[66] = 4; // Three displayed pixels plus one padding byte.
+    System.arraycopy(pixels, 0, pcx, 128, pixels.length);
+    int palette = pcx.length - 768;
+    pcx[palette - 1] = 12;
+    for (int i=0; i<256; i++) {
+      pcx[palette+i*3] = (byte)i;
+      pcx[palette+i*3+1] = (byte)(255-i);
+      pcx[palette+i*3+2] = 64;
+    }
+    return pcx;
+  }
+
+  static void checkPalette(byte[] pcx) {
+    int[] colors = NativeArt.PCX.readPalette(pcx);
+    require(java.util.Arrays.equals(colors, new NativeArt.PCX(pcx, false, -1).palette),
+        "palette matches full menu decode");
+    require(colors[153] == 0xff996640, "caption uses original RGB");
+  }
+
+  static void rejectPalette(byte[] pcx) {
+    try {
+      NativeArt.PCX.readPalette(pcx);
+      throw new AssertionError("damaged background palette must fall back to another archive");
+    } catch (IllegalArgumentException expected) { checks++; }
+  }
+
+  static void expect(File mpqs,File packs,boolean expansion,int color,int reads,String reason) {
+    int before=NativeBridge.reads;
+    LaunchTiming205 trace = new LaunchTiming205(Runnable::run, System::nanoTime, ignored -> {});
+    Bitmap title;
+    try (LaunchTiming205.Binding ignored = trace.bind()) {
+      title = ImportedTitle200.load(mpqs, packs, expansion);
+    }
+    String report = trace.report();
+    require(report.contains("Resolve graphics selection"), reason+" timed selection");
+    if (reads == 0) {
+      require(report.contains("Decode HD title DDS") && report.contains("HD title bytes read  132")
+          && !report.contains("Open Classic edition archive"), reason+" exact HD read");
+    } else {
+      require(report.contains("Decode Classic title PCX") && report.contains("Classic title bytes read"),
+          reason+" exact Classic read\n"+report);
+      if (reason.startsWith("damaged")) require(report.contains("Damaged HD title")
+          && report.contains("Decode HD title DDS"), reason+" failed and recovered attempts");
+    }
+    require(title!=null && title.getPixel(0,0)==color,reason);
+    require(NativeBridge.closed() && NativeBridge.reads==before+reads,reason+" archive use");
+  }
+  public static void main(String[] a)throws Exception {
+    File root=new File(a[0]),mpqs=new File(root,"mpq"),packs=new File(root,"packs");
+    checkPalette(background(false, (byte)1, (byte)2, (byte)3, (byte)0));
+    checkPalette(background(true, (byte)0xc4, (byte)1));
+    rejectPalette(background(false, (byte)1));
+    rejectPalette(background(true, (byte)0xc4));
+    rejectPalette(background(true, (byte)0xc5, (byte)1));
+    rejectPalette(background(true, (byte)0xc0, (byte)1));
+    Path pointer=new File(packs,"current").toPath();
+    Files.writeString(pointer,"classic\npack-title\nremastered");
+    expect(mpqs,packs,false,0xffc12040,1,"selected StarCraft PCX");
+    expect(mpqs,packs,true,0xff2040c1,1,"selected Brood War PCX");
+    Files.writeString(pointer,"hd2\npack-title\nremastered");
+    expect(mpqs,packs,true,0xff548f13,0,"selected Remastered DDS before MPQ open");
+    Files.writeString(pointer,"hd2\npack-title\ncarbot");
+    expect(mpqs,packs,false,0xffc87e33,0,"selected Cartooned DDS before MPQ open");
+    File hd = new File(packs, "pack-title");
+    String texturePath = "hd2/glue/title/title.dds";
+    RemasteredArt.configure(hd);
+    LaunchTiming205 textureTrace = new LaunchTiming205(Runnable::run, System::nanoTime, ignored -> {});
+    try (LaunchTiming205.Binding ignored = textureTrace.bind()) {
+      Bitmap texture = RemasteredArt.group(texturePath, -1);
+      require(texture != null && texture.getPixel(0, 0) == 0xff548f13, "HD menu texture pixels");
+      require(RemasteredArt.group(texturePath, -1) == texture, "HD texture cache preserves the same bitmap");
+      require(RemasteredArt.group("absent.dds", -1) == null, "absent optional HD file");
+      Files.write(new File(hd, "bad.dds").toPath(), new byte[128]);
+      require(RemasteredArt.group("bad.dds", -1) == null, "damaged optional HD file");
+    }
+    String textures = textureTrace.report();
+    require(textures.contains("DDS bytes read  260") && textures.contains("Decode DDS textures")
+        && textures.contains("Missing texture lookups  1") && textures.contains("Unreadable texture fallbacks  1"),
+        "only actual texture reads counted across cache hit, absence and decoder failure");
+    RemasteredArt.configure(null);
+    File cartoon=new File(packs,"pack-title/carbot-render141/hd2/glue/title/title.dds");
+    Files.write(cartoon.toPath(),new byte[128]);
+    expect(mpqs,packs,false,0xffc12040,1,"damaged optional HD falls back to selected edition");
+    Files.writeString(pointer,"classic\npack-title\ncarbot");
+    expect(mpqs,packs,true,0xff2040c1,1,"F5 Classic ignores installed Cartooned DDS");
+    Files.delete(new File(mpqs,"STARDAT.MPQ").toPath());
+    require(ImportedTitle200.load(mpqs,packs,false)==null,"missing desired edition gives neutral title");
+    Files.write(new File(mpqs,"STARDAT.MPQ").toPath(),new byte[32]);
+    require(ImportedTitle200.load(mpqs,packs,false)==null && NativeBridge.closed(),"unreadable archive closes its slot");
+    if(!a[1].equals("-")) {
+      for(int i=0;i<2;i++){
+        Bitmap image=ImportedTitle200.load(new File(a[1]),packs,i==1);
+        require(image!=null && image.getWidth()==640 && image.getHeight()==480,"retail PCX dimensions");
+        require(digest(image).equals(a[2+i]),"retail PCX pixels match independent Pillow decoding");
+        System.out.println((i==0?"StarCraft":"Brood War")+" 640x480 RGB SHA-256 "+a[2+i]);
+      }
+    }
+    for(int i=4;i<a.length;i+=3) {
+      Files.writeString(pointer,"hd2\npack-title\n"+a[i]);
+      File target=a[i].equals("carbot") ? cartoon : new File(packs,"pack-title/hd2/glue/title/title.dds");
+      Files.copy(Path.of(a[i+1]),target.toPath(),StandardCopyOption.REPLACE_EXISTING);
+      Bitmap image=ImportedTitle200.load(mpqs,packs,true);
+      require(image!=null && digest(image).equals(a[i+2]),"retail "+a[i]+" DDS matches independent decoder");
+      System.out.println(a[i]+" "+image.getWidth()+"x"+image.getHeight()+" RGB SHA-256 "+a[i+2]);
+    }
+    System.out.println("PASS "+checks+" imported-art assertions");
+  }
+}

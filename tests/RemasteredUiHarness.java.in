@@ -1,0 +1,112 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.util.*;import javax.imageio.ImageIO;import org.json.JSONObject;
+public class RemasteredUiHarness {
+ static int checks;static void check(boolean v,String m){checks++;if(!v)throw new AssertionError(m);}
+ static void png(Bitmap b,java.nio.file.Path p)throws Exception{ImageIO.write(b.image,"png",p.toFile());}
+ static void colorWire(Bitmap b,byte[] grp,int id,int[] colors){int at=6+id*8,ox=grp[at]&255,oy=grp[at+1]&255;Bitmap crop=NativeArt.grp(grp,id,colors,false,false);new Canvas(b).drawBitmap(crop,ox,oy,null);}
+ static void portraits(NativeGlue glue,Canvas scene,java.nio.file.Path movies)throws Exception {
+  String[] paths={"tmarine/tmafid00","utassadar/utafid00","ukerr/ukefid00","tdugal/udgfid00"};int[] xs={33,183,338,479};
+  for(int i=0;i<4;i++) {
+   NativeArt.Widget w=glue.layout.get(15+i);check(w!=null&&w.x==xs[i],"Retained portrait position "+i);
+   java.awt.image.BufferedImage read=ImageIO.read(movies.resolve("hd2/portrait/"+paths[i]+".png").toFile());
+   Bitmap hd=Bitmap.createBitmap(read.getRGB(0,0,read.getWidth(),read.getHeight(),null,0,read.getWidth()),read.getWidth(),read.getHeight(),Bitmap.Config.ARGB_8888);
+   Bitmap layer=Bitmap.createBitmap(w.w*2,w.h*2,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(layer);c.drawBitmap(hd,null,new RectF(0,0,w.w*2,w.h*2),NativeArt.PIXELS);
+   // Equivalent DST_IN alpha operation used by NativeSurface's isolated portrait layer.
+   Bitmap mask=glue.portraitMasks[i];if(mask!=null)for(int y=0;y<w.h*2;y++)for(int x=0;x<w.w*2;x++){int v=layer.getPixel(x,y),a=mask.getPixel(x/2,y/2)>>>24;layer.image.setRGB(x,y,(v&0xffffff)|(v>>>24)*a/255<<24);}
+   scene.drawBitmap(layer,null,new RectF(w.x,w.y,w.x+w.w,w.y+w.h),NativeArt.PIXELS);
+   if(glue.portraitFrames[i]!=null)RemasteredArt.draw(scene,glue.portraitFrames[i],w.x,w.y,NativeArt.PIXELS);
+   if(i==0&&glue.speakerFrames[i]!=null)RemasteredArt.draw(scene,glue.speakerFrames[i],w.x,w.y,NativeArt.PIXELS);
+  }
+ }
+ public static void main(String[] args)throws Exception {
+  NativeBridge.root=Paths.get(args[0]);java.nio.file.Path out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+  Hd2Movie.root=Paths.get(args[1]);Hd2Movie.frames=out.resolve("movies");
+  RemasteredArt.configure(Paths.get(args[1]).toFile());
+  NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+  int rendered=0;
+  for(int race=0;race<3;race++){
+   NativeArt art=new NativeArt();NativeHud hud=new NativeHud(art,race,new JSONObject());
+   Bitmap hd=RemasteredArt.replacement(hud.console.image);check(hd!=null&&hd.getWidth()==1280,"HD console missing");
+   for(int y=0;y<480;y++)for(int x=0;x<640;x++)check((hud.console.image.getPixel(x,y)>>>24)==(hd.getPixel(x*2,y*2)>>>24),"Console hit mask changed");
+   for(int width:new int[]{640,853,1040}){
+    Bitmap scene=Bitmap.createBitmap(width*2,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(scene);c.scale(2,2);
+    hud.draw(c,Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888),width,1,0);
+    for(int slot=0;slot<9;slot++){RectF r=hud.commandRect(slot,width);hud.image(c,hud.frame(0),r.left,r.top);hud.image(c,hud.icon(new int[]{228,229,230,231,232,233,257,258,259}[slot],slot==4?1:0),r.left,r.top);}
+    for(int i=0;i<10;i++)hud.image(c,hud.panel(28,28,true,true),8+i*30,2);
+    png(scene,out.resolve("console-"+race+"-"+width+".png"));rendered++;
+   }
+   check(RemasteredArt.replacement(hud.icon(0,0))!=null,"HD command icon missing");
+   check(RemasteredArt.replacement(hud.frame(13))!=null,"HD group frame missing");
+   check(RemasteredArt.replacement(hud.panel(28,28,true,true))!=null,"HD control group border missing");
+   hud.close();
+  }
+  NativeArt art=new NativeArt();byte[] grp=art.read("unit/wirefram/wirefram.grp");int[] palette=new int[256];Arrays.fill(palette,0xff00ff00);palette[0]=0;
+  for(int id:new int[]{0,37,61,65,77,106,131,154}){
+   Bitmap b=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888);colorWire(b,grp,id,palette);RemasteredArt.wire(b,grp,id,"wirefram");Bitmap hd=RemasteredArt.replacement(b);check(hd!=null,"HD wire missing "+id);int opaque=0;for(int y=0;y<128;y++)for(int x=0;x<128;x++)if((hd.getPixel(x,y)>>>24)!=0)opaque++;check(opaque>60,"HD wire empty "+id);png(hd,out.resolve("wire-"+id+".png"));rendered++;
+   RemasteredArt.wire(b,grp,id,"wirefram");check(hd==RemasteredArt.replacement(b),"Unchanged wire reallocated");
+  }
+  int wireFrames=0;
+  for(String kind:new String[]{"wirefram","grpwire","tranwire"}){
+   byte[] bytes=art.read("unit/wirefram/"+kind+".grp");int count=NativeArt.u16(bytes,0),box=kind.equals("grpwire")?32:64;
+   int[] shades=new int[256];Arrays.fill(shades,0xff00dd00);shades[0]=0;shades[192]=0xff0066ff;shades[193]=0xff003388;
+   shades[208]=0xff00ff00;shades[209]=0xffffff00;shades[210]=0xffff0000;shades[211]=0xff008800;
+   shades[216]=0xff33ee00;shades[217]=0xffbbbb00;shades[218]=0xffee6600;shades[219]=0xffaa0000;
+   for(int id=0;id<count;id++){
+    int at=6+id*8,w=bytes[at+2]&255,h=bytes[at+3]&255;if(w==0||h==0||(bytes[at]&255)+w>box||(bytes[at+1]&255)+h>box)continue;
+    Bitmap b=Bitmap.createBitmap(box,box,Bitmap.Config.ARGB_8888);colorWire(b,bytes,id,shades);RemasteredArt.wire(b,bytes,id,kind);Bitmap hd=RemasteredArt.replacement(b);check(hd!=null,"Missing wire "+kind+" "+id);wireFrames++;
+    int[] before=new int[box*box*4];hd.getPixels(before,0,box*2,0,0,box*2,box*2);
+    int[] damaged=shades.clone();damaged[208]=0xffee0000;damaged[209]=0xff991100;damaged[216]=0xff9900aa;damaged[217]=0xff4400aa;
+    Bitmap changed=Bitmap.createBitmap(box,box,Bitmap.Config.ARGB_8888);colorWire(changed,bytes,id,damaged);int[] cp=new int[box*box];changed.getPixels(cp,0,box,0,0,box,box);b.setPixels(cp,0,box,0,0,box,box);RemasteredArt.wire(b,bytes,id,kind);
+    check(RemasteredArt.replacement(b)==hd,"Damage update reallocated wire texture");
+   }
+  }
+  for(String pal:new String[]{"palnl","palmm","palrz","palrt","palrp","palcs","palpc","paltc","palzc"})try{
+   NativeArt.PCX p=art.pcx("glue/"+pal+"/backgnd.pcx",false,-1);Bitmap hd=RemasteredArt.replacement(p.image);check(hd!=null,"HD menu missing "+pal);Bitmap image=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);c.scale(2,2);RemasteredArt.draw(c,p.image,0,0,NativeArt.PIXELS);png(image,out.resolve("menu-"+pal+".png"));rendered++;
+  }catch(IllegalArgumentException missingClassic){}
+  int menuRenders=0, menuGeometry=0;List<String> missingMovieScreens=new ArrayList<>();
+  String[] menuNames={"glumain","glucmpgn","gluexpcmpgn","glurdyz","glurdyt","glurdyp"};
+  String[] menuPals={"palmm","palcs","palcs","palrz","palrt","palrp"};
+  for(int screen=0;screen<menuNames.length;screen++) {
+   NativeGlue g=new NativeGlue(new NativeArt(),menuNames[screen],menuPals[screen],true);
+   if(menuNames[screen].equals("glucmpgn")||menuNames[screen].equals("gluexpcmpgn"))check(g.layers.size()==9,"All three campaign figures need idle/hover/pedestal: "+menuNames[screen]+"="+g.layers.size());
+   for(NativeGlue.Layer l:g.layers)if(g.remastered.animation(l.widget.id,l.spec)!=null)menuGeometry++;
+   for(int hot:new int[]{-1,menuNames[screen].startsWith("glurdy")?13:menuNames[screen].equals("glumain")?3:7}) {
+    Bitmap image=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);c.scale(2,2);g.hot=hot;g.draw(c,1000);
+    if(menuNames[screen].startsWith("glurdy")) {
+     portraits(g,c,out.resolve("movies"));
+     NativeArt.Widget text=g.layout.get(65526),goals=g.layout.get(65525);
+     if(text!=null){c.save();c.clipRect(text.rect());g.dialogue.draw(c,"Commander, our forces are ready.\nPrepare your troops for the mission.",text.x,text.y,text.w,0,2,19);c.restore();}
+     if(goals!=null){c.save();c.clipRect(goals.rect());g.small.draw(c,"MISSION OBJECTIVES\n- Protect the colony.\n- Your commander must survive.",goals.x,goals.y,goals.w,0,2,0);c.restore();}
+     for(int id:new int[]{13,14,20})g.label(c,id,null,true);
+    } else if(menuNames[screen].equals("glumain")){for(int id:new int[]{3,4,2})g.label(c,id,null,true);}
+    else {for(int id:new int[]{5,6,7,8,9,10,11})g.label(c,id,null,true);}
+    png(image,out.resolve("presentation-"+menuNames[screen]+(hot<0?"-idle":"-hover")+".png"));rendered++;menuRenders++;
+   }
+   if(g.layers.isEmpty())missingMovieScreens.add(menuNames[screen]);
+   check(RemasteredArt.replacement(g.button.glyph('A',2))!=null,"Imported outline font not used "+menuNames[screen]);
+   Bitmap green=g.button.withColor(0xff21cc44).glyph('A',2);check(RemasteredArt.replacement(green)!=null,"Color clone lost outline face");
+   g.close();
+  }
+
+
+  NativeArt.PCX title=art.pcx("glue/title/title.pcx",false,-1);
+  check(RemasteredArt.replacement(title.image)!=null,"HD title not replaced");
+  Bitmap titleScene=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas tc=new Canvas(titleScene);tc.scale(2,2);RemasteredArt.drawTitle(tc,title.image,640,480,NativeArt.PIXELS);check((titleScene.getPixel(640,20)>>>24)==0&&(titleScene.getPixel(640,200)>>>24)>0,"HD title must retain16:9aspect within4:3viewport");png(titleScene,out.resolve("presentation-title.png"));rendered++;
+  int storyRenders=0;
+  for(String opening:new String[]{"estt0t","estz01","estp01","estp01x","estt01x","estz01x","epilog","epilogx"}) {
+   RemasteredStory story=RemasteredStory.open("rez/"+opening+".txt",new NativeArt(),7,"en");
+   check(story!=null,"Imported story missing "+opening);
+   Bitmap image=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);c.scale(2,2);story.draw(c);story.tick(250);story.tick(250);story.draw(c);png(image,out.resolve("presentation-story-"+opening+".png"));rendered++;storyRenders++;
+   if(opening.equals("estt0t")) {
+    for(int i=0;i<3;i++)story.next();Bitmap transition=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas t=new Canvas(transition);t.scale(2,2);story.draw(t);png(transition,out.resolve("presentation-story-transition.png"));rendered++;storyRenders++;
+   }
+   story.close();
+  }
+  check(missingMovieScreens.isEmpty(),"Menu movies not extracted "+missingMovieScreens);
+  check(menuGeometry>=20,"Retail movie geometry not loaded: "+menuGeometry);
+  check(Hd2Movie.draws>=30,"Actual HD menu frames not drawn: "+Hd2Movie.draws);
+  check(RemasteredArt.file("../outside")==null,"Path traversal accepted");RemasteredArt.configure(null);check(!RemasteredArt.enabled(),"Classic switch failed");check(RemasteredArt.replacement(art.pcx("game/pconsole.pcx",true,-1).image)==null,"Stale HD artwork in classic mode");
+  RemasteredArt.configure(Paths.get(args[1]).toFile());NativeArt restored=new NativeArt();NativeHud restoredHud=new NativeHud(restored,2,new JSONObject());check(RemasteredArt.replacement(restoredHud.console.image)!=null,"HD did not restore after EUD/classic mode");restoredHud.close();
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+rendered+",\"wireFrames\":"+wireFrames+",\"menuRenders\":"+menuRenders+",\"menuGeometry\":"+menuGeometry+",\"hdMenuDraws\":"+Hd2Movie.draws+",\"storyRenders\":"+storyRenders+"}");
+ }
+}

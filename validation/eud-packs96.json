@@ -1,0 +1,69 @@
+{
+  "build": 96,
+  "passed": true,
+  "sourceSha256": {
+    "app/src/main/java/org/openbw/androidtest/NativeMapInfo.java": "21a19e3236c09fc12b98e256a135138b62880834ee9fa03cb7f61833ebc8aa4b",
+    "app/src/main/java/org/openbw/androidtest/NativeMapCheck.java": "776783563fc483beee6eafc6e233eb7eb486872c793bf4388cb90d8986cf6550",
+    "app/src/main/java/org/openbw/androidtest/NativeMaps.java": "57a5885c6d4a3ddc62a77daeb0c72ee4ab77a29a49298cd98b2c11090e06697d",
+    "app/src/main/java/org/openbw/androidtest/GameDataOperation.java": "29f73773df9449635de1521c9389cd99e290b7e2a0c00c7280780b9a8699f97d",
+    "app/src/main/java/org/openbw/androidtest/MapImportState.java": "e61b79ceaf9b636ac36b43cb3d45e605c57d018721383bd883b99bb22c3f6156",
+    "app/src/main/java/org/openbw/androidtest/MapImportTask.java": "463186584308bfb89eb2bca348877b8add4bf3a120bf952442bfe1f3c5482e8c",
+    "tests/EudPacks96Test.java": "30dc02344dfceb3507c3069bbbe166d6508bf32753264848740ab35412e2fde3",
+    "tests/run_eud_packs96.py": "3fb5da11c1b837e18c4f00d7243a06e1db79e8cbe6b2a9e608002328fb21f92f"
+  },
+  "inputSha256": {
+    "/work/upload/scbw_starcraft-co-op-pack_34529_v1_0.zip": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "/work/upload/scbw_potatos-defense-eud_26379_v1_6.zip": "196e7eb10eb44fba91536ee58b86075f2374b4054ff0387d19fc8dbad61505cf",
+    "/work/work/maps96/Data Rescue(PVE).scx": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476",
+    "/work/work/maps96/Operation Blackout(PVE).scx": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665",
+    "/work/work/maps96/Potatos Defense EUD.scx": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc",
+    "/work/work/maps96/Training(PVE).scx": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf",
+    "/work/work/maps96/Wild Jungler(PVE).scx": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df",
+    "/work/work/maps96/Data Rescue(PVE).chk": "5cffab729defaa3b1d3b32da63841645d6adda2cff9494ef67839d97d6dd795d",
+    "/work/work/maps96/Operation Blackout(PVE).chk": "e5d93ee0bba1f8b7c13267eeb7cc58d6532c4512e0c7b656562245247a027148",
+    "/work/work/maps96/Potatos Defense EUD.chk": "c59dfa726d97e4bd307af6f7778bce48aef6b7b5f923192e69fe992557606e5b",
+    "/work/work/maps96/Training(PVE).chk": "5790f5b32ed7963f05eed73a389968c43a24200115f3e4e313ed4f888695dea4",
+    "/work/work/maps96/Wild Jungler(PVE).chk": "c400cbfeacd7d11fbed7e6e24a15fe1b4b730d05c63d67dc3b5dcbdd75a85a6d"
+  },
+  "steps": [
+    {
+      "command": [
+        "work/android-tools96/jdk-17.0.21+9/bin/javac",
+        "--release",
+        "8",
+        "-encoding",
+        "UTF-8",
+        "-d",
+        "/work/project/StarDroid-1.1.1-UMS-test96/build-native/eud96-import",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/NativeMapInfo.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/NativeMapCheck.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/NativeMaps.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/GameDataOperation.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/MapImportState.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/app/src/main/java/org/openbw/androidtest/MapImportTask.java",
+        "/work/project/StarDroid-1.1.1-UMS-test96/tests/EudPacks96Test.java"
+      ],
+      "exitCode": 0,
+      "output": ""
+    },
+    {
+      "command": [
+        "work/android-tools96/jdk-17.0.21+9/bin/java",
+        "-cp",
+        "/work/project/StarDroid-1.1.1-UMS-test96/build-native/eud96-import",
+        "org.openbw.androidtest.EudPacks96Test",
+        "/work/work/maps96",
+        "/work/upload/scbw_starcraft-co-op-pack_34529_v1_0.zip",
+        "/work/upload/scbw_potatos-defense-eud_26379_v1_6.zip"
+      ],
+      "exitCode": 0,
+      "output": "RESULT {\"checks\":59,\"maps\":5,\"packs\":2,\"soloImport\":true,\"multiplayerImport\":true,\"deduplicated\":true,\"originalArchivesPreserved\":true}\n"
+    }
+  ],
+  "limits": [
+    "Host Java execution; native MPQ extraction is exercised separately by the map runtime suite.",
+    "This checks import, metadata, completion and byte preservation, not gameplay compatibility."
+  ],
+  "sourcesUnchangedDuringRun": true,
+  "originalInputsUnchangedDuringRun": true
+}

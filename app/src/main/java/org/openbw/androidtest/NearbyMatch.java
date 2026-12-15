@@ -8,6 +8,7 @@ import org.json.*;
 final class NearbyMatch {
   interface Engine {
     long[] prepare(byte[] map,int firstRace,int secondRace,int slot,boolean expansion) throws Exception;
+    default JSONObject coreData139()throws Exception {return null;}
     byte[] collect(); long hash(); void apply(byte[] first,byte[] second); void step();
     void started(); void stopped(String reason,boolean surrendered);
     default void configure(MatchSetup setup) throws Exception {}
@@ -53,6 +54,8 @@ final class NearbyMatch {
   private long sampleAt,sampleFrames,sampleWait,sampleEngine,sampleSent,sampleReceived,sampleActive;
   private double pingMs=-1,jitterMs,simulationFps,waitPercent,engineMsPerFrame,txKiB,rxKiB;
   private String summary="Measuring network…";
+  private JSONObject localCoreData139,remoteCoreData139;
+  private String dataCheck139="";
 
   NearbyMatch(boolean h,int r,String n,Engine e,Link l){this(h,r,n,e,l,null,()->System.nanoTime()/1000000);}
   NearbyMatch(boolean h,int r,String n,Engine e,Link l,MapCache c,Clock t){
@@ -66,6 +69,14 @@ final class NearbyMatch {
     if(!host||playing)throw new IOException("Host settings cannot change during play");
     setup=MatchSetup.read(value.json(),true);countdownSeconds=5;
     resume=saved==null?null:MatchSnapshot.decode(saved);
+  }
+  private JSONObject captureCoreData139() {
+    try {localCoreData139=CoreDataDiagnostics139.read(engine.coreData139());}
+    catch(Exception unavailable) {localCoreData139=null;}
+    return localCoreData139;
+  }
+  private static String stateMismatch139(boolean restored) {
+    return "Core game files match, but the "+(restored?"restored":"starting")+" game state differs. Open Diagnostics on both devices.";
   }
   private int frameMs(){return setup.frameMs();}
   void save(Saved callback) throws Exception {
@@ -89,7 +100,7 @@ final class NearbyMatch {
     setup.races[0]=firstRace;setup.races[1]=secondRace;prepare();transfer=NearbyMapCodec.encode(map);compressed=transfer!=map;transferSize=transfer.length;
     JSONObject c=new JSONObject();c.put("length",mapSize);c.put("wireLength",transferSize);c.put("encoding",compressed?"deflate":"raw");
     c.put("digest",mapDigest);c.put("name",mapName);c.put("firstRace",firstRace);c.put("secondRace",secondRace);c.put("expansion",expansion);
-    c.put("setup",setup.json());c.put("resume",resume!=null);
+    c.put("setup",setup.json());c.put("resume",resume!=null);if(localCoreData139!=null)c.put("coreData139",localCoreData139);
     configured=true;mapStartedAt=clock.now();send(NearbyProtocol.CONFIG,0,0,c.toString().getBytes("UTF-8"));map=null;status="Sharing map…";
   }
   private void sendState() throws Exception {
@@ -107,14 +118,14 @@ final class NearbyMatch {
   private void send(int type,int n,long hash) throws Exception {send(type,n,hash,NearbyProtocol.EMPTY);}
   void connected(){
     if(closed)return;connected=true;lastSeen=clock.now();status="Checking game versions…";
-    try{JSONObject j=new JSONObject();j.put("build",NearbyProtocol.BUILD);j.put("race",race);j.put("name",name);send(NearbyProtocol.HELLO,0,0,j.toString().getBytes("UTF-8"));}
+    try{JSONObject j=new JSONObject();j.put("build",NearbyProtocol.BUILD);j.put("race",race);j.put("name",name);JSONObject core=captureCoreData139();if(core!=null)j.put("coreData139",core);send(NearbyProtocol.HELLO,0,0,j.toString().getBytes("UTF-8"));}
     catch(Exception e){fail(e.getMessage());}
   }
   private void prepare() throws Exception {
     engine.configure(setup);
     long[] info=engine.prepare(map,firstRace,secondRace,host?0:1,expansion);
     if(info==null || info.length!=2)throw new IOException("Could not initialize multiplayer");
-    assetHash=info[0];initialHash=info[1];
+    assetHash=info[0];initialHash=info[1];captureCoreData139();
     if(host&&resume!=null){engine.restore(resume.state);initialHash=engine.hash();}
     prepared=true;
     if(cache!=null)try{cache.write(mapDigest,map);}catch(Exception ignored){} // Cache failure must not block a match.
@@ -141,7 +152,7 @@ final class NearbyMatch {
           JSONObject j=new JSONObject(new String(m.data,"UTF-8"));
           if(j.getInt("build")!=NearbyProtocol.BUILD)throw new IOException("Install the same StarDroid version on both devices");
           int other=j.getInt("race");if(other<0 || other>2)throw new IOException("Invalid player race");
-          peerName=NearbyProtocol.name(j.getString("name"));hello=true;
+          peerName=NearbyProtocol.name(j.getString("name"));remoteCoreData139=CoreDataDiagnostics139.read(j.optJSONObject("coreData139"));hello=true;
           if(host){
             if(map==null)throw new IOException("Choose a map before hosting");
             secondRace=other;configurePeer();
@@ -150,7 +161,7 @@ final class NearbyMatch {
         }
         case NearbyProtocol.CONFIG:{
           if(host || configured || !hello)throw new IOException("Unexpected map settings");
-          JSONObject c=new JSONObject(new String(m.data,"UTF-8"));mapSize=c.getInt("length");transferSize=c.getInt("wireLength");
+          JSONObject c=new JSONObject(new String(m.data,"UTF-8"));if(c.has("coreData139"))remoteCoreData139=CoreDataDiagnostics139.read(c.optJSONObject("coreData139"));mapSize=c.getInt("length");transferSize=c.getInt("wireLength");
           if(mapSize<8 || mapSize>NearbyProtocol.MAX_MAP || transferSize<1 || transferSize>NearbyProtocol.MAX_MAP)throw new IOException("Nearby map exceeds 8 MB");
           String encoding=c.getString("encoding");if(!encoding.equals("raw") && !encoding.equals("deflate"))throw new IOException("Unknown map encoding");
           compressed=encoding.equals("deflate");if(!compressed && transferSize!=mapSize)throw new IOException("Invalid map transfer length");
@@ -190,8 +201,10 @@ final class NearbyMatch {
           break;
         }
         case NearbyProtocol.READY:
-          if(!host || !prepared || ready || m.data.length!=8 || (resume==null&&m.hash!=initialHash) || readLong(m.data)!=assetHash ||
-             (m.number!=0 && m.number!=1) || (transferRequested ? offset!=transferSize || m.number!=0 : m.number!=1))throw new IOException("Game data differs. Import the same core files on both devices");
+          if(!host || !prepared || ready || m.data.length!=8 ||
+             (m.number!=0 && m.number!=1) || (transferRequested ? offset!=transferSize || m.number!=0 : m.number!=1))throw new IOException("Unexpected map readiness");
+          if(readLong(m.data)!=assetHash)throw new IOException(CoreDataDiagnostics139.mismatch(localCoreData139,remoteCoreData139));
+          if(resume==null&&m.hash!=initialHash)throw new IOException(stateMismatch139(false));
           mapCached=m.number==1;mapReadyMs=Math.max(0,clock.now()-mapStartedAt);transfer=null;if(resume!=null){sendState();break;}ready=true;status=mapCached?"Both ready — cached map":"Both players ready";break;
         case NearbyProtocol.RELOAD:
           if(m.data.length!=0)throw new IOException("Invalid reload message");
@@ -219,7 +232,8 @@ final class NearbyMatch {
             status="Saved game ready — waiting for host";send(NearbyProtocol.STATE_READY,0,initialHash);
           }break;
         case NearbyProtocol.STATE_READY:
-          if(!host||resume==null||stateWire==null||stateOffset!=stateWire.length||ready||m.data.length!=0||m.hash!=initialHash)throw new IOException("Restored games differ");
+          if(!host||resume==null||stateWire==null||stateOffset!=stateWire.length||ready||m.data.length!=0)throw new IOException("Unexpected restored game readiness");
+          if(m.hash!=initialHash)throw new IOException(stateMismatch139(true));
           ready=true;stateWire=null;status="Saved game ready on both devices";break;
         case NearbyProtocol.COUNTDOWN:
           if(host||!ready||playing||m.number<0||m.number>5||m.hash!=initialHash||m.data.length!=0)throw new IOException("Unexpected countdown");
@@ -245,7 +259,7 @@ final class NearbyMatch {
         case NearbyProtocol.FINISH:
           if(!startReceived)throw new IOException("Match ended before it started");remoteFinished=true;break;
         case NearbyProtocol.LEAVE:stop("Opponent left the match",playing);break;
-        case NearbyProtocol.ERROR:stop("Connection stopped: "+NearbyProtocol.name(new String(m.data,"UTF-8")),false);break;
+        case NearbyProtocol.ERROR:dataCheck139=CoreDataDiagnostics139.errorText(new String(m.data,"UTF-8"));stop("Connection stopped: "+dataCheck139,false);break;
         default:throw new IOException("Unknown multiplayer message");
       }
     }catch(Exception e){fail(e.getMessage());}
@@ -352,7 +366,7 @@ final class NearbyMatch {
   private void resetSample(long now){sampleAt=now;sampleFrames=framesDone;sampleWait=waitMs;sampleEngine=engineNs;sampleSent=sentBytes;sampleReceived=receivedBytes;sampleActive=activeMs;sampleBursts=burstTicks;sampleMaxSteps=sampleMaxGap=0;}
   String summary(){return summary;}
   String diagnostics(){
-    return String.format(Locale.ROOT,"Network: %s\nRTT jitter: %.1f ms\nSimulation: %.2f / %.2f frames/s; engine work %.2f ms/frame\nRecent pacing: max %d simulation steps/draw, %d multi-step draws, longest step gap %d ms\nPacing recoveries: %d\nTraffic: %.2f KiB/s sent, %.2f KiB/s received\nInput buffer: 1 turn / %d ms; frames completed: %d\nMap: %s, %d bytes original, %d bytes wire, ready in %d ms\nTotal network wait: %d ms",summary,jitterMs,simulationFps,1000.0/frameMs(),engineMsPerFrame,recentMaxSteps,recentBursts,recentMaxGap,pacingRecoveries,txKiB,rxKiB,(frameMs()*NearbyProtocol.TURN_FRAMES),framesDone,mapCached?"cache hit":compressed?"compressed":"raw",mapSize,mapCached?0:transferSize,mapReadyMs,waitMs);
+    return String.format(Locale.ROOT,"Network: %s\nRTT jitter: %.1f ms\nSimulation: %.2f / %.2f frames/s; engine work %.2f ms/frame\nRecent pacing: max %d simulation steps/draw, %d multi-step draws, longest step gap %d ms\nPacing recoveries: %d\nTraffic: %.2f KiB/s sent, %.2f KiB/s received\nInput buffer: 1 turn / %d ms; frames completed: %d\nMap: %s, %d bytes original, %d bytes wire, ready in %d ms\nTotal network wait: %d ms",summary,jitterMs,simulationFps,1000.0/frameMs(),engineMsPerFrame,recentMaxSteps,recentBursts,recentMaxGap,pacingRecoveries,txKiB,rxKiB,(frameMs()*NearbyProtocol.TURN_FRAMES),framesDone,mapCached?"cache hit":compressed?"compressed":"raw",mapSize,mapCached?0:transferSize,mapReadyMs,waitMs)+(dataCheck139.isEmpty()?"":"\nLast connection check: "+dataCheck139);
   }
   long frames(){return framesDone;}
   long mapBytesSent(){return mapSentBytes;}
@@ -368,8 +382,8 @@ final class NearbyMatch {
   }
   void leave(){if(closed)return;try{if(connected && !localFinished)send(NearbyProtocol.LEAVE,0,0);}catch(Exception ignored){}closed=true;playing=false;link.close();}
   void fail(String reason){
-    if(closed)return;String why=reason==null?"Nearby connection failed":reason;
-    try{if(connected)send(NearbyProtocol.ERROR,0,0,NearbyProtocol.name(why).getBytes("UTF-8"));}catch(Exception ignored){}
+    if(closed)return;String why=CoreDataDiagnostics139.errorText(reason);dataCheck139=why;
+    try{if(connected)send(NearbyProtocol.ERROR,0,0,why.getBytes("UTF-8"));}catch(Exception ignored){}
     stop(why,false);
   }
   private void stop(String why,boolean surrender){if(closed)return;closed=true;playing=false;status=why;link.close();engine.stopped(why,surrender);}

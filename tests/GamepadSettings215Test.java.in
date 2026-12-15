@@ -1,0 +1,93 @@
+package org.openbw.androidtest;
+
+import android.content.SharedPreferences;
+import java.lang.reflect.Proxy;
+import java.util.LinkedHashMap;
+import java.util.function.Consumer;
+
+public class GamepadSettings215Test {
+  final GamepadControls gamepad = new GamepadControls();
+  static class CursorState {boolean centered;}
+  final CursorState padOverlay = new CursorState();
+  final LinkedHashMap<String, Runnable> buttons = new LinkedHashMap<>();
+  final java.util.List<float[]> bounds = new java.util.ArrayList<>();
+  String stored = "{}", modal = "gamepad", gamepadReturnModal = "controls";
+  int logicalWidth = 640, gamepadBinding;
+  final SharedPreferences.Editor editor = (SharedPreferences.Editor) Proxy.newProxyInstance(
+      getClass().getClassLoader(), new Class<?>[]{SharedPreferences.Editor.class}, (p, m, a) -> {
+        if (m.getName().equals("putString")) { stored = (String)a[1]; return p; }
+        if (m.getName().equals("apply")) return null;
+        throw new AssertionError(m);
+      });
+  final SharedPreferences prefs = (SharedPreferences) Proxy.newProxyInstance(
+      getClass().getClassLoader(), new Class<?>[]{SharedPreferences.class}, (p, m, a) -> {
+        if (m.getName().equals("edit")) return editor;
+        if (m.getName().equals("getString")) return stored;
+        throw new AssertionError(m);
+      });
+
+  static class Canvas {}
+  void resetGamepad() {}
+  boolean drawDesktopSettings(Canvas c) {return false;}
+  void dimBackground134(Canvas c,int color) {}
+  void panel(Canvas c,float x,float y,int w,int h) {}
+  void text(Canvas c,String s,float x,float y,int w,int a,int b) {}
+  void body(Canvas c,String s,float x,float y,int w,int h) {}
+  void gamepadLine(Canvas c,String s,float x,float y,int w,int h,int a,int b) {}
+  void gamepadSlider(Canvas c,String s,int v,int min,int max,float x,float y,Consumer<Integer> setter) {
+    register(s,x+208,y-4,184,36,()->{});
+  }
+  void gamepadToggle(Canvas c,String s,boolean on,float x,float y,Runnable click) {
+    register(s,x-4,y-3,400,32,click);
+  }
+  void gamepadOption(Canvas c,String s,String detail,float x,float y,int w,int h,boolean selected,Runnable click) {
+    register(s,x,y,w,h,click);
+  }
+  void gamepadChoice(Canvas c,String s,String detail,float x,float y,int w,int h,boolean selected,Runnable click) {
+    register(s,x,y,w,h,click);
+  }
+  void register(String s,float x,float y,int w,int h,Runnable click) {
+    check(buttons.put(s,click)==null,"Duplicate "+s);
+    check(x>=100 && y>=40 && x+w<=540 && y+h<=440,"Off panel: "+s);
+    for(float[] r:bounds) check(x+w<=r[0] || r[2]<=x || y+h<=r[1] || r[3]<=y,"Overlap: "+s);
+    bounds.add(new float[]{x,y,x+w,y+h});
+  }
+  void show(){buttons.clear();bounds.clear();check(drawGamepadSettings(null),"Missing "+modal);}
+  void press(String s){show();check(buttons.containsKey(s),"Missing button "+s);buttons.get(s).run();}
+  static void check(boolean ok,String why){if(!ok)throw new AssertionError(why);}
+  /* MENU_METHODS */
+
+  void run(){
+    stored="{\"enabled\":true,\"bindings\":[4,5]}";
+    gamepad.load(prefs);
+    check(gamepad.bindings[0]==4 && gamepad.bindings[1]==5 && !gamepad.expandingSelection && !gamepad.dpadSelection,"Legacy preferences");
+    show();
+    check(!buttons.containsKey("Selection and commands") && !buttons.containsKey("Command wheel")
+        && !buttons.containsKey("Center cursor lock"), "Redundant shortcuts on gamepad menu");
+    press("Hold to expand selection"); press("D-pad unit selection");
+    check(modal.equals("gamepad"),"Selection options should stay on the Gamepad controls page");
+    press("Button assignments");
+    press("Left stick press"); press("Command wheel");
+    press("Right stick press"); press("Center cursor lock");
+    GamepadControls restored=new GamepadControls();
+    restored.load(prefs);
+    check(restored.expandingSelection && restored.dpadSelection && restored.bindings[10]==16 && restored.bindings[11]==17,"Lost features");
+    check(restored.bindings[0]==4 && restored.bindings[1]==5,"Unrelated bindings changed");
+    press("Left stick press"); press("Previous");
+    check(modal.equals("gamepad-bindings"),"Back from action picker");
+    press("Previous"); press("Button assignments"); press("Left stick press");
+    show();check(buttons.size()==GamepadControls.ACTION_LABELS.length+1,"Missing action");
+    padOverlay.centered=true;
+    press("None");check(padOverlay.centered,"Unrelated binding cleared center lock");
+    press("Right stick press");press("None");
+    check(!padOverlay.centered,"Removed lock binding left cursor centered");
+    press("Previous");press("Reset to defaults");press("Reset to defaults");
+    restored.load(prefs);
+    check(!restored.expandingSelection && !restored.dpadSelection && java.util.Arrays.equals(restored.bindings,new GamepadControls().bindings),"Reset");
+    press("Previous");check(modal.equals("controls"),"Return to controls");
+  }
+  public static void main(String[] args){
+    new GamepadSettings215Test().run();
+    System.out.println("PASS gamepad menu navigation, binding, persistence, migration, reset and hit bounds");
+  }
+}

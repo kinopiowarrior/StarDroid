@@ -1,0 +1,49 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -43,6 +43,7 @@
+ 	int minimap_flat_color;
+ 	int own_minimap_color;
+ 	std::array<uint8_t, 256> cloak_fade_selector;
++	std::array<uint8_t, 256> cloak_refraction_offset;
+ };
+ 
+ struct image_data {
+@@ -338,6 +339,9 @@
+ 		int b = img.wpe[4 * i + 2];
+ 		int strength = (r * 28 + g * 77 + b * 151 + 4096) / 8192;
+ 		img.cloak_fade_selector[i] = strength;
++        // The invisible body bends the background in proportion to each
++        // original sprite pixel's luminance (zero to eight pixels right).
++        img.cloak_refraction_offset[i] = (77*r + 151*g + 28*b + 4096) / 8192;
+ 	}
+ 
+ }
+@@ -1744,7 +1748,7 @@
+ #ifdef STARDROID_HD2_RUNTIME
+         if(cloak_shimmer&&stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169()){
+             stardroid::remastered::live::ClassicDraw169 o;o.flipped=i_flag(image,image_t::flag_horizontally_flipped);o.effect=4;
+-            o.selector=tileset_img.cloak_fade_selector.data();o.phase=st.current_frame;
++            o.selector=tileset_img.cloak_refraction_offset.data();
+             if(classic_frame169(frame,dst,data_pitch,offset_x,offset_y,width,height,o))return;
+             hd2_details.sync_indexed(0,std::max(0,screen_y),int(screen_width),std::min(int(screen_height),screen_y+int(height)),hd2_palette);
+         }
+@@ -1753,7 +1757,7 @@
+ 			// The original GRP supplies the silhouette and the tileset's cloak ramp
+ 			// supplies its pixel strengths. Refract the background, never the unit's
+ 			// opaque/team colours. Copy first so left/right flips do not smear pixels.
+-			int left=std::max(0,screen_x-2), right=std::min(int(screen_width),screen_x+int(width)+2);
++			int left=std::max(0,screen_x), right=std::min(int(screen_width),screen_x+int(width)+8);
+ 			int top=std::max(0,screen_y), bottom=std::min(int(screen_height),screen_y+int(height));
+ 			int pitch=right-left;
+ 			temporary_cloak_background.resize(pitch*(bottom-top));
+@@ -1762,9 +1766,7 @@
+ 			auto refract=[&](uint8_t pixel,uint8_t& old_value) {
+ 				size_t offset=&old_value-data;
+ 				int x=int(offset%data_pitch), y=int(offset/data_pitch);
+-				static constexpr int shifts[4]={1,2,-1,-2};
+-				int phase=(st.current_frame/4+y/3+tileset_img.cloak_fade_selector[pixel])&3;
+-				int sample=std::max(left,std::min(right-1,x+shifts[phase]));
++				int sample=std::min(right-1,x+tileset_img.cloak_refraction_offset[pixel]);
+ 				return temporary_cloak_background[(y-top)*pitch+sample-left];
+ 			};
+ 			draw_frame(frame,i_flag(image,image_t::flag_horizontally_flipped),dst,data_pitch,offset_x,offset_y,width,height,refract);

@@ -1,0 +1,2737 @@
+diff --git a/actions.h b/actions.h
+--- a/actions.h
++++ b/actions.h
+@@ -5,6 +5,25 @@
+ 
+ namespace bwgame {
+ 
++// Framed chat uses one bounded UTF-8 row. Reject NUL/control bytes and invalid
++// encodings before a command can change text memory or enter a replay.
++inline bool valid_eud_chat96(const uint8_t* data,size_t size) {
++    if(!data||!size||size>180)return false;
++    for(size_t at=0;at<size;){
++        uint8_t first=data[at++];if(first<32||first==127)return false;
++        if(first<128)continue;
++        unsigned more;uint32_t scalar,minimum;
++        if(first>=0xc2&&first<=0xdf){more=1;scalar=first&31;minimum=0x80;}
++        else if(first>=0xe0&&first<=0xef){more=2;scalar=first&15;minimum=0x800;}
++        else if(first>=0xf0&&first<=0xf4){more=3;scalar=first&7;minimum=0x10000;}
++        else return false;
++        if(more>size-at)return false;
++        while(more--){uint8_t byte=data[at++];if((byte&0xc0)!=0x80)return false;scalar=(scalar<<6)|(byte&63);}
++        if(scalar<minimum||scalar>0x10ffff||(scalar>=0xd800&&scalar<=0xdfff))return false;
++    }
++    return true;
++}
++
+ struct action_state {
+ 	action_state() = default;
+ 	action_state(const action_state&) = delete;
+@@ -1400,10 +1419,22 @@
+             if (game_st.eud_enabled95) st.eud_key_pulses95[owner][key] = uint32_t(st.current_frame) + 32;
+         } else if (action == 209) {
+             if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {};}
++        } else if (action == 211) {
++            const unsigned size=r.template get<uint8_t>();
++            if(!size||size>180)error("Invalid EUD chat length");
++            a_string text;for(unsigned i=0;i<size;++i)text+=char(r.template get<uint8_t>());
++            if(!valid_eud_chat96(reinterpret_cast<const uint8_t*>(text.data()),text.size()))error("Invalid EUD chat bytes");
++            if(game_st.eud_enabled95){
++                // The ordered frame can arrive after this player left or lost.
++                // Consume the already queued message without ending the match.
++                if(st.players[owner].controller==player_t::controller_occupied)on_eud_chat96(owner,text);
++            }
+         }
+         return true;
+     }
+ 
++    virtual void on_eud_chat96(int owner,const a_string& text) {}
++
+ 	virtual void on_action(int owner, int action) {
+ 	}
+ 
+@@ -1420,7 +1451,7 @@
+ 		int action_id = r.template get<uint8_t>();
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
+-        case 206: case 207: case 208: case 209:
++        case 206: case 207: case 208: case 209: case 211:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+             return read_action_extended(owner,action_id,r);
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -9,6 +9,7 @@
+ #include "korean.h"
+ #include "terrain_compat94.h"
+ #include "eud_state95.h"
++#include "eud_unit_info96.h"
+ #include "web/eud_archive95.h"
+ 
+ #include <algorithm>
+@@ -208,10 +209,15 @@
+ 	tech_types_t tech_types;
+ 	// Per-map copy keeps EUD movement data isolated from later maps.
+ 	flingy_types_t flingy_types;
++	sprite_types_t sprite_types;
++	image_types_t image_types;
++	eud_unit_info_table96 unit_info96=eud_unit_info_defaults96;
+ 
+ 	std::array<type_indexed_array<bool, UnitTypes>, 12> unit_type_allowed;
+ 	std::array<type_indexed_array<int, UpgradeTypes>, 12> max_upgrade_levels;
+-	std::array<type_indexed_array<bool, TechTypes>, 12> tech_available;
++	// The 1.16.1 tables contain bytes, not normalized booleans. EUD map
++	// bootstraps may temporarily use PTEx bytes as data before restoring them.
++	std::array<type_indexed_array<uint8_t, TechTypes>, 12> tech_available;
+ 
+ 	std::array<xy, 12> start_locations;
+ 
+@@ -243,7 +249,7 @@
+ 
+ 	std::array<type_indexed_array<int, UpgradeTypes>, 12> upgrade_levels;
+ 	std::array<type_indexed_array<bool, UpgradeTypes>, 12> upgrade_upgrading;
+-	std::array<type_indexed_array<bool, TechTypes>, 12> tech_researched;
++	std::array<type_indexed_array<uint8_t, TechTypes>, 12> tech_researched;
+ 	std::array<type_indexed_array<bool, TechTypes>, 12> tech_researching;
+ 
+ 	std::array<type_indexed_array<int, UnitTypes>, 12> unit_counts;
+@@ -660,7 +666,7 @@
+ 	}
+ 	const image_type_t* get_image_type(ImageTypes id) const {
+ 		if ((size_t)id >= 999) error("invalid image id %d", (size_t)id);
+-		return &global_st.image_types.vec[(size_t)id];
++		return &game_st.image_types.vec[(size_t)id];
+ 	}
+ 	const weapon_type_t* get_weapon_type(WeaponTypes id) const {
+ 		if ((size_t)id >= 130) error("invalid weapon id %d", (size_t)id);
+@@ -668,7 +674,7 @@
+ 	}
+ 	const sprite_type_t* get_sprite_type(SpriteTypes id) const {
+ 		if ((size_t)id >= 517) error("invalid sprite id %d", (size_t)id);
+-		return &global_st.sprite_types.vec[(size_t)id];
++		return &game_st.sprite_types.vec[(size_t)id];
+ 	}
+ 	const upgrade_type_t* get_upgrade_type(UpgradeTypes id) const {
+ 		if ((size_t)id >= 61) error("invalid upgrade id %d", (size_t)id);
+@@ -13565,8 +13571,10 @@
+ 		}
+ 	}
+ 
++    virtual void scenario_text_tick96() {}
+ 	void next_frame() {
+ 		++st.current_frame;
++        scenario_text_tick96();
+ 		process_frame();
+ 		process_triggers();
+ 	}
+@@ -15636,8 +15644,8 @@
+ 		image->image_type = image_type;
+ 		image->grp = global_st.image_grp[(size_t)image_type->id];
+ 		int flags = 0;
+-		if (image_type->has_directional_frames) flags |= image_t::flag_has_directional_frames;
+-		if (image_type->is_clickable) flags |= image_t::flag_clickable;
++		if (image_type->has_directional_frames & 1) flags |= image_t::flag_has_directional_frames;
++		if (image_type->is_clickable & 1) flags |= image_t::flag_clickable;
+ 		image->flags = flags;
+ 		// Reused construction overlays must not retain a prior frozen position.
+ 		image->frozen_y_value = 0;
+@@ -15697,7 +15705,7 @@
+ 		}
+ 		initialize_image(image, image_type, sprite, offset);
+ 		set_image_modifier(image, image->image_type->modifier);
+-		i_set_flag(image, image_t::flag_has_iscript_animations, image->image_type->has_iscript_animations);
++		i_set_flag(image, image_t::flag_has_iscript_animations, (image->image_type->has_iscript_animations & 1) != 0);
+ 		iscript_set_script(image, image->image_type->iscript_id);
+ 		if (!iscript_run_anim(image, iscript_anims::Init)) error("create_image: image destroyed");
+ 		return image;
+@@ -16774,13 +16782,14 @@
+ 		return true;
+ 	}
+ 
++    virtual bool eud96_unit_allocation_blocked() const { return false; }
+ 	unit_t* create_unit(const unit_type_t* unit_type, xy pos, int owner) {
+ 		if (!unit_type) error("attempt to create unit of null type");
+ 
+ 		lcg_rand(14);
+ 		auto get_new = [&](const unit_type_t* unit_type) {
+ 			unit_t* u = st.units_container.top();
+-			if (!u) {
++			if (!u || eud96_unit_allocation_blocked()) {
+ 				st.last_error = 61; // Cannot create more units
+ 				return (unit_t*)nullptr;
+ 			}
+@@ -17769,8 +17778,9 @@
+ 		return u;
+ 	}
+ 
++    virtual void on_display_last_error(int, int) {}
+ 	void display_last_error_for_player(int player) {
+-		// todo
++        on_display_last_error(player,st.last_error);
+ 	}
+ 
+ 	bool player_has_unit(int owner, UnitTypes unit_type_id) const {
+@@ -19782,6 +19792,7 @@
+ 		std::array<int, 12> victory_state{};
+ 	};
+     virtual bool scenario_eud_triggers95(int, execute_trigger_struct&) { return false; }
++    virtual bool scenario_ai_builtin96(uint32_t) const { return true; }
+ 
+ 
+     // Shared vision is directional: each source mask lists its viewers. Self
+@@ -19886,7 +19897,7 @@
+             // ON and OFF built-ins share the same immediate dispatch. Relying
+             // only on OFF's external bytecode consumed a thread per lights
+             // switch and could lose it when another script filled the pool.
+-            if (!trigger_shared_vision_script(owner, uint32_t(a.group2_n)))
++            if (!scenario_ai_builtin96(uint32_t(a.group2_n)) || !trigger_shared_vision_script(owner, uint32_t(a.group2_n)))
+                 on_scenario_action(owner, a);
+             return true;
+ 		case 22: // kill unit
+@@ -20638,6 +20649,13 @@
+ 		game_st.upgrade_types = data_loading::load_upgrades_dat(global_st.upgrades_dat);
+ 		game_st.tech_types = data_loading::load_techdata_dat(global_st.techdata_dat);
+ 		game_st.flingy_types.vec = global_st.flingy_types.vec;
++		game_st.sprite_types.vec = global_st.sprite_types.vec;
++		game_st.image_types.vec = global_st.image_types.vec;
++		game_st.unit_info96=eud_unit_info_defaults96;
++		for (auto& v : game_st.sprite_types.vec)
++			v.image = &game_st.image_types.vec[size_t(ImageTypes(v.image))];
++		for (auto& v : game_st.flingy_types.vec)
++			v.sprite = &game_st.sprite_types.vec[size_t(SpriteTypes(v.sprite))];
+ 
+ 		auto fixup_unit_type = [&](auto& ptr) {
+ 			UnitTypes index{ptr};
+@@ -22450,8 +22468,8 @@
+ 			auto player_uses_global_default = r.get_vec<uint8_t>(12 * count);
+ 			for (size_t player = 0; player != 12; ++player) {
+ 				for (size_t tech = 0; tech != count; ++tech) {
+-					game_st.tech_available[player][(TechTypes)tech] = !!(!!player_uses_global_default[player*count + tech] ? global_available[tech] : player_available[player*count + tech]);
+-					st.tech_researched[player][(TechTypes)tech] = !!(!!player_uses_global_default[player*count + tech] ? global_researched[tech] : player_researched[player*count + tech]);
++					game_st.tech_available[player][(TechTypes)tech] = player_uses_global_default[player*count + tech] ? global_available[tech] : player_available[player*count + tech];
++					st.tech_researched[player][(TechTypes)tech] = player_uses_global_default[player*count + tech] ? global_researched[tech] : player_researched[player*count + tech];
+ 				}
+ 			}
+ 		};
+diff --git a/data_types.h b/data_types.h
+--- a/data_types.h
++++ b/data_types.h
+@@ -304,7 +304,7 @@
+ 	type_id<image_type_t> image;
+ 	int health_bar_size;
+ 	int unk0;
+-	bool visible;
++	uint8_t visible;
+ 	int selection_circle;
+ 	int selection_circle_vpos;
+ };
+@@ -315,10 +315,10 @@
+ 	ImageTypes id;
+ 
+ 	int grp_filename_index;
+-	bool has_directional_frames;
+-	bool is_clickable;
+-	bool has_iscript_animations;
+-	bool always_visible;
++	uint8_t has_directional_frames;
++	uint8_t is_clickable;
++	uint8_t has_iscript_animations;
++	uint8_t always_visible;
+ 	int modifier;
+ 	int color_shift;
+ 	int iscript_id;
+diff --git a/eud_memory95.h b/eud_memory95.h
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -3,6 +3,19 @@
+ // No address is cast to a host pointer. Unknown bytes return false.
+ virtual uint32_t eud95_owner_aux_base95(unsigned, unsigned) const { return 0; }
+ 
++// Native HUD data is rebuilt from live units on every refresh. The classic
++// status callbacks only decide when to refresh; normal display callbacks
++// select the full unit/building layout. Values below are virtual identities.
++// 0 keeps the original native layout, 1 forces unit, 2 forces building.
++unsigned eud96_unit_panel96(const unit_t* unit) const {
++    if(!game_st.eud_enabled95||!unit)return 0;
++    const unsigned id=unsigned(unit->unit_type->id);
++    if(id>=228)return 0;
++    const uint32_t display=game_st.unit_info96[id][2];
++    if(display==eud_unit_info_defaults96[id][2])return 0;
++    return display==0x427890u?2:display==0x426f50u?1:0;
++}
++
+ static int eud95_signed(uint32_t value) {
+     int32_t result; std::memcpy(&result, &value, sizeof(result)); return result;
+ }
+@@ -30,6 +43,16 @@
+ #define EUD95_INT(BASE, COUNT, WIDTH, VALUE) EUD95_FIELD(BASE, COUNT, WIDTH, VALUE, true, VALUE = eud95_signed(next))
+ #define EUD95_BOOL(BASE, COUNT, VALUE) EUD95_FIELD(BASE, COUNT, 1, VALUE, next <= 1, VALUE = next != 0)
+ #define EUD95_READ(BASE, COUNT, WIDTH, VALUE) EUD95_FIELD(BASE, COUNT, WIDTH, VALUE, next == uint32_t(VALUE), (void)0)
++    if(address>=0x5193a0u&&address<0x5193a0u+228*12u){
++        const unsigned i=(address-0x5193a0u)/12,field=(address-0x5193a0u)%12/4;
++        auto& value=g.unit_info96[i][field];
++        return visit(0x5193a0u+i*12+field*4,4u,value,[&](uint32_t next,bool commit){
++            const uint32_t original=eud_unit_info_defaults96[i][field];
++            const bool valid=next==original||(field==1&&(next==0x424980u||next==0x425180u))
++                ||(field==2&&(next==0x426f50u||next==0x427890u));
++            if(!valid)return false;if(commit)value=next;return true;
++        });
++    }
+     EUD95_FIELD(0x51CA14u, 1, 4, st.lcg_rand_state, true, st.lcg_rand_state = next);
+     EUD95_INT(0x57F0F0u, 12, 4, st.current_minerals[i]);
+     EUD95_INT(0x57F120u, 12, 4, st.current_gas[i]);
+@@ -73,8 +96,8 @@
+     }
+     EUD95_INT(0x582324u, 228 * 12, 4, st.unit_counts[i % 12][UnitTypes(i / 12)]);
+     EUD95_INT(0x584DE4u, 228 * 12, 4, st.completed_unit_counts[i % 12][UnitTypes(i / 12)]);
+-    EUD95_BOOL(0x58CE24u, 12 * 24, g.tech_available[i / 24][TechTypes(i % 24)]);
+-    EUD95_BOOL(0x58CF44u, 12 * 24, st.tech_researched[i / 24][TechTypes(i % 24)]);
++    EUD95_INT(0x58CE24u, 12 * 24, 1, g.tech_available[i / 24][TechTypes(i % 24)]);
++    EUD95_INT(0x58CF44u, 12 * 24, 1, st.tech_researched[i / 24][TechTypes(i % 24)]);
+     EUD95_INT(0x58D088u, 12 * 46, 1, g.max_upgrade_levels[i / 46][UpgradeTypes(i % 46)]);
+     EUD95_FIELD(0x58D2B0u, 12 * 46, 1, st.upgrade_levels[i / 46][UpgradeTypes(i % 46)], true,
+         st.upgrade_levels[i / 46][UpgradeTypes(i % 46)] = int(next); apply_upgrades_to_player_units(i / 46));
+@@ -96,8 +119,8 @@
+         return visit(0x58DC60u + i * 20 + 18, 2u, uint32_t(l.elevation_flags),
+             [&](uint32_t next, bool commit) { if (commit) l.elevation_flags = int(next); return true; });
+     }
+-    EUD95_BOOL(0x58F050u, 12 * 20, g.tech_available[i / 20][TechTypes(24 + i % 20)]);
+-    EUD95_BOOL(0x58F140u, 12 * 20, st.tech_researched[i / 20][TechTypes(24 + i % 20)]);
++    EUD95_INT(0x58F050u, 12 * 20, 1, g.tech_available[i / 20][TechTypes(24 + i % 20)]);
++    EUD95_INT(0x58F140u, 12 * 20, 1, st.tech_researched[i / 20][TechTypes(24 + i % 20)]);
+     EUD95_INT(0x58F278u, 12 * 15, 1, g.max_upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)]);
+     EUD95_FIELD(0x58F32Cu, 12 * 15, 1, st.upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)], true,
+         st.upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)] = int(next); apply_upgrades_to_player_units(i / 15));
+@@ -112,6 +135,10 @@
+     EUD95_FIELD(0x660988u, 228, 1, g.unit_types.vec[i].space_provided, true, g.unit_types.vec[i].space_provided = eud95_signed(next));
+     EUD95_FIELD(0x660E00u, 228, 2, g.unit_types.vec[i].shield_points, true, g.unit_types.vec[i].shield_points = eud95_signed(next));
+     EUD95_FIELD(0x660FC8u, 228, 1, g.unit_types.vec[i].unknown1, true, g.unit_types.vec[i].unknown1 = eud95_signed(next));
++    // units.dat construction image IDs: all 228 units, including unused
++    // nonbuilding entries. Zero retains the native no-construction-graphic case.
++    EUD95_FIELD(0x6610B0u, 228, 4, ImageTypes(g.unit_types.vec[i].construction_animation), next <= 999,
++        g.unit_types.vec[i].construction_animation = next == 999 ? nullptr : &g.image_types.vec[next]);
+     EUD95_FIELD(0x661518u, 228, 2, g.unit_types.vec[i].staredit_availability_flags, true, g.unit_types.vec[i].staredit_availability_flags = eud95_signed(next));
+     EUD95_FIELD(0x662098u, 228, 1, g.unit_types.vec[i].right_click_action, true, g.unit_types.vec[i].right_click_action = eud95_signed(next));
+     EUD95_FIELD(0x662F88u, 228, 2, g.unit_types.vec[i].portrait, true, g.unit_types.vec[i].portrait = eud95_signed(next));
+@@ -156,6 +183,13 @@
+         return visit(0x6617C8u+i*8+part*2,2u,uint32_t(value),[&](uint32_t next,bool commit){
+             if(next>=8192)return false; if(commit){value=int(next);eud95_refresh_unit_bounds();}return true;});
+     }
++    // Building-only addon offsets contain signed 16-bit x/y coordinates.
++    if (address >= 0x6626E0u && address < 0x6626E0u + 96 * 4u) {
++        unsigned i=(address-0x6626E0u)/4, part=(address-0x6626E0u)%4/2;
++        auto& p=g.unit_types.vec[106+i].addon_position;int& value=part?p.y:p.x;
++        return visit(0x6626E0u+i*4+part*2,2u,uint32_t(value),[&](uint32_t next,bool commit){
++            if(commit)value=int(next&0x7fffu)-int(next&0x8000u);return true;});
++    }
+     if (address >= 0x662860u && address < 0x662860u + 228 * 4u) {
+         unsigned i=(address-0x662860u)/4, part=(address-0x662860u)%4/2;
+         auto& d=g.unit_types.vec[i].placement_size;int& value=part?d.y:d.x;
+@@ -210,7 +244,30 @@
+     // ce321f0fa83174aee741b91f1b2eaec30300773e. See EUD_FLINGY95.md.
+     // DAT acceleration is a signed 16-bit fixed-point value in the native
+     // loader. The ABI still exposes its exact unsigned two-byte pattern.
+-    EUD95_FIELD(0x6CA318u, 209, 2, SpriteTypes(g.flingy_types.vec[i].sprite), next < 517, g.flingy_types.vec[i].sprite = const_cast<sprite_type_t*>(&global_st.sprite_types.vec[next]));
++    // Classic sprite/image DAT tables remain map-local, just like unit DAT.
++    // 517 sprites; selectable-only fields begin at sprite130 (387 entries).
++    EUD95_FIELD(0x666160u, 517, 2, ImageTypes(g.sprite_types.vec[i].image), next < 999,
++        g.sprite_types.vec[i].image = &g.image_types.vec[next]);
++    EUD95_INT(0x665AC0u, 387, 1, g.sprite_types.vec[130+i].selection_circle);
++    EUD95_INT(0x665C48u, 517, 1, g.sprite_types.vec[i].visible);
++    EUD95_INT(0x665E50u, 387, 1, g.sprite_types.vec[130+i].health_bar_size);
++    EUD95_INT(0x665FD8u, 387, 1, g.sprite_types.vec[130+i].selection_circle_vpos);
++    EUD95_INT(0x666570u, 517, 1, g.sprite_types.vec[i].unk0);
++    EUD95_INT(0x667718u, 999, 1, g.image_types.vec[i].always_visible);
++    EUD95_INT(0x66C150u, 999, 1, g.image_types.vec[i].is_clickable);
++    EUD95_INT(0x66D4D8u, 999, 1, g.image_types.vec[i].has_iscript_animations);
++    EUD95_INT(0x66E860u, 999, 1, g.image_types.vec[i].has_directional_frames);
++    // Retail 1.16.1 004D5AD0 reads 669E28 as draw function (14/9), then
++    // 004D5AE9 reads 669A40 as the palette index. Some offset lists swap names.
++    EUD95_FIELD(0x669E28u, 999, 1, g.image_types.vec[i].modifier, next <= 17, g.image_types.vec[i].modifier = int(next));
++    // Classic 0 disables remapping; 1..5 use the engine's native blend tables.
++    // Preserve unrelated imported values on packed writes, but do not admit
++    // undefined remapping modes as executable rendering behavior.
++    EUD95_FIELD(0x669A40u, 999, 1, g.image_types.vec[i].color_shift,
++        next <= 5 || next == uint32_t(g.image_types.vec[i].color_shift), g.image_types.vec[i].color_shift = int(next));
++    EUD95_FIELD(0x66EC48u, 999, 4, g.image_types.vec[i].iscript_id,
++        next <= 0x7fffffffu && global_st.iscript.scripts.find(int(next)) != global_st.iscript.scripts.end(), g.image_types.vec[i].iscript_id = int(next));
++    EUD95_FIELD(0x6CA318u, 209, 2, SpriteTypes(g.flingy_types.vec[i].sprite), next < 517, g.flingy_types.vec[i].sprite = &g.sprite_types.vec[next]);
+     EUD95_FIELD(0x6C9EF8u, 209, 4, g.flingy_types.vec[i].top_speed.raw_value, true, g.flingy_types.vec[i].top_speed = fp8::from_raw(eud95_signed(next)));
+     EUD95_FIELD(0x6C9C78u, 209, 2, uint16_t(g.flingy_types.vec[i].acceleration.raw_value), true, g.flingy_types.vec[i].acceleration = fp8::from_raw(next < 32768 ? int(next) : int(next) - 65536));
+     EUD95_FIELD(0x6C9930u, 209, 4, g.flingy_types.vec[i].halt_distance.raw_value, true, g.flingy_types.vec[i].halt_distance = fp8::from_raw(eud95_signed(next)));
+@@ -219,6 +276,18 @@
+     EUD95_FIELD(0x6C9858u, 209, 1, g.flingy_types.vec[i].movement_type, next <= 2, g.flingy_types.vec[i].movement_type = int(next));
+     // Bytes between the documented DAT array end and its dword alignment
+     // are zero-initialized padding, not an arbitrary unknown-memory fallback.
++    EUD95_READ(0x665C43u, 1, 1, 0u);
++    EUD95_READ(0x665E4Du, 3, 1, 0u);
++    EUD95_READ(0x665FD3u, 1, 1, 0u);
++    EUD95_READ(0x66615Bu, 1, 1, 0u);
++    EUD95_READ(0x66656Au, 2, 1, 0u);
++    EUD95_READ(0x666775u, 3, 1, 0u);
++    EUD95_READ(0x667AFFu, 1, 1, 0u);
++    EUD95_READ(0x669E27u, 1, 1, 0u);
++    EUD95_READ(0x66A20Fu, 1, 1, 0u);
++    EUD95_READ(0x66C537u, 1, 1, 0u);
++    EUD95_READ(0x66D8BFu, 1, 1, 0u);
++    EUD95_READ(0x66EC47u, 1, 1, 0u);
+     EUD95_READ(0x65573Du, 3, 1, 0u);
+     EUD95_READ(0x6557BAu, 2, 1, 0u);
+     EUD95_READ(0x65583Au, 2, 1, 0u);
+@@ -296,6 +365,8 @@
+ // Game-state tables (not per-frame state) need the VM's saved DAT overlay.
+ bool eud95_is_dat_address(uint32_t address) const {
+     return (address>=0x655700u&&address<0x664A40u)
++        ||(address>=0x5193a0u&&address<0x5193a0u+228*12u)
++        ||(address>=0x665AC0u&&address<0x66FBE4u)
+         ||(address>=0x6C9858u&&address<0x6CA4BCu)
+         ||(address>=0x57F27Cu&&address<0x57FD2Cu)
+         ||(address>=0x58CE24u&&address<0x58CF44u)
+diff --git a/eud_state95.h b/eud_state95.h
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -28,8 +28,23 @@
+     std::vector<uint8_t> strings, triggers;
+     std::array<uint32_t,8> heads{}, tails{};
+     std::unordered_map<uint32_t,uint32_t> dat_overrides, scratch, button_words, requirement_words;
++    // Sparse byte-exact wireframe GRP frame-header edits, keyed by virtual address.
++    std::unordered_map<uint32_t,uint32_t> graphics_words96;
++    uint32_t stat_text_pointer96=0x73000000u;
++    uint32_t stat_text_extent96=0; // Zero means the imported file's original size.
++    std::unordered_map<uint32_t,uint32_t> stat_text_words96;
++    std::array<uint32_t,2> ai_script_pointers96{{0x74000000u,0x74100000u}};
++    std::unordered_map<uint32_t,uint32_t> ai_script_words96;
++    std::array<std::array<uint8_t,25>,12> player_names96{};
++    // The 64-entry vanilla location block is unused scratch in expansion games.
++    std::array<uint8_t,1280> legacy_locations96{};
+     std::array<eud_pool95_descriptor,4> pools{};
+     uint32_t bullet_count_bias=0;
++    // Canonical per-owner classic text memory; two trailing alignment bytes
++    // remain zero and cannot be written by a map.
++    std::array<std::array<uint8_t,2836>,8> text_bytes96{};
++    std::array<uint32_t,8> text_index96{};
++    std::array<std::array<uint32_t,13>,8> text_deadlines96{};
+     uint64_t reads=0, writes=0, executed=0, payload_executed=0, memory_hash=0;
+ };
+ }
+diff --git a/eud_unit_info96.h b/eud_unit_info96.h
+--- /dev/null
++++ b/eud_unit_info96.h
+@@ -0,0 +1,240 @@
++#pragma once
++#include <array>
++#include <cstdint>
++// Virtual 1.16.1 unit-information identities, never callable host pointers.
++// Verified against caller-owned retail 1.16.1.1 executable SHA256
++// ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46.
++// EUD Book UnitInfomation: 0x5193A0, 228 entries of ID/status/display dwords.
++namespace bwgame {
++using eud_unit_info_table96 = std::array<std::array<uint32_t,3>,228>;
++inline constexpr eud_unit_info_table96 eud_unit_info_defaults96{{
++    {{0x00000000u, 0x00424980u, 0x00426f50u}}, // 0
++    {{0x00000001u, 0x00424980u, 0x00426f50u}}, // 1
++    {{0x00000002u, 0x00424980u, 0x00426f50u}}, // 2
++    {{0x00000003u, 0x00424980u, 0x00426f50u}}, // 3
++    {{0x00000004u, 0x00424500u, 0x00425ee0u}}, // 4
++    {{0x00000005u, 0x00424980u, 0x00426f50u}}, // 5
++    {{0x00000006u, 0x00424980u, 0x00426f50u}}, // 6
++    {{0x00000007u, 0x00424980u, 0x00426f50u}}, // 7
++    {{0x00000008u, 0x00424980u, 0x00426f50u}}, // 8
++    {{0x00000009u, 0x00424980u, 0x00426f50u}}, // 9
++    {{0x0000000au, 0x00424980u, 0x00426f50u}}, // 10
++    {{0x0000000bu, 0x00424f10u, 0x00427c90u}}, // 11
++    {{0x0000000cu, 0x00424980u, 0x00426f50u}}, // 12
++    {{0x0000000du, 0x00424520u, 0x00426ee0u}}, // 13
++    {{0x0000000eu, 0x00424500u, 0x00425ee0u}}, // 14
++    {{0x0000000fu, 0x00424980u, 0x00426f50u}}, // 15
++    {{0x00000010u, 0x00424980u, 0x00426f50u}}, // 16
++    {{0x00000011u, 0x00424980u, 0x00426f50u}}, // 17
++    {{0x00000012u, 0x00424500u, 0x00425ee0u}}, // 18
++    {{0x00000013u, 0x00424980u, 0x00426f50u}}, // 19
++    {{0x00000014u, 0x00424980u, 0x00426f50u}}, // 20
++    {{0x00000015u, 0x00424980u, 0x00426f50u}}, // 21
++    {{0x00000016u, 0x00424980u, 0x00426f50u}}, // 22
++    {{0x00000017u, 0x00424980u, 0x00426f50u}}, // 23
++    {{0x00000018u, 0x00424980u, 0x00426f50u}}, // 24
++    {{0x00000019u, 0x00424980u, 0x00426f50u}}, // 25
++    {{0x0000001au, 0x00424980u, 0x00426f50u}}, // 26
++    {{0x0000001bu, 0x00424980u, 0x00426f50u}}, // 27
++    {{0x0000001cu, 0x00424980u, 0x00426f50u}}, // 28
++    {{0x0000001du, 0x00424980u, 0x00426f50u}}, // 29
++    {{0x0000001eu, 0x00424980u, 0x00426f50u}}, // 30
++    {{0x0000001fu, 0x00424980u, 0x00426f50u}}, // 31
++    {{0x00000020u, 0x00424980u, 0x00426f50u}}, // 32
++    {{0x00000021u, 0x00424500u, 0x00425ee0u}}, // 33
++    {{0x00000022u, 0x00424980u, 0x00426f50u}}, // 34
++    {{0x00000023u, 0x00424980u, 0x00426f50u}}, // 35
++    {{0x00000024u, 0x00424ac0u, 0x00427260u}}, // 36
++    {{0x00000025u, 0x00424980u, 0x00426f50u}}, // 37
++    {{0x00000026u, 0x00424980u, 0x00426f50u}}, // 38
++    {{0x00000027u, 0x00424980u, 0x00426f50u}}, // 39
++    {{0x00000028u, 0x00424980u, 0x00426f50u}}, // 40
++    {{0x00000029u, 0x00424980u, 0x00426f50u}}, // 41
++    {{0x0000002au, 0x00425900u, 0x00427d30u}}, // 42
++    {{0x0000002bu, 0x00424980u, 0x00426f50u}}, // 43
++    {{0x0000002cu, 0x00424980u, 0x00426f50u}}, // 44
++    {{0x0000002du, 0x00424980u, 0x00426f50u}}, // 45
++    {{0x0000002eu, 0x00424980u, 0x00426f50u}}, // 46
++    {{0x0000002fu, 0x00424980u, 0x00426f50u}}, // 47
++    {{0x00000030u, 0x00424980u, 0x00426f50u}}, // 48
++    {{0x00000031u, 0x00424980u, 0x00426f50u}}, // 49
++    {{0x00000032u, 0x00424980u, 0x00426f50u}}, // 50
++    {{0x00000033u, 0x00424980u, 0x00426f50u}}, // 51
++    {{0x00000034u, 0x00424980u, 0x00426f50u}}, // 52
++    {{0x00000035u, 0x00424980u, 0x00426f50u}}, // 53
++    {{0x00000036u, 0x00424980u, 0x00426f50u}}, // 54
++    {{0x00000037u, 0x00424980u, 0x00426f50u}}, // 55
++    {{0x00000038u, 0x00424980u, 0x00426f50u}}, // 56
++    {{0x00000039u, 0x00425900u, 0x00427d30u}}, // 57
++    {{0x0000003au, 0x00424980u, 0x00426f50u}}, // 58
++    {{0x0000003bu, 0x00424ac0u, 0x00427260u}}, // 59
++    {{0x0000003cu, 0x00424980u, 0x00426f50u}}, // 60
++    {{0x0000003du, 0x00424980u, 0x00426f50u}}, // 61
++    {{0x0000003eu, 0x00424980u, 0x00426f50u}}, // 62
++    {{0x0000003fu, 0x00424af0u, 0x004273e0u}}, // 63
++    {{0x00000040u, 0x00424980u, 0x00426f50u}}, // 64
++    {{0x00000041u, 0x00424980u, 0x00426f50u}}, // 65
++    {{0x00000042u, 0x00424980u, 0x00426f50u}}, // 66
++    {{0x00000043u, 0x00424980u, 0x00426f50u}}, // 67
++    {{0x00000044u, 0x00424af0u, 0x004273e0u}}, // 68
++    {{0x00000045u, 0x00424f10u, 0x00427c90u}}, // 69
++    {{0x00000046u, 0x00424980u, 0x00426f50u}}, // 70
++    {{0x00000047u, 0x00424980u, 0x00426f50u}}, // 71
++    {{0x00000048u, 0x00424b50u, 0x004274a0u}}, // 72
++    {{0x00000049u, 0x00424980u, 0x00426f50u}}, // 73
++    {{0x0000004au, 0x00424980u, 0x00426f50u}}, // 74
++    {{0x0000004bu, 0x00424980u, 0x00426f50u}}, // 75
++    {{0x0000004cu, 0x00424980u, 0x00426f50u}}, // 76
++    {{0x0000004du, 0x00424980u, 0x00426f50u}}, // 77
++    {{0x0000004eu, 0x00424980u, 0x00426f50u}}, // 78
++    {{0x0000004fu, 0x00424980u, 0x00426f50u}}, // 79
++    {{0x00000050u, 0x00424980u, 0x00426f50u}}, // 80
++    {{0x00000051u, 0x00424b50u, 0x004274a0u}}, // 81
++    {{0x00000052u, 0x00424b50u, 0x004274a0u}}, // 82
++    {{0x00000053u, 0x00424b50u, 0x004274a0u}}, // 83
++    {{0x00000054u, 0x00424980u, 0x00426f50u}}, // 84
++    {{0x00000055u, 0x00424980u, 0x00425ee0u}}, // 85
++    {{0x00000056u, 0x00424980u, 0x00426f50u}}, // 86
++    {{0x00000057u, 0x00424980u, 0x00426f50u}}, // 87
++    {{0x00000058u, 0x00424980u, 0x00426f50u}}, // 88
++    {{0x00000059u, 0x00424980u, 0x00426f50u}}, // 89
++    {{0x0000005au, 0x00424980u, 0x00426f50u}}, // 90
++    {{0x00000000u, 0x00424500u, 0x00425ee0u}}, // 91
++    {{0x00000000u, 0x00424500u, 0x00425ee0u}}, // 92
++    {{0x0000005du, 0x00424980u, 0x00426f50u}}, // 93
++    {{0x0000005eu, 0x00424980u, 0x00426f50u}}, // 94
++    {{0x0000005fu, 0x00424980u, 0x00426f50u}}, // 95
++    {{0x00000060u, 0x00424980u, 0x00426f50u}}, // 96
++    {{0x00000061u, 0x00424ac0u, 0x00427260u}}, // 97
++    {{0x00000062u, 0x00424980u, 0x00426f50u}}, // 98
++    {{0x00000063u, 0x00424980u, 0x00426f50u}}, // 99
++    {{0x00000064u, 0x00424980u, 0x00426f50u}}, // 100
++    {{0x00000065u, 0x00424980u, 0x00425ee0u}}, // 101
++    {{0x00000066u, 0x00424980u, 0x00426f50u}}, // 102
++    {{0x00000067u, 0x00424980u, 0x00426f50u}}, // 103
++    {{0x00000068u, 0x00424980u, 0x00426f50u}}, // 104
++    {{0x00000069u, 0x00424500u, 0x00425ee0u}}, // 105
++    {{0x0000006au, 0x00425180u, 0x00427890u}}, // 106
++    {{0x0000006bu, 0x00425180u, 0x00427890u}}, // 107
++    {{0x0000006cu, 0x00425180u, 0x00427890u}}, // 108
++    {{0x0000006du, 0x00425180u, 0x00427890u}}, // 109
++    {{0x0000006eu, 0x00425180u, 0x00427890u}}, // 110
++    {{0x0000006fu, 0x00425180u, 0x00427890u}}, // 111
++    {{0x00000070u, 0x00425180u, 0x00427890u}}, // 112
++    {{0x00000071u, 0x00425180u, 0x00427890u}}, // 113
++    {{0x00000072u, 0x00425180u, 0x00427890u}}, // 114
++    {{0x00000073u, 0x00425180u, 0x00427890u}}, // 115
++    {{0x00000074u, 0x00425180u, 0x00427890u}}, // 116
++    {{0x00000075u, 0x00425180u, 0x00427890u}}, // 117
++    {{0x00000076u, 0x00425180u, 0x00427890u}}, // 118
++    {{0x00000077u, 0x00424980u, 0x00425ee0u}}, // 119
++    {{0x00000078u, 0x00425180u, 0x00427890u}}, // 120
++    {{0x00000079u, 0x00425180u, 0x00427890u}}, // 121
++    {{0x0000007au, 0x00425180u, 0x00427890u}}, // 122
++    {{0x0000007bu, 0x00425180u, 0x00427890u}}, // 123
++    {{0x0000007cu, 0x00425180u, 0x00427890u}}, // 124
++    {{0x0000007du, 0x00424f10u, 0x00427c90u}}, // 125
++    {{0x0000007eu, 0x00425180u, 0x00427890u}}, // 126
++    {{0x0000007fu, 0x00425180u, 0x00427890u}}, // 127
++    {{0x00000080u, 0x00424520u, 0x00426ee0u}}, // 128
++    {{0x00000081u, 0x00424520u, 0x00426ee0u}}, // 129
++    {{0x00000082u, 0x00425180u, 0x00427890u}}, // 130
++    {{0x00000083u, 0x00425180u, 0x00427890u}}, // 131
++    {{0x00000084u, 0x00425180u, 0x00427890u}}, // 132
++    {{0x00000085u, 0x00425180u, 0x00427890u}}, // 133
++    {{0x00000086u, 0x00425180u, 0x00427890u}}, // 134
++    {{0x00000087u, 0x00425180u, 0x00427890u}}, // 135
++    {{0x00000088u, 0x00425180u, 0x00427890u}}, // 136
++    {{0x00000089u, 0x00425180u, 0x00427890u}}, // 137
++    {{0x0000008au, 0x00425180u, 0x00427890u}}, // 138
++    {{0x0000008bu, 0x00425180u, 0x00427890u}}, // 139
++    {{0x0000008cu, 0x00425180u, 0x00427890u}}, // 140
++    {{0x0000008du, 0x00425180u, 0x00427890u}}, // 141
++    {{0x0000008eu, 0x00425180u, 0x00427890u}}, // 142
++    {{0x0000008fu, 0x00425180u, 0x00427890u}}, // 143
++    {{0x00000090u, 0x00425180u, 0x00427890u}}, // 144
++    {{0x00000091u, 0x00425180u, 0x00427890u}}, // 145
++    {{0x00000092u, 0x00425180u, 0x00427890u}}, // 146
++    {{0x00000093u, 0x00425180u, 0x00427890u}}, // 147
++    {{0x00000094u, 0x00425180u, 0x00427890u}}, // 148
++    {{0x00000095u, 0x00425180u, 0x00427890u}}, // 149
++    {{0x00000096u, 0x00425180u, 0x00427890u}}, // 150
++    {{0x00000097u, 0x00425180u, 0x00427890u}}, // 151
++    {{0x00000098u, 0x00425180u, 0x00427890u}}, // 152
++    {{0x00000099u, 0x00424980u, 0x00425ee0u}}, // 153
++    {{0x0000009au, 0x00425180u, 0x00427890u}}, // 154
++    {{0x0000009bu, 0x00425180u, 0x00427890u}}, // 155
++    {{0x0000009cu, 0x00425180u, 0x00427890u}}, // 156
++    {{0x0000009du, 0x00425180u, 0x00427890u}}, // 157
++    {{0x0000009eu, 0x00425180u, 0x00425ee0u}}, // 158
++    {{0x0000009fu, 0x00425180u, 0x00427890u}}, // 159
++    {{0x000000a0u, 0x00425180u, 0x00427890u}}, // 160
++    {{0x00000000u, 0x00425180u, 0x00427890u}}, // 161
++    {{0x000000a2u, 0x00425180u, 0x00427890u}}, // 162
++    {{0x000000a3u, 0x00425180u, 0x00427890u}}, // 163
++    {{0x000000a4u, 0x00425180u, 0x00427890u}}, // 164
++    {{0x000000a5u, 0x00425180u, 0x00427890u}}, // 165
++    {{0x000000a6u, 0x00425180u, 0x00427890u}}, // 166
++    {{0x000000a7u, 0x00425180u, 0x00427890u}}, // 167
++    {{0x000000a8u, 0x00425180u, 0x00427890u}}, // 168
++    {{0x000000a9u, 0x00425180u, 0x00427890u}}, // 169
++    {{0x000000aau, 0x00425180u, 0x00427890u}}, // 170
++    {{0x000000abu, 0x00425180u, 0x00427890u}}, // 171
++    {{0x000000acu, 0x00425180u, 0x00427890u}}, // 172
++    {{0x000000adu, 0x00425180u, 0x00427890u}}, // 173
++    {{0x000000aeu, 0x00425180u, 0x00427890u}}, // 174
++    {{0x000000afu, 0x00425180u, 0x00427890u}}, // 175
++    {{0x000000b0u, 0x00425180u, 0x00427890u}}, // 176
++    {{0x000000b1u, 0x00425180u, 0x00427890u}}, // 177
++    {{0x000000b2u, 0x00425180u, 0x00427890u}}, // 178
++    {{0x000000b3u, 0x00425180u, 0x00427890u}}, // 179
++    {{0x000000b4u, 0x00425180u, 0x00427890u}}, // 180
++    {{0x000000b5u, 0x00425180u, 0x00427890u}}, // 181
++    {{0x000000b6u, 0x00425180u, 0x00427890u}}, // 182
++    {{0x000000b7u, 0x00425180u, 0x00427890u}}, // 183
++    {{0x000000b8u, 0x00425180u, 0x00427890u}}, // 184
++    {{0x000000b9u, 0x00425180u, 0x00427890u}}, // 185
++    {{0x000000bau, 0x00425180u, 0x00427890u}}, // 186
++    {{0x000000bbu, 0x00425180u, 0x00427890u}}, // 187
++    {{0x000000bcu, 0x00425180u, 0x00427890u}}, // 188
++    {{0x000000bdu, 0x00425180u, 0x00427890u}}, // 189
++    {{0x000000beu, 0x00425180u, 0x00427890u}}, // 190
++    {{0x00000000u, 0x00424500u, 0x00425ee0u}}, // 191
++    {{0x00000000u, 0x00424500u, 0x00425ee0u}}, // 192
++    {{0x00000000u, 0x00424500u, 0x00425ee0u}}, // 193
++    {{0x000000c2u, 0x00425180u, 0x00427890u}}, // 194
++    {{0x000000c3u, 0x00425180u, 0x00427890u}}, // 195
++    {{0x000000c4u, 0x00425180u, 0x00427890u}}, // 196
++    {{0x000000c5u, 0x00425180u, 0x00427890u}}, // 197
++    {{0x000000c6u, 0x00425180u, 0x00427890u}}, // 198
++    {{0x000000c7u, 0x00425180u, 0x00427890u}}, // 199
++    {{0x000000c8u, 0x00425180u, 0x00427890u}}, // 200
++    {{0x000000c9u, 0x00425180u, 0x00427890u}}, // 201
++    {{0x00000000u, 0x00425180u, 0x00427890u}}, // 202
++    {{0x000000cbu, 0x00424520u, 0x00426ee0u}}, // 203
++    {{0x000000ccu, 0x00424500u, 0x00425ee0u}}, // 204
++    {{0x000000cdu, 0x00424500u, 0x00425ee0u}}, // 205
++    {{0x000000ceu, 0x00424500u, 0x00425ee0u}}, // 206
++    {{0x000000cfu, 0x00424500u, 0x00425ee0u}}, // 207
++    {{0x000000d0u, 0x00424500u, 0x00425ee0u}}, // 208
++    {{0x000000d1u, 0x00424520u, 0x00426ee0u}}, // 209
++    {{0x000000d2u, 0x00424520u, 0x00426ee0u}}, // 210
++    {{0x000000d3u, 0x00424520u, 0x00426ee0u}}, // 211
++    {{0x000000d4u, 0x00424520u, 0x00426ee0u}}, // 212
++    {{0x000000d5u, 0x00424520u, 0x00426ee0u}}, // 213
++    {{0x00000000u, 0x00425180u, 0x00427890u}}, // 214
++    {{0x000000d7u, 0x00424520u, 0x00426ee0u}}, // 215
++    {{0x000000d8u, 0x00424520u, 0x00426ee0u}}, // 216
++    {{0x000000d9u, 0x00424520u, 0x00426ee0u}}, // 217
++    {{0x000000dau, 0x00424520u, 0x00426ee0u}}, // 218
++    {{0x000000dbu, 0x00424520u, 0x00426ee0u}}, // 219
++    {{0x000000dcu, 0x00424520u, 0x00426ee0u}}, // 220
++    {{0x000000ddu, 0x00424520u, 0x00426ee0u}}, // 221
++    {{0x000000deu, 0x00424520u, 0x00426ee0u}}, // 222
++    {{0x000000dfu, 0x00424520u, 0x00426ee0u}}, // 223
++    {{0x000000e0u, 0x00424520u, 0x00426ee0u}}, // 224
++    {{0x000000e1u, 0x00424520u, 0x00426ee0u}}, // 225
++    {{0x000000e2u, 0x00424520u, 0x00426ee0u}}, // 226
++    {{0x000000e3u, 0x00424520u, 0x00426ee0u}}, // 227
++}};
++}
+diff --git a/ui/ui.h b/ui/ui.h
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1218,7 +1218,9 @@
+ 			};
+ 			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, shadow);
+ 		} else if (image->modifier == 9) {
+-			draw_alpha(image->image_type->color_shift - 1, no_remap());
++			if (image->image_type->color_shift == 0)
++				draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, no_remap());
++			else draw_alpha(image->image_type->color_shift - 1, no_remap());
+ 		} else if (image->modifier == 12) {
+ 			if (temporary_warp_texture_buffer.size() < frame.size.x * frame.size.y) temporary_warp_texture_buffer.resize(frame.size.x * frame.size.y);
+ 			auto& texture_frame = global_st.image_grp[(size_t)ImageTypes::IMAGEID_Warp_Texture]->frames.at(image->modifier_data1);
+diff --git a/web/campaign.h b/web/campaign.h
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -564,6 +564,7 @@
+             st.eud_cameras95[owner]=eud95_classic_camera95((loc.area.from+loc.area.to)/2);
+             eud95_camera_dirty[owner]=false;
+         }
++        if(a.type==9||a.type==7)eud96_capture_display_text(owner,a.string_index,a.type==7?duration:0);
+         const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
+         if(owner!=viewer)return a.type==7?duration:0;
+         objectives=scenario_objectives[owner];
+@@ -583,6 +584,10 @@
+ 		return duration;
+ 	}
+ #include "eud_runtime95.h"
++#include "eud_text96.h"
++#include "eud_ai96.h"
++#include "eud_legacy96.h"
++#include "eud_player96.h"
+ #include "eud_buttons95.h"
+ 
+ };
+diff --git a/web/campaign_ai.h b/web/campaign_ai.h
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -18,6 +18,8 @@
+         xy center;
+         a_vector<request> builds, techs, upgrades;
+         std::array<int,228> defence{}, wave{}, limits{};
++        // Guard/skirmish reservations and pre-schema9 unclassified targets.
++        std::array<int,228> defence_floor96{};
+         int nuke_rate=0;
+         a_vector<unit_id> attackers;
+         a_vector<airlift> lifts;
+@@ -40,6 +42,50 @@
+     bool base_defence_enabled=true; // User difficulty preference; not an objective/trigger rule.
+     std::array<town,8> towns;
+     std::array<a_vector<town>,8> extra_towns;
++    // Retail player-global build GG/AG/GA/AA, then use GG/AG/GA/AA lists.
++    // Each list has twenty packed unit IDs plus one; zero terminates it.
++    std::array<std::array<std::array<uint16_t,20>,8>,8> defence_lists96{};
++    std::array<int,228> ai_defence_targets96(int owner) const {
++        std::array<int,228> result{};
++        for(const auto& list:defence_lists96[owner]){
++            std::array<int,228> counts{};for(auto unit:list)if(unit)++counts[unit-1];
++            for(unsigned type=0;type<228;++type)result[type]=std::max(result[type],counts[type]);
++        }
++        return result;
++    }
++    void ai_project_defence96(int owner) {
++        const auto targets=ai_defence_targets96(owner);
++        auto project=[&](town& a){for(unsigned type=0;type<228;++type)a.defence[type]=std::max(a.defence_floor96[type],targets[type]);};
++        project(towns[owner]);for(auto& a:extra_towns[owner])project(a);
++    }
++    static void ai_defence_floor96(town& a,int type,int amount) {
++        a.defence_floor96[type]=std::max(a.defence_floor96[type],amount);
++        a.defence[type]=std::max(a.defence[type],amount);
++    }
++    void ai_defence_add96(int owner,unsigned category,int amount,int type) {
++        // Retail 4474F0 ignores quantities above10 and invalid unit IDs.
++        if(amount<0||amount>10||type<0||type>=228)return;
++        auto& list=defence_lists96[owner][category];auto first=std::find(list.begin(),list.end(),uint16_t(0));
++        for(;amount>0&&first!=list.end();--amount,++first)*first=uint16_t(type+1);
++        ai_project_defence96(owner);
++    }
++    void ai_defence_clear96(int owner,unsigned category) {
++        defence_lists96[owner][category].fill(0);defence_lists96[owner][category+4].fill(0);
++        ai_project_defence96(owner);
++    }
++    void ai_validate_defence96() const {
++        for(unsigned owner=0;owner<8;++owner){
++            for(const auto& list:defence_lists96[owner]){bool ended=false;for(auto unit:list){
++                if(unit>228||(ended&&unit))throw std::runtime_error("Invalid saved AI defence composition");
++                if(!unit)ended=true;
++            }}
++            const auto targets=ai_defence_targets96(int(owner));
++            auto validate=[&](const town& a){for(unsigned type=0;type<228;++type)
++                if(a.defence_floor96[type]<0||a.defence[type]!=std::max(a.defence_floor96[type],targets[type]))
++                    throw std::runtime_error("Invalid saved AI defence targets");};
++            validate(towns[owner]);for(const auto& a:extra_towns[owner])validate(a);
++        }
++    }
+     std::array<bool,8> wide_placement{};
+     // Original transports_off/check_transports toggle a controller-wide flag.
+     // Keep Overlord supply production independent from its transport role.
+@@ -104,6 +150,13 @@
+         }
+     }
+     std::array<a_vector<uint8_t>,2> scripts;
++    // The EUD adapter supplies the same bounded bytes to memory reads and the
++    // native interpreter. Ordinary campaigns retain their imported vectors.
++    virtual size_t ai_script_size96(unsigned file) const { return file<2?scripts[file].size():0; }
++    virtual uint8_t ai_script_byte96(unsigned file,size_t at) const { return scripts.at(file).at(at); }
++    uint32_t ai_script_word96(unsigned file,size_t at) const {
++        uint32_t value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(ai_script_byte96(file,at+i))<<(8*i);return value;
++    }
+     a_vector<thread> threads, spawned;
+     action_state ai_actions;
+     a_string ai_error, ai_trace;
+@@ -115,19 +168,21 @@
+         if (ai_error.empty()) ai_error = format("AI %.4s P%d at %d opcode %d: %s", (const char*)&t.id, t.owner+1, t.pc, op, why);
+     }
+     int ai_read(thread& t, int n) {
+-        auto& b = scripts[t.file];
+-        if (t.pc < 4 || size_t(t.pc+n) > b.size() || size_t(t.pc+n) > read32(b.data())) { ai_fail(t,"invalid script read"); return 0; }
+-        int v=0; for (int i=0;i<n;++i) v |= int(b[t.pc++])<<(8*i); return v;
++        const size_t size=t.file>=0&&t.file<2?ai_script_size96(unsigned(t.file)):0;
++        if (size<4 || t.pc < 4 || n<1 || n>4 || uint64_t(t.pc)+unsigned(n)>size || uint64_t(t.pc)+unsigned(n)>ai_script_word96(unsigned(t.file),0)) { ai_fail(t,"invalid script read"); return 0; }
++        uint32_t v=0;for(int i=0;i<n;++i)v|=uint32_t(ai_script_byte96(unsigned(t.file),size_t(t.pc++)))<<(8*i);
++        return v<=0x7fffffffu?int(v):-1-int(~v);
+     }
+     void ai_start(int owner, uint32_t id, int location) {
+         if (owner < 0 || owner >= 8) return;
+-        if (trigger_shared_vision_script(owner, id)) return;
++        const bool builtin=scenario_ai_builtin96(id);
++        if (builtin&&trigger_shared_vision_script(owner, id)) return;
+         // StarEdit's location alliance scripts refer to owners of units in the
+         // trigger region, not automatically to the human player. In BW T7,
+         // Enmy makes the entrance guards hostile to the computer commandos.
+         // These two built-ins execute immediately, so no new saved thread state
+         // is needed and existing snapshot files remain compatible.
+-        if (id==0x796d6e45u || id==0x796c6c41u) { // Enmy / Ally
++        if (builtin&&(id==0x796d6e45u || id==0x796c6c41u)) { // Enmy / Ally
+             if (location>0 && size_t(location)<=st.locations.size()) {
+                 auto alliances=st.alliances[owner];
+                 const auto& region=st.locations[location-1];
+@@ -149,7 +204,7 @@
+         // the location's center (which misses most of Dylarian's garrisons).
+         // Execute this location built-in directly rather than losing its bounds
+         // in the town interpreter, whose position is only a placement anchor.
+-        if (id==0x6b426e45u) { // EnBk
++        if (builtin&&id==0x6b426e45u) { // EnBk
+             if(location==0)ai_enter_bunkers(owner,map_bounds());
+             else if(location>0 && size_t(location)<=st.locations.size()) {
+                 const auto& region=st.locations[location-1];
+@@ -160,7 +215,7 @@
+         // EnTr/ExTr are also one-command StarEdit location scripts. Preserve
+         // the complete authored rectangle, rather than reducing it to a town
+         // center; the nearest eligible transport itself may be outside it.
+-        if(id==0x72546e45u||id==0x72547845u) { // EnTr / ExTr
++        if(builtin&&(id==0x72546e45u||id==0x72547845u)) { // EnTr / ExTr
+             rect area=map_bounds();int elevation=0;
+             if(location>0) {
+                 if(size_t(location)>st.locations.size())return;
+@@ -174,14 +229,14 @@
+         t.pos=game_st.start_locations[owner];
+         if (location>0 && size_t(location)<=st.locations.size()) { auto a=st.locations[location-1].area; t.pos=(a.from+a.to)/2; }
+         for (int file=0;file<2;++file) {
+-            auto& b=scripts[file]; if (b.size()<4) continue;
+-            size_t p=read32(b.data());
++            const size_t size=ai_script_size96(unsigned(file));if(size<4)continue;
++            const size_t table=ai_script_word96(unsigned(file),0);size_t p=table;
+             size_t stride=file==1?8:16;
+-            for (int count=0;p+stride<=b.size() && count<4096;p+=stride,++count) {
+-                unsigned name=read32(&b[p]); if (!name) break;
++            for (int count=0;p+stride<=size && count<4096;p+=stride,++count) {
++                unsigned name=ai_script_word96(unsigned(file),p); if (!name) break;
+                 if (name!=id) continue;
+-                unsigned pc=read32(&b[p+4]); if (!pc) break; // expansion script table
+-                if (pc<4 || pc>=read32(b.data())) { ai_fail(t,"invalid entry point"); return; }
++                unsigned pc=ai_script_word96(unsigned(file),p+4); if (!pc) break; // expansion script table
++                if (pc<4 || pc>=table) { ai_fail(t,"invalid entry point"); return; }
+                 // Reclaim stopped threads; a preserved trigger cannot grow memory forever.
+                 threads.erase(std::remove_if(threads.begin(),threads.end(),[](const thread& x){return x.done;}),threads.end());
+                 if (threads.size()>=128) { ai_fail(t,"thread limit"); return; }
+@@ -461,6 +516,7 @@
+                         town area;area.center=t.pos;area.pending=true;extra_towns[t.owner].push_back(area);closest=int(extra_towns[t.owner].size());
+                     }
+                     t.town_index=closest;active_town_index=closest;
++                    ai_project_defence96(t.owner);
+                 }
+                 auto& base=ai_town(t.owner);base.active=true;base.center=t.pos;
+                 // Never snap a new expansion back to a distant main depot.
+@@ -481,7 +537,8 @@
+                 if(!ready){t.pc=at;t.wake=ai_clock+8;return;}}break;
+             case 14: ai_attack(t.owner);break;
+             case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
+-                {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid defence unit",op);break;}a.defence[type]=std::max(a.defence[type],n);}break;
++                {int n=ai_read(t,1),type=ai_read(t,2);if(!t.done)ai_defence_add96(t.owner,unsigned(op-19),n,type);}break;
++            case 27: case 28: case 29: case 30: ai_defence_clear96(t.owner,unsigned(op-27));break;
+             case 31: {int mode=ai_read(t,1);if(mode==1)ai_random_suicide(t.owner);else{a.center=t.pos;ai_attack(t.owner,true);}break;}
+             case 34: ai_read(t,1);break; // default_min is superseded by explicit build requests
+             case 35: break; // No implicit opening build order in this implementation.
+@@ -528,8 +585,12 @@
+             case 85: ai_enter_transports95(t.owner,square_at(t.pos,320));break;
+             case 86: ai_exit_transports95(t.owner,square_at(t.pos,320));break;
+             case 45: a.nuke_rate=ai_read(t,1);break;
+-            case 61: {int type=ai_read(t,2);ai_read(t,1);if(type<228){a.defence[type]=std::min(200,a.defence[type]+1);ai_request(a.builds,type,a.defence[type],60);}break;}
++            case 61: {int type=ai_read(t,2);ai_read(t,1);if(type<228){ai_defence_floor96(a,type,std::min(200,a.defence[type]+1));ai_request(a.builds,type,a.defence[type],60);}break;}
+             case 72: {int dest=ai_read(t,2);if(threads.size()+spawned.size()<128){thread child=t;child.pc=dest;child.calls.clear();spawned.push_back(child);}else ai_fail(t,"thread limit");break;}
++            // scout_with is an inert retail command, with one WORD operand.
++            // BWAPI Scout_With.cpp and PyMS HelpContent document this explicitly;
++            // consume the bounded operand so following instructions stay aligned.
++            case 74: ai_read(t,2);break;
+             case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)a.limits[type]=n;break;}
+             case 92: case 110:
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&ai_idle(u))set_unit_order(u,u->unit_type->return_to_idle);
+@@ -859,6 +920,7 @@
+                 town next;next.center=best;next.pending=true;next.expansion_number=number;next.workers.push_back(get_unit_id(worker));
+                 if(lift.transport.raw_value)next.lifts.push_back(lift);
+                 extra_towns[owner].push_back(next);
++                ai_project_defence96(owner);
+                 thread child=*script;child.town_index=int(extra_towns[owner].size());child.pc=block;child.pos=best;child.calls.clear();child.wake=ai_clock+1;
+                 spawned.push_back(child);return true;
+             }
+@@ -1558,7 +1620,7 @@
+             // some Brood War support. Grow a melee roster at real tech/cost gates.
+             if(ai_clock>2400)ai_request(req,34,2,86);
+             if(ai_clock>3000)ai_request(req,107,1,96);
+-            if(ai_clock>2400){ai_request(req,125,bases,88);a.defence[0]=std::max(a.defence[0],4*bases);}
++            if(ai_clock>2400){ai_request(req,125,bases,88);ai_defence_floor96(a,0,4*bases);}
+             if(ai_clock>3600)ai_request(req,124,bases,87);
+             int techTime=5500+(2-melee_ai_level)*3500;
+             if(ai_clock>techTime){ai_request(req,9,1,88);ai_request(req,1,2,87);}
+@@ -1570,7 +1632,7 @@
+         if(melee_ai && st.players[owner].race==race_t::protoss) {
+             int bases=int(ai_depots(owner).size());
+             ai_request(req,64,std::min(48,20*bases),80);
+-            if(ai_clock>2400){ai_request(req,162,bases*(melee_ai_level==0?1:2),88);a.defence[65]=std::max(a.defence[65],2*bases);}
++            if(ai_clock>2400){ai_request(req,162,bases*(melee_ai_level==0?1:2),88);ai_defence_floor96(a,65,2*bases);}
+             int techTime=5500+(2-melee_ai_level)*3500;
+             if(ai_clock>3000){ai_request(req,66,4,55);ai_request(req,65,6,50);}
+             if(ai_clock>techTime){ai_request(req,84,2,88);ai_request(req,61,2,86);ai_request(req,67,2,85);}
+diff --git a/web/eud_ai96.h b/web/eud_ai96.h
+--- /dev/null
++++ b/web/eud_ai96.h
+@@ -0,0 +1,112 @@
++// Included inside campaign_ui. Retail 1.16.1 loads scripts/aiscript.bin into
++// 0x68C104 and scripts/bwscript.bin into 0x68C108 (loader 0x45B5F0).
++// Virtual pointers expose imported bytecode only; no host code is executed.
++static constexpr uint32_t eud96_ai_base96(unsigned file) { return 0x74000000u+file*0x100000u; }
++static constexpr size_t eud96_ai_limit96=0x100000u;
++[[noreturn]] void eud96_ai_fault96(const char* why,uint32_t address) const { eud95_fault(why,address); }
++bool eud96_ai_locate96(uint32_t address,unsigned& file,size_t& offset) const {
++    if(address<eud96_ai_base96(0)||address>=eud96_ai_base96(2))return false;
++    file=(address-eud96_ai_base96(0))/eud96_ai_limit96;offset=address-eud96_ai_base96(file);
++    if(scripts[file].size()>eud96_ai_limit96)eud96_ai_fault96("AI script asset size",address);
++    return offset<((scripts[file].size()+3)&~size_t(3));
++}
++uint32_t eud96_ai_original96(unsigned file,size_t offset) const {
++    uint32_t value=0;for(unsigned i=0;i<4;++i)if(offset+i<scripts[file].size())value|=uint32_t(scripts[file][offset+i])<<(8*i);return value;
++}
++bool eud96_read_ai96(uint32_t address,uint32_t& value) const {
++    if(address==0x68c104u||address==0x68c108u){value=st.eud95.ai_script_pointers96[(address-0x68c104u)/4];return true;}
++    unsigned file;size_t offset;if(!eud96_ai_locate96(address,file,offset))return false;
++    auto it=st.eud95.ai_script_words96.find(address);
++    value=it==st.eud95.ai_script_words96.end()?eud96_ai_original96(file,offset):it->second;return true;
++}
++bool eud96_write_ai96(uint32_t address,uint32_t value,uint32_t mask) {
++    if(address==0x68c104u||address==0x68c108u){auto& pointer=st.eud95.ai_script_pointers96[(address-0x68c104u)/4];pointer=(pointer&~mask)|(value&mask);return true;}
++    unsigned file;size_t offset;if(!eud96_ai_locate96(address,file,offset))return false;
++    uint32_t old=0;eud96_read_ai96(address,old);const uint32_t next=(old&~mask)|(value&mask);
++    for(unsigned i=0;i<4;++i)if(offset+i>=scripts[file].size()&&((next>>(8*i))&255u))eud96_ai_fault96("AI write beyond imported file",address);
++    if(next==eud96_ai_original96(file,offset))st.eud95.ai_script_words96.erase(address);
++    else st.eud95.ai_script_words96[address]=next;
++    return true;
++}
++size_t eud96_ai_available96(uint32_t pointer) const {
++    unsigned file;size_t offset;
++    if(eud96_ai_locate96(pointer,file,offset))return offset<scripts[file].size()?scripts[file].size()-offset:0;
++    const auto& e=st.eud95;
++    auto available=[&](const std::vector<uint8_t>& bytes,uint32_t base)->size_t {
++        if(pointer<base||uint64_t(pointer)-base>=bytes.size())return 0;
++        size_t count=std::min(eud96_ai_limit96,bytes.size()-(pointer-base));
++        for(unsigned i=0;i<e.pools.size();++i){const auto& pool=e.pools[i];if(!pool.count)continue;
++            const uint64_t end=uint64_t(pool.base)+uint64_t(pool.count)*eud95_pool_layout95(i).stride;
++            if(pointer>=pool.base&&pointer<end)return 0;
++            if(pointer<pool.base)count=std::min(count,size_t(pool.base-pointer));
++        }
++        return count;
++    };
++    size_t count=available(e.strings,eud95_string_base);return count?count:available(e.triggers,eud95_trigger_base);
++}
++uint8_t eud96_ai_byte96(uint32_t address) const {
++    unsigned file;size_t offset;
++    if(eud96_ai_locate96(address,file,offset)&&offset<scripts[file].size()){
++        uint32_t word=0;eud96_read_ai96(address&~3u,word);return uint8_t(word>>(8*(address&3u)));
++    }
++    if(auto* byte=eud95_blob(address,1))return *byte;
++    eud96_ai_fault96("AI bytecode pointer",address);
++}
++size_t ai_script_size96(unsigned file) const override {
++    if(!game_st.eud_enabled95)return campaign_ai::ai_script_size96(file);
++    return file<2?eud96_ai_available96(st.eud95.ai_script_pointers96[file]):0;
++}
++uint8_t ai_script_byte96(unsigned file,size_t offset) const override {
++    if(!game_st.eud_enabled95)return campaign_ai::ai_script_byte96(file,offset);
++    if(file>=2||offset>=ai_script_size96(file))eud96_ai_fault96("AI bytecode bounds",file<2?st.eud95.ai_script_pointers96[file]:file);
++    return eud96_ai_byte96(st.eud95.ai_script_pointers96[file]+uint32_t(offset));
++}
++bool eud96_ai_modified96() const {
++    return !st.eud95.ai_script_words96.empty()||st.eud95.ai_script_pointers96[0]!=eud96_ai_base96(0)||st.eud95.ai_script_pointers96[1]!=eud96_ai_base96(1);
++}
++void eud96_validate_ai96() const {
++    const auto& e=st.eud95;
++    if(e.ai_script_words96.size()>2*eud96_ai_limit96/4)eud96_ai_fault96("saved AI overlay size",0x68c104u);
++    for(const auto& word:e.ai_script_words96){unsigned file;size_t offset;
++        if((word.first&3u)||!eud96_ai_locate96(word.first,file,offset))eud96_ai_fault96("saved AI overlay address",word.first);
++        for(unsigned i=0;i<4;++i)if(offset+i>=scripts[file].size()&&((word.second>>(8*i))&255u))eud96_ai_fault96("saved AI padding bytes",word.first);
++    }
++    for(unsigned file=0;file<2;++file){
++        const uint32_t pointer=e.ai_script_pointers96[file];const size_t size=ai_script_size96(file);
++        if(size<4)eud96_ai_fault96("AI script table pointer",pointer);
++        const size_t table=ai_script_word96(file,0),stride=file?8:16;
++        if(table<4||table>=size)eud96_ai_fault96("AI script table offset",pointer);
++        bool ended=false;
++        for(size_t at=table,n=0;at+4<=size&&n<4096;at+=stride,++n){
++            if(!ai_script_word96(file,at)){ended=true;break;}
++            if(at+stride>size)eud96_ai_fault96("AI script index bounds",pointer+uint32_t(at));
++            uint32_t pc=ai_script_word96(file,at+4);
++            if((pc&&pc<4)||pc>=table)eud96_ai_fault96("AI script entry point",pointer+uint32_t(at+4));
++        }
++        if(!ended)eud96_ai_fault96("AI script index terminator",pointer+uint32_t(table));
++    }
++}
++void eud96_finish_ai96() const { if(eud96_ai_modified96())eud96_validate_ai96(); }
++bool scenario_ai_builtin96(uint32_t id) const override {
++    if(!game_st.eud_enabled95||!eud96_ai_modified96())return true;
++    const uint32_t opcode=id&0xffffffu;
++    const bool vision=(id>>24)>=unsigned('0')&&(id>>24)<=unsigned('7')&&(opcode==0x69562bu||opcode==0x69562du);
++    if(!vision&&id!=0x796d6e45u&&id!=0x796c6c41u&&id!=0x6b426e45u&&id!=0x72546e45u&&id!=0x72547845u)return false;
++    // Keep the exact-location native shortcut only while its original tiny
++    // script is unchanged. A map can replace even these builtin identifiers.
++    auto entry=[&](bool original)->std::pair<int,uint32_t>{
++        for(unsigned file=0;file<2;++file){
++            size_t size=original?scripts[file].size():ai_script_size96(file);if(size<4)continue;
++            auto word=[&](size_t at){return original?read32(scripts[file].data()+at):ai_script_word96(file,at);};
++            size_t table=word(0),stride=file?8:16;
++            for(size_t at=table,n=0;at+stride<=size&&n<4096;at+=stride,++n){uint32_t name=word(at);if(!name)break;if(name!=id)continue;
++                uint32_t pc=word(at+4);if(!pc)break;if(pc<4||pc>=table)return {-1,0};return {int(file),pc};}
++        }
++        return {-1,0};
++    };
++    auto a=entry(true),b=entry(false);if(a.first<0||b.first<0)return false;
++    const size_t count=vision?3:2;
++    if(uint64_t(a.second)+count>scripts[a.first].size()||uint64_t(b.second)+count>ai_script_size96(unsigned(b.first)))return false;
++    for(size_t i=0;i<count;++i)if(scripts[a.first][a.second+i]!=ai_script_byte96(unsigned(b.first),b.second+i))return false;
++    return true;
++}
+diff --git a/web/eud_buttons95.h b/web/eud_buttons95.h
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -1,14 +1,34 @@
+ // Included inside campaign_ui. Classic BUTTON data is interpreted, never called.
+ // Layout/callback identities: BoomerangAide/GPTP structures.h and buttonsets.cpp.
++#include "eud_stock_buttons96.h"
+ static constexpr uint32_t eud95_buttons_base=0x5187e8u;
+ static constexpr uint32_t eud95_buttons_end=eud95_buttons_base+250u*12u;
+ struct eud95_button { uint16_t position,icon;uint32_t requirement,action;uint16_t req_arg,act_arg,label,disabled_label; };
+ static bool eud95_button_address95(uint32_t a){return !(a&3u)&&a>=eud95_buttons_base&&a<eud95_buttons_end;}
++static uint32_t eud96_original_button_word96(uint32_t a){
++    if(!eud95_button_address95(a))throw std::runtime_error("Invalid original button metadata address.");
++    return eud95_le(eud96_stock_buttons_bytes96().data()+a-eud96_stock_buttons_base96);
++}
++static uint32_t eud96_button_word96(const eud_state95& e,uint32_t a){
++    auto it=e.button_words.find(a);return it==e.button_words.end()?eud96_original_button_word96(a):it->second;
++}
++static bool eud96_changed_buttonset96(const eud_state95& e,unsigned id){
++    if(id>=250)return false;
++    for(unsigned f=0;f<12;f+=4){uint32_t a=eud95_buttons_base+id*12+f;
++        if(eud96_button_word96(e,a)!=eud96_original_button_word96(a))return true;}
++    return false;
++}
+ static const uint8_t* eud95_button_blob95(const eud_state95& e,uint32_t a,size_t count){
++    if(a>=eud96_stock_buttons_base96&&uint64_t(a)+count<=eud95_buttons_base)
++        return eud96_stock_buttons_bytes96().data()+a-eud96_stock_buttons_base96;
+     if(a>=eud95_string_base&&uint64_t(a)+count<=uint64_t(eud95_string_base)+e.strings.size())return e.strings.data()+a-eud95_string_base;
+     if(a>=eud95_trigger_base&&uint64_t(a)+count<=uint64_t(eud95_trigger_base)+e.triggers.size())return e.triggers.data()+a-eud95_trigger_base;
+     return nullptr;
+ }
++static bool eud96_readonly_stock_buttons96(uint32_t a,uint32_t& value){
++    if((a&3u)||a<eud96_stock_buttons_base96||a>=eud95_buttons_base)return false;
++    value=eud95_le(eud96_stock_buttons_bytes96().data()+a-eud96_stock_buttons_base96);return true;
++}
+ static eud95_button eud95_decode_button95(const uint8_t* p){
+     auto w=[](const uint8_t* v){return uint16_t(v[0]|uint16_t(v[1])<<8);};
+     return {w(p),w(p+2),eud95_le(p+4),eud95_le(p+8),w(p+12),w(p+14),w(p+16),w(p+18)};
+@@ -16,14 +36,22 @@
+ static bool eud95_button_callbacks95(const eud95_button& b){
+     switch(b.requirement){
+     case 0x4282d0:case 0x428f30:case 0x429520:case 0x428530:break;
++    case 0x4283c0:case 0x428780:case 0x428730:case 0x428480:case 0x4284b0:
++    case 0x428670:case 0x428640:case 0x428610:case 0x428310:case 0x428a10:break;
+     case 0x428e60:if(b.req_arg>=228)return false;break;
+-    case 0x4294e0:case 0x4292c0:case 0x429210:if(b.req_arg>=44)return false;break;
++    case 0x429450:if(b.req_arg>=61)return false;break;
++    case 0x4294e0:case 0x4292c0:case 0x429210:case 0x429500:
++    case 0x429470:case 0x4290f0:case 0x429070:if(b.req_arg>=44)return false;break;
+     default:return false;
+     }
+     switch(b.action){
+     case 0x424440:case 0x4233f0:case 0x424380:case 0x424140:case 0x423370:
+-    case 0x4244a0:case 0x423490:return true;
+-    case 0x4234b0:case 0x423eb0:return b.act_arg<228;
++    case 0x4244a0:case 0x4234d0:case 0x423b70:case 0x423760:
++    case 0x4232b0:case 0x423290:return true;
++    case 0x423490:return b.act_arg<5||b.act_arg==254;
++    case 0x4234b0:case 0x423eb0:case 0x423c50:case 0x423dd0:return b.act_arg<228;
++    case 0x423310:return b.act_arg<61;
++    case 0x423350:return b.act_arg<44;
+     case 0x423730:case 0x423270:return b.act_arg<44;
+     case 0x423f70:{if(b.act_arg>=44)return false;size_t count;auto* available=spells(count);for(size_t i=0;i<count;++i)if(unsigned(available[i].tech)==b.act_arg)return true;return false;}
+     case 0x459af0:return b.act_arg<250;
+@@ -36,35 +64,30 @@
+         if(!eud95_button_address95(pair.first))throw std::runtime_error("Invalid EUD button table address.");
+         uint32_t field=(pair.first-eud95_buttons_base)%12;
+         if(field==0&&pair.second>64)throw std::runtime_error("EUD button set exceeds 64 conditional entries.");
+-        if(field==8&&pair.second!=0xffff)throw std::runtime_error("EUD connected button sets are unsupported.");
++        if(field==8&&pair.second!=0xffff&&pair.second!=eud96_original_button_word96(pair.first))throw std::runtime_error("EUD connected button sets are unsupported.");
+     }
+     for(unsigned i=0;i<250;++i){
+-        uint32_t at=eud95_buttons_base+i*12;
+-        auto n=e.button_words.find(at),p=e.button_words.find(at+4);
+-        if(n==e.button_words.end()){
+-            if(p!=e.button_words.end())throw std::runtime_error("EUD custom button set has no authored count.");
+-            continue;
+-        }
+-        if(n->second==0)continue;
+-        if(p==e.button_words.end()||(p->second&3u))throw std::runtime_error("EUD custom button set has no valid data pointer.");
+-        const auto* data=eud95_button_blob95(e,p->second,n->second*20u);
+-        if(!data)throw std::runtime_error("EUD custom buttons point outside scenario memory.");
+-        for(unsigned j=0;j<n->second;++j){auto b=eud95_decode_button95(data+j*20);
+-            if(b.position<1||b.position>9||b.icon>=390)throw std::runtime_error("EUD custom button slot or icon is invalid.");
++        if(!eud96_changed_buttonset96(e,i))continue;
++        uint32_t at=eud95_buttons_base+i*12,n=eud96_button_word96(e,at),p=eud96_button_word96(e,at+4);
++        if(n==0)continue;
++        if(!p||(p&3u))throw std::runtime_error("EUD custom button set has no valid data pointer.");
++        const auto* data=eud95_button_blob95(e,p,n*20u);
++        if(!data)throw std::runtime_error("EUD custom buttons point outside supported button data.");
++        for(unsigned j=0;j<n;++j){auto b=eud95_decode_button95(data+j*20);
++            if((b.position!=0xffffu&&(b.position<1||b.position>9))||b.icon>=390)throw std::runtime_error("EUD custom button slot or icon is invalid.");
+             if(!eud95_button_callbacks95(b))throw std::runtime_error("EUD custom button callback is unsupported.");
+         }
+     }
+ }
+ bool eud95_read_button_word95(uint32_t a,uint32_t& value) const {
+     if(!eud95_button_address95(a))return false;
+-    auto found=st.eud95.button_words.find(a);if(found==st.eud95.button_words.end())return false;
+-    value=found->second;return true;
++    value=eud96_button_word96(st.eud95,a);return true;
+ }
+ bool eud95_write_button_word95(uint32_t a,uint32_t value,uint32_t mask){
+     if(!eud95_button_address95(a))return false;
+-    auto& words=st.eud95.button_words;auto found=words.find(a);
+-    if(found==words.end()&&mask!=0xffffffffu)return false;
+-    words[a]=found==words.end()?value:(found->second&~mask)|(value&mask);
++    auto& words=st.eud95.button_words;uint32_t original=eud96_original_button_word96(a);
++    uint32_t next=(eud96_button_word96(st.eud95,a)&~mask)|(value&mask);
++    if(next==original)words.erase(a);else words[a]=next;
+     return true; // Pointer/count pairs are checked together after the trigger pass.
+ }
+ // Original first-button addresses are layout identities, never host pointers.
+@@ -149,8 +172,67 @@
+ }
+ a_deque<a_string> eud95_button_labels;
+ int eud95_button_condition95(const eud95_button& b,unit_t* u){
++    auto any_selected=[&](auto&& predicate){
++        bool present=false;
++        for(auto id:current_selection)if(auto* selected=get_unit(id)){present=true;if(predicate(selected))return true;}
++        return !present&&u&&predicate(u);
++    };
+     switch(b.requirement){
+     case 0x4282d0:return 1;
++    case 0x4283c0:return any_selected([&](auto* selected){return u_burrowed(selected);})?-1:1;
++    case 0x428670:case 0x428640:case 0x428610:
++        return any_selected([&](auto* selected){return selected->order_type->id!=Orders::ConstructingBuilding;})?1:-1;
++    case 0x428310:
++        return any_selected([&](auto* selected){return selected->order_type->id!=Orders::ConstructingBuilding;})?-1:1;
++    case 0x428780:case 0x428730:
++        if(any_selected([&](auto* selected){return u_burrowed(selected);}))return -1;
++        return any_selected([&](auto* selected){return bool(selected->carrying_flags&3)==(b.requirement==0x428730);})?1:-1;
++    case 0x428480:case 0x4284b0:
++        return any_selected([&](auto* selected){return bool(selected->carrying_flags&3)==(b.requirement==0x428480);})?1:-1;
++    case 0x428a10:
++        if(current_selection.size()!=1||u->order_type->id==Orders::ConstructingBuilding)return -1;
++        for(unsigned id:{106u,109u,110u,111u,122u,124u,112u,125u})
++            if(unit_can_build(u,get_unit_type(UnitTypes(id))))return 1;
++        return -1;
++    case 0x429450:{
++        const auto id=UpgradeTypes(b.req_arg);
++        if(player_is_upgrading(u->owner,id)||player_upgrade_level(u->owner,id)>=player_max_upgrade_level(u->owner,id))return -1;
++        return unit_can_upgrade(u,get_upgrade_type(id))?1:0;
++    }
++    case 0x429500:{
++        const auto id=TechTypes(b.req_arg);
++        if(!player_tech_available(u->owner,id)||player_has_researched(u->owner,id)||player_is_researching(u->owner,id))return -1;
++        return unit_can_research(u,get_tech_type(id))?1:0;
++    }
++    case 0x429470:{
++        // Retail 0x429470 checks all selected units; a charged secondary
++        // Vulture enables Mines even when the active portrait has no charges.
++        const auto* tech=get_tech_type(TechTypes(b.req_arg));
++        if(any_selected([&](auto* selected){return unit_can_use_tech(selected,tech);}))return 1;
++        return any_selected([&](auto* selected){return unit_tech_available(selected,tech,true);})?0:-1;
++    }
++    case 0x4290f0:{
++        // Retail scans only burrow-capable selected units, returning the first
++        // unavailable requirement or the first unit ready to start burrowing.
++        int result=-1;const auto* tech=get_tech_type(TechTypes(b.req_arg));
++        any_selected([&](auto* selected){
++            if(!ut_can_burrow(selected))return false;
++            if(!unit_tech_available(selected,tech,true)){result=-1;return true;}
++            if(!unit_can_use_tech(selected,tech)){result=0;return true;}
++            const auto order=selected->order_type->id;
++            if(!u_burrowed(selected)&&order!=Orders::Burrowing&&order!=Orders::Unburrowing){result=1;return true;}
++            return false;
++        });return result;
++    }
++    case 0x429070:
++        // Every eligible selected unit must be fully burrowed; mixed and
++        // transitioning groups retain Burrow rather than exposing Unburrow.
++        return any_selected([&](auto* selected){
++            if(!ut_can_burrow(selected))return false;
++            const auto order=selected->order_type->id;
++            return !u_burrowed(selected)||order==Orders::Burrowing||order==Orders::Unburrowing
++                ||!unit_can_use_tech(selected,get_tech_type(TechTypes(b.req_arg)));
++        })?-1:1;
+     case 0x428f30:return command_can_attack(u)?1:-1;
+     case 0x428e60:
+         if(current_selection.size()>1&&!unit_is(u,UnitTypes::Zerg_Larva)&&!unit_is(u,UnitTypes::Zerg_Hydralisk)&&!unit_is(u,UnitTypes::Zerg_Mutalisk))return -1;
+@@ -174,15 +256,20 @@
+     else if(menu==2&&unit_is(u,UnitTypes::Terran_SCV))id=242;
+     else if(menu)return false;
+     uint32_t at=eud95_buttons_base+id*12;
+-    if(id>=250||(!st.eud95.button_words.count(at)&&!st.eud95.button_words.count(at+4))){
++    if(id>=250||(!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
+         return false;
+     }
+     eud95_validate_buttons95(st.eud95);eud95_button_labels.clear();
+-    auto count=st.eud95.button_words.at(at);if(!count)return true;
+-    auto* bytes=eud95_button_blob95(st.eud95,st.eud95.button_words.at(at+4),count*20u);
++    auto count=eud96_button_word96(st.eud95,at);if(!count)return true;
++    auto* bytes=eud95_button_blob95(st.eud95,eud96_button_word96(st.eud95,at+4),count*20u);
+     bool used[9]{};
+-    for(unsigned i=0;i<count;++i){auto b=eud95_decode_button95(bytes+i*20);int enabled=eud95_button_condition95(b,u);
++    for(unsigned i=0;i<count;++i){auto b=eud95_decode_button95(bytes+i*20);
++        if(!eud95_button_callbacks95(b))throw std::runtime_error("EUD requested an unsupported stock-menu callback.");
++        int enabled=eud95_button_condition95(b,u);
++        // Retail 0x45929A leaves each remaining dialog hidden while its index is
++        // below the current visible BUTTON's position; a hidden row advances.
++        if(b.position==0xffffu){if(enabled>=0)break;else continue;}
+         if(enabled<0||used[b.position-1])continue;used[b.position-1]=true;
+         cmd_t c{'\0',"",C_STOP,UnitTypes::None,enabled!=0};const char* fallback="Command";
+         switch(b.action){
+@@ -192,10 +279,19 @@
+         case 0x424140:c.act=C_PATROL;fallback="Patrol";c.key='p';break;
+         case 0x423370:c.act=C_HOLD;fallback="Hold Position";c.key='h';break;
+         case 0x4234b0:c.act=C_TRAIN;c.ut=UnitTypes(b.act_arg);fallback=unit_name(c.ut);break;
+-        case 0x423eb0:c.act=C_BUILD;c.ut=UnitTypes(b.act_arg);fallback=unit_name(c.ut);break;
++        case 0x423eb0:case 0x423c50:case 0x423dd0:
++            c.act=C_BUILD;c.ut=UnitTypes(b.act_arg);fallback=unit_name(c.ut);
++            c.eud_build_order96=int(b.action==0x423c50?Orders::DroneStartBuild:b.action==0x423dd0?Orders::PlaceProtossBuilding:Orders::PlaceBuilding);break;
++        case 0x423310:c.act=C_UPGRADE;c.upg=UpgradeTypes(b.act_arg);fallback=upgrade_name(get_upgrade_type(c.upg));break;
++        case 0x423350:c.act=C_RESEARCH;c.tech=TechTypes(b.act_arg);fallback=tech_name(get_tech_type(c.tech));break;
++        case 0x4234d0:c.act=C_STIM;fallback="Stim Pack";c.key='t';break;
++        case 0x423b70:c.act=C_GATHER;fallback="Gather";c.key='g';break;
++        case 0x423760:c.act=C_RETURN;fallback="Return Cargo";c.key='c';break;
++        case 0x4232b0:c.act=C_BURROW;c.tech=TechTypes::Burrowing;fallback="Burrow";c.key='u';break;
++        case 0x423290:c.act=C_UNBURROW;fallback="Unburrow";c.key='u';break;
+         case 0x423f70:c.act=C_SPELL;c.tech=TechTypes(b.act_arg);fallback=tech_name(get_tech_type(c.tech));break;
+         case 0x4244a0:c.act=C_RALLY;fallback="Set Rally Point";c.key='r';break;
+-        case 0x423490:c.act=C_CANCEL;c.unit=32;fallback="Cancel";c.key='\x1b';break;
++        case 0x423490:c.act=C_CANCEL;c.unit=32;c.eud_cancel_slot96=b.act_arg;fallback="Cancel";c.key='\x1b';break;
+         case 0x423730:c.act=C_CLOAK;c.tech=TechTypes(b.act_arg);fallback="Cloak";c.key='c';break;
+         case 0x423270:c.act=C_DECLOAK;c.tech=TechTypes(b.act_arg);fallback="Decloak";c.key='c';break;
+         case 0x459af0:c.act=C_EUD_MENU95;c.unit=b.act_arg;fallback="Cancel";c.key='\x1b';break;
+diff --git a/web/eud_graphics96.h b/web/eud_graphics96.h
+--- /dev/null
++++ b/web/eud_graphics96.h
+@@ -0,0 +1,154 @@
++// Included inside play_ui. The classic GRP pointers refer to actual imported
++// assets in bounded virtual arenas. No native pointer or executable data is used.
++// Format/addresses: armoha/eud-book fb21c468, Wirefram.grpPointer.md and siblings.
++static constexpr uint32_t eud96_graphics_base96(unsigned kind) { return 0x71000000u+kind*0x00100000u; }
++static constexpr size_t eud96_graphics_word_limit96=4096;
++std::array<a_vector<uint8_t>,3> eud96_graphics_raw96;
++struct eud96_graphics_cache_entry96 {
++    std::array<uint8_t,8> header{};
++    bool valid=false,fallback=false;
++    grp_t::frame_t frame;
++};
++std::array<a_vector<eud96_graphics_cache_entry96>,3> eud96_graphics_cache96;
++bool eud96_graphics_dirty96=false;
++uint64_t eud96_graphics_fallbacks96=0; // Presentation diagnostic, not simulation.
++static uint32_t eud96_graphics_le96(const uint8_t* p) {
++    return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;
++}
++[[noreturn]] static void eud96_graphics_fault96(const char* why) {
++    throw std::runtime_error(std::string("EUD compatibility: invalid wireframe GRP ")+why);
++}
++const std::array<a_vector<uint8_t>,3>& eud96_graphics_assets96() const {
++    const_cast<play_ui*>(this)->load_wire_grp();
++    return eud96_graphics_raw96;
++}
++size_t eud96_graphics_header_end96(unsigned kind) const {
++    const auto& bytes=eud96_graphics_assets96().at(kind);
++    if(bytes.size()<6||bytes.size()>0x100000u)eud96_graphics_fault96("asset size");
++    const size_t count=uint32_t(bytes[0])|uint32_t(bytes[1])<<8;
++    if(!count||count>512||6+8*count>bytes.size())eud96_graphics_fault96("frame table");
++    return 6+8*count;
++}
++bool eud96_graphics_locate96(uint32_t address,unsigned& kind,size_t& offset) const {
++    if(address<eud96_graphics_base96(0)||address>=eud96_graphics_base96(3))return false;
++    kind=(address-eud96_graphics_base96(0))/0x100000u;
++    offset=address-eud96_graphics_base96(kind);
++    const auto& bytes=eud96_graphics_assets96()[kind];
++    return offset<((bytes.size()+3)&~size_t(3));
++}
++uint32_t eud96_graphics_original_word96(unsigned kind,size_t offset) const {
++    const auto& bytes=eud96_graphics_assets96()[kind];uint32_t value=0;
++    for(unsigned i=0;i<4;++i)if(offset+i<bytes.size())value|=uint32_t(bytes[offset+i])<<(8*i);
++    return value;
++}
++uint32_t eud96_graphics_word96(unsigned kind,size_t offset) const {
++    const auto it=st.eud95.graphics_words96.find(eud96_graphics_base96(kind)+uint32_t(offset));
++    return it!=st.eud95.graphics_words96.end()?it->second:eud96_graphics_original_word96(kind,offset);
++}
++bool eud96_read_graphics96(uint32_t address,uint32_t& value) const {
++    unsigned kind;size_t offset;
++    if(!eud96_graphics_locate96(address,kind,offset))return false;
++    value=eud96_graphics_word96(kind,offset);return true;
++}
++bool eud96_readonly_graphics96(uint32_t address,uint32_t& value) const {
++    if(address==0x68c204u||address==0x68c1fcu||address==0x68c1f4u) {
++        eud96_graphics_assets96();
++        value=eud96_graphics_base96(address==0x68c204u?0:address==0x68c1fcu?1:2);return true;
++    }
++    unsigned kind;size_t offset;
++    if(!eud96_graphics_locate96(address,kind,offset))return false;
++    const size_t end=eud96_graphics_header_end96(kind);
++    // Dwords that contain frame-header bytes are writable. Pixel data and the
++    // file-level frame count/dimensions remain read-only, including bit readers.
++    if(offset+4>6&&offset<end)return false;
++    value=eud96_graphics_original_word96(kind,offset);return true;
++}
++bool eud96_write_graphics96(uint32_t address,uint32_t value,uint32_t mask) {
++    unsigned kind;size_t offset;
++    if(!eud96_graphics_locate96(address,kind,offset))return false;
++    const size_t end=eud96_graphics_header_end96(kind);
++    if(offset+4<=6||offset>=end)return false;
++    uint32_t old=eud96_graphics_word96(kind,offset),next=(old&~mask)|(value&mask);
++    // An aligned word can share immutable bytes with a frame header. Legacy
++    // bit readers temporarily subtract those bytes too; the completed player
++    // pass/save validator requires their exact restoration before presentation.
++    if(next==old)return true;
++    eud96_graphics_dirty96=true;
++    const uint32_t original=eud96_graphics_original_word96(kind,offset);
++    if(next==original)st.eud95.graphics_words96.erase(address);
++    else {
++        if(!st.eud95.graphics_words96.count(address)&&st.eud95.graphics_words96.size()>=eud96_graphics_word_limit96)
++            eud96_graphics_fault96("overlay limit");
++        st.eud95.graphics_words96[address]=next;
++    }
++    return true;
++}
++std::array<uint8_t,8> eud96_graphics_frame_header96(unsigned kind,size_t frame) const {
++    std::array<uint8_t,8> header{};const size_t start=6+8*frame;
++    for(size_t i=0;i<8;++i){size_t at=start+i;header[i]=uint8_t(eud96_graphics_word96(kind,at&~size_t(3))>>(8*(at&3)));}
++    return header;
++}
++grp_t::frame_t eud96_decode_graphics_frame96(unsigned kind,const std::array<uint8_t,8>& h) const {
++    const auto& bytes=eud96_graphics_assets96()[kind];
++    grp_t::frame_t frame;frame.offset={size_t(h[0]),size_t(h[1])};frame.size={size_t(h[2]),size_t(h[3])};
++    const size_t table=eud96_graphics_le96(h.data()+4);
++    if(table>bytes.size()||frame.size.y>(bytes.size()-table)/2)eud96_graphics_fault96("line table offset");
++    for(size_t y=0;y<frame.size.y;++y) {
++        size_t delta=uint32_t(bytes[table+2*y])|uint32_t(bytes[table+2*y+1])<<8;
++        if(delta>bytes.size()-table)eud96_graphics_fault96("line offset");
++        size_t pos=table+delta;frame.line_data_offset.push_back(frame.data_container.size());
++        auto byte=[&](){if(pos>=bytes.size())eud96_graphics_fault96("truncated pixel run");return bytes[pos++];};
++        for(size_t x=0;x<frame.size.x;) {
++            uint8_t command=byte();size_t count=command&(command&0x80?0x7f:0x3f);
++            if(!count)eud96_graphics_fault96("zero-length pixel run");
++            // Classic GRP decoding clips the last run to the requested width.
++            count=std::min(count,frame.size.x-x);
++            if(command&0x80)frame.data_container.push_back(uint8_t(0x80|count));
++            else if(command&0x40){frame.data_container.push_back(uint8_t(0x40|count));frame.data_container.push_back(byte());}
++            else {frame.data_container.push_back(uint8_t(count));for(size_t i=0;i<count;++i)frame.data_container.push_back(byte());}
++            x+=count;
++        }
++    }
++    return frame;
++}
++void eud96_validate_graphics96() const {
++    const auto& words=st.eud95.graphics_words96;
++    if(words.empty())return;
++    if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>eud96_graphics_word_limit96)
++        eud96_graphics_fault96("saved overlay state");
++    for(const auto& entry:words) {
++        unsigned kind;size_t offset;
++        if((entry.first&3)||!eud96_graphics_locate96(entry.first,kind,offset))eud96_graphics_fault96("saved overlay address");
++        const size_t end=eud96_graphics_header_end96(kind);
++        if(offset+4<=6||offset>=end)eud96_graphics_fault96("saved overlay outside frame table");
++        const uint32_t original=eud96_graphics_original_word96(kind,offset);
++        for(unsigned i=0;i<4;++i) {
++            const size_t byte=offset+i;
++            if(byte<6||byte>=end){if(((entry.second^original)>>(i*8))&255)eud96_graphics_fault96("saved immutable bytes");}
++        }
++    }
++    // Authored headers can describe malformed cosmetic frames. Keep their
++    // exact virtual bytes; only a requested raster needs pixel-data validation.
++}
++void eud96_finish_graphics96() {
++    if(eud96_graphics_dirty96){eud96_validate_graphics96();eud96_graphics_dirty96=false;}
++}
++const grp_t::frame_t& eud96_wire_frame96(unsigned kind,size_t frame,const grp_t& original) {
++    if(st.eud95.graphics_words96.empty())return original.frames[frame];
++    const auto h=eud96_graphics_frame_header96(kind,frame);
++    const auto& bytes=eud96_graphics_assets96()[kind];
++    if(std::equal(h.begin(),h.end(),bytes.begin()+6+8*frame))return original.frames[frame];
++    auto& cache=eud96_graphics_cache96[kind];
++    if(cache.size()<original.frames.size())cache.resize(original.frames.size());
++    auto& entry=cache[frame];
++    if(!entry.valid||entry.header!=h){
++        entry.fallback=false;
++        try {entry.frame=eud96_decode_graphics_frame96(kind,h);}
++        catch(const std::runtime_error& e) {
++            entry.frame={};entry.fallback=true;++eud96_graphics_fallbacks96;
++            ui::log("EUD wireframe kind=%u frame=%u: using original frame (%s)\n",kind,unsigned(frame),e.what());
++        }
++        entry.header=h;entry.valid=true;
++    }
++    return entry.fallback?original.frames[frame]:entry.frame;
++}
+diff --git a/web/eud_legacy96.h b/web/eud_legacy96.h
+--- /dev/null
++++ b/web/eud_legacy96.h
+@@ -0,0 +1,20 @@
++// Included inside campaign_ui. The original 64-location block is unused in BW.
++// EUD tools use it as scratch; it is independent of UPRP and active locations.
++// Fresh games allocate zeroed bytes, without retaining another game's residue.
++bool eud96_legacy_address96(uint32_t address) const {
++    return game_st.eud_expansion95 && !(address&3u)
++        && address>=0x58d740u && address<0x58dc40u;
++}
++bool eud96_read_legacy96(uint32_t address,uint32_t& value) const {
++    if(!eud96_legacy_address96(address))return false;
++    const auto& data=st.eud95.legacy_locations96;const size_t offset=address-0x58d740u;
++    value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(data[offset+i])<<(8*i);
++    return true;
++}
++bool eud96_write_legacy96(uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t before=0;if(!eud96_read_legacy96(address,before))return false;
++    auto& data=st.eud95.legacy_locations96;const size_t offset=address-0x58d740u;
++    value=(before&~mask)|(value&mask);
++    for(unsigned i=0;i<4;++i)data[offset+i]=uint8_t(value>>(8*i));
++    return true;
++}
+diff --git a/web/eud_player96.h b/web/eud_player96.h
+--- /dev/null
++++ b/web/eud_player96.h
+@@ -0,0 +1,18 @@
++// Included inside campaign_ui. Classic PlayerArray is twelve 36-byte rows.
++// Reference: armoha/eud-book, Active Player Structures (0x0057EEE0).
++// Names are the synchronized native roster, never a local "You" label.
++bool eud96_readonly_player96(uint32_t address,uint32_t& value) const {
++    static constexpr uint32_t base=0x57eee0u;
++    if(address<base||address-base>=12u*36u)return false;
++    const unsigned player=(address-base)/36,offset=(address-base)%36;
++    const auto& native=st.players[player];
++    auto byte=[&](unsigned at)->uint8_t {
++        if(at<4)return uint8_t(uint32_t(player)>>(8*at));
++        if(at<8)return uint8_t(uint32_t(current_action_state.player_id[player])>>(8*(at-4)));
++        if(at==8)return uint8_t(native.controller);
++        if(at==9)return uint8_t(native.race);
++        if(at==10)return uint8_t(native.force);
++        return st.eud95.player_names96[player][at-11];
++    };
++    value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(byte(offset+i))<<(8*i);return true;
++}
+diff --git a/web/eud_restore95.h b/web/eud_restore95.h
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -7,6 +7,9 @@
+     a_vector<tech_type_t> techs;
+     a_vector<upgrade_type_t> upgrades;
+     a_vector<flingy_type_t> flingies;
++    a_vector<sprite_type_t> sprites;
++    a_vector<image_type_t> images;
++    eud_unit_info_table96 unit_info{};
+     decltype(game_state::unit_type_allowed) allowed{};
+     decltype(game_state::max_upgrade_levels) maxima{};
+     decltype(game_state::tech_available) available{};
+@@ -41,6 +44,8 @@
+     b.units=game_st.unit_types.vec;b.weapons=game_st.weapon_types.vec;
+     b.techs=game_st.tech_types.vec;b.upgrades=game_st.upgrade_types.vec;
+     b.flingies=game_st.flingy_types.vec;
++    b.sprites=game_st.sprite_types.vec;b.images=game_st.image_types.vec;
++    b.unit_info=game_st.unit_info96;
+     b.allowed=game_st.unit_type_allowed;b.maxima=game_st.max_upgrade_levels;
+     b.available=game_st.tech_available;
+     b.max_width=game_st.max_unit_width;b.max_height=game_st.max_unit_height;
+@@ -50,6 +55,14 @@
+ void eud95_validate_restore() const {
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    for(const auto& row:e.player_names96)need(!row.back(),"Invalid saved EUD player name terminator");
++    if(!game_st.eud_enabled95||!e.initialized||!game_st.eud_expansion95)
++        for(auto byte:e.legacy_locations96)need(!byte,"Unexpected saved legacy location memory");
++    need(e.graphics_words96.size()<=4096,"Saved EUD graphics table is too large");
++    for(unsigned player=0;player<8;++player) {
++        need(e.text_index96[player]<=12,"Invalid saved EUD text index");
++        need(!e.text_bytes96[player][2834]&&!e.text_bytes96[player][2835],"Invalid saved EUD text padding");
++    }
+     need(eud95_validate_pools95(e),"Invalid saved EUD replacement pool");
+     need(e.owner>=0&&e.owner<8,"Invalid saved EUD trigger owner");
+     for(const auto& row:st.eud_keys95)for(auto key:row)need(key<=1,"Invalid saved EUD key state");
+@@ -62,9 +75,14 @@
+     if(!game_st.eud_enabled95) {
+         for(const auto& row:st.eud_owner_aux95)for(auto n:row)need(!n,"Unexpected saved EUD ownership counters");
+         for(const auto& row:st.eud_supply_max95)for(auto n:row)need(n==fp1::integer(200),"Unexpected saved EUD supply override");
++        for(auto index:e.text_index96)need(!index,"Unexpected saved EUD text index");
++        for(const auto& row:e.text_deadlines96)for(auto deadline:row)need(!deadline,"Unexpected saved EUD text deadline");
++        for(const auto& row:e.text_bytes96)for(auto byte:row)need(!byte,"Unexpected saved EUD text bytes");
+     }
+     if(!game_st.eud_enabled95||!e.initialized) {
+-        need(!e.initialized&&e.strings.empty()&&e.triggers.empty()&&e.dat_overrides.empty()&&e.scratch.empty()&&e.button_words.empty()&&e.requirement_words.empty()
++        need(!e.initialized&&e.strings.empty()&&e.triggers.empty()&&e.dat_overrides.empty()&&e.scratch.empty()&&e.button_words.empty()&&e.requirement_words.empty()&&e.graphics_words96.empty()
++             &&e.stat_text_words96.empty()&&e.stat_text_pointer96==0x73000000u&&!e.stat_text_extent96
++             &&e.ai_script_words96.empty()&&e.ai_script_pointers96[0]==0x74000000u&&e.ai_script_pointers96[1]==0x74100000u
+              &&!e.cp&&!e.current&&!e.reads&&!e.writes&&!e.executed&&!e.payload_executed&&!e.memory_hash&&!e.bullet_count_bias,
+              "Unexpected saved EUD runtime state");
+         for(auto p:e.heads)need(!p,"Unexpected saved EUD trigger head");
+@@ -83,6 +101,9 @@
+                                   "Invalid saved EUD scratch memory");
+     eud95_validate_buttons95(e);
+     eud95_validate_requirements95(e);
++    eud96_validate_graphics96();
++    eud96_validate_stattext96();
++    eud96_validate_ai96();
+     // Allocate/decode strings while the candidate is still isolated. A bad
+     // string offset or exhausted decode budget must not alter the live map.
+     eud95_restored_strings=eud95_decode_string_table(e.strings,e.str_pointer);
+@@ -96,13 +117,17 @@
+     auto& g=const_cast<game_state&>(game_st);
+     if(b.units.size()!=g.unit_types.vec.size()||b.weapons.size()!=g.weapon_types.vec.size()
+        ||b.techs.size()!=g.tech_types.vec.size()||b.upgrades.size()!=g.upgrade_types.vec.size()
+-       ||b.flingies.size()!=g.flingy_types.vec.size())
++       ||b.flingies.size()!=g.flingy_types.vec.size()||b.sprites.size()!=g.sprite_types.vec.size()
++       ||b.images.size()!=g.image_types.vec.size())
+         throw std::runtime_error("EUD map-data tables changed size");
+     std::copy(b.units.begin(),b.units.end(),g.unit_types.vec.begin());
+     std::copy(b.weapons.begin(),b.weapons.end(),g.weapon_types.vec.begin());
+     std::copy(b.techs.begin(),b.techs.end(),g.tech_types.vec.begin());
+     std::copy(b.upgrades.begin(),b.upgrades.end(),g.upgrade_types.vec.begin());
+     std::copy(b.flingies.begin(),b.flingies.end(),g.flingy_types.vec.begin());
++    std::copy(b.sprites.begin(),b.sprites.end(),g.sprite_types.vec.begin());
++    std::copy(b.images.begin(),b.images.end(),g.image_types.vec.begin());
++    g.unit_info96=b.unit_info;
+     g.unit_type_allowed=b.allowed;g.max_upgrade_levels=b.maxima;g.tech_available=b.available;
+     g.max_unit_width=b.max_width;g.max_unit_height=b.max_height;
+     for(const auto& p:st.eud95.dat_overrides)
+diff --git a/web/eud_retail96.h b/web/eud_retail96.h
+--- /dev/null
++++ b/web/eud_retail96.h
+@@ -0,0 +1,17 @@
++// Included inside campaign_ui. A historical freeze iterator starts with the
++// first trigger's previous link (the TSList terminator), then samples +2376
++// as if it were a trigger flags field. These eight DWORDs are neighboring
++// initialized 1.16.1 data, not flags and not an empty/unmapped memory region.
++// Verified against StarCraft.exe 1.16.1.1 SHA256
++// ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46.
++// Read-only numeric values: callback addresses are never host pointers/calls.
++// Legacy destructive readers use the existing restored-read shadow; a lasting
++// write is rejected before the owner pass ends or yields.
++static bool eud96_read_retail_probe96(uint32_t address,uint32_t& value) {
++    if(address<0x51abccu||address>0x51ac20u||(address-0x51abccu)%12u)return false;
++    static constexpr uint32_t samples[8]={
++        0x00480d50u,0x00000000u,0x53454d54u,0x0047e6d0u,
++        0x000000c0u,0x00000020u,0x00000000u,0x53534553u
++    };
++    value=samples[(address-0x51abccu)/12u];return true;
++}
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -79,8 +79,15 @@
+     if(auto* p=match(e.strings,eud95_string_base))return p;
+     return match(e.triggers,eud95_trigger_base);
+ }
++#include "eud_retail96.h"
++#include "eud_terrain96.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
++    if(eud96_readonly_stock_buttons96(address,value))return true;
++    if(eud96_readonly_player96(address,value))return true;
++    if(eud96_readonly_terrain96(address,value))return true;
++    if(eud96_read_retail_probe96(address,value))return true;
+     const int owner=st.eud95.owner>=0&&st.eud95.owner<8?st.eud95.owner:0;
++    if(eud96_readonly_graphics96(address,value))return true;
+     if(address==0x68c14cu)return eud95_read_current_buttonset95(value);
+     // Legacy list iterators destructively read these pointers. Shadow their
+     // arithmetic without touching native list links, then require restoration
+@@ -119,9 +126,14 @@
+ uint32_t eud95_read(uint32_t address) const {
+     if(address&3)eud95_fault("unaligned memory read",address);
+     auto& e=st.eud95;++e.reads;
++    uint32_t text_value96=0;if(eud96_read_text(address,text_value96))return text_value96;
++    uint32_t ai_value96=0;if(eud96_read_ai96(address,ai_value96))return ai_value96;
++    uint32_t legacy_value96=0;if(eud96_read_legacy96(address,legacy_value96))return legacy_value96;
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t graphics_value96=0;if(eud96_read_graphics96(address,graphics_value96))return graphics_value96;
++    uint32_t stat_value96=0;if(eud96_read_stattext96(address,stat_value96))return stat_value96;
+     if(address==0x6509b0u)return e.cp;
+     if(address==0x5993d4u)return e.str_pointer;
+     if(address>=0x51a280u && address<0x51a2e0u) {
+@@ -143,7 +155,12 @@
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
++    if(eud96_write_text(address,value,mask))return;
++    if(eud96_write_ai96(address,value,mask))return;
++    if(eud96_write_legacy96(address,value,mask))return;
+     if(eud95_write_pool_dword(address,value,mask))return;
++    if(eud96_write_graphics96(address,value,mask))return;
++    if(eud96_write_stattext96(address,value,mask))return;
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+     if(eud95_write_button_word95(address,value,mask))return;
+     if(eud95_write_requirement_word95(address,value,mask))return;
+@@ -228,7 +245,11 @@
+     auto& e=st.eud95;if(e.initialized)return;
+     eud95_read_shadow.clear();
+     eud95_capture_dat_base();
+-    e={};e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
++    // Native map loading can report a placement/allocation error before the
++    // first trigger pass. It already belongs to the canonical text buffers.
++    auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
++    e={};e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
++    e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+     while(e.strings.size()&3)e.strings.push_back(0);
+     size_t count=0;for(const auto& row:st.running_triggers)count+=row.size();
+     if(count>13000)eud95_fault("trigger allocation limit",eud95_trigger_base);
+@@ -335,9 +356,13 @@
+     }
+     if(!eud95_read_shadow.empty())eud95_fault("persistent write to read-only data",eud95_read_shadow.begin()->first);
+     eud95_finish_pool_writes();
++    eud96_finish_graphics96();
++    eud96_finish_stattext96();
++    eud96_finish_ai96();
+     eud95_validate_buttons95(e);
+     eud95_validate_requirements95(e);
+     eud95_finish_camera95(owner);
++    eud96_finish_text(owner);
+     e.current=0;eud95_refresh_strings();return true;
+ }
+ #include "eud_restore95.h"
+diff --git a/web/eud_stattext96.h b/web/eud_stattext96.h
+--- /dev/null
++++ b/web/eud_stattext96.h
+@@ -0,0 +1,122 @@
++// Included inside play_ui. The stat_txt.tbl pointer used by euddraft's
++// dataDumper/tblprint code addresses bounded virtual bytes, never host memory.
++// Primary reference: armoha/euddraft pluginLoader.py, tblOffset = 0x6D5A30.
++static constexpr uint32_t eud96_stat_base96=0x73000000u;
++static constexpr size_t eud96_stat_limit96=1024u*1024u;
++mutable a_vector<uint8_t> eud96_stat_raw96;
++a_vector<a_string> stat_txt_names;
++[[noreturn]] static void eud96_stat_fault96(const char* why) {
++    throw std::runtime_error(std::string("EUD compatibility: invalid stat_txt.tbl ")+why);
++}
++const a_vector<uint8_t>& eud96_stat_assets96() const {
++    if(eud96_stat_raw96.empty()) {
++        load_data_file(eud96_stat_raw96,"rez/stat_txt.tbl");
++    }
++    if(eud96_stat_raw96.size()<2||eud96_stat_raw96.size()>eud96_stat_limit96)eud96_stat_fault96("asset size");
++    return eud96_stat_raw96;
++}
++size_t eud96_stat_size96() const {return std::max(eud96_stat_assets96().size(),size_t(st.eud95.stat_text_extent96));}
++uint32_t eud96_stat_original96(size_t offset) const {
++    const auto& bytes=eud96_stat_assets96();uint32_t result=0;
++    for(unsigned i=0;i<4;++i)if(offset+i<bytes.size())result|=uint32_t(bytes[offset+i])<<(i*8);
++    return result;
++}
++bool eud96_read_stattext96(uint32_t address,uint32_t& value) const {
++    if(address==0x6d5a30u){value=st.eud95.stat_text_pointer96;return true;}
++    if(address<eud96_stat_base96||address-eud96_stat_base96>=eud96_stat_limit96)return false;
++    const size_t offset=address-eud96_stat_base96;
++    if(offset>=((eud96_stat_size96()+3)&~size_t(3)))return false;
++    auto word=st.eud95.stat_text_words96.find(address);
++    value=word==st.eud95.stat_text_words96.end()?eud96_stat_original96(offset):word->second;return true;
++}
++bool eud96_write_stattext96(uint32_t address,uint32_t value,uint32_t mask) {
++    if(address==0x6d5a30u){auto& pointer=st.eud95.stat_text_pointer96;pointer=(pointer&~mask)|(value&mask);return true;}
++    if(address<eud96_stat_base96||address-eud96_stat_base96>=eud96_stat_limit96)return false;
++    if(!mask)return true;
++    const size_t offset=address-eud96_stat_base96;
++    auto previous=st.eud95.stat_text_words96.find(address);
++    const uint32_t old=previous==st.eud95.stat_text_words96.end()?eud96_stat_original96(offset):previous->second;
++    const uint32_t next=(old&~mask)|(value&mask);
++    // eudplib's _f_initstattext copies a replacement table into this buffer,
++    // including per-string alignment and bytes beyond the original file size.
++    // Grow only this owned virtual allocation; new bytes are canonical zeros.
++    if(offset+4>eud96_stat_assets96().size())st.eud95.stat_text_extent96=std::max(st.eud95.stat_text_extent96,uint32_t(offset+4));
++    if(next==eud96_stat_original96(offset))st.eud95.stat_text_words96.erase(address);
++    else st.eud95.stat_text_words96[address]=next;
++    return true;
++}
++size_t eud96_stat_available96(uint32_t pointer) const {
++    if(pointer>=eud96_stat_base96&&pointer-eud96_stat_base96<eud96_stat_size96())
++        return eud96_stat_size96()-(pointer-eud96_stat_base96);
++    const auto& e=st.eud95;
++    auto available=[&](const std::vector<uint8_t>& bytes,uint32_t base)->size_t {
++        if(pointer<base||uint64_t(pointer)-base>=bytes.size())return 0;
++        size_t result=bytes.size()-(pointer-base);
++        for(unsigned i=0;i<e.pools.size();++i){const auto& pool=e.pools[i];if(!pool.count)continue;
++            const uint64_t end=uint64_t(pool.base)+uint64_t(pool.count)*eud95_pool_layout95(i).stride;
++            if(pointer>=pool.base&&pointer<end)return 0;
++            if(pointer<pool.base)result=std::min(result,size_t(pool.base-pointer));
++        }
++        return std::min(result,eud96_stat_limit96);
++    };
++    size_t result=available(e.strings,0x191943c8u);
++    return result?result:available(e.triggers,0x10000000u);
++}
++uint8_t eud96_stat_byte96(uint32_t address) const {
++    if(address>=eud96_stat_base96&&address-eud96_stat_base96<eud96_stat_size96()) {
++        uint32_t word=0;eud96_read_stattext96(address&~3u,word);return uint8_t(word>>(8*(address&3u)));
++    }
++    const auto& e=st.eud95;
++    if(address>=0x191943c8u&&uint64_t(address)-0x191943c8u<e.strings.size())return e.strings[address-0x191943c8u];
++    if(address>=0x10000000u&&uint64_t(address)-0x10000000u<e.triggers.size())return e.triggers[address-0x10000000u];
++    eud96_stat_fault96("pointer");
++}
++uint16_t eud96_stat_short96(uint32_t address) const {return uint16_t(eud96_stat_byte96(address))|uint16_t(eud96_stat_byte96(address+1))<<8;}
++void eud96_validate_stattext96() const {
++    const auto& e=st.eud95;const size_t raw_size=eud96_stat_assets96().size(),size_limit=eud96_stat_size96();
++    if(e.stat_text_extent96&&(e.stat_text_extent96<raw_size||e.stat_text_extent96>eud96_stat_limit96||(e.stat_text_extent96&3u)))eud96_stat_fault96("saved allocation size");
++    if(e.stat_text_words96.size()>(size_limit+3)/4)eud96_stat_fault96("saved overlay size");
++    for(const auto& word:e.stat_text_words96){
++        if((word.first&3u)||word.first<eud96_stat_base96||word.first-eud96_stat_base96>=size_limit)eud96_stat_fault96("saved overlay address");
++    }
++    const uint32_t pointer=e.stat_text_pointer96;const size_t size=eud96_stat_available96(pointer);
++    if(size<2)eud96_stat_fault96("table pointer");
++    const size_t count=eud96_stat_short96(pointer);
++    if(count>(size-2)/2)eud96_stat_fault96("offset table");
++    // Sort duplicate offsets once, then scan backward to find each string's
++    // first NUL. Validation and native rendering share the same label limit.
++    std::vector<uint16_t> offsets;offsets.reserve(count);
++    for(size_t i=0;i<count;++i){auto offset=eud96_stat_short96(pointer+uint32_t(2+i*2));
++        if(offset>=size)eud96_stat_fault96("string offset");offsets.push_back(offset);}
++    std::sort(offsets.begin(),offsets.end());offsets.erase(std::unique(offsets.begin(),offsets.end()),offsets.end());
++    size_t next_zero=size;
++    for(size_t at=size;at>0&&!offsets.empty();){--at;
++        if(!eud96_stat_byte96(pointer+uint32_t(at)))next_zero=at;
++        if(offsets.back()==at){
++            if(next_zero==size||next_zero-at>65536)eud96_stat_fault96("string terminator or label size");
++            offsets.pop_back();
++        }
++    }
++
++}
++void eud96_finish_stattext96() const {
++    if(st.eud95.stat_text_pointer96!=eud96_stat_base96||st.eud95.stat_text_extent96||!st.eud95.stat_text_words96.empty())eud96_validate_stattext96();
++}
++const char* stat_name(int index) {
++    const uint32_t pointer=st.eud95.stat_text_pointer96;const size_t size=eud96_stat_available96(pointer);
++    if(size<2)eud96_stat_fault96("table pointer");
++    const size_t count=eud96_stat_short96(pointer);
++    if(count>(size-2)/2)eud96_stat_fault96("offset table");
++    if(index<0||size_t(index)>=count)return "?";
++    const size_t offset=eud96_stat_short96(pointer+2+uint32_t(index)*2);
++    if(offset>=size)eud96_stat_fault96("string offset");
++    a_string value;bool ended=false;
++    for(size_t i=offset;i<size;++i){char byte=char(eud96_stat_byte96(pointer+uint32_t(i)));if(!byte){ended=true;break;}
++        value.push_back(byte);if(value.size()>65536)eud96_stat_fault96("label size");}
++    if(!ended)eud96_stat_fault96("unterminated label");
++    for(const char* prefix:{"Terran ","Protoss ","Zerg "})if(value.compare(0,strlen(prefix),prefix)==0){value.erase(0,strlen(prefix));break;}
++    // Labels are fields in the native HUD wire format, not new rows/columns.
++    for(char& byte:value)if(byte=='\t'||byte=='\n'||byte=='\r'||byte=='\f')byte=' ';
++    if(stat_txt_names.size()!=count)stat_txt_names.resize(count);
++    auto& cached=stat_txt_names[size_t(index)];if(cached!=value)cached=std::move(value);return cached.c_str();
++}
+diff --git a/web/eud_stock_buttons96.h b/web/eud_stock_buttons96.h
+--- /dev/null
++++ b/web/eud_stock_buttons96.h
+@@ -0,0 +1,461 @@
++// Numeric BUTTON/BUTTONSET baseline extracted read-only from caller-provided 1.16.1.
++// SHA256 ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46. No executable instructions or host addresses are called.
++static constexpr uint32_t eud96_stock_buttons_base96=0x515be8u;
++static constexpr uint32_t eud96_stock_buttons_end96=0x5193a0u;
++static const std::array<uint8_t,14264>& eud96_stock_buttons_bytes96() {
++    static const auto bytes=[] {
++        static constexpr uint32_t words[]={
++            0x01820007u,0x004deac0u,0x004df2c0u,0x00000000u,0x00000606u,0x01850008u,0x004deb40u,0x004df300u,
++            0x00000000u,0x00000608u,0x01840009u,0x004deaf0u,0x004df260u,0x00000000u,0x00000605u,0x01830007u,
++            0x004deac0u,0x004df2c0u,0x00000000u,0x00000607u,0x01850008u,0x004deb40u,0x004df300u,0x00000000u,
++            0x00000608u,0x01840009u,0x004deaf0u,0x004df260u,0x00000000u,0x00000605u,0x00ec0009u,0x004282d0u,
++            0x00429770u,0x00000000u,0x000002b0u,0x00ec0009u,0x004282d0u,0x00429780u,0x00000000u,0x000002b0u,
++            0x00ec0009u,0x004284e0u,0x00423430u,0x00000000u,0x000002b1u,0x011e0006u,0x00429520u,0x004244a0u,
++            0x00000000u,0x000002a0u,0x00ec0009u,0x004284e0u,0x00423430u,0x00000000u,0x000002b1u,0x00ec0009u,
++            0x004284e0u,0x00423430u,0x00000000u,0x000002b8u,0x011e0002u,0x00429520u,0x004244a0u,0x00000000u,
++            0x000002a0u,0x00ec0009u,0x004284e0u,0x00423430u,0x00000000u,0x000002b8u,0x00ec0009u,0x004284e0u,
++            0x00423180u,0x00000000u,0x000002b9u,0x00230001u,0x00428500u,0x00423930u,0x00000000u,0x000002a2u,
++            0x011e0002u,0x00429740u,0x004244a0u,0x00000000u,0x000002a0u,0x00ec0009u,0x004284e0u,0x00423430u,
++            0x00000000u,0x000002bau,0x00ec0009u,0x004282d0u,0x004231d0u,0x00000000u,0x000002bbu,0x00000000u,
++            0x00e40001u,0x00428da0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x00428d40u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x00428da0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x00428da0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00e70005u,0x004284b0u,0x00423b70u,0x00000000u,0x000002a3u,
++            0x00e90006u,0x00428480u,0x00423760u,0x00000000u,0x000002a4u,0x00000000u,0x00e40001u,0x004282d0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,
++            0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x01350008u,
++            0x00428ff0u,0x00423b40u,0x00000000u,0x000002abu,0x01380009u,0x00428ea0u,0x00423b00u,0x00000000u,
++            0x000002acu,0x00e50002u,0x00428ed0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428ed0u,
++            0x004242c0u,0x00000000u,0x0000029au,0x00000000u,0x00290001u,0x00428e60u,0x00423790u,0x00290029u,
++            0x00000242u,0x00250002u,0x00428e60u,0x00423790u,0x00250025u,0x02e2023fu,0x002a0003u,0x00428e60u,
++            0x00423790u,0x002a002au,0x00000243u,0x00260004u,0x00428e60u,0x00423790u,0x00260026u,0x02e30240u,
++            0x002b0005u,0x00428e60u,0x00423790u,0x002b002bu,0x02e50244u,0x002f0006u,0x00428e60u,0x00423790u,
++            0x002f002fu,0x02e90248u,0x002d0007u,0x00428e60u,0x00423790u,0x002d002du,0x02e70246u,0x00270008u,
++            0x00428e60u,0x00423790u,0x00270027u,0x02e40241u,0x002e0009u,0x00428e60u,0x00423790u,0x002e002eu,
++            0x02e80247u,0x00ec0009u,0x004282d0u,0x00423410u,0x00000000u,0x000002b7u,0x00e40001u,0x004283c0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004283c0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428fa0u,0x00424380u,0x00000000u,0x0000029au,0x00e70005u,0x00428780u,0x00423b70u,
++            0x00000000u,0x000002a3u,0x00e90006u,0x00428730u,0x00423760u,0x00000000u,0x000002a4u,0x01010007u,
++            0x00428cb0u,0x00459af0u,0x00ee0000u,0x000002a8u,0x01020008u,0x00428c30u,0x00459af0u,0x00f10000u,
++            0x000002a9u,0x01030009u,0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,0x01040009u,0x00429070u,
++            0x00423290u,0x0000000bu,0x00000175u,0x00000000u,0x00830001u,0x00428e60u,0x00423c50u,0x00830083u,
++            0x00000265u,0x008f0002u,0x00428e60u,0x00423c50u,0x008f008fu,0x00000266u,0x00950003u,0x00428e60u,
++            0x00423c50u,0x00950095u,0x00000267u,0x008e0004u,0x00428e60u,0x00423c50u,0x008e008eu,0x02f40268u,
++            0x008b0005u,0x00428e60u,0x00423c50u,0x008b008bu,0x02f10269u,0x00870007u,0x00428e60u,0x00423c50u,
++            0x00870087u,0x02ed026au,0x00ec0009u,0x004282d0u,0x00459af0u,0x00e40000u,0x000002b0u,0x00000000u,
++            0x008d0001u,0x00428e60u,0x00423c50u,0x008d008du,0x02ee026cu,0x008a0002u,0x00428e60u,0x00423c50u,
++            0x008a008au,0x02f0026du,0x00860003u,0x00428e60u,0x00423c50u,0x00860086u,0x02ec026bu,0x008c0004u,
++            0x00428e60u,0x00423c50u,0x008c008cu,0x02f2026eu,0x00880005u,0x00428e60u,0x00423c50u,0x00880088u,
++            0x02f3026fu,0x00ec0009u,0x004282d0u,0x00459af0u,0x00e40000u,0x000002b0u,0x00e40001u,0x004283c0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004283c0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428fa0u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004283c0u,0x00424140u,
++            0x00000000u,0x0000029bu,0x00ff0005u,0x004283c0u,0x00423370u,0x00000000u,0x0000029cu,0x01030009u,
++            0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,0x01040009u,0x00429070u,0x00423290u,0x0000000bu,
++            0x00000175u,0x00000000u,0x00e40001u,0x004283c0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004283c0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428fa0u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004283c0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004283c0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x00670007u,0x00429720u,0x00423790u,0x00670067u,0x05120509u,
++            0x01030009u,0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,0x01040009u,0x00429070u,0x00423290u,
++            0x0000000bu,0x00000175u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x002c0007u,0x00428e60u,0x00423790u,0x002c002cu,0x02e60245u,
++            0x003e0008u,0x00428e60u,0x00423790u,0x003e003eu,0x05110508u,0x00000000u,0x00e40001u,0x004283c0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x00428360u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00429070u,0x00424380u,0x0000000bu,0x0000029au,0x00fe0004u,0x004283c0u,0x00424140u,
++            0x00000000u,0x0000029bu,0x00ff0005u,0x004283c0u,0x00423370u,0x00000000u,0x0000029cu,0x01030009u,
++            0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,0x01040009u,0x00429070u,0x00423290u,0x0000000bu,
++            0x00000175u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x01390006u,0x004294e0u,0x00423f70u,0x000c000cu,0x00000176u,
++            0x010f0007u,0x004294e0u,0x00423f70u,0x00120012u,0x01820179u,0x00280008u,0x004294e0u,0x00423f70u,
++            0x000d000du,0x01800177u,0x010b0009u,0x004294e0u,0x00423f70u,0x00110011u,0x0185017du,0x00000000u,
++            0x00e40001u,0x004283c0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004283c0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00fe0004u,0x004283c0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,
++            0x004283c0u,0x00423370u,0x00000000u,0x0000029cu,0x012e0006u,0x004294e0u,0x00423f70u,0x00100010u,
++            0x0184017bu,0x010e0007u,0x004294e0u,0x00423f70u,0x000e000eu,0x01810178u,0x01090008u,0x004294e0u,
++            0x00423f70u,0x000f000fu,0x0183017au,0x01030009u,0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,
++            0x01040009u,0x00429070u,0x00423290u,0x0000000bu,0x00000175u,0x00000000u,0x00e40001u,0x004283c0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004283c0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428fa0u,0x00424320u,0x00000000u,0x0000029au,0x00fe0004u,0x004283c0u,0x00424140u,
++            0x00000000u,0x0000029bu,0x00ff0005u,0x004283c0u,0x00423370u,0x00000000u,0x0000029cu,0x01030009u,
++            0x004290f0u,0x004232b0u,0x000b000bu,0x017e0174u,0x01040009u,0x00429070u,0x00423290u,0x0000000bu,
++            0x00000175u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x012e0006u,0x004294e0u,0x00423f70u,0x00100010u,0x0000017cu,
++            0x00fc0007u,0x004292c0u,0x00423730u,0x000a000au,0x00000158u,0x00fd0007u,0x00429210u,0x00423270u,
++            0x000a000au,0x00000159u,0x010b0008u,0x004294e0u,0x00423f70u,0x00110011u,0x0000017du,0x01130009u,
++            0x004294e0u,0x00423f70u,0x00130013u,0x00000190u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00fc0007u,0x004292c0u,0x00423730u,
++            0x000a000au,0x00000158u,0x00fd0007u,0x00429210u,0x00423270u,0x000a000au,0x00000159u,0x00f00008u,
++            0x004294e0u,0x00423f70u,0x00010001u,0x015b014fu,0x012e0009u,0x004294e0u,0x00423f70u,0x00100010u,
++            0x0000017cu,0x00000000u,0x00230001u,0x004282d0u,0x00423930u,0x00000000u,0x000002a2u,0x011e0002u,
++            0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x01030003u,0x00429500u,0x00423350u,0x000b000bu,
++            0x0000016cu,0x00840007u,0x00428e60u,0x00423860u,0x00840084u,0x02ea0270u,0x00ec0009u,0x004288e0u,
++            0x00423330u,0x00000000u,0x000002b4u,0x00000000u,0x00230001u,0x004282d0u,0x00423930u,0x00000000u,
++            0x000002a2u,0x011e0002u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x01030003u,0x00429500u,
++            0x00423350u,0x000b000bu,0x0000016cu,0x01050004u,0x00429450u,0x00423310u,0x00180018u,0x000001e0u,
++            0x01060005u,0x00429450u,0x00423310u,0x00190019u,0x000001e1u,0x01280006u,0x00429450u,0x00423310u,
++            0x001a001au,0x000001e2u,0x00850007u,0x00428e60u,0x00423860u,0x00850085u,0x02eb0271u,0x00ec0009u,
++            0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,
++            0x000002b3u,0x00000000u,0x00230001u,0x004282d0u,0x00423930u,0x00000000u,0x000002a2u,0x011e0002u,
++            0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x01030003u,0x00429500u,0x00423350u,0x000b000bu,
++            0x0000016cu,0x01050004u,0x00429450u,0x00423310u,0x00180018u,0x000001e0u,0x01060005u,0x00429450u,
++            0x00423310u,0x00190019u,0x000001e1u,0x01280006u,0x00429450u,0x00423310u,0x001a001au,0x000001e2u,
++            0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,
++            0x00000000u,0x000002b3u,0x00860001u,0x00428340u,0x00423c40u,0x00860086u,0x00000275u,0x00000000u,
++            0x012d0001u,0x00429450u,0x00423310u,0x000c000cu,0x021001d4u,0x012a0002u,0x00429450u,0x00423310u,
++            0x00040004u,0x021301ccu,0x00890007u,0x00428e60u,0x00423860u,0x00890089u,0x02ef0272u,0x00ec0009u,
++            0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x012d0001u,0x00429450u,0x00423310u,0x000c000cu,
++            0x021001d4u,0x012a0002u,0x00429450u,0x00423310u,0x00040004u,0x021301ccu,0x00ec0009u,0x00428900u,
++            0x004232f0u,0x00000000u,0x000002b3u,0x01070001u,0x00429450u,0x00423310u,0x001b001bu,0x000001e3u,
++            0x01080002u,0x00429450u,0x00423310u,0x001c001cu,0x021601e4u,0x00ec0009u,0x00428900u,0x004232f0u,
++            0x00000000u,0x000002b3u,0x00900007u,0x00428e60u,0x00423860u,0x00900090u,0x02f50273u,0x00920008u,
++            0x00428e60u,0x00423860u,0x00920092u,0x02f60274u,0x010a0001u,0x00429450u,0x00423310u,0x001d001du,
++            0x000001e5u,0x010c0002u,0x00429450u,0x00423310u,0x001e001eu,0x000001e6u,0x00670004u,0x00429500u,
++            0x00423350u,0x00200020u,0x04e604e5u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00000000u,0x00280001u,0x00429500u,
++            0x00423350u,0x000d000du,0x0000016eu,0x010b0002u,0x00429500u,0x00423350u,0x00110011u,0x00000172u,
++            0x01260003u,0x00429450u,0x00423310u,0x001f001fu,0x000001e7u,0x00ec0009u,0x004288e0u,0x00423330u,
++            0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00000000u,
++            0x01090001u,0x00429500u,0x00423350u,0x000f000fu,0x00000171u,0x012e0002u,0x00429500u,0x00423350u,
++            0x00100010u,0x00000173u,0x01270003u,0x00429450u,0x00423310u,0x00200020u,0x000001e8u,0x00ec0009u,
++            0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,
++            0x000002b3u,0x00000000u,0x012b0001u,0x00429450u,0x00423310u,0x000a000au,0x020701d2u,0x012c0002u,
++            0x00429450u,0x00423310u,0x000b000bu,0x020a01d3u,0x01290003u,0x00429450u,0x00423310u,0x00030003u,
++            0x020d01cbu,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x017a0001u,0x00429450u,
++            0x00423310u,0x00350035u,0x00000503u,0x017b0002u,0x00429450u,0x00423310u,0x00340034u,0x00000504u,
++            0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00400001u,0x00428e60u,0x004234b0u,
++            0x00400040u,0x00000257u,0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x00ec0009u,
++            0x00428530u,0x00423490u,0x00fe0000u,0x000002b5u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00e70005u,0x004284b0u,0x00423b70u,0x00000000u,0x000002a3u,
++            0x00e90006u,0x00428480u,0x00423760u,0x00000000u,0x000002a4u,0x01100007u,0x00428b80u,0x00459af0u,
++            0x00f00000u,0x000002a6u,0x01110008u,0x00428ad0u,0x00459af0u,0x00f30000u,0x000002a7u,0x00000000u,
++            0x009a0001u,0x00428e60u,0x00423dd0u,0x009a009au,0x00000276u,0x009c0002u,0x00428e60u,0x00423dd0u,
++            0x009c009cu,0x00000277u,0x009d0003u,0x00428e60u,0x00423dd0u,0x009d009du,0x00000278u,0x00a00004u,
++            0x00428e60u,0x00423dd0u,0x00a000a0u,0x02d50279u,0x00a60005u,0x00428e60u,0x00423dd0u,0x00a600a6u,
++            0x02d6027au,0x00a20006u,0x00428e60u,0x00423dd0u,0x00a200a2u,0x02d7027bu,0x00a40007u,0x00428e60u,
++            0x00423dd0u,0x00a400a4u,0x02d9027cu,0x00ac0008u,0x00428e60u,0x00423dd0u,0x00ac00acu,0x02d8027du,
++            0x00ec0009u,0x004282d0u,0x00459af0u,0x00e40000u,0x000002b0u,0x00000000u,0x009b0001u,0x00428e60u,
++            0x00423dd0u,0x009b009bu,0x02da027eu,0x00a70002u,0x00428e60u,0x00423dd0u,0x00a700a7u,0x02db0282u,
++            0x00a30003u,0x00428e60u,0x00423dd0u,0x00a300a3u,0x02dc0280u,0x00ab0004u,0x00428e60u,0x00423dd0u,
++            0x00ab00abu,0x02de0285u,0x00a90005u,0x00428e60u,0x00423dd0u,0x00a900a9u,0x02df0283u,0x00a50006u,
++            0x00428e60u,0x00423dd0u,0x00a500a5u,0x02e00281u,0x009f0007u,0x00428e60u,0x00423dd0u,0x009f009fu,
++            0x02dd027fu,0x00aa0008u,0x00428e60u,0x00423dd0u,0x00aa00aau,0x02e10284u,0x00ec0009u,0x004282d0u,
++            0x00459af0u,0x00e40000u,0x000002b0u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00fe0004u,0x004282d0u,
++            0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,
++            0x01130007u,0x004294e0u,0x00423f70u,0x00130013u,0x01950190u,0x01150008u,0x004294e0u,0x00423f70u,
++            0x00140014u,0x01960191u,0x00440009u,0x004296f0u,0x004233f0u,0x00170017u,0x01990194u,0x00440009u,
++            0x004296b0u,0x00423210u,0x00440044u,0x019a0194u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00440009u,0x00429680u,0x004233f0u,
++            0x001c001cu,0x04f704f0u,0x003f0009u,0x00429640u,0x004231f0u,0x003f003fu,0x04f804f0u,0x00000000u,
++            0x00e40001u,0x004282d0u,0x00424260u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233d0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x004286e0u,0x00424200u,0x00000000u,0x02f7029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00490007u,0x00428e00u,0x00423390u,0x00490049u,0x0000025fu,0x00ec0009u,0x00428530u,
++            0x00423490u,0x00fe0000u,0x000002b5u,0x00000000u,0x00e40001u,0x004282d0u,0x00424260u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233b0u,0x00000000u,0x00000299u,0x00e60003u,0x004286a0u,
++            0x004241a0u,0x00000000u,0x02f8029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00550007u,0x00428e00u,0x00423390u,
++            0x00550055u,0x00000261u,0x00ec0009u,0x00428530u,0x00423490u,0x00fe0000u,0x000002b5u,0x00000000u,
++            0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x01180007u,0x004294e0u,0x00423f70u,0x00150015u,0x01970192u,0x01160008u,0x004294e0u,
++            0x00423f70u,0x00160016u,0x01980193u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x01130007u,0x004294e0u,0x00423f70u,
++            0x00130013u,0x01950190u,0x01150008u,0x004294e0u,0x00423f70u,0x00140014u,0x01960191u,0x00000000u,
++            0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x01710007u,0x004294e0u,0x00423f70u,0x00190019u,0x04f504f1u,0x00e40001u,0x004282d0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,
++            0x00000000u,0x0000029cu,0x01740007u,0x004294e0u,0x00423f70u,0x001d001du,0x04f904f3u,0x01730008u,
++            0x004294e0u,0x00423f70u,0x001b001bu,0x04f604f2u,0x017d0009u,0x004294e0u,0x00423f70u,0x001f001fu,
++            0x04fa04f4u,0x00000000u,0x00450001u,0x00428e60u,0x004234b0u,0x00450045u,0x0000025bu,0x00530002u,
++            0x00428e60u,0x004234b0u,0x00530053u,0x02d30260u,0x00540003u,0x00428e60u,0x004234b0u,0x00540054u,
++            0x02d40256u,0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x00ec0009u,0x00428530u,
++            0x00423490u,0x00fe0000u,0x000002b5u,0x00000000u,0x00410001u,0x00428e60u,0x004234b0u,0x00410041u,
++            0x00000258u,0x00420002u,0x00428e60u,0x004234b0u,0x00420042u,0x02cf0259u,0x00430003u,0x00428e60u,
++            0x004234b0u,0x00430043u,0x02d0025au,0x003d0004u,0x00428e60u,0x004234b0u,0x003d003du,0x0510050du,
++            0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x00ec0009u,0x00428530u,0x00423490u,
++            0x00fe0000u,0x000002b5u,0x00460001u,0x00428e60u,0x004234b0u,0x00460046u,0x0000025cu,0x00480002u,
++            0x00428e60u,0x004234b0u,0x00480048u,0x02d2025eu,0x00470003u,0x00428e60u,0x004234b0u,0x00470047u,
++            0x02d1025du,0x003c0004u,0x00428e60u,0x004234b0u,0x003c003cu,0x0000050cu,0x011e0006u,0x00429520u,
++            0x004244a0u,0x00000000u,0x000002a0u,0x00ec0009u,0x00428530u,0x00423490u,0x00fe0000u,0x000002b5u,
++            0x01330001u,0x00429450u,0x00423310u,0x00220022u,0x000001eau,0x00ec0009u,0x00428900u,0x004232f0u,
++            0x00000000u,0x000002b3u,0x01320001u,0x00429450u,0x00423310u,0x000e000eu,0x021a01d6u,0x01300002u,
++            0x00429450u,0x00423310u,0x00060006u,0x022001ceu,0x01190003u,0x00429450u,0x00423310u,0x00210021u,
++            0x000001e9u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x01130001u,0x00429500u,
++            0x00423350u,0x00130013u,0x0000018bu,0x01150002u,0x00429500u,0x00423350u,0x00140014u,0x0000018cu,
++            0x013e0003u,0x00429450u,0x00423310u,0x00280028u,0x000001f0u,0x01730004u,0x00429500u,0x00423350u,
++            0x001b001bu,0x000004edu,0x017d0005u,0x00429500u,0x00423350u,0x001f001fu,0x000004efu,0x01810006u,
++            0x00429450u,0x00423310u,0x00310031u,0x00000506u,0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,
++            0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x01310001u,0x00429450u,
++            0x00423310u,0x000d000du,0x021701d5u,0x012f0002u,0x00429450u,0x00423310u,0x00050005u,0x021d01cdu,
++            0x01360003u,0x00429450u,0x00423310u,0x000f000fu,0x022301d7u,0x00ec0009u,0x00428900u,0x004232f0u,
++            0x00000000u,0x000002b3u,0x013f0001u,0x00429450u,0x00423310u,0x00290029u,0x000001f1u,0x01400002u,
++            0x00429450u,0x00423310u,0x002a002au,0x000001f2u,0x01410003u,0x00429450u,0x00423310u,0x002b002bu,
++            0x000001f3u,0x01700004u,0x00429500u,0x00423350u,0x00190019u,0x000004ecu,0x017f0005u,0x00429450u,
++            0x00423310u,0x002f002fu,0x00000505u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00000000u,0x01180001u,0x00429500u,
++            0x00423350u,0x00150015u,0x0000018du,0x01160002u,0x00429500u,0x00423350u,0x00160016u,0x0000018eu,
++            0x01420003u,0x00429450u,0x00423310u,0x002c002cu,0x000001f4u,0x00ec0009u,0x004288e0u,0x00423330u,
++            0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00000000u,
++            0x013a0001u,0x00429450u,0x00423310u,0x00230023u,0x000001ebu,0x013b0002u,0x00429450u,0x00423310u,
++            0x00240024u,0x000001ecu,0x013c0003u,0x00429450u,0x00423310u,0x00250025u,0x000001edu,0x00ec0009u,
++            0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x01340001u,0x00428440u,0x00423aa0u,0x00000000u,
++            0x000002a1u,0x01140001u,0x00429450u,0x00423310u,0x00270027u,0x000001efu,0x013d0002u,0x00429450u,
++            0x00423310u,0x00260026u,0x000001eeu,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00fc0007u,0x004292c0u,0x00423730u,0x00000000u,0x00000158u,0x00fd0007u,0x00429210u,
++            0x00423270u,0x00000000u,0x00000159u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00ed0007u,0x004294e0u,0x004234d0u,
++            0x00000000u,0x015a014eu,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,
++            0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x016d0007u,0x004294e0u,
++            0x004239e0u,0x00220022u,0x000004dfu,0x016f0008u,0x004294e0u,0x00423f70u,0x00180018u,0x04e204e0u,
++            0x01750009u,0x004294e0u,0x00423f70u,0x001e001eu,0x04e304e1u,0x00000000u,0x00e40001u,0x00428670u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x00428640u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428610u,0x00424380u,0x00000000u,0x0000029au,0x00e80004u,0x004285e0u,0x00423bd0u,
++            0x00000000u,0x000002a5u,0x00e70005u,0x004285a0u,0x00423b70u,0x00000000u,0x000002a3u,0x00e90006u,
++            0x00428560u,0x00423760u,0x00000000u,0x000002a4u,0x00ea0007u,0x00428a10u,0x00459af0u,0x00ef0000u,
++            0x000002a6u,0x00eb0008u,0x00428990u,0x00459af0u,0x00f20000u,0x000002a7u,0x00ec0009u,0x00428310u,
++            0x004233f0u,0x00000000u,0x000002bcu,0x00000000u,0x006a0001u,0x00428e60u,0x00423eb0u,0x006a006au,
++            0x00000286u,0x006d0002u,0x00428e60u,0x00423eb0u,0x006d006du,0x00000287u,0x006e0003u,0x00428e60u,
++            0x00423eb0u,0x006e006eu,0x00000288u,0x006f0004u,0x00428e60u,0x00423eb0u,0x006f006fu,0x02c60289u,
++            0x007a0005u,0x00428e60u,0x00423eb0u,0x007a007au,0x02cb028au,0x007c0006u,0x00428e60u,0x00423eb0u,
++            0x007c007cu,0x02cd028bu,0x00700007u,0x00428e60u,0x00423eb0u,0x00700070u,0x02c7028cu,0x007d0008u,
++            0x00428e60u,0x00423eb0u,0x007d007du,0x02ce028du,0x00ec0009u,0x004282d0u,0x00459af0u,0x00e40000u,
++            0x000002b0u,0x00000000u,0x00710001u,0x00428e60u,0x00423eb0u,0x00710071u,0x02c8028eu,0x00720002u,
++            0x00428e60u,0x00423eb0u,0x00720072u,0x02c9028fu,0x00740003u,0x00428e60u,0x00423eb0u,0x00740074u,
++            0x02ca0290u,0x007b0004u,0x00428e60u,0x00423eb0u,0x007b007bu,0x02cc0291u,0x00ec0009u,0x004282d0u,
++            0x00459af0u,0x00e40000u,0x000002b0u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00fc0007u,0x004293e0u,0x00423730u,
++            0x000a000au,0x01630158u,0x00fd0007u,0x00429370u,0x00423270u,0x0000000au,0x00000159u,0x00f00008u,
++            0x004294e0u,0x00423f70u,0x00010001u,0x015b014fu,0x01370009u,0x00428810u,0x00423a40u,0x00000000u,
++            0x02f902adu,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x00fc0007u,0x004293e0u,0x00423730u,0x000a000au,0x01630158u,
++            0x00fd0007u,0x00429370u,0x00423270u,0x0000000au,0x00000159u,0x00f00008u,0x004294e0u,0x00423f70u,
++            0x00010001u,0x015b014fu,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,
++            0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,
++            0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,
++            0x00423370u,0x00000000u,0x0000029cu,0x00f30007u,0x00429470u,0x00423f70u,0x00030003u,0x015c0150u,
++            0x00e40001u,0x00428860u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x00428860u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x00428860u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00f50007u,0x004291c0u,0x00423450u,0x00050005u,0x015d0152u,0x00f60007u,0x00429170u,
++            0x00423470u,0x00000005u,0x00000153u,0x00000000u,0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,
++            0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,
++            0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,
++            0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00fc0007u,0x004293e0u,0x00423730u,
++            0x00090009u,0x01620158u,0x00fd0007u,0x00429370u,0x00423270u,0x00000009u,0x00000159u,0x00000000u,
++            0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00f70007u,0x004294e0u,0x00423f70u,0x00060006u,0x015e0154u,0x00f10008u,0x004294e0u,
++            0x00423f70u,0x00020002u,0x015f0155u,0x00f20009u,0x004294e0u,0x00423f70u,0x00070007u,0x01600156u,
++            0x00e40001u,0x004282d0u,0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,
++            0x00000000u,0x00000299u,0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,
++            0x004282d0u,0x00424140u,0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,
++            0x0000029cu,0x00fb0007u,0x004294e0u,0x00423f70u,0x00080008u,0x01610157u,0x00e40001u,0x004282d0u,
++            0x00424440u,0x00000000u,0x00000298u,0x00e50002u,0x004282d0u,0x004233f0u,0x00000000u,0x00000299u,
++            0x00e60003u,0x00428f30u,0x00424380u,0x00000000u,0x0000029au,0x00fe0004u,0x004282d0u,0x00424140u,
++            0x00000000u,0x0000029bu,0x00ff0005u,0x004282d0u,0x00423370u,0x00000000u,0x0000029cu,0x00f30007u,
++            0x004294e0u,0x00423f70u,0x00030003u,0x015c0150u,0x00e40001u,0x00428420u,0x00424440u,0x00000000u,
++            0x00000298u,0x00070001u,0x00428e60u,0x004234b0u,0x00070007u,0x00000250u,0x00e50002u,0x00428420u,
++            0x004233f0u,0x00000000u,0x00000299u,0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,
++            0x006b0007u,0x00428e60u,0x00423d10u,0x006b006bu,0x02c40292u,0x006c0008u,0x00428e60u,0x00423d10u,
++            0x006c006cu,0x02c50293u,0x011b0009u,0x004283f0u,0x00423c30u,0x006a0000u,0x0000029eu,0x011a0009u,
++            0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,0x00428530u,0x00423490u,0x00fe0000u,
++            0x000002b5u,0x00ec0009u,0x00428920u,0x004232d0u,0x00000000u,0x000002b6u,0x00fa0001u,0x004294e0u,
++            0x00423f70u,0x00040004u,0x00000151u,0x000e0001u,0x00428960u,0x004234b0u,0x000e000eu,0x00000255u,
++            0x00ec0009u,0x00428530u,0x00423490u,0x00fe0000u,0x000002b5u,0x01350008u,0x00428ff0u,0x00423b40u,
++            0x00000000u,0x000002abu,0x01380009u,0x00428ea0u,0x00423b00u,0x00000000u,0x000002acu,0x00000000u,
++            0x00e40001u,0x00428420u,0x00424440u,0x00000000u,0x00000298u,0x00000001u,0x00428e60u,0x004234b0u,
++            0x00000000u,0x0000024au,0x00e50002u,0x00428420u,0x004233f0u,0x00000000u,0x00000299u,0x00200002u,
++            0x00428e60u,0x004234b0u,0x00200020u,0x02be024cu,0x00010003u,0x00428e60u,0x004234b0u,0x00010001u,
++            0x02bd024bu,0x00220004u,0x00428e60u,0x004234b0u,0x00220022u,0x050e050au,0x011e0006u,0x00429520u,
++            0x004244a0u,0x00000000u,0x000002a0u,0x011b0009u,0x004283f0u,0x00423c30u,0x006f0000u,0x0000029eu,
++            0x011a0009u,0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,0x00428530u,0x00423490u,
++            0x00fe0000u,0x000002b5u,0x00ec0009u,0x00428920u,0x004232d0u,0x00000000u,0x000002b6u,0x00000000u,
++            0x00e40001u,0x00428420u,0x00424440u,0x00000000u,0x00000298u,0x00020001u,0x00428e60u,0x004234b0u,
++            0x00020002u,0x0000024du,0x00e50002u,0x00428420u,0x004233f0u,0x00000000u,0x00000299u,0x00050002u,
++            0x00428e60u,0x004234b0u,0x00050005u,0x02c0024fu,0x00030003u,0x00428e60u,0x004234b0u,0x00030003u,
++            0x02bf024eu,0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x00780007u,0x00428e60u,
++            0x00423d10u,0x00780078u,0x00000297u,0x011b0009u,0x004283f0u,0x00423c30u,0x00710000u,0x0000029eu,
++            0x011a0009u,0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,0x00428530u,0x00423490u,
++            0x00fe0000u,0x000002b5u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00ec0009u,
++            0x00428920u,0x004232d0u,0x00000000u,0x000002b6u,0x00e40001u,0x00428420u,0x00424440u,0x00000000u,
++            0x00000298u,0x00f10001u,0x00429500u,0x00423350u,0x00020002u,0x00000146u,0x00e50002u,0x00428420u,
++            0x004233f0u,0x00000000u,0x00000299u,0x00f20002u,0x00429500u,0x00423350u,0x00070007u,0x0000014au,
++            0x00f80003u,0x00429450u,0x00423310u,0x00130013u,0x000001dbu,0x00750007u,0x00428e60u,0x00423d10u,
++            0x00750075u,0x00000295u,0x00760008u,0x00428e60u,0x00423d10u,0x00760076u,0x00000296u,0x011b0009u,
++            0x004283f0u,0x00423c30u,0x00740000u,0x0000029eu,0x011a0009u,0x004287d0u,0x00423230u,0x00000000u,
++            0x0000029fu,0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428920u,
++            0x004232d0u,0x00000000u,0x000002b6u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00e40001u,0x00428420u,0x00424440u,0x00000000u,0x00000298u,0x00080001u,0x00428e60u,0x004234b0u,
++            0x00080008u,0x00000251u,0x00e50002u,0x00428420u,0x004233f0u,0x00000000u,0x00000299u,0x000b0002u,
++            0x00428e60u,0x004234b0u,0x000b000bu,0x02c20253u,0x00090003u,0x00428e60u,0x004234b0u,0x00090009u,
++            0x02c10252u,0x000c0004u,0x00428e60u,0x004234b0u,0x000c000cu,0x02c30254u,0x003a0005u,0x00428e60u,
++            0x004234b0u,0x003a003au,0x050f050bu,0x011e0006u,0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,
++            0x00730007u,0x00428e60u,0x00423d10u,0x00730073u,0x00000294u,0x011b0009u,0x004283f0u,0x00423c30u,
++            0x00720000u,0x0000029eu,0x011a0009u,0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,
++            0x00428530u,0x00423490u,0x00fe0000u,0x000002b5u,0x00ec0009u,0x00428920u,0x004232d0u,0x00000000u,
++            0x000002b6u,0x00000000u,0x00fc0001u,0x00429500u,0x00423350u,0x00090009u,0x0000014cu,0x011c0002u,
++            0x00429450u,0x00423310u,0x00160016u,0x000001deu,0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,
++            0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00e40001u,0x00428420u,
++            0x00424440u,0x00000000u,0x00000298u,0x01200001u,0x00429450u,0x00423310u,0x00070007u,0x01f801cfu,
++            0x00e50002u,0x00428420u,0x004233f0u,0x00000000u,0x00000299u,0x01240002u,0x00429450u,0x00423310u,
++            0x00000000u,0x01f501c8u,0x011b0009u,0x004283f0u,0x00423c30u,0x007a0000u,0x0000029eu,0x011a0009u,
++            0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,
++            0x000002b3u,0x00000000u,0x00f00001u,0x00429500u,0x00423350u,0x00010001u,0x00000145u,0x00fc0002u,
++            0x00429500u,0x00423350u,0x000a000au,0x0000014du,0x00f90004u,0x00429450u,0x00423310u,0x00140014u,
++            0x000001dcu,0x01000005u,0x00429450u,0x00423310u,0x00150015u,0x000001ddu,0x00ec0009u,0x004288e0u,
++            0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00fb0001u,0x00429500u,0x00423350u,0x00080008u,0x0000014bu,0x011d0002u,0x00429450u,0x00423310u,
++            0x00170017u,0x000001dfu,0x00ec0009u,0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,
++            0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x01210001u,0x00429450u,0x00423310u,0x00080008u,
++            0x01fb01d0u,0x01220002u,0x00429450u,0x00423310u,0x00090009u,0x020101d1u,0x01250004u,0x00429450u,
++            0x00423310u,0x00010001u,0x01fe01c9u,0x01230005u,0x00429450u,0x00423310u,0x00020002u,0x020401cau,
++            0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,0x00000000u,0x00ee0001u,0x00429450u,
++            0x00423310u,0x00100010u,0x000001d8u,0x00ed0002u,0x00429500u,0x00423350u,0x00000000u,0x00000144u,
++            0x016e0004u,0x00429500u,0x00423350u,0x00180018u,0x000004ddu,0x01750005u,0x00429500u,0x00423350u,
++            0x001e001eu,0x000004deu,0x01800006u,0x00429450u,0x00423310u,0x00330033u,0x00000501u,0x00ec0009u,
++            0x004288e0u,0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,
++            0x000002b3u,0x00000000u,0x011f0001u,0x00429450u,0x00423310u,0x00110011u,0x000001d9u,0x00f30002u,
++            0x00429500u,0x00423350u,0x00030003u,0x00000147u,0x00f50003u,0x00429500u,0x00423350u,0x00050005u,
++            0x00000148u,0x017c0004u,0x00429450u,0x00423310u,0x00360036u,0x05070502u,0x00ec0009u,0x004288e0u,
++            0x00423330u,0x00000000u,0x000002b4u,0x00ec0009u,0x00428900u,0x004232f0u,0x00000000u,0x000002b3u,
++            0x00e40001u,0x00428420u,0x00424440u,0x00000000u,0x00000298u,0x00320001u,0x00428e60u,0x004234b0u,
++            0x00320032u,0x00000249u,0x00e50002u,0x00428420u,0x004233f0u,0x00000000u,0x00000299u,0x011e0006u,
++            0x00429520u,0x004244a0u,0x00000000u,0x000002a0u,0x011b0009u,0x004283f0u,0x00423c30u,0x00820000u,
++            0x0000029eu,0x011a0009u,0x004287d0u,0x00423230u,0x00000000u,0x0000029fu,0x00ec0009u,0x00428530u,
++            0x00423490u,0x00fe0000u,0x000002b5u,0x011b0001u,0x004282d0u,0x00423e90u,0x00000000u,0x000002aeu,
++            0x00000006u,0x005177d8u,0x0000ffffu,0x00000009u,0x00517ab8u,0x0000ffffu,0x00000006u,0x00517c10u,
++            0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,
++            0x00517c88u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000009u,0x005178e0u,0x0000ffffu,
++            0x00000007u,0x00517d18u,0x0000ffffu,0x00000008u,0x00517da8u,0x0000ffffu,0x00000006u,0x005177d8u,
++            0x0000ffffu,0x00000007u,0x00515ea0u,0x0000ffffu,0x00000006u,0x00517e48u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,
++            0x00000008u,0x00517b70u,0x00000001u,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000006u,0x00517ec0u,0x00000002u,0x00000006u,0x005177d8u,0x0000ffffu,0x00000007u,
++            0x00517d18u,0x0000ffffu,0x00000008u,0x00517da8u,0x0000ffffu,0x00000007u,0x00517c88u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,0x00517c88u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000006u,0x00517e48u,0x0000ffffu,0x00000006u,
++            0x00517e48u,0x0000ffffu,0x00000007u,0x00517c88u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000006u,0x005177d8u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,0x00517850u,
++            0x0000ffffu,0x00000009u,0x00515f58u,0x0000ffffu,0x00000001u,0x0051600cu,0x0000ffffu,0x00000007u,
++            0x005161e0u,0x0000ffffu,0x00000008u,0x00516270u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000009u,0x00516020u,0x0000ffffu,0x00000007u,0x00515ea0u,
++            0x0000ffffu,0x00000007u,0x00516310u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000009u,
++            0x00516430u,0x0000ffffu,0x00000009u,0x005164e8u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000009u,0x00516430u,0x0000ffffu,0x00000007u,0x005165a0u,
++            0x0000ffffu,0x0000000au,0x00516630u,0x0000ffffu,0x00000009u,0x005164e8u,0x0000ffffu,0x00000007u,
++            0x005161e0u,0x0000ffffu,0x00000007u,0x005161e0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,0x00515ea0u,0x0000ffffu,0x00000005u,0x00515dd0u,
++            0x0000ffffu,0x00000001u,0x0051600cu,0x0000ffffu,0x00000006u,0x005171e8u,0x0000ffffu,0x00000007u,
++            0x00516f18u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,0x00517260u,0x0000ffffu,
++            0x00000007u,0x00516c78u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,
++            0x0000ffffu,0x00000008u,0x00516e78u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,
++            0x00515ea0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,0x005170c8u,0x0000ffffu,
++            0x00000007u,0x00516fa8u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000005u,0x00515dd0u,
++            0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,
++            0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,0x00517158u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000007u,0x00517038u,0x0000ffffu,0x00000007u,0x00516fa8u,
++            0x0000ffffu,0x00000007u,0x00517038u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000007u,0x005170c8u,0x0000ffffu,0x00000007u,0x00517158u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000005u,
++            0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,0x00000005u,0x00515dd0u,0x0000ffffu,
++            0x00000005u,0x00515dd0u,0x0000ffffu,0x00000001u,0x0051600cu,0x0000ffffu,0x00000006u,0x005171e8u,
++            0x0000ffffu,0x00000008u,0x00517b70u,0x0000ffffu,0x00000008u,0x00517b70u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000006u,0x00517e48u,0x0000ffffu,0x00000007u,0x005163a0u,0x0000ffffu,
++            0x00000009u,0x005166f8u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x0000000au,0x00517f38u,
++            0x0000ffffu,0x00000001u,0x00518000u,0x0000ffffu,0x00000002u,0x00518014u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x0000000bu,0x00518068u,0x0000ffffu,
++            0x00000007u,0x00518640u,0x0000ffffu,0x0000000cu,0x00518148u,0x0000ffffu,0x0000000du,0x00518328u,
++            0x0000ffffu,0x00000004u,0x00518430u,0x0000ffffu,0x0000000cu,0x00518238u,0x0000ffffu,0x00000006u,
++            0x00518510u,0x0000ffffu,0x00000004u,0x00518588u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000006u,0x005186d0u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,0x00518480u,
++            0x0000ffffu,0x00000005u,0x005185d8u,0x0000ffffu,0x00000002u,0x00515f2cu,0x0000ffffu,0x00000002u,
++            0x0051803cu,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,0x00518748u,
++            0x0000ffffu,0x00000005u,0x005167b0u,0x0000ffffu,0x00000009u,0x00516818u,0x0000ffffu,0x00000008u,
++            0x005168d0u,0x0000ffffu,0x00000001u,0x00516970u,0x0000ffffu,0x00000005u,0x00516a78u,0x0000ffffu,
++            0x00000005u,0x00516b48u,0x0000ffffu,0x00000003u,0x005169d8u,0x0000ffffu,0x00000005u,0x00516ae0u,
++            0x0000ffffu,0x00000004u,0x00516bb0u,0x0000ffffu,0x00000003u,0x00516c00u,0x0000ffffu,0x00000004u,
++            0x00516988u,0x0000ffffu,0x00000003u,0x00516a14u,0x0000ffffu,0x00000002u,0x00516a50u,0x0000ffffu,
++            0x00000002u,0x00515f2cu,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000002u,0x00515f2cu,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000003u,0x00516c3cu,
++            0x0000ffffu,0x00000005u,0x005172f0u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000003u,0x0051770cu,0x0000ffffu,
++            0x00000006u,0x00517358u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000002u,0x00515f2cu,
++            0x0000ffffu,0x00000002u,0x00517448u,0x0000ffffu,0x00000004u,0x00517470u,0x0000ffffu,0x00000008u,
++            0x005174c0u,0x0000ffffu,0x00000004u,0x00517560u,0x0000ffffu,0x00000006u,0x005173d0u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000007u,0x005175b0u,0x0000ffffu,0x00000005u,0x00517640u,
++            0x0000ffffu,0x00000004u,0x005176a8u,0x0000ffffu,0x00000001u,0x005176f8u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000001u,
++            0x005187d4u,0x0000ffffu,0x00000001u,0x005187d4u,0x0000ffffu,0x00000001u,0x005187d4u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,
++            0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,
++            0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,
++            0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000000u,0x00000000u,0x0000ffffu,0x00000001u,
++            0x00515c60u,0x0000ffffu,0x00000001u,0x00515c74u,0x0000ffffu,0x00000001u,0x00515c88u,0x0000ffffu,
++            0x00000002u,0x00515c9cu,0x0000ffffu,0x00000001u,0x00515cc4u,0x0000ffffu,0x00000002u,0x00515cd8u,
++            0x0000ffffu,0x00000001u,0x00515d00u,0x0000ffffu,0x00000003u,0x00515d14u,0x0000ffffu,0x00000001u,
++            0x00515d50u,0x0000ffffu,0x00000007u,0x005160d8u,0x0000ffffu,0x00000009u,0x00517998u,0x0000ffffu,
++            0x00000009u,0x00516d08u,0x0000ffffu,0x00000006u,0x00516168u,0x0000ffffu,0x00000005u,0x00517a50u,
++            0x0000ffffu,0x00000009u,0x00516dc0u,0x0000ffffu,0x00000005u,0x00515d68u,0x0000ffffu,0x00000005u,
++            0x00515e38u,0x0000ffffu,0x00000007u,0x00517748u,0x0000ffffu,0x00000007u,0x005161e0u,0x0000ffffu,
++            0x00000003u,0x00515be8u,0x0000ffffu,0x00000003u,0x00515c24u,0x0000ffffu,
++        };
++        std::array<uint8_t,14264> result{};
++        for(size_t i=0;i<sizeof(words)/sizeof(words[0]);++i)
++            for(unsigned j=0;j<4;++j)result[4*i+j]=uint8_t(words[i]>>(8*j));
++        return result;
++    }();
++    return bytes;
++}
+diff --git a/web/eud_terrain96.h b/web/eud_terrain96.h
+--- /dev/null
++++ b/web/eud_terrain96.h
+@@ -0,0 +1,41 @@
++// Included inside campaign_ui. The classic CV5 pointer names the imported
++// tileset's original 52-byte records, never the host's decoded C++ structures.
++// Address: Blizzard's RECON 2018 EUD emulator table, gpMtxInfo at 0x006D5EC8.
++static constexpr uint32_t eud96_cv5_base96=0x72000000u;
++static constexpr uint32_t eud96_vx4_base96=0x72100000u;
++static constexpr uint32_t eud96_vr4_base96=0x72400000u;
++mutable std::array<a_vector<uint8_t>,2> eud96_terrain_raw96;
++const std::array<a_vector<uint8_t>,2>& eud96_terrain_assets96() const {
++    if(eud96_terrain_raw96[0].empty()||eud96_terrain_raw96[1].empty()) {
++        static const char* names[]={"badlands","platform","install","AshWorld","Jungle","Desert","Ice","Twilight"};
++        if(game_st.tileset_index>=8)eud95_fault("terrain tileset",game_st.tileset_index);
++        load_data_file(eud96_terrain_raw96[0],format("Tileset/%s.vx4",names[game_st.tileset_index]));
++        load_data_file(eud96_terrain_raw96[1],format("Tileset/%s.vr4",names[game_st.tileset_index]));
++    }
++    // A failed first load must not make a nonempty malformed cache admissible
++    // when save validation or an EUD read retries the accessor.
++    if(eud96_terrain_raw96[0].empty()||eud96_terrain_raw96[0].size()>0x100000u||eud96_terrain_raw96[0].size()%32||
++       eud96_terrain_raw96[1].empty()||eud96_terrain_raw96[1].size()>0x800000u||eud96_terrain_raw96[1].size()%64)
++        eud95_fault("terrain asset layout",0x628444u);
++    return eud96_terrain_raw96;
++}
++bool eud96_readonly_terrain96(uint32_t address,uint32_t& value) const {
++    if(address==0x628444u||address==0x628458u) {
++        eud96_terrain_assets96();value=address==0x628444u?eud96_vr4_base96:eud96_vx4_base96;return true;
++    }
++    if((address>=eud96_vx4_base96&&address-eud96_vx4_base96<0x100000u)||
++       (address>=eud96_vr4_base96&&address-eud96_vr4_base96<0x800000u)) {
++        const bool pixels=address>=eud96_vr4_base96;
++        const auto& bytes=eud96_terrain_assets96()[pixels?1:0];
++        const uint32_t offset=address-(pixels?eud96_vr4_base96:eud96_vx4_base96);
++        if(uint64_t(offset)+4>bytes.size())return false;
++        value=eud95_le(bytes.data()+offset);return true;
++    }
++    if(address!=0x6d5ec8u&&(address<eud96_cv5_base96||address-eud96_cv5_base96>=0x100000u))return false;
++    const auto& bytes=global_st.tileset_cv5.at(game_st.tileset_index);
++    if(bytes.empty()||bytes.size()>0x100000u||bytes.size()%52)
++        eud95_fault("CV5 asset layout",0x6d5ec8u);
++    if(address==0x6d5ec8u){value=eud96_cv5_base96;return true;}
++    if(address<eud96_cv5_base96||uint64_t(address)-eud96_cv5_base96+4>bytes.size())return false;
++    value=eud95_le(bytes.data()+address-eud96_cv5_base96);return true;
++}
+diff --git a/web/eud_text96.h b/web/eud_text96.h
+--- /dev/null
++++ b/web/eud_text96.h
+@@ -0,0 +1,192 @@
++// Included inside campaign_ui. Classic text memory is simulated separately for
++// every executing owner; local UI errors never enter the synchronized buffer.
++// References: armoha/eud-book DisplayText / NextDisplayTextLine; eudplib's
++// string/locale.py and f_raise_CCMU; neivv/teippi chat_messages[13][218].
++static constexpr uint32_t eud96_text_base=0x640b60u;
++static constexpr unsigned eud96_text_size=13*218;
++std::array<bool,8> eud96_status_dirty{};
++int eud96_status_seq=-1; // UI-only tag; local command errors retain their own timer.
++mutable a_vector<uint8_t> eud96_network_raw;
++a_vector<a_string> eud96_network_strings;
++a_string eud96_text_snapshot;
++// Retail deadlines are GetTickCount milliseconds. The portable simulation uses
++// its existing 42ms/frame presentation clock so saves/replays/peers agree.
++uint32_t eud96_text_now96() const { return uint32_t(st.current_frame)*42u; }
++
++const a_vector<uint8_t>& eud96_network_assets96() const {
++    if(eud96_network_raw.empty()){
++        load_data_file(eud96_network_raw,"rez/network.tbl");
++    }
++    if(eud96_network_raw.size()<2)error("Invalid network message table");
++    return eud96_network_raw;
++}
++
++unsigned eud96_text_owner() const {
++    const int owner=st.eud95.owner;
++    if(owner<0||owner>=8)eud95_fault("text player context",uint32_t(owner));
++    return unsigned(owner);
++}
++bool eud96_read_text(uint32_t address,uint32_t& value) const {
++    if(address>=0x640b24u&&address<0x640b58u){value=st.eud95.text_deadlines96[eud96_text_owner()][(address-0x640b24u)/4];return true;}
++    if(address==0x640b58u){value=st.eud95.text_index96[eud96_text_owner()];return true;}
++    if(address<eud96_text_base||address-eud96_text_base>=eud96_text_size)return false;
++    const auto& bytes=st.eud95.text_bytes96[eud96_text_owner()];
++    value=eud95_le(bytes.data()+address-eud96_text_base);return true;
++}
++bool eud96_write_text(uint32_t address,uint32_t value,uint32_t mask) {
++    if(address>=0x640b24u&&address<0x640b58u){auto& deadline=st.eud95.text_deadlines96[eud96_text_owner()][(address-0x640b24u)/4];deadline=(deadline&~mask)|(value&mask);return true;}
++    if(address==0x640b58u){
++        auto& old=st.eud95.text_index96[eud96_text_owner()];
++        const auto next=(old&~mask)|(value&mask);
++        if(next>12)eud95_fault("display text line",next);
++        old=next;return true;
++    }
++    if(address<eud96_text_base||address-eud96_text_base>=eud96_text_size)return false;
++    const unsigned at=address-eud96_text_base,owner=eud96_text_owner();
++    if(at+4>eud96_text_size&&((value&mask)&0xffff0000u))
++        eud95_fault("text buffer boundary write",address);
++    auto& bytes=st.eud95.text_bytes96[owner];
++    const uint32_t old=eud95_le(bytes.data()+at),next=(old&~mask)|(value&mask);
++    eud95_put(bytes.data()+at,next);
++    if(at+4>12*218&&old!=next)eud96_status_dirty[owner]=true;
++    return true;
++}
++void eud96_store_text(int owner,unsigned line,const a_string& text) {
++    if(!game_st.eud_enabled95||owner<0||owner>=8||line>=13)return;
++    auto& bytes=st.eud95.text_bytes96[owner];
++    const unsigned offset=line*218;
++    const size_t n=std::min<size_t>(217,text.size());
++    // As with a classic C string, the terminating byte ends the new line;
++    // bytes after it retain their old values until another write replaces them.
++    std::copy(text.begin(),text.begin()+n,bytes.begin()+offset);
++    bytes[offset+n]=0;
++    if(line==12)eud96_status_dirty[owner]=true;
++}
++a_string eud96_live_text96(int string_index) const {
++    if(string_index<1)return {};
++    const auto& e=st.eud95;
++    if(!e.initialized)return size_t(string_index)<=game_st.map_strings.size()?game_st.map_strings[string_index-1]:a_string();
++    const uint32_t pointer=e.str_pointer;const unsigned stride=game_st.eud_wide_strings95?4:2;
++    if(pointer<eud95_string_base||uint64_t(pointer)-eud95_string_base>e.strings.size())eud95_fault("display string table pointer",pointer);
++    const size_t start=pointer-eud95_string_base,available=e.strings.size()-start;
++    if(available<stride)return {};
++    auto number=[&](size_t at)->uint32_t {return stride==4?eud95_le(e.strings.data()+start+at):uint32_t(e.strings[start+at])|uint32_t(e.strings[start+at+1])<<8;};
++    const size_t count=std::min<size_t>(number(0),(available-stride)/stride);
++    if(size_t(string_index)>count)return {};
++    const size_t offset=number(size_t(string_index)*stride);
++    if(offset>=available)return "<invalid string offset>";
++    const auto begin=e.strings.begin()+start+offset;
++    auto end=std::find(begin,e.strings.end(),uint8_t(0));
++    if(size_t(end-begin)>65536)eud95_fault("display string length",pointer+uint32_t(offset));
++    return a_string(begin,end);
++}
++void eud96_display_text96(int owner,const a_string& text,int minimum_ms=0) {
++    if(!game_st.eud_enabled95||owner<0||owner>=8)return;
++    if(text.empty())return;
++    // 1.16.1 function 0x4C51D0 counts encoded bytes, including CR/color codes.
++    const uint32_t duration=std::max<uint32_t>(std::max(0,minimum_ms),std::max<uint32_t>(4000,uint32_t(text.size())*50u));
++    const uint32_t deadline=eud96_text_now96()+duration;
++    auto& line=st.eud95.text_index96[owner];
++    size_t begin=0;
++    do {
++        size_t end=text.find_first_of("\n\f",begin);if(end==a_string::npos)end=text.size();
++        eud96_store_text(owner,line,text.substr(begin,end-begin));
++        st.eud95.text_deadlines96[owner][line]=deadline;
++        line=line>=10?0:line+1;
++        if(end==text.size())break;begin=end+1;
++    } while(begin<=text.size());
++}
++void eud96_capture_display_text(int owner,int string_index,int minimum_ms=0) {
++    if(game_st.eud_enabled95)eud96_display_text96(owner,eud96_live_text96(string_index),minimum_ms);
++}
++void on_eud_chat96(int sender,const a_string& body) override {
++    if(!game_st.eud_enabled95||sender<0||sender>=8)return;
++    const auto& name=st.eud95.player_names96[sender];
++    const a_string prefix(name.begin(),std::find(name.begin(),name.end(),uint8_t(0)));
++    // Retail 0x48D270/0x504308: "%s:%c %s". The speaker's own line uses
++    // color7, other recipients color2; chat expires after exactly7000ms.
++    for(unsigned recipient=0;recipient<8;++recipient){
++        a_string line=prefix+":";line+=char(recipient==unsigned(sender)?7:2);line+=' ';line+=body;
++        auto& index=st.eud95.text_index96[recipient];
++        eud96_store_text(recipient,index,line);
++        st.eud95.text_deadlines96[recipient][index]=eud96_text_now96()+7000u;
++        index=index>=10?0:index+1;
++    }
++}
++const a_string& eud96_network_error(int code) {
++    if(eud96_network_strings.empty()){
++        const auto& bytes=eud96_network_assets96();
++        const unsigned count=unsigned(bytes[0])|unsigned(bytes[1])<<8;
++        if(count>(bytes.size()-2)/2)error("Invalid network message table offsets");
++        a_vector<a_string> decoded(count);
++        for(unsigned i=0;i<count;++i){
++            const unsigned at=unsigned(bytes[2+i*2])|unsigned(bytes[3+i*2])<<8;
++            if(at>=bytes.size())error("Invalid network message table offset");
++            auto end=std::find(bytes.begin()+at,bytes.end(),uint8_t(0));
++            if(end==bytes.end())error("Unterminated network message table string");
++            decoded[i].assign(bytes.begin()+at,end);
++        }
++        eud96_network_strings=std::move(decoded);
++    }
++    static const a_string empty;
++    return code>0&&size_t(code)<=eud96_network_strings.size()?eud96_network_strings[code-1]:empty;
++}
++bool eud96_unit_allocation_blocked() const override {
++    if(!game_st.eud_enabled95)return false;
++    auto it=eud95_read_shadow.find(0x628438u);
++    if(it==eud95_read_shadow.end())return false;
++    // eudplib temporarily clears the free-unit head to raise the real CCMU
++    // status message. Never turn an arbitrary virtual link into a native one.
++    if(it->second.second==0)return true;
++    eud95_fault("unit allocation with a modified free-list head",0x628438u);
++}
++void on_display_last_error(int owner,int code) override {
++    if(code<=0||owner<0||owner>=8)return;
++    const auto& text=eud96_network_error(code);
++    if(text.empty())return;
++    if(game_st.eud_enabled95){eud96_store_text(owner,12,text);st.eud95.text_deadlines96[owner][12]=eud96_text_now96()+7000u;}
++    else if(owner==my_player){error_text=text;++error_seq;}
++}
++void eud96_finish_text(int owner) {
++    const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++    if(owner<0||owner>=8||!eud96_status_dirty[owner])return;
++    eud96_status_dirty[owner]=false;
++    if(owner!=viewer)return;
++    const auto& bytes=st.eud95.text_bytes96[owner];
++    auto begin=bytes.begin()+12*218,end=std::find(begin,begin+218,uint8_t(0));
++    // An older canonical row expiring must not cancel newer local placement
++    // feedback. The row snapshot independently clears its own presentation.
++    if(begin==end&&eud96_status_seq!=error_seq&&!error_text.empty())return;
++    error_text.assign(begin,end);eud96_status_seq=++error_seq;
++}
++void scenario_text_tick96() override {
++    if(!game_st.eud_enabled95)return;
++    const uint32_t now=eud96_text_now96();
++    for(unsigned owner=0;owner<8;++owner){
++        auto& bytes=st.eud95.text_bytes96[owner];
++        for(unsigned line=0;line<13;++line){
++            // Match retail's signed modular deadline comparison. Expiration
++            // changes only the first byte, retaining the rest of the C string.
++            if(bytes[line*218]&&scenario_counter_bits(now-st.eud95.text_deadlines96[owner][line])>=0){
++                bytes[line*218]=0;if(line==12)eud96_status_dirty[owner]=true;
++            }
++        }
++        eud96_finish_text(int(owner));
++    }
++}
++const char* eud96_text_view96() {
++    eud96_text_snapshot.clear();if(!game_st.eud_enabled95)return "";
++    const int owner=scenario_view_player>=0?scenario_view_player:my_player;
++    if(owner<0||owner>=8)return "";
++    // Hex keeps legacy codepage bytes out of JNI NewStringUTF. The Java side
++    // uses the same strict UTF-8/fallback decoder as imported CHK strings.
++    static constexpr char digits[]="0123456789abcdef";
++    eud96_text_snapshot="EUD96";
++    const auto& bytes=st.eud95.text_bytes96[owner];
++    const unsigned next=st.eud95.text_index96[owner]<11?st.eud95.text_index96[owner]:0;
++    for(unsigned row=0;row<13;++row){
++        eud96_text_snapshot+='\n';const unsigned line=row<11?(next+row)%11:row;
++        for(unsigned i=0;i<218&&bytes[line*218+i];++i){uint8_t byte=bytes[line*218+i];eud96_text_snapshot+=digits[byte>>4];eud96_text_snapshot+=digits[byte&15];}
++    }
++    return eud96_text_snapshot.c_str();
++}
+diff --git a/web/sandbox.h b/web/sandbox.h
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -202,6 +202,7 @@
+     void eud_camera95(xy pos) {begin(207);u16(pos.x);u16(pos.y);end();}
+     void eud_pulse95(int key) {begin(208);u8(key);end();}
+     void eud_clear95() {begin(209);end();}
++    void eud_chat96(const uint8_t* data,size_t size) {begin(211);u8(int(size));for(size_t i=0;i<size;++i)u8(data[i]);end();}
+ 	void cancel_addon() { begin(52); end(); }                        // 52 cancel addon
+ };
+ 
+@@ -264,6 +265,7 @@
+ 	build_kit kit;
+ 
+ 	const unit_type_t* pending_build = nullptr;   // building awaiting a placement click
++	int pending_build_order96 = -1; // authored callback order; -1 uses ordinary race rules
+ 	bool pending_land = false;
+ 	bool pending_nydus = false;                    // that placement is a flying building landing
+ 	const unit_type_t* pending_addon = nullptr;   // placing an addon: pending_build is the parent
+@@ -308,7 +310,7 @@
+ 	               TechTypes tech = TechTypes::None; UpgradeTypes upg = UpgradeTypes::None;
+ 	               uint32_t unit = 0;          // target unit id (C_UNLOAD)
+ 	               UnitTypes req = UnitTypes::None;
+-                   int eud_slot95 = -1, eud_icon95 = -1; };   // authored EUD layout; ordinary cards use defaults
++                   int eud_slot95 = -1, eud_icon95 = -1, eud_build_order96 = -1, eud_cancel_slot96 = -1; };   // authored EUD layout; ordinary cards use defaults
+     // Stable local identity for a displayed command. Affordability and enabled
+     // state are intentionally excluded: the live engine checks those at dispatch.
+     int command_token(const cmd_t& c) {
+@@ -317,6 +319,8 @@
+         add(uint32_t(c.act)); add(uint32_t(c.ut)); add(uint32_t(c.tech));
+         add(uint32_t(c.upg)); add(c.unit); add(uint8_t(c.key)); add(uint32_t(menu));
+         add(uint32_t(c.eud_slot95)); add(uint32_t(c.eud_icon95));
++        if(c.eud_build_order96>=0)add(uint32_t(c.eud_build_order96));
++        if(c.eud_cancel_slot96>=0)add(uint32_t(c.eud_cancel_slot96));
+         const auto* selected = primary_selected();
+         add(selected ? uint32_t(selected->unit_type->id) : uint32_t(UnitTypes::None));
+         return int(hash & 0x7fffffffu) | 1;
+@@ -726,28 +730,7 @@
+ 
+ 	// Names from rez/stat_txt.tbl (loaded lazily), race prefix stripped — so labels read
+ 	// "Overlord" / "Supply Depot" / "Leg Enhancements" instead of "Unit"/"Building".
+-	a_vector<a_string> stat_txt_names;
+-	const char* stat_name(int i) {
+-		if (stat_txt_names.empty()) {
+-			a_vector<uint8_t> d;
+-			load_data_file(d, "rez/stat_txt.tbl");
+-			if (d.size() >= 2) {
+-				int count = d[0] | (d[1] << 8);
+-				stat_txt_names.resize(count);
+-				for (int j = 0; j != count; ++j) {
+-					int off = d[2 + j * 2] | (d[3 + j * 2] << 8);
+-					const char* s = (const char*)&d[off];
+-					for (const char* pre : {"Terran ", "Protoss ", "Zerg "}) {   // strip race prefix
+-						const char* a = s; const char* b = pre;
+-						while (*b && *a == *b) { ++a; ++b; }
+-						if (!*b) { s = a; break; }
+-					}
+-					stat_txt_names[j] = s;
+-				}
+-			}
+-		}
+-		return (i >= 0 && i < (int)stat_txt_names.size()) ? stat_txt_names[i].c_str() : "?";
+-	}
++#include "eud_stattext96.h"
+     virtual int unit_portrait(UnitTypes id) const {
+         return get_unit_type(id)->portrait;
+     }
+@@ -1704,11 +1687,12 @@
+ 
+ 		// Title line carries the unit's status: "name \t HP x/y \t <second stat, or empty>".
+ 		int hp = sel->hp.ceil().integer_part(), maxhp = sel->unit_type->hitpoints.ceil().integer_part();
++		const bool full_panel96=eud96_unit_panel96(sel)!=0;
+ 		a_string stat2;
+ 		// Refineries report gas here; Assimilator shields belong in the life readout.
+-		if (sel->unit_type->has_shield && !ut_resource(sel))
++		if (sel->unit_type->has_shield && (!ut_resource(sel)||full_panel96))
+ 			stat2 = format("Shields %d/%d", sel->shield_points.integer_part(), sel->unit_type->shield_points);
+-		else if (ut_resource(sel))
++		else if (ut_resource(sel)&&!full_panel96)
+ 			stat2 = format("%s %d", unit_is_mineral_field(sel) ? "Minerals" : "Gas", sel->building.resource.resource_count);
+ 		// Energy for casters and energy buildings (Comsat, Nuclear Silo…); shown alongside
+ 		// shields for the Protoss casters that have both.
+@@ -1718,7 +1702,7 @@
+ 		}
+ 		card_text += title;
+ 		card_text += '\t';
+-		if ((!ut_resource(sel) || unit_is_refinery(sel)) && !unit_is_special_beacon(sel) && !u_invincible(sel)) card_text += format("HP %d/%d", hp, maxhp).c_str();
++		if ((full_panel96||((!ut_resource(sel)||unit_is_refinery(sel))&&!unit_is_special_beacon(sel)))&&!u_invincible(sel)) card_text += format("HP %d/%d", hp, maxhp).c_str();
+ 		card_text += '\t'; card_text += stat2.c_str();
+ 		// Status effects (field 4). Blind and parasite have no in-world overlay sprite, so
+ 		// this panel line is the only place they're visible; the rest also draw on the unit
+@@ -1809,9 +1793,10 @@
+ 		details_text.clear();
+ 		if (current_selection.size() != 1) return "";
+ 		unit_t* u = get_unit(current_selection.front());
++		const unsigned panel96=eud96_unit_panel96(u);
+ 		// Keep refinery life/armor (and Assimilator shields) available to the
+ 		// native HUD; only raw minerals/geysers omit the building details.
+-		if (!u || (ut_resource(u) && !unit_is_refinery(u)) || ut_powerup(u) || unit_is_special_beacon(u) || unit_is_critter(u)) return "";
++		if (!u || (!panel96&&((ut_resource(u)&&!unit_is_refinery(u))||ut_powerup(u)||unit_is_special_beacon(u)||unit_is_critter(u)))) return "";
+ 		int ri = (int)unit_race(u), supplied = u_completed(u) ? u->unit_type->supply_provided.raw_value / 2 : 0;
+         // Neutral doodads have no race supply array.
+         if (ri < 0 || ri >= 3) ri = 0;
+@@ -1820,7 +1805,7 @@
+ 		details_text = format("%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",u->kill_count,
+ 			u->unit_type->has_shield ? u->shield_points.integer_part() : -1,
+ 			u->unit_type->shield_points,
+-            unit_status_energy(u),unit_status_max_energy(u),ut_building(u) ? 1 : 0,
++            unit_status_energy(u),unit_status_max_energy(u),panel96?int(panel96==2):(ut_building(u)?1:0),
+ 			ut_detector(u) && !u_hallucination(u) && !unit_unpowered(u) ? 1 : 0, supplied,
+ 			st.supply_used[u->owner][ri].raw_value / 2,
+ 			std::min<int>(max_supply95(u->owner,ri).raw_value / 2,available_supply(u->owner,ri).raw_value / 2),ri,cargo ? 1 : 0);
+@@ -1835,7 +1820,7 @@
+ 		const auto* type = u->subunit ? u->subunit->unit_type : u->unit_type;
+ 		weapon(ground,type->max_ground_hits);
+ 		if (air != ground) weapon(air,type->max_air_hits);
+-        if (!unit_is_trap(u) && !unit_is_door(u) && !unit_is_critter(u)
++        if ((panel96||(!unit_is_trap(u)&&!unit_is_door(u)&&!unit_is_critter(u)))
+             && u->unit_type->armor_upgrade!=UpgradeTypes::None) {
+             const auto* armor = get_upgrade_type(u->unit_type->armor_upgrade);
+             int level = player_upgrade_level(u->owner,armor->id);
+@@ -2328,13 +2313,22 @@
+ 	// record any occurrence with its owner so debug_dump can name the culprit.
+ 	int susp_action = 0, susp_owner = -1, susp_count = 0;
+ 	void on_action(int owner, int action) override {
+-        if(action>=206&&action<=209)return; // Input snapshots are not game orders/APM.
++        if((action>=206&&action<=209)||action==211)return; // Input snapshots/chat are not game orders/APM.
+ 		ui_functions::on_action(owner, action);
+ 		if (action == 13 || action == 14 || action == 18) {
+ 			susp_action = action; susp_owner = owner; ++susp_count;
+ 		}
+ 	}
+ 
++    void cmd_eud_chat96(const uint8_t* data,size_t length) {
++        if(!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
++           st.players[my_player].controller!=player_t::controller_occupied||!data||!length)return;
++        size_t size=std::min<size_t>(180,length);
++        if(size<length)while(size&&(data[size]&0xc0)==0x80)--size;
++        if(!valid_eud_chat96(data,size))return;
++        cmds.eud_chat96(data,size);
++    }
++
+ 	// Nonzero when the vision state is abnormal for a normal (non-spectator) game:
+ 	// bit 1 = fog disabled, bit 2 = shared vision not identity, bit 4 = a vision/
+ 	// alliance/cheat action was seen. Polled by the JS heartbeat as a tripwire.
+@@ -2522,7 +2516,7 @@
+ 
+ 	void start_target(targ_t t) { clear_pending(); targeting = true; pending_targ = t; }
+ 
+-	void clear_pending() { pending_build = nullptr; pending_land = false; pending_nydus = false; pending_addon = nullptr; }
++	void clear_pending() { pending_build = nullptr; pending_build_order96 = -1; pending_land = false; pending_nydus = false; pending_addon = nullptr; }
+ 
+ 	// Helpers for the flying-building commands, which act on the selected building itself.
+ 	xy u_pos_of_selected() { unit_t* u = primary_selected(); return u ? u->sprite->position : xy(); }
+@@ -2564,7 +2558,7 @@
+ 			case C_EUD_MENU95: menu = c.unit==228?0:1000+int(c.unit);refresh_card();break;
+ 			case C_BUILDMENU: menu = 1; refresh_card(); break;
+ 			case C_ADVMENU:   menu = 2; refresh_card(); break;
+-			case C_BUILD:     pending_build = get_unit_type(c.ut); menu = 0; refresh_card(); break;
++			case C_BUILD:     clear_pending();pending_build = get_unit_type(c.ut);pending_build_order96=c.eud_build_order96;menu = 0;refresh_card();break;
+ 			case C_TRAIN:     if (const unit_type_t* at = get_unit_type(c.ut); at && ut_addon(at)) {
+ 			                      // Addons ask for a placement (like a building): drop it in place
+ 			                      // for no lift, or elsewhere to lift off and move there.
+@@ -2628,7 +2622,7 @@
+ 			                  if (c.unit == 46) cmds.cancel_nuke();
+ 			                  else if (c.unit == 52) cmds.cancel_addon();
+ 			                  else if (c.unit == 24) cmds.cancel_build();
+-			                  else if (c.unit == 32) cmds.cancel_slot(0);
++			                  else if (c.unit == 32) cmds.cancel_slot(c.eud_cancel_slot96>=0?c.eud_cancel_slot96:0);
+                           else if (c.unit == 49 || c.unit == 51) cmd_bare(uint8_t(c.unit));
+ 			                  else cmds.cancel_morph();
+ 			                  break;
+@@ -2758,7 +2752,7 @@
+ 			if ((int)st.current_gas[my_player] < pending_build->gas_cost) { raise_error(E_GAS); return; }
+ 		}
+ 		sync_primary();   // build is a single-unit action (see sync_primary)
+-		cmd_build(pending_land ? Orders::BuildingLand : pending_nydus ? Orders::BuildNydusExit : kit_for(unit_race(pending_build)).build_order, pending_build, tx, ty);
++		cmd_build(pending_land ? Orders::BuildingLand : pending_nydus ? Orders::BuildNydusExit : pending_build_order96>=0 ? Orders(pending_build_order96) : kit_for(unit_race(pending_build)).build_order, pending_build, tx, ty);
+ 		if (!pending_land) play_sound(4 + int(unit_race(pending_build)),xy(),nullptr,false);
+         // Placement has its own acknowledgement. Do not also play worker speech.
+         if (pending_land) if (auto* u = primary_selected())
+@@ -2861,6 +2855,8 @@
+ 		return icon_rgba.data();
+ 	}
+ 
++#include "eud_graphics96.h"
++
+ 	// Original wireframe GRPs encode shield, mechanical-part and Zerg heatmap bands.
+ 	// twire.pcx remaps these bands into the active tileset palette. Damage thresholds
+ 	// and part ordering remain a deterministic approximation of the classic renderer.
+@@ -2876,10 +2872,13 @@
+ 		if (!wire_grp_loaded) {
+ 			a_vector<uint8_t> data;
+ 			load_data_file(data, "unit\\wirefram\\grpwire.grp");
++			eud96_graphics_raw96[1]=data;
+ 			wire_grp = read_grp(data_loading::data_reader_le(data.data(), data.data() + data.size()));
+ 			load_data_file(data, "unit\\wirefram\\wirefram.grp");
++			eud96_graphics_raw96[0]=data;
+ 			wire_big_grp = read_grp(data_loading::data_reader_le(data.data(), data.data() + data.size()));
+             load_data_file(data, "unit\\wirefram\\tranwire.grp");
++            eud96_graphics_raw96[2]=data;
+             wire_transport_grp = read_grp(data_loading::data_reader_le(data.data(), data.data() + data.size()));
+             load_data_file(data, "game\\twire.pcx");
+             auto colors=load_pcx_data(data);
+@@ -2946,26 +2945,27 @@
+ 		unit_t* u = selected_nth(i);
+ 		if (!u) return nullptr;
+ 		size_t box = (size_t)wire_box();
+-        return render_wireframe_unit(u, box == 64 ? wire_big_grp : wire_grp, box);
++        return render_wireframe_unit(u, box == 64 ? wire_big_grp : wire_grp, box, box==64?0:1);
+     }
+     const uint8_t* render_cargo_wireframe(size_t index) {
+         if (!load_wire_grp()) return nullptr;
+         auto* transport=primary_selected();if(!transport||!unit_provides_space(transport))return nullptr;
+         size_t n=0;
+         for(auto* passenger:loaded_units(transport))if(n++==index)
+-            return render_wireframe_unit(passenger,wire_transport_grp,64);
++            return render_wireframe_unit(passenger,wire_transport_grp,64,2);
+         return nullptr;
+     }
+-    const uint8_t* render_wireframe_unit(unit_t* u, const grp_t& grp, size_t box) {
++    const uint8_t* render_wireframe_unit(unit_t* u, const grp_t& grp, size_t box, unsigned graphics_kind=0) {
+ 		size_t fi = (size_t)u->unit_type->id;
+ 		if (fi >= grp.frames.size()) return nullptr;
+-		const auto& f = grp.frames[fi];
++		const auto& f = eud96_wire_frame96(graphics_kind,fi,grp);
+ 		wire_index.assign(box * box, 0);
+ 		// draw_frame's offset args are a source-side crop; the GRP frame offset is the
+ 		// destination position that centers the drawing in the box, so bake it into the
+ 		// dst pointer (mis-passing it as the crop pushed every wireframe off-center).
+-		draw_frame(f, false, wire_index.data() + (size_t)f.offset.y * box + f.offset.x, box,
+-		           0, 0, f.size.x, f.size.y, [](uint8_t c, uint8_t) { return c; });
++		if(f.offset.x<box&&f.offset.y<box)
++			draw_frame(f, false, wire_index.data() + f.offset.y * box + f.offset.x, box,
++			           0, 0, std::min(f.size.x,box-f.offset.x), std::min(f.size.y,box-f.offset.y), [](uint8_t c, uint8_t) { return c; });
+         int steps,heat,shield;
+         wire_state(u,steps,heat,shield);
+         int rnd=u->wireframe_randomizer&3;
+@@ -3006,7 +3006,7 @@
+ 		const image_type_t* it = utp->flingy->sprite->image;
+ 		const grp_t* grp = global_st.image_grp[(size_t)it->id];
+ 		const uint8_t* pc = img.player_unit_colors.at(st.players[my_player].color).data();
+-		return rasterize_icon(grp, it->has_directional_frames ? 12 : 0, pc);
++		return rasterize_icon(grp, (it->has_directional_frames & 1) ? 12 : 0, pc);
+ 	}
+ 
+ 	// Resource-HUD icon: 0 = minerals, 1 = gas, 2 = supply. Minerals/gas are the neutral
+@@ -3028,9 +3028,9 @@
+ 		}
+ 		// Match the command-card unit icons: the carried delivery sprite rotates
+ 		// with its carrier, so use frame 12 (south-east) when it's directional.
+-		const image_type_t& it = global_st.image_types.vec[(size_t)id];
++		const image_type_t& it = game_st.image_types.vec[(size_t)id];
+ 		return rasterize_icon(global_st.image_grp[(size_t)id],
+-			it.has_directional_frames ? 12 : 0, nullptr);
++			(it.has_directional_frames & 1) ? 12 : 0, nullptr);
+ 	}
+ 
+ 	a_vector<uint8_t> pbar_rgba;   // scratch for the rendered progress bar
+diff --git a/web/wasm_main.cpp b/web/wasm_main.cpp
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -286,8 +286,17 @@
+ 			r.players[i] = st.players[i];
+ 			r.setup_info.create_melee_units_for_player[i] = use_map_settings ? ums_melee_units[i] : (st.players[i].controller == player_t::controller_occupied || st.players[i].controller == player_t::controller_computer_game);
+ 		}
+-		for (size_t k = 0; k != n; ++k)
+-			r.player_names[slots[k].slot] = slots[k].slot == my_slot ? "You" : "Opponent";
++		// EUD programs see one canonical roster on every device. Local UI labels
++		// such as "You" must never become simulation input.
++		for (size_t i = 0; i != 12; ++i) {
++			const int controller = st.players[i].controller;
++			const std::string roster_name = controller == player_t::controller_occupied ? "Player " + std::to_string(i + 1)
++				: controller == player_t::controller_computer_game ? "Computer " + std::to_string(i + 1) : "";
++			r.player_names[i].assign(roster_name.begin(), roster_name.end());
++			g_ui->current_action_state.player_id[i] = int(i);
++			st.eud95.player_names96[i].fill(0);
++			std::copy(r.player_names[i].begin(), r.player_names[i].end(), st.eud95.player_names96[i].begin());
++		}
+ 		g_ui->rep_on = !campaign && g_ui->rep_map.size() != 0;
+ 	}
+ 

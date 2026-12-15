@@ -1,0 +1,48 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -5,6 +5,7 @@
+ #include "native_window.h"
+ #include "native_window_drawing.h"
+ #include "native_sound.h"
++#include "../../native/classic_stars157.h"
+ #ifdef STARDROID_HD2_RUNTIME
+ #include "../../native/remastered/compositor.h"
+ #include "../../native/remastered/terrain.h"
+@@ -641,6 +642,7 @@
+ struct ui_functions: ui_util_functions {
+ 	image_data img;
+ 	tileset_image_data tileset_img;
++    stardroid::ClassicStars157 classic_stars157;
+ 	bool terrain_images_dirty97=false;
+ 	void invalidate_terrain_images97() { terrain_images_dirty97=true; }
+ 	void apply_terrain_images97() {
+@@ -1319,6 +1321,15 @@
+             return st.tiles_mega_tile_index[size_t(y)*game_st.map_tile_width+x]&0x7fff;
+         },hd2_details,hd2_palette,tileset_img.wpe.data(),data,data_pitch,int(screen_width),int(screen_height));
+ #endif
++        // Classic has its own original SPK artwork, independently of an HD
++        // pack. Do not mix it into Remastered/Carbot's existing starfield.
++        if (game_st.tileset_index == 1
++#ifdef STARDROID_HD2_RUNTIME
++            && !use_hd2_terrain
++#endif
++        ) classic_stars157.draw(screen_pos.x, screen_pos.y, int(game_st.map_width), int(game_st.map_height),
++            data, data_pitch, int(screen_width), int(screen_height),
++            [](uint8_t* dest, uint8_t color) { put_indexed(dest, color); });
+ 	}
+ 
+     // Classic maps sometimes store out-of-range COLR values to exploit the
+@@ -3144,6 +3155,13 @@
+ 	template<typename load_data_file_F>
+ 	void load_all_image_data(load_data_file_F&& load_data_file) {
+ 		load_image_data(img, load_data_file);
++        // Optional for incomplete/custom asset sets; reload clears old data.
++        classic_stars157.clear();
++        try {
++            a_vector<uint8_t> stars;
++            load_data_file(stars, "parallax/star.spk");
++            classic_stars157.load(stars.data(), stars.size());
++        } catch (const std::exception&) { classic_stars157.clear(); }
+ 		for (size_t i = 0; i != 8; ++i) {
+ 			load_tileset_image_data(all_tileset_img[i], i, load_data_file);
+ 		}

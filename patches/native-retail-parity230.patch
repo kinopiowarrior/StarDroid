@@ -1,0 +1,184 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -209,6 +209,7 @@
+ 	bool retail_parity227 = true;
+ 	bool retail_parity228 = true;
+ 	bool retail_parity229 = true;
++	bool retail_parity230 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1228,7 +1229,7 @@
+ 				}
+ 			} else damage(transport);
+ 		} else {
+-			for (unit_t* n : find_units_noexpand(square_at(source_unit->sprite->position, 160))) {
++			for (unit_t* n : find_indexed_area230(square_at(source_unit->sprite->position, 160))) {
+ 				damage(n);
+ 			}
+ 		}
+@@ -3844,7 +3845,8 @@
+ 		if (u->main_order_timer) return;
+ 		u->main_order_timer = game_st.retail_parity223 ? 1 : 8;
+ 		xy p = u->sprite->position;
+-		for (unit_t* visitor : find_units(rect{p - xy(64, 64), p + xy(65, 65)})) {
++		const xy end = p + (game_st.retail_parity230 ? xy(64,64) : xy(65,65));
++		for (unit_t* visitor : find_indexed_area230({p - xy(64,64),end},true)) {
+ 			if (st.players[visitor->owner].controller != player_t::controller_occupied) continue;
+ 			if ((!game_st.retail_parity223 && !u_completed(visitor)) || (unit_dying(visitor) && (!game_st.retail_parity225 || visitor->order_state != 0)) || us_hidden(visitor)) continue;
+ 			int rescued_owner = u->owner, new_owner = visitor->owner;
+@@ -15237,7 +15239,7 @@
+ 
+ 	void emp_shockwave(xy position, const unit_t* source_unit) {
+ 		int range = get_weapon_type(WeaponTypes::EMP_Shockwave)->inner_splash_radius;
+-		for (unit_t* target : find_units_noexpand(square_at(position, range))) {
++		for (unit_t* target : find_indexed_area230(square_at(position, range))) {
+ 			if (target == source_unit) continue;
+ 			if (source_unit && target == source_unit->subunit) continue;
+ 			if (u_hallucination(target)) {
+@@ -15299,7 +15301,7 @@
+ 			t->sprite->elevation_level = 19;
+ 			if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
+ 		}
+-		for (unit_t* target : find_units_noexpand(square_at(pos, 64))) {
++		for (unit_t* target : find_indexed_area230(square_at(pos, 64))) {
+ 			if (target == source_unit) continue;
+ 			if (ut_building(target)) continue;
+ 			if (u_invincible(target)) continue;
+@@ -15340,7 +15342,7 @@
+ 	}
+ 
+ 	void plague(xy pos, unit_t* source_unit) {
+-		for (unit_t* target : find_units_noexpand(square_at(pos, 64))) {
++		for (unit_t* target : find_indexed_area230(square_at(pos, 64))) {
+ 			if (target == source_unit) continue;
+ 			if (u_invincible(target)) continue;
+ 			if (u_burrowed(target)) continue;
+@@ -15385,7 +15387,7 @@
+ 			t->sprite->elevation_level = 17;
+ 			if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
+ 		}
+-		for (unit_t* target : find_units_noexpand(square_at(pos, 48))) {
++		for (unit_t* target : find_indexed_area230(square_at(pos, 48))) {
+ 			if (target == source_unit) continue;
+ 			if (u_invincible(target)) continue;
+ 			if (u_burrowed(target)) continue;
+@@ -15409,7 +15411,7 @@
+ 			if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
+ 		}
+ 		play_sound(1064, source_unit);
+-		for (unit_t* target : find_units_noexpand(square_at(pos, 48))) {
++		for (unit_t* target : find_indexed_area230(square_at(pos, 48))) {
+ 			if (u_hallucination(target)) {
+ 				kill_unit(target);
+ 				continue;
+@@ -15456,7 +15458,7 @@
+ 	}
+ 
+ 	void add_acid_spore(xy pos, int owner) {
+-		for (unit_t* target : find_units_noexpand(square_at(pos, 64))) {
++		for (unit_t* target : find_indexed_area230(square_at(pos, 64))) {
+ 			if (target->owner == owner) continue;
+ 			if (ut_building(target)) continue;
+ 			if (!u_flying(target)) continue;
+@@ -17232,6 +17234,22 @@
+ 			return iterator(this, i_end);
+ 		}
+ 	};
++
++	// PC 42FF80 uses the original half-open X interval. It first finds
++	// both ends of the Y slice. If the slice contains no indexed edge,
++	// even a tall footprint spanning the whole interval is skipped.
++	// Keep this distinct from expanded searches for splash and triggers.
++	unit_finder_search find_indexed_area230(rect area, bool prior_expand = false) const {
++		if (!game_st.retail_parity230) return unit_finder_search(*this, area, prior_expand);
++		if (area.from.x >= area.to.x || area.from.y >= area.to.y)
++			return unit_finder_search(*this, {}, false);
++		auto& y = st.unit_finder_y;
++		auto first = std::lower_bound(y.begin(), y.end(), area.from.y,
++			[](const auto& e, int p){return e.value < p;});
++		if (first == y.end() || first->value >= area.to.y)
++			return unit_finder_search(*this, {}, false);
++		return unit_finder_search(*this, area, false);
++	}
+ 
+ 	unit_finder_search find_units(rect area) const {
+ 		return unit_finder_search(*this, area, true);
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -168,10 +168,16 @@
+     // did not implement these scripts and migrate to the original zero target.
+     std::array<xy,8> generic_targets111{};
+     std::array<uint32_t,8> last_nuke_seconds221{};
++    // Location scripts enumerate existing spatial edges. A very small
++    // rectangle wholly inside a footprint need not pick that unit.
++    unit_finder_search ai_script_units230(rect area) const {
++        if (!retail_ai223()) return find_units(area);
++        return find_indexed_area230(area,true);
++    }
+     void ai_make_patrol111(int owner,rect area) {
+         // Retail43C330 issues AIPatrol152, whose native region/scouting
+         // handler intentionally ignores the generic command position.
+-        for(auto* u:find_units(area)) {
++        for(auto* u:ai_script_units230(area)) {
+             if(u->owner!=owner||unit_dying(u)||!u_can_move(u))continue;
+             set_unit_order(u,get_order_type(original_ai112()?Orders::AIPatrol:Orders::Patrol),generic_targets111[owner]);
+         }
+@@ -406,7 +412,7 @@
+     }
+     void ai_set_location_alliance222(int owner,rect area,int stance) {
+         if (area.from.x>=area.to.x || area.from.y>=area.to.y) return;
+-        for (auto* u:find_units(area))
++        for (auto* u:ai_script_units230(area))
+             if (u->owner!=owner) st.alliances[owner][u->owner]=stance;
+     }
+     bool ai_enemy_resources222(int owner,int minerals,int gas) const {
+@@ -1498,7 +1504,12 @@
+                 break;
+             case 73: {int category=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&ai_rush112(t.owner,t.pos,category))t.pc=dest;break;}
+             case 79: region_policy112s[t.owner].repeat_attacks=uint8_t(ai_read(t,1));break;
+-            case 80: generic_targets111[t.owner]=t.pos;break;
++            case 80: {
++                const auto& area=t.script_area197;
++                generic_targets111[t.owner]=game_st.retail_parity230 && retail_ai223()
++                    ? area.from+(area.to-area.from)/2 : t.pos;
++                break;
++            }
+             case 81: ai_make_patrol111(t.owner,retail_ai223()?t.script_area197:square_at(t.pos,320));break;
+             case 82: // give_money: replenish each low resource independently
+                 if(retail_ai223()?int32_t(st.current_minerals[t.owner])<500:uint32_t(st.current_minerals[t.owner])<500)st.current_minerals[t.owner]+=2000;
+@@ -1524,7 +1535,7 @@
+                         issue_order(u,false,get_order_type(op==101?Orders::JunkYardDog:Orders::AttackMove),{ai_target(t.owner,t.pos),nullptr});
+                 } else if (op==38) ai_move_dark_templars221(t.owner,t.pos);
+                 else if (op==101) {
+-                    for (auto* u : find_units(t.script_area197))
++                    for (auto* u : ai_script_units230(t.script_area197))
+                         if (u->owner==t.owner && !unit_dying(u)) set_unit_order(u,get_order_type(Orders::JunkYardDog));
+                 }
+                 // Harass Here (90) advances directly to the next instruction.
+@@ -1713,7 +1724,7 @@
+     // EnBk selects the closest bunker before checking cargo. EnTr searches
+     // eligible carriers instead. Neither reserves a seat ahead of boarding.
+     void script_board226(int owner,rect area,int elevation,bool bunkers) {
+-        for (auto* u:find_units(area)) {
++        for (auto* u:ai_script_units230(area)) {
+             if (u->owner!=owner || unit_dying(u) || u_loaded(u) || us_hidden(u) ||
+                 ut_turret(u) || !unit_is_at_elevation_flags(u,elevation)) continue;
+             unit_t* best=nullptr;
+@@ -1780,12 +1791,14 @@
+     }
+     void ai_exit_transports95(int owner,rect region,int elevation_flags=0) {
+         if(owner<0||owner>=8)return;
+-        for(auto* ship:find_units(region)) {
++        for(auto* ship:ai_script_units230(region)) {
+             if (retail_ai226()) {
+                 if (ship->owner!=owner || unit_dying(ship) || !unit_provides_space(ship)
+                     || !unit_is_at_elevation_flags(ship,elevation_flags)) continue;
+                 ai_release_lift95(owner,ship);
+-                issue_order(ship,false,get_order_type(Orders::MoveUnload),{ship->position,nullptr});
++                // The first MoveUnload tick resolves the ship's then-current position.
++                if (game_st.retail_parity230) set_unit_order(ship,get_order_type(Orders::MoveUnload),ship);
++                else issue_order(ship,false,get_order_type(Orders::MoveUnload),{ship->position,nullptr});
+                 ++towns[owner].orders;
+                 continue;
+             }

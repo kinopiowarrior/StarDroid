@@ -1,0 +1,142 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -17633,11 +17633,16 @@
+             u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
+             set_unit_order(u,idle);
+         }
+-        if ((valid&1) && (flags&1)) {
++        // Initial map/UPRP states obey the owner's technology restrictions,
++        // including the existing hero and Lurker research exemptions. Innately
++        // cloaked units are already handled by complete_unit().
++        const auto cloak_tech=unit_is_wraith(u)?TechTypes::Cloaking_Field:TechTypes::Personnel_Cloaking;
++        if ((valid&1) && (flags&1) && unit_can_use_tech(u,get_tech_type(cloak_tech))) {
+             cloak_unit(u);
+             set_secondary_order(u,get_order_type(Orders::Cloak));
+         }
+-        if ((valid&2) && (flags&2) && ut_can_burrow(u) && !u_burrowed(u)) {
++        if ((valid&2) && (flags&2) && ut_can_burrow(u) && !u_burrowed(u)
++            && unit_can_use_tech(u,get_tech_type(TechTypes::Burrowing))) {
+             // UNIT/UPRP describe an initial state, not a visible Burrow command.
+             // Complete it synchronously so a following trigger Order can unburrow
+             // the new unit in this same trigger pass without losing its movement.
+@@ -22281,13 +22286,13 @@
+ 			// Placed units append, but only the last UNIT copy supplies starts.
+ 			game_st.start_locations = {};
+ 			starting_players = 0;
+-            a_unordered_map<int, unit_t*> initial_units;
+-            a_vector<std::pair<int, int>> initial_links;
+-            a_vector<std::pair<int, int>> initial_nydus_links;
+-            a_unordered_set<int> ambiguous_initial_ids;
++            a_unordered_map<uint32_t, unit_t*> initial_units;
++            a_vector<std::pair<uint32_t, uint32_t>> initial_links;
++            a_unordered_map<uint32_t, uint32_t> initial_related_ids;
++            a_unordered_set<uint32_t> ambiguous_initial_ids;
+ 			while (r.left()) {
+ 
+-				int id = r.get<uint32_t>();
++				uint32_t id = r.get<uint32_t>();
+ 				int x = r.get<uint16_t>();
+ 				int y = r.get<uint16_t>();
+ 				UnitTypes unit_type_id = (UnitTypes)r.get<uint16_t>();
+@@ -22302,7 +22307,7 @@
+ 				int units_in_hangar = r.get<uint16_t>();
+ 				int flags = r.get<uint16_t>();
+ 				r.get<uint32_t>();
+-				int related_unit_id = r.get<uint32_t>();
++				uint32_t related_unit_id = r.get<uint32_t>();
+ 				bool is_invalid = (size_t)unit_type_id == 0xffff;
+ 				if (is_invalid) {
+ 					unit_type_id = (UnitTypes)0;
+@@ -22359,17 +22364,17 @@
+                 if (!u) continue;
+                 if (initial_units.count(id)) ambiguous_initial_ids.insert(id);
+                 initial_units[id] = u;
+-                if ((link & 0x200) && related_unit_id) initial_links.emplace_back(id, related_unit_id);
+-                if ((link & 0x400) && related_unit_id) initial_nydus_links.emplace_back(id, related_unit_id);
++                initial_related_ids[id] = related_unit_id;
++                if (related_unit_id) initial_links.emplace_back(id, related_unit_id);
+ 
+ 				if (valid_properties & 0x2) {
+ 					using tmp_t = fixed_point<32, 8, true>;
+ 					tmp_t tmp = tmp_t::extend(u->unit_type->hitpoints);
+-					tmp = std::max(tmp * hp_percent / 100, tmp_t::from_raw(1));
++					tmp = std::max(tmp * std::min(hp_percent, 100) / 100, tmp_t::from_raw(1));
+ 					set_unit_hp(u, fp8::truncate(tmp));
+ 				}
+-				if (valid_properties & 0x4) set_unit_shield_points(u, fp8::integer(u->unit_type->shield_points * shield_percent / 100));
+-				if (valid_properties & 0x8) set_unit_energy(u, unit_max_energy(u) * energy_percent / 100);
++				if (valid_properties & 0x4) set_unit_shield_points(u, fp8::integer(u->unit_type->shield_points * std::min(shield_percent, 100) / 100));
++				if (valid_properties & 0x8) set_unit_energy(u, unit_max_energy(u) * std::min(energy_percent, 100) / 100);
+ 				if (valid_properties & 0x10) set_unit_resources(u, uint16_t(resources));
+                 if (valid_properties & 0x20) trigger_add_unit_hangar(u, uint8_t(units_in_hangar));
+                 apply_map_unit_flags(u,valid_flags,flags);
+@@ -22384,10 +22389,25 @@
+ 
+ 			}
+ 
++            // Retail ignores the editor's link flags. Both records must name
++            // one another, within this UNIT section. A one-sided reference or
++            // merely placing an addon at its socket does not establish a link.
+             for (auto ids : initial_links) {
++                if (ambiguous_initial_ids.count(ids.first) || ambiguous_initial_ids.count(ids.second)) continue;
+                 auto a = initial_units.find(ids.first), b = initial_units.find(ids.second);
+-                if (a == initial_units.end() || b == initial_units.end()) continue;
+-                auto* parent = a->second; auto* addon = b->second;
++                auto reciprocal = initial_related_ids.find(ids.second);
++                if (a == initial_units.end() || b == initial_units.end()
++                    || reciprocal == initial_related_ids.end() || reciprocal->second != ids.first) continue;
++                auto* first = a->second; auto* second = b->second;
++                if (first == second) continue;
++                if (unit_is_nydus(first) && unit_is_nydus(second)) {
++                    if (first->owner == second->owner && !first->building.nydus.exit && !second->building.nydus.exit) {
++                        first->building.nydus.exit = second;
++                        second->building.nydus.exit = first;
++                    }
++                    continue;
++                }
++                auto* parent = first; auto* addon = second;
+                 if (ut_addon(parent)) std::swap(parent, addon);
+                 if (!u_grounded_building(parent) || !unit_can_attach_addon(parent, addon)
+                     || parent->building.addon || (addon->owner != parent->owner && addon->owner != 11)) continue;
+@@ -22395,41 +22415,6 @@
+                     + addon->unit_type->addon_position + addon->unit_type->placement_size / 2;
+                 if (expected != addon->sprite->position) continue;
+                 connect_addon(parent, addon);
+-            }
+-            // CHK UNIT bit 0x400 links Nydus endpoints by their map serial IDs,
+-            // independently of the 0x200 Terran addon links. Resolve only after
+-            // every placed unit exists, never by proximity or record order.
+-            for (auto ids : initial_nydus_links) {
+-                if (ambiguous_initial_ids.count(ids.first) || ambiguous_initial_ids.count(ids.second)) continue;
+-                auto a = initial_units.find(ids.first), b = initial_units.find(ids.second);
+-                if (a == initial_units.end() || b == initial_units.end()) continue;
+-                auto* entrance = a->second; auto* exit = b->second;
+-                if (entrance == exit || !unit_is_nydus(entrance) || !unit_is_nydus(exit)
+-                    || entrance->owner != exit->owner || entrance->building.nydus.exit
+-                    || exit->building.nydus.exit) continue;
+-                // Reject conflicting declarations instead of joining chains.
+-                bool conflict = false;
+-                for (auto other : initial_nydus_links) {
+-                    if ((other.first == ids.first && other.second != ids.second)
+-                        || (other.first == ids.second && other.second != ids.first)
+-                        || (other.second == ids.first && other.first != ids.second)
+-                        || (other.second == ids.second && other.first != ids.first)) conflict = true;
+-                }
+-                if (conflict) continue;
+-                entrance->building.nydus.exit = exit;
+-                exit->building.nydus.exit = entrance;
+-            }
+-            // Older maps can omit serial links but still place owned addons at
+-            // the canonical socket. Do not attach arbitrary neutral neighbors.
+-            for (unit_t* parent : ptr(st.visible_units)) {
+-                if (!u_grounded_building(parent) || ut_addon(parent)
+-                    || unit_race(parent) != race_t::terran || parent->building.addon) continue;
+-                for (unit_t* addon : ptr(st.player_units[parent->owner])) {
+-                    if (!ut_addon(addon) || !unit_can_attach_addon(parent, addon)) continue;
+-                    xy expected = parent->sprite->position - parent->unit_type->placement_size / 2
+-                        + addon->unit_type->addon_position + addon->unit_type->placement_size / 2;
+-                    if (expected == addon->sprite->position) {connect_addon(parent, addon); break;}
+-                }
+             }
+ 			for (unit_t* u : ptr(st.visible_units)) {
+ 				update_unit_sprite(u);

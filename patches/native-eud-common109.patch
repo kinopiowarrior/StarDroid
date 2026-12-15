@@ -1,0 +1,260 @@
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -57,9 +57,15 @@
+             if(!valid)return false;if(commit)value=next;return true;
+         });
+     }
++    EUD95_FIELD(0x51CED0u, 999, 4, eud109_grp_pointer109(eud109_current_grp109(i,false)),
++        eud109_grp_from_pointer109(next)!=nullptr, st.eud95.dat_overrides[0x51ced0u+i*4u]=next);
+     // Exact five-record table; the DWORD after 0x515BE4 is unrelated data.
+     EUD95_FIELD(0x515B84u, 25, 4, st.eud95.damage_factors103[i], true, st.eud95.damage_factors103[i] = next);
+     EUD95_FIELD(0x51CA14u, 1, 4, st.lcg_rand_state, true, st.lcg_rand_state = next);
++    // This runtime advances EUD gameplay at the existing fastest index6.
++    // Admit a map's idempotent fastest-setting write; changing the selected
++    // speed requires a separate pacing/wait contract and remains unsupported.
++    EUD95_READ(0x6CDFD4u, 1, 4, 6u);
+     EUD95_INT(0x57F0F0u, 12, 4, st.current_minerals[i]);
+     EUD95_INT(0x57F120u, 12, 4, st.current_gas[i]);
+     EUD95_INT(0x57F150u, 12, 4, st.total_gas_gathered[i]);
+@@ -138,6 +144,22 @@
+     // The pinned1.16.1 image has zero-filled padding, not additional orders.
+     EUD95_READ(0x664BBDu, 3, 1, 0u);
+     EUD95_READ(0x6657BDu, 3, 1, 0u);
++    // units.dat infestation results contain only the 96 building entries
++    // (unit IDs106..201), not the full228-unit table. The existing infestation
++    // order consumes this unit-type pointer when the damaged building changes.
++    EUD95_FIELD(0x664980u, 96, 2, UnitTypes(g.unit_types.vec[106+i].infestation_unit), next <= 228,
++        g.unit_types.vec[106+i].infestation_unit = next == 228 ? nullptr : &g.unit_types.vec[next]);
++    // Exact four-byte gaps between the54 pinned units.dat column descriptors.
++    // No gameplay consumer owns these alignment bytes; bulk DAT patchers also
++    // use them as scratch. Keep their bytes in the existing saved/hashed overlay.
++    static constexpr uint32_t padding109[]={0x65fcfc,0x65ffac,0x66025c,0x6606d4,0x6607bc,0x660a6c,0x6610ac,0x661514,0x6617c4,0x661fbc,0x662094,0x66217c,0x662264,0x66234c,0x662e9c,0x662f84,0x663234,0x66331c,0x663404,0x6636b4,0x66379c,0x663884,0x663b34,0x663c0c,0x663ce4,0x663dcc,0x663eb4,0x6644f4,0x6645dc,0x6646c4,0x6647ac,0x664894,0x66497c};
++    const uint32_t padding_base109=address&~3u;
++    if(padding_base109>=padding109[0]&&padding_base109<=padding109[32]&&
++       std::binary_search(std::begin(padding109),std::end(padding109),padding_base109)){
++        auto& words=st.eud95.dat_overrides;const auto it=words.find(padding_base109);
++        return visit(padding_base109,4u,it==words.end()?0u:it->second,
++            [&](uint32_t next,bool commit){if(commit)words[padding_base109]=next;return true;});
++    }
+     EUD95_FIELD(0x65FC18u, 228, 1, g.unit_types.vec[i].max_air_hits, true, g.unit_types.vec[i].max_air_hits = eud95_signed(next));
+     EUD95_FIELD(0x65FD00u, 228, 2, g.unit_types.vec[i].gas_cost, true, g.unit_types.vec[i].gas_cost = eud95_signed(next));
+     EUD95_FIELD(0x65FEC8u, 228, 1, g.unit_types.vec[i].armor, true, g.unit_types.vec[i].armor = eud95_signed(next));
+@@ -408,7 +430,8 @@
+ 
+ // Game-state tables (not per-frame state) need the VM's saved DAT overlay.
+ bool eud95_is_dat_address(uint32_t address) const {
+-    return (address>=0x655700u&&address<0x664A40u)
++    return (address>=0x51ced0u&&address<0x51de6cu)
++        ||(address>=0x655700u&&address<0x664A40u)
+         ||(address>=0x664B00u&&address<0x664BC0u)
+         ||(address>=0x665700u&&address<0x6657C0u)
+         ||(address>=0x5193a0u&&address<0x5193a0u+228*12u)
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -7181,11 +7181,12 @@
+ 			--u->remaining_build_time;
+ 			return;
+ 		}
++		const unit_type_t* new_type = u->unit_type->infestation_unit;
++		if (!new_type) error("order_InfestedCommandCenter: unsupported empty infestation result");
++		if (!units_share_unions(u->unit_type, new_type)) error("order_InfestedCommandCenter: can't change unit type due to unions mismatch");
+ 		u->remaining_build_time = 0xffff;
+ 		if (unit_addon(u)) building_abandon_addon(u);
+ 		if (unit_is_factory(u)) u->building.rally.unit = u;
+-		const unit_type_t* new_type = u->unit_type->infestation_unit;
+-		if (!units_share_unions(u->unit_type, new_type)) error("order_InfestedCommandCenter: can't change unit type due to unions mismatch");
+ 		// todo: update scores
+ 		increment_unit_counts(u, -1);
+ 		if (u_completed(u)) add_completed_unit(u, -1, false);
+@@ -15856,7 +15857,7 @@
+ 
+ 	void initialize_image(image_t* image, const image_type_t* image_type, sprite_t* sprite, xy offset) {
+ 		image->image_type = image_type;
+-		image->grp = global_st.image_grp[(size_t)image_type->id];
++		image->grp = eud109_current_grp109(unsigned(image_type->id));
+ 		int flags = 0;
+ 		if (image_type->has_directional_frames & 1) flags |= image_t::flag_has_directional_frames;
+ 		if (image_type->is_clickable & 1) flags |= image_t::flag_clickable;
+@@ -15903,6 +15904,7 @@
+ 	};
+ 	image_t* create_image(const image_type_t* image_type, sprite_t* sprite, xy offset, int order, image_t* relimg = nullptr) {
+ 		if (!image_type)  error("attempt to create image of null type");
++        eud109_require_complete_grps109();
+ 
+ 		image_t* image = st.images_container.top();
+ 		if (!image) return nullptr;
+@@ -17015,6 +17017,7 @@
+ 
+     virtual bool eud96_unit_allocation_blocked() const { return false; }
+ 	unit_t* create_unit(const unit_type_t* unit_type, xy pos, int owner) {
++        eud109_require_complete_grps109();
+ 		if (!unit_type) error("attempt to create unit of null type");
+ 
+ 		lcg_rand(14);
+@@ -20617,6 +20620,7 @@
+ #include "eud_repulse102.h"
+ #include "eud_unit95.h"
+ #include "eud_pools95.h"
++#include "eud_grp109.h"
+ #include "eud_image105.h"
+ #include "eud_camera105.h"
+ #include "eud_memory95.h"
+--- a/eud_image105.h
++++ b/eud_image105.h
+@@ -46,7 +46,7 @@
+         if(free[offset]||eud95_pool_retired95(st.eud95.pools[2],index))continue;
+         const auto* image=st.images_container.try_get(index);
+         if(!image||!image->image_type||!image->sprite||!image->grp||
+-           size_t(image->image_type->id)>=global_st.image_grp.size()||image->grp!=global_st.image_grp[size_t(image->image_type->id)]||
++           !eud109_valid_image_grp109(unsigned(image->image_type->id),image->grp)||
+            free_sprites.count(image->sprite)||eud95_pool_retired95(st.eud95.pools[1],image->sprite->index)||
+            image->frame_index_base>65535u||image->frame_index>65535u||
+            image->frame_index_offset>65535u-image->frame_index_base||
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1332,7 +1332,7 @@
+ 			else draw_alpha(remap - 1, no_remap());
+ 		} else if (image->modifier == 12) {
+ 			if (temporary_warp_texture_buffer.size() < frame.size.x * frame.size.y) temporary_warp_texture_buffer.resize(frame.size.x * frame.size.y);
+-			auto& texture_frame = global_st.image_grp[(size_t)ImageTypes::IMAGEID_Warp_Texture]->frames.at(image->modifier_data1);
++			auto& texture_frame = eud109_current_grp109(unsigned(ImageTypes::IMAGEID_Warp_Texture))->frames.at(image->modifier_data1);
+ 			draw_frame(texture_frame, false, temporary_warp_texture_buffer.data(), frame.size.x, 0, 0, frame.size.x, frame.size.y);
+ 			draw_frame_textured(frame, temporary_warp_texture_buffer.data(), i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height);
+ 		} else if (image->modifier == 16) {
+@@ -1400,7 +1400,7 @@
+ 
+ 		xy map_pos = sprite->position + xy(0, sprite->sprite_type->selection_circle_vpos);
+ 
+-		auto* grp = global_st.image_grp[(size_t)image_type->id];
++		auto* grp = eud109_current_grp109(unsigned(image_type->id));
+ 		auto& frame = grp->frames.at(0);
+ 
+ 		map_pos.x += int(frame.offset.x - grp->width / 2);
+@@ -1449,7 +1449,7 @@
+ 
+ 		auto* selection_circle_image_type = get_image_type((ImageTypes)((int)ImageTypes::IMAGEID_Selection_Circle_22pixels + sprite->sprite_type->selection_circle));
+ 
+-		auto* selection_circle_grp = global_st.image_grp[(size_t)selection_circle_image_type->id];
++		auto* selection_circle_grp = eud109_current_grp109(unsigned(selection_circle_image_type->id));
+ 		auto& selection_circle_frame = selection_circle_grp->frames.at(0);
+ 
+ 		int offsety = sprite->sprite_type->selection_circle_vpos + selection_circle_frame.size.y / 2 + 8;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -146,7 +146,13 @@
+ #include "eud_chat101.h"
+ #include "eud_pause104.h"
+ #include "eud_drop105.h"
++void eud109_require_complete_grps109() const override {
++    for(const auto& pending:eud95_read_shadow)if(pending.first>=0x51ced0u&&pending.first<0x51de6cu)
++        eud95_fault("incomplete image GRP alias consumed",pending.first);
++}
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
++    if(address>=0x51ced0u&&address<0x51de6cu)return eud95_read_dword(address,value);
++    if(eud109_readonly_image_grp109(address,value))return true;
+     if(eud101_read_repulse101(address,value))return true;
+     if(address==0x68c234u){eud102_capture_resource102();value=eud102_resource_root102;return true;}
+     if(eud98_readonly_iscript98(address,value))return true;
+@@ -423,6 +429,13 @@
+        (address-eud95_unit_base)%eud95_unit_stride==0x120u&&
+        !eud95_read_shadow.count(address)&&eud95_write_unit_dword(address,value,mask))return;
+     uint32_t readonly_value=0;
++    if(address>=0x51ced0u&&address<0x51de6cu){
++        auto shadow=eud95_read_shadow.find(address);
++        const uint32_t candidate=shadow==eud95_read_shadow.end()?value:merge(shadow->second.second);
++        if(eud95_write_dword(address,candidate,shadow==eud95_read_shadow.end()?mask:0xffffffffu)){
++            if(shadow!=eud95_read_shadow.end())eud95_read_shadow.erase(shadow);return;
++        }
++    }
+     if(eud95_readonly_dword(address,readonly_value)){
+         auto it=eud95_read_shadow.find(address);
+         uint32_t next=merge(it==eud95_read_shadow.end()?readonly_value:it->second.second);
+--- /dev/null
++++ b/eud_grp109.h
+@@ -0,0 +1,86 @@
++// Included inside state_functions. Classic resident image GRP data. Source
++// bytes are the exact originals already retained by read_grp and bound into
++// save/replay asset identity since schema18; no archive is reopened here.
++// EUD Book fb21c468: GRPArray (0x51CED0,999 pointers). Retail LoadGrp rebases
++// the low31 bits of each declared eight-byte frame data DWORD. The count
++// uses its low15 bits; no other source bytes are changed.
++static constexpr uint32_t eud109_grp_base109=0x02000000u;
++static constexpr uint32_t eud109_grp_limit109=0x10000000u;
++// Derived address directory, never synchronized mutable state. Compact owned
++// allocations also fit legacy map compilers'bounded EPD arithmetic.
++mutable std::vector<uint32_t> eud109_grp_bases109;
++void eud109_initialize_grp109() const {
++    if(eud109_grp_bases109.size()==global_st.grps.size()+1)return;
++    std::vector<uint32_t> bases;uint64_t next=eud109_grp_base109;
++    for(const auto& grp:global_st.grps){
++        bases.push_back(uint32_t(next));
++        next+=(grp.source_bytes105.size()+3)&~uint64_t(3);
++        if(next>eud109_grp_limit109)error("EUD compatibility: image GRP allocation limit");
++    }
++    bases.push_back(uint32_t(next));eud109_grp_bases109=std::move(bases);
++}
++uint32_t eud109_grp_pointer109(const grp_t* grp) const {
++    if(!grp)return 0;
++    eud109_initialize_grp109();
++    for(size_t i=0;i<global_st.grps.size();++i)if(grp==&global_st.grps[i]){
++        if(global_st.grps[i].source_bytes105.empty())return 0;
++        return eud109_grp_bases109[i];
++    }
++    error("EUD compatibility: invalid image GRP identity");
++}
++bool eud109_readonly_image_grp109(uint32_t address,uint32_t& value) const {
++    if(address&3u)return false;
++    if(address<eud109_grp_base109||address>=eud109_grp_limit109)return false;
++    eud109_initialize_grp109();
++    auto it=std::upper_bound(eud109_grp_bases109.begin(),eud109_grp_bases109.end(),address);
++    if(it==eud109_grp_bases109.begin()||it==eud109_grp_bases109.end())return false;
++    const size_t index=size_t(it-eud109_grp_bases109.begin()-1);
++    const size_t at=address-eud109_grp_bases109[index];
++    const auto& bytes=global_st.grps[index].source_bytes105;
++    if(bytes.size()<6||at>=((bytes.size()+3)&~size_t(3)))return false;
++    const size_t count=(uint32_t(bytes[0])|(uint32_t(bytes[1])<<8))&0x7fffu;
++    if(count>(bytes.size()-6)/8)error("EUD compatibility: invalid image GRP frame table");
++    const uint32_t base=eud109_grp_bases109[index];
++    value=0;
++    for(unsigned lane=0;lane<4;++lane){
++        const size_t p=at+lane;uint8_t byte=p<bytes.size()?bytes[p]:0;
++        if(p>=10&&(p-10)/8<count&&(p-10)%8<4){
++            const size_t field=10+(p-10)/8*8;
++            const uint32_t raw=(uint32_t(bytes[field])|(uint32_t(bytes[field+1])<<8)|(uint32_t(bytes[field+2])<<16)|(uint32_t(bytes[field+3])<<24))&0x7fffffffu;
++            if(uint64_t(base)+raw>0xffffffffu)error("EUD compatibility: invalid image GRP frame pointer");
++            byte=uint8_t((base+raw)>>(8*((p-10)%8)));
++        }
++        value|=uint32_t(byte)<<(8*lane);
++    }
++    return true;
++}
++
++const grp_t* eud109_grp_from_pointer109(uint32_t address) const {
++    eud109_initialize_grp109();
++    for(size_t i=0;i<global_st.grps.size();++i)
++        if(eud109_grp_bases109[i]==address&&!global_st.grps[i].source_bytes105.empty())return &global_st.grps[i];
++    return nullptr;
++}
++virtual void eud109_require_complete_grps109() const {}
++const grp_t* eud109_current_grp109(unsigned image,bool consume=true) const {
++    if(consume)eud109_require_complete_grps109();
++    if(image>=global_st.image_grp.size())error("Invalid image GRP index");
++    if(game_st.eud_enabled95){
++        const auto it=st.eud95.dat_overrides.find(0x51ced0u+image*4u);
++        if(it!=st.eud95.dat_overrides.end()){
++            if(const auto* grp=eud109_grp_from_pointer109(it->second))return grp;
++            error("EUD compatibility: invalid saved image GRP alias");
++        }
++    }
++    return global_st.image_grp[image];
++}
++bool eud109_valid_image_grp109(unsigned image,const grp_t* grp) const {
++    if(image>=global_st.image_grp.size()||!grp)return false;
++    if(grp==global_st.image_grp[image])return true;
++    // Explicitly stored keys persist even after the original alias is restored.
++    // Such types may retain a prior owned binding from before a later remap.
++    if(!game_st.eud_enabled95||!st.eud95.dat_overrides.count(0x51ced0u+image*4u))return false;
++    if(!eud109_grp_from_pointer109(st.eud95.dat_overrides.at(0x51ced0u+image*4u)))return false;
++    for(const auto& candidate:global_st.grps)if(&candidate==grp&&!candidate.source_bytes105.empty())return true;
++    return false;
++}

@@ -1,0 +1,58 @@
+{
+  "testedBuild": 105,
+  "diagnosticOnly": true,
+  "staticInspectionOnly": true,
+  "retailExecution": false,
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "retailFunctionSpans": [
+    {
+      "address": "0x49cfb5",
+      "size": 18,
+      "sha256": "ec6b9a722ab837ea53af85fa234accf1e88e5074828990cd7a4be40bcbf0e22d",
+      "meaning": "Placement calls rectangle search with collision predicate"
+    },
+    {
+      "address": "0x49d074",
+      "size": 80,
+      "sha256": "a74ff9b1b0b7fdfcfcbc94da348207822979c758ce513206ecfd379e5ca65678",
+      "meaning": "Placement right skip uses current sprite and DAT extents, then eight-pixel alignment"
+    },
+    {
+      "address": "0x4e8830",
+      "size": 120,
+      "sha256": "0bae99e116e94faa6542b42afd91b41d54e6c3fd056cc8f521f5f4990f59876a",
+      "meaning": "Find first predicate match from rectangle result"
+    },
+    {
+      "address": "0x49cce0",
+      "size": 212,
+      "sha256": "286b47b0fdf230847771e2c7dc63f87398b2b85bef3ba77a345fb8590097cfd9",
+      "meaning": "Placement predicate checks native flags/dead/air/building special cases, not overlap"
+    },
+    {
+      "address": "0x4308a0",
+      "size": 599,
+      "sha256": "5c78b41702e708edb8f299e49031a58ed9071836bbaeeb77d6fd2b9b51210093",
+      "meaning": "Rectangle query combines cached x/y lists, with current left/top filtering only for expansion"
+    },
+    {
+      "address": "0x46a000",
+      "size": 129,
+      "sha256": "0a081707798366d14085d069ee08214fa5d6b4c554ce7b168f928b428cec168f",
+      "meaning": "Native spatial movement adds deltas to existing sorted edge coordinates"
+    },
+    {
+      "address": "0x49cdc0",
+      "size": 1568,
+      "sha256": "334f258897195a0b5c56154a0551e00a82630f0a283f438497e6de94e265bf08",
+      "meaning": "Full native perimeter search: all four directed live-edge skips and eight-pixel alignment"
+    }
+  ],
+  "conclusion": "The observed cached rectangle admits a blocker whose current DAT edge produces a nonpositive directed skip. The portable engine reports that nonprogress state explicitly; it does not replace the cached query, reindex DAT changes, or invent a successful placement.",
+  "firstHandReproduction": {
+    "url": "https://staredit.net/sc1db/file/4041/",
+    "author": "Lanthanide",
+    "date": "2018-03-25",
+    "description": "Author-uploaded EUDUnitSize.scx demonstrates freezes after changing preplaced unit dimensions, with small-location creation/movement. This corroborates the failure class; it is not a retail execution performed by this suite."
+  }
+}

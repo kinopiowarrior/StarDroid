@@ -1,0 +1,13 @@
+Behavior references and test fixtures
+SC4J and SC4J SC:R mod
+Copyright 2026 Fog of War Labs (https://fogofwarlabs.org)
+Apache License 2.0, included as Apache-2.0.txt
+
+https://github.com/fogofwarlabs/sc4j/tree/533b6bbe1e27627539125a3c7efb57d5eafb0ad0
+https://github.com/fogofwarlabs/sc4j-scr/tree/49b5d9ce539f5eeda80ba8d5a217a2200bdcb464
+StarDroid uses these revisions to check order queues, control groups, peer timing,
+larva placement, command eligibility, harvesting, construction and combat.
+The source tests include all 8,192 records of the sc4j-scr larva-position.bin
+capture, converted by StarDroid to a text table. See
+THIRD_PARTY.md in the source archive for the original record layout and source.
+SC4J-SCR-NOTICE.txt contains the upstream project's notice.

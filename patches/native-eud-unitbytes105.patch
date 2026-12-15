@@ -1,0 +1,42 @@
+--- a/game_types.h
++++ b/game_types.h
+@@ -651,6 +651,7 @@
+ 	const unit_type_t* previous_unit_type;
+ 	int last_event_timer;
+ 	int last_event_color;
++	uint16_t unused_0x08c105=0;
+ 	int rank_increase;
+ 	int kill_count;
+ 	int last_attacking_player;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -16874,6 +16874,7 @@
+ 		u->previous_unit_type = nullptr;
+ 		u->last_event_timer = 0;
+ 		u->last_event_color = 0;
++		u->unused_0x08c105 = 0;
+ 		u->rank_increase = 0;
+ 		u->kill_count = 0;
+ 
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -172,7 +172,7 @@
+     case 0x080: value = eud95_unit_pointer(u->connected_unit); break;
+     case 0x084: value = eud95_unit_bytes(u->order_queue_count, u->order_process_timer, u->unknown_0x086, u->attack_notify_timer); break;
+     case 0x088: value = uint16_t(unit_type_id(u->previous_unit_type)) | (uint32_t(uint8_t(u->last_event_timer)) << 16) | (uint32_t(uint8_t(u->last_event_color)) << 24); break;
+-    case 0x08c: value = (uint32_t(uint8_t(u->rank_increase)) << 16) | (uint32_t(uint8_t(u->kill_count)) << 24); break;
++    case 0x08c: value = uint32_t(u->unused_0x08c105) | (uint32_t(uint8_t(u->rank_increase)) << 16) | (uint32_t(uint8_t(u->kill_count)) << 24); break;
+     case 0x090: value = eud95_unit_bytes(u->last_attacking_player, u->secondary_order_timer, 0, u->user_action_flags); break;
+     // 0x96 is an invisibility-effect count (teippi Unit::invisibility_effects),
+     // despite the older BWAPI bool label. Native movement states use the same
+@@ -340,7 +340,9 @@
+         if ((old ^ value) & 0xffffu) return false;
+         u->last_event_timer = uint8_t(value >> 16); u->last_event_color = uint8_t(value >> 24); return true;
+     case 0x08c:
+-        if (value & 0xffffu) return false;
++        // Verified unused WORD; original unit initialization clears it with
++        // the neighboring rank/kill bytes. Compiled maps use it as unit data.
++        u->unused_0x08c105 = uint16_t(value);
+         u->rank_increase = uint8_t(value >> 16); u->kill_count = uint8_t(value >> 24); return true;
+     case 0x090:
+         if (((old ^ value) & 0x00ff0000u) || uint8_t(value) > 11) return false;

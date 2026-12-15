@@ -1,0 +1,60 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -2346,6 +2346,32 @@
+ 
+ 	a_vector<std::pair<uint32_t, const sprite_t*>> sorted_sprites;
+     a_vector<std::pair<uint32_t, const sprite_t*>> remembered_sprites;
++    static constexpr uint8_t landing_sprite200 = 2;
++    a_vector<size_t> landing_slots200;
++    a_vector<const sprite_t*> landing_order200;
++
++    void sort_landing_buildings200() {
++        landing_slots200.clear();
++        landing_order200.clear();
++        for (size_t i = 0; i < sorted_sprites.size(); ++i) {
++            auto* sprite = sorted_sprites[i].second;
++            if (live_unit_sprite115[sprite->index] != landing_sprite200 ||
++                fog_hidden_sprite[sprite->index] || fog_frozen_sprite[sprite->index]) continue;
++            landing_slots200.push_back(i);
++            landing_order200.push_back(sprite);
++        }
++        // Keep the native elevation groups and every aircraft/effect slot. Within
++        // a group, nearer visible building bodies paint last, as on touchdown.
++        // The sprite follows the descent. A distant landing-order target does not.
++        std::stable_sort(landing_order200.begin(), landing_order200.end(), [&](const sprite_t* a, const sprite_t* b) {
++            auto da = sprite_depth_order(a), db = sprite_depth_order(b);
++            if (da != db) return da < db;
++            return a->position.y < b->position.y;
++        });
++        for (size_t i = 0; i < landing_order200.size(); ++i)
++            sorted_sprites[landing_slots200[i]].second = landing_order200[i];
++    }
++
+ 
+ 	virtual void draw_psi_fields(uint8_t*, size_t) {}
+ 
+@@ -2382,12 +2408,15 @@
+ 			current_selection_sprites.push_back(u->sprite);
+ 		}
+ 
++        size_t landing_count = 0;
+         std::fill(live_unit_sprite115.begin(),live_unit_sprite115.end(),0);
+         std::fill(trap_cover_index122.begin(),trap_cover_index122.end(),0);
+         trap_cover_images122.clear();
+ 		for (size_t i = 0; i != 12; ++i)
+ 			for (unit_t* u : ptr(st.player_units[i])) {
+-                live_unit_sprite115.at(u->sprite->index)=1;
++                const bool landing = ut_flying_building(u) && u_flying(u) && u->order_type->id == Orders::BuildingLand;
++                live_unit_sprite115.at(u->sprite->index) = landing ? landing_sprite200 : 1;
++                if (landing) ++landing_count;
+                 if(u->subunit)live_unit_sprite115.at(u->subunit->sprite->index)=1;
+                 if(unit_has_closed_trap_cover122(u)) {
+                     trap_cover_images122.push_back(*u->sprite->main_image);
+@@ -2453,6 +2482,7 @@
+             if(a.first!=b.first)return a.first<b.first;
+             return sprite_pool_type::offset_for(a.second->index)<sprite_pool_type::offset_for(b.second->index);
+         });
++        if (landing_count > 1) sort_landing_buildings200();
+     }
+ #ifdef STARDROID_HD2_RUNTIME
+     void prefetch_hd2_sprites159() {

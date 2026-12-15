@@ -1,0 +1,19 @@
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -522,6 +522,16 @@
+             for(const auto& order:g.order_types.vec) {
+                 scalar(uint8_t(order.targets_enemies));
+                 scalar(uint8_t(order.can_be_queued));
++            }
++        }
++        // CImage frame interpretation uses the exact original GRP source,
++        // including complete height-zero headers beyond its declared table.
++        // Preserve historical signatures; derived lookup caches are excluded.
++        if(version>=18){
++            scalar(0x494d4735u);scalar(uint32_t(g.grps.size()));
++            for(size_t index=0;index<g.grps.size();++index){
++                const auto& source=g.grps[index].source_bytes105;
++                scalar(uint32_t(index));scalar(uint32_t(source.size()));h=hash(source,h);
+             }
+         }
+         // The resource dialog is loaded before authored archive changes.

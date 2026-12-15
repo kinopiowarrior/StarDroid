@@ -1,0 +1,74 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1033,7 +1033,7 @@
+ 		case U::Terran_Siege_Tank_Tank_Mode: return 't'; case U::Terran_Goliath: return 'g';
+ 		case U::Terran_Wraith: return 'w'; case U::Terran_Dropship: return 'd';
+ 		case U::Terran_Science_Vessel: return 'v'; case U::Terran_Battlecruiser: return 'b';
+-		case U::Terran_Valkyrie: return 'y';
++		case U::Terran_Valkyrie: return 'y'; case U::Terran_Nuclear_Missile: return 'n';
+ 		case U::Protoss_Probe: return 'p'; case U::Protoss_Zealot: return 'z';
+ 		case U::Protoss_Dragoon: return 'd'; case U::Protoss_High_Templar: return 't';
+ 		case U::Protoss_Dark_Templar: return 'k'; case U::Protoss_Shuttle: return 's';
+@@ -1646,21 +1646,25 @@
+ 	void add_producible(unit_t* u, bool buildings_only, int cat = 0) {
+ 		bool worker = ut_worker(u), building = ut_building(u);
+ 		race_t race = unit_race(u);
+-		for (size_t i = 0; i != game_st.unit_types.vec.size(); ++i) {
++        // Stock CanBuildUnit hides this producer's unit buttons at its five-unit cap.
++        const bool full_queue = building && u->build_queue.size() == 5
++            && unsigned(u->build_queue.back()->id) <= 105;
++        for (size_t i = 0; i != game_st.unit_types.vec.size(); ++i) {
+ 			UnitTypes id = (UnitTypes)i;
+ 			// Fighter production has its own opcode/button, never a Larva morph.
+ 			if (id == UnitTypes::Protoss_Scarab || id == UnitTypes::Protoss_Interceptor) continue;
+ 			const unit_type_t* t = get_unit_type(id);
+ 			if (!game_st.unit_type_allowed[u->owner][id]) continue;
+-			bool tb = ut_building(t), addon = ut_addon(t), morph = bw_is_building_morph(id);
++            if (full_queue && !game_st.hero_mode) continue;
++            if (id == UnitTypes::Terran_Nuclear_Missile && unit_is(u, UnitTypes::Terran_Nuclear_Silo)
++                && (u->building.silo.nuke || !u->build_queue.empty())) continue;
++            bool tb = ut_building(t), addon = ut_addon(t), morph = bw_is_building_morph(id);
+             if (ut_flying_building(u) && !u_grounded_building(u) && !addon) continue;
+ 			if (addon && building && (unit_addon(u) || unit_is_constructing(u))) continue;
+ 			// Producer cards list units plus their addons (addons are buildings, but the
+ 			// producer builds them, not a worker); the worker submenu lists real buildings.
+ 			if (buildings_only ? (!tb || addon || morph) : (tb && !addon && !morph)) continue;
+ 			if (cat && tb && bw_build_advanced(id) != (cat == 2)) continue;
+-			// A full training queue does not change the producer's technology.
+-			// The command action still enforces its five-entry limit.
+ 			bool can = unit_can_build(u, t, building && !tb);
+ 			UnitTypes req = UnitTypes::None;
+             const auto* hero=game_st.hero_mode?hero_definition(id):nullptr;
+@@ -1753,7 +1757,7 @@
+             return unit_name(id);
+         }
+         if (archon_merging(u) || (u_completed(u) && unit_unpowered(u))
+-            || (ut_addon(u) && !addon_is_attached(u))) return unit_name(id);
++            || (ut_addon(u) && u_completed(u) && !addon_is_attached(u))) return unit_name(id);
+ 		// A Terran SCV mid-construction shows only Cancel (Esc), like the original — all the
+ 		// normal worker actions are hidden. Cancel halts the build via Stop: the worker walks
+ 		// free and the building is left as an unfinished shell (resume by right-clicking it
+@@ -1813,6 +1817,14 @@
+         }
+ 		if (building && u_grounded_building(u)) {
+             if (unit_is_factory(u)) card.push_back({pick_key("Rally"), "Set Rally Point", C_RALLY, U::None});
++            if (u_completed(u) && !unit_is_disabled(u) && command_can_attack(u)
++                && (id == U::Terran_Missile_Turret || id == U::Protoss_Photon_Cannon
++                    || id == U::Zerg_Sunken_Colony || id == U::Zerg_Spore_Colony)) {
++                card.push_back({'s', "Stop", C_STOP, U::None});
++                cmd_t attack{'a', "Attack", C_ATTACK, U::None};
++                attack.eud_tower_attack97 = true;
++                card.push_back(attack);
++            }
+ 			if (id == U::Zerg_Hatchery || id == U::Zerg_Lair || id == U::Zerg_Hive)
+ 				// Key off a prefix of the label, so the letter the host highlights is the
+ 				// hotkey. Passing "Larva" picked 'l' and lit the l in "Select" instead.
+@@ -1878,7 +1890,7 @@
+ 		if (unit_is_ghost(u) && u->connected_unit && unit_is(u->connected_unit, U::Terran_Nuclear_Missile))
+ 			cancel_op = 46;
+ 		else if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
+-		         && (unit_is_factory(u) || unit_is_reaver(u) || unit_is_carrier(u))) {
++		         && (unit_is_factory(u) || unit_is(u, U::Terran_Nuclear_Silo) || unit_is_reaver(u) || unit_is_carrier(u))) {
+ 			cmd_t cancel{'\x1b', "Cancel", C_CANCEL, U::None, true,
+ 			             TechTypes::None, UpgradeTypes::None, 32};
+ 			cancel.eud_cancel_slot96 = 254;

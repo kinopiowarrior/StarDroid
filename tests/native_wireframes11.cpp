@@ -22,11 +22,12 @@ int main(int argc,char**argv){try{
    const auto& f=grp.frames[id];check(f.offset.x>=0&&f.offset.y>=0&&f.offset.x+f.size.x<=box&&f.offset.y+f.size.y<=box,"Original frame exceeds its output box");
    unit_t u{};u.unit_type=g_ui->get_unit_type((UnitTypes)id);u.hp=u.unit_type->hitpoints;u.shield_points=fp8::integer(u.unit_type->shield_points);u.wireframe_randomizer=2;
    for(int hp:{100,70,40,15,1}){u.hp.raw_value=(int64_t)u.unit_type->hitpoints.raw_value*hp/100;auto p=pixels(&u,grp,box);for(auto c:g_ui->wire_index)if(c)indices.insert(c);
-    if(fixed){for(size_t pos=0;pos<g_ui->wire_index.size();pos++){
+    if(fixed){auto colors = g_ui->wire_cell_colors(&u, int(id));
+     for(size_t pos=0;pos<g_ui->wire_index.size();pos++){
       int c=g_ui->wire_index[pos];if(!c)continue;int palette=-1;
-      if(c>=208&&c<=211&&(hp==100||hp==1))palette=pcx.data[hp==100?1:10];
-      if(c>=216&&c<=219&&(hp==100||hp==1)){static const int healthy[]={0,1,18,10},critical[]={14,6,7,8};palette=pcx.data[(hp==100?healthy:critical)[c-216]];}
-      if((c==192||c==193)&&u.unit_type->has_shield)palette=pcx.data[c==192?3:4];
+      int cell = c == 192 || c == 193 ? 8 + c - 192 :
+          c >= 208 && c <= 211 ? c - 208 : c >= 216 && c <= 219 ? 4 + c - 216 : -1;
+      if (cell >= 0 && colors[cell] >= 0) palette = pcx.data[colors[cell]];
       if(palette>=0){check(p[pos*4]==g_ui->tileset_img.wpe[palette*4]&&p[pos*4+1]==g_ui->tileset_img.wpe[palette*4+1]&&p[pos*4+2]==g_ui->tileset_img.wpe[palette*4+2]&&p[pos*4+3]==255,"Wireframe does not use original palette remap");}
     }}
    }

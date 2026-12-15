@@ -1,0 +1,16 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -16605,6 +16605,13 @@
+ 			unit_union_used = true;
+ 			u->vulture.spider_mine_count = 0;
+ 		}
++        if (unit_is_special_beacon(u)) {
++            if (unit_union_used) error("unit union already used");
++            unit_union_used = true;
++            // This native union payload is serialized. A new beacon must not
++            // inherit carrier list sentinels or other host-pointer fragments.
++            u->beacon = {};
++        }
+ 		if (unit_is_carrier(u)) {
+ 			if (unit_union_used) error("unit union already used");
+ 			unit_union_used = true;

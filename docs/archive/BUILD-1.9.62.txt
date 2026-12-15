@@ -1,0 +1,29 @@
+StarDroid 1.9.62 (243) • Normal Android edition
+Android 8.0 or later on ARM64 and x86-64
+
+Run from the extracted source root on Linux with Python 3.12, GNU make, patch, and GCC/G++ with C++17 support. Use empty output directories. Keep the owner configuration and game archives outside the source tree.
+
+1. Install the pinned toolchain.
+   python3 scripts/setup_toolchain161.py
+
+2. Rebuild both native targets. To use the verified prebuilt libraries, skip this step.
+   python3 scripts/build_test243.py --build-native --jobs 2
+
+3. Sign using the external owner configuration.
+   python3 scripts/build_test243.py --config /external/signing.json --output /external/StarDroid-1.9.62.apk
+
+4. Seal the source archive.
+   python3 scripts/seal_normal1962.py --base /external/StarDroid-1.9.61-source.zip --apk /external/StarDroid-1.9.62.apk --output /external/StarDroid-1.9.62-source.zip
+
+Host tests use your own copies of StarDat.mpq, BrooDat.mpq, patch_rt.mpq, StarCraft.mpq and BroodWar.mpq in /external/data. The executable checks use Python Unicorn 2.1.4 and the supported unmodified 1.16.1 executable. The tests intercept isolated routines in memory.
+
+   python3 scripts/prepare_native.py
+   python3 tests/run_retail243.py --only retail243 --only retail242 --only retail241 --only retail240 --only retail239 --only retail238 --only retail237 --only retail236 --work /external/check --core /external/data --pc-exe /external/StarCraft.exe
+
+Without --pc-exe, the retail243, retail242, retail241, retail240, retail239, retail238, retail237 and retail236 suites use recorded expectations. To include all earlier tests, install a JDK, an org.json JAR, Mesa EGL/GLES, and the corresponding headers. Prepare the previous source separately with its own scripts/prepare_native.py before running the following command.
+
+   python3 tests/run_retail243.py --work /external/full --core /external/data --pc-exe /external/StarCraft.exe --previous /external/StarDroid-1.9.61 --json-jar /external/json.jar --egl
+
+The stats243 suite checks profile credit, backup handling and the shared match clock. See tests/compare243/README.md for a short run.
+
+Use --egl-include /external/egl-headers in place of --egl when the headers are outside the system include paths. The host suite uses the software renderer. For the scope of the comparisons and limitations see docs/CHANGES-1.9.62.md.

@@ -1,0 +1,505 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -1139,6 +1139,7 @@
+ 
+ 	void disable_effect_end(unit_t* u, ImageTypes first, ImageTypes last) {
+ 		bool still_disabled = unit_is_disabled(u);
++		if (!still_disabled && u_hallucination(u)) u->eud_buttonset169 = uint16_t(u->unit_type->id);
+ 		if (u->subunit && !still_disabled) {
+ 			u_unset_status_flag(u->subunit, unit_t::status_flag_disabled);
+ 			set_unit_order(u->subunit, u->subunit->unit_type->return_to_idle);
+@@ -4109,6 +4110,8 @@
+ 	}
+ 
+ 	void make_unit_hallucination(unit_t* u) {
++		// Retail 0x4f6180 installs the mixed-unit card on a newly created copy.
++		if (!unit_is_disabled(u) || ut_building(u)) u->eud_buttonset169 = 244;
+ 		increment_unit_counts(u, -1);
+ 		if (u_completed(u)) add_completed_unit(u, -1, true);
+ 		u_set_status_flag(u, unit_t::status_flag_hallucination);
+@@ -4123,6 +4126,7 @@
+ 			if (u->subunit) {
+ 				increment_unit_counts(u->subunit, -1);
+ 				add_completed_unit(u->subunit, -1, true);
++				if (!unit_is_disabled(u->subunit)) u->subunit->eud_buttonset169 = 244;
+ 				u_set_status_flag(u->subunit, unit_t::status_flag_hallucination);
+ 				increment_unit_counts(u->subunit, 1);
+ 				add_completed_unit(u->subunit, 1, true);
+@@ -7675,6 +7679,7 @@
+ 				u->order_signal &= ~4;
+ 				u_set_status_flag(u, unit_t::status_flag_can_move);
+ 				reset_movement_state(u);
++				u->eud_buttonset169 = 0xffff; // Fusion completion restores the Archon's card.
+ 				// todo: callback for sound
+ 				set_queued_order(u, false, u->unit_type->human_ai_idle, {});
+ 				u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
+@@ -19835,10 +19840,9 @@
+ 			if (!unit_is_ghost(u)) return false;
+ 			return true;
+ 		case TechTypes::Spider_Mines:
+-			if (!ut_hero(u) && !ignore_research && !player_has_researched(owner, TechTypes::Spider_Mines)) return false;
+-			if (unit_spider_mine_count(u) == 0) return false;
+ 			if (!unit_is_vulture(u)) return false;
+-			return true;
++			if (!ut_hero(u) && !player_has_researched(owner, TechTypes::Spider_Mines)) return ignore_research;
++			return unit_spider_mine_count(u) != 0;
+ 		case TechTypes::Scanner_Sweep:
+ 			if (!unit_is(u, UnitTypes::Terran_Comsat_Station)) return false;
+ 			return true;
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -9,6 +9,16 @@
+ // The campaign host resolves this from the synchronized selection of the
+ // executing trigger owner. Never expose the renderer's local selected index.
+ virtual int eud95_sprite_selection_index95(const sprite_t*) const { return -1; }
++
++bool archon_merging(const unit_t* u) const {
++    if (!unit_is(u,UnitTypes::Protoss_Archon) && !unit_is(u,UnitTypes::Protoss_Dark_Archon)
++        && !unit_is(u,UnitTypes::Hero_Tassadar_Zeratul_Archon)) return false;
++    if (u->order_type->id == Orders::CompletingArchonSummon) return true;
++    for (const auto& order : u->order_queue) {
++        if (order.order_type->id == Orders::CompletingArchonSummon) return true;
++    }
++    return false;
++}
+ 
+ // Shared simulation projection for CUnit+0x94 and selected button-set reads.
+ unsigned eud95_native_buttonset95(const unit_t* u,bool memory_record=false) const {
+@@ -24,12 +34,16 @@
+         // The original executable's initialization predicate is not emulated.
+         const bool rally=unit_is_factory(u);
+         if(unit_race(u)==race_t::zerg){
+-            if(unit_is_morphing_building(u)&&(unit_is(u,UnitTypes::Zerg_Hatchery)||unit_is(u,UnitTypes::Zerg_Lair)||unit_is(u,UnitTypes::Zerg_Hive)))return 236;
++            if(unit_is_morphing_building(u))return 236;
+             return rally?234:233;
+         }
+         return rally?232:231;
+     }
+-    if(st.eud_fields169 && u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
++    if(u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
++    if(archon_merging(u)) return 228;
++    // Older saves have no explicit card for spell-created copies. Raw EUD
++    // writes to the hallucination status alone do not convert a real unit.
++    if(u_hallucination(u) && u->secondary_order_type && u->secondary_order_type->id == Orders::Hallucination2) return 244;
+     // Egg/cocoon/lurker-egg morphs keep their actual unit-type card.
+     return unsigned(u->unit_type->id);
+ }
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -3186,6 +3186,17 @@
+ 		current_selection.push_back(uid);
+ 	}
+ 
++    void select_clicked_unit220(unit_t* unit, bool shift) {
++        if (!shift) {
++            current_selection_clear();
++            current_selection_add(unit);
++        } else if (current_selection_is_selected(unit)) {
++            current_selection_remove(unit);
++        } else {
++            add_area_selection216({unit});
++        }
++    }
++
+ 	virtual void add_area_selection216(const a_vector<unit_t*>& candidates, unit_t* clicked = nullptr) {
+ 		if (clicked) current_selection_add(clicked);
+ 		for (auto* unit : candidates) current_selection_add(unit);
+@@ -3292,13 +3303,7 @@
+ 						}
+ 						add_area_selection216(candidates, u);
+ 					} else {
+-						if (shift) {
+-							if (current_selection_is_selected(u)) current_selection_remove(u);
+-							else current_selection_add(u);
+-						} else {
+-							current_selection_clear();
+-							current_selection_add(u);
+-						}
++                        select_clicked_unit220(u, shift);
+ 					}
+ 				}
+ 			} else {
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -202,6 +202,28 @@
+     return unit_or_subunit_air_weapon(u)
+         ||(unit_or_subunit_ground_weapon(u)&&(!unit_is(u,UnitTypes::Zerg_Lurker)||u_burrowed(u)))
+         ||unit_interceptor_count(u)||unit_scarab_count(u);
++}
++// A building submenu is visible if it contains at least one visible building,
++// including one dimmed because its prerequisite is missing.
++bool worker_build_menu_available(const unit_t* worker, race_t race, bool advanced) const {
++    if (current_selection.size() != 1) return false;
++    const auto visible = [&](std::initializer_list<unsigned> buildings) {
++        return std::any_of(buildings.begin(), buildings.end(), [&](unsigned id) {
++            return eud97_button_build_state97(worker, id, my_player) >= 0;
++        });
++    };
++    switch (race) {
++    case race_t::terran:
++        if (worker->order_type->id == Orders::ConstructingBuilding) return false;
++        return advanced ? visible({113,114,116,123}) : visible({106,109,110,111,122,124,112,125});
++    case race_t::protoss:
++        return advanced ? visible({155,167,163,171,169,165,159,170}) : visible({154,156,157,160,166,162,164,172});
++    case race_t::zerg:
++        if (u_burrowed(worker)) return false;
++        return advanced ? visible({134,141,138,140,136}) : visible({131,143,149,142,139,135});
++    default:
++        return false;
++    }
+ }
+ int eud95_button_condition95(const eud95_button& b,unit_t* u){
+     auto any_selected=[&](auto&& predicate){
+@@ -245,31 +267,12 @@
+     case 0x428900:return unit_is_upgrading(u)?1:-1;
+     case 0x428920:return u_grounded_building(u)&&u->secondary_order_type->id==Orders::BuildAddon
+         &&u->current_build_unit&&!u_completed(u->current_build_unit)?1:-1;
+-    case 0x428990:
+-        if(current_selection.size()!=1||u->order_type->id==Orders::ConstructingBuilding)return -1;
+-        for(unsigned id:{113u,114u,116u,123u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
+-    case 0x428a10:
+-        if(current_selection.size()!=1||u->order_type->id==Orders::ConstructingBuilding)return -1;
+-        for(unsigned id:{106u,109u,110u,111u,122u,124u,112u,125u})
+-            if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
+-    case 0x428ad0:
+-        if(current_selection.size()!=1)return -1;
+-        for(unsigned id:{155u,167u,163u,171u,169u,165u,159u,170u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
+-    case 0x428b80:
+-        if(current_selection.size()!=1)return -1;
+-        for(unsigned id:{154u,156u,157u,160u,166u,162u,164u,172u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
+-    case 0x428c30:
+-        if(current_selection.size()!=1||u_burrowed(u))return -1;
+-        for(unsigned id:{134u,141u,138u,140u,136u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
+-    case 0x428cb0:
+-        if(current_selection.size()!=1||u_burrowed(u))return -1;
+-        for(unsigned id:{131u,143u,149u,142u,139u,135u})if(eud97_button_build_state97(u,id,my_player)>=0)return 1;
+-        return -1;
++    case 0x428990:case 0x428a10:
++        return worker_build_menu_available(u,race_t::terran,b.requirement==0x428990)?1:-1;
++    case 0x428ad0:case 0x428b80:
++        return worker_build_menu_available(u,race_t::protoss,b.requirement==0x428ad0)?1:-1;
++    case 0x428c30:case 0x428cb0:
++        return worker_build_menu_available(u,race_t::zerg,b.requirement==0x428c30)?1:-1;
+     case 0x4284e0:return u_completed(u)?-1:1;
+     case 0x428440:return unit_is_disabled(u)?-1:1;
+     case 0x428810:
+@@ -371,9 +374,11 @@
+         }
+         return result;
+     }
+-    case 0x4294e0:
+-        if(!player_tech_available(u->owner,TechTypes(b.req_arg)))return -1;
+-        return unit_can_use_tech(u,get_tech_type(TechTypes(b.req_arg)))?1:0;
++    case 0x4294e0: {
++        const auto* tech = get_tech_type(TechTypes(b.req_arg));
++        if (unit_can_use_tech(u, tech)) return 1;
++        return unit_tech_available(u, tech, true) ? 0 : -1;
++    }
+     case 0x429520:return u_grounded_building(u)&&unit_is_factory(u)?1:-1;
+     case 0x428530:return !u->build_queue.empty()?1:-1;
+     case 0x429370:case 0x4293e0:{
+@@ -408,15 +413,17 @@
+ }
+ bool custom_card95(unit_t* u) {
+     const bool authored=game_st.eud_enabled95 && st.eud95.initialized;
+-    const bool group=current_selection.size()>1 && !pending_build && !targeting && !menu
+-        && !playback100.active;
+-    if (!authored && !group) return false;
++    const bool main_card = !pending_build && !targeting && !menu && !playback100.active;
++    const bool group = main_card && current_selection.size()>1;
+     unsigned id=eud95_native_buttonset95(u);
++    const bool stock_unit = main_card && (id == 237 || id == 244 || (ut_can_burrow(u) && u_burrowed(u))
++        || (id < 250 && uint16_t(eud96_original_button_word96(eud95_buttons_base + id * 12)) == 0));
++    if (!authored && !group && !stock_unit) return false;
+     bool larva_mode=false, merge_mode=false;
+     if (group) {
+         // Optional port mechanics intentionally offer a command that the PC
+         // group set omits. Authored maps still get their actual buttons.
+-        larva_mode=single_larva_morph && unit_is(u,UnitTypes::Zerg_Larva);
++        larva_mode=single_larva_morph && unit_is(u,UnitTypes::Zerg_Larva) && !u_hallucination(u);
+         merge_mode=hero_merge_ready(u) && std::any_of(current_selection.begin(),current_selection.end(),
+             [&](unit_id source){return hero_merge_pair(u,get_unit(source));});
+         if (!larva_mode && !merge_mode)
+@@ -433,7 +440,7 @@
+     const bool authored_requirements111=!st.eud95.requirement_words.empty();
+     const bool per_unit169=st.eud_fields169&&u->eud_buttonset169!=0xffff;
+     const bool use_stock_group=group && !larva_mode && !merge_mode;
+-    if(id>=250||(!use_stock_group&&!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
++    if(id>=250||(!stock_unit&&!use_stock_group&&!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
+         return false;
+     }
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -532,6 +532,7 @@
+             if (current_selection.empty() && single) current_selection_add(single);
+             return;
+         }
++        if (clicked && !current_selection.empty() && !area_groupable216(clicked)) return;
+         Group merged;
+         for (auto id : current_selection) {
+             auto* unit = get_unit(id);
+@@ -619,16 +620,45 @@
+ 		return selection;
+ 	}
+ 	bool eud109_native_groups109() const {return game_st.eud_enabled95&&my_player>=0&&my_player<8;}
++    static_vector<unit_t*,12> local_group_selection220(int n) const {
++        // The local PC hotkey preview (0x496B40) checks the saved count.
++        // A temporarily disabled member can rejoin this group after recovery.
++        const auto& group = groups[n];
++        static_vector<unit_t*,12> selection;
++        for (auto id : group) {
++            if (selection.size() == 12) break;
++            auto* unit = get_unit(id);
++            if (!unit || !unit->sprite || unit_dying(unit) || us_hidden(unit) || unit->owner != my_player) continue;
++            if (group.size() > 1 && !area_groupable216(unit)) continue;
++            selection.push_back(unit);
++        }
++        return selection;
++    }
++
+ 	int group_count(int n) {
+ 		if (n < 0 || n >= 10) return 0;
+ 		if(eud109_native_groups109())return int(eud109_group_preview109(n).size());
+-		int count = 0;
+-		for (auto id : groups[n]) {
+-			auto* u = get_unit(id);
+-			if (u && !unit_dying(u) && u->owner == my_player) ++count;
+-		}
+-		return count;
+-	}
++        return int(local_group_selection220(n).size());
++	}
++
++    void store_current_group220(a_vector<unit_id>& group) {
++        // A lone mine, building, critter or disabled unit may own a hotkey.
++        // Once the group has a member, both sides must allow group selection.
++        if (!group.empty()) {
++            auto* first = get_unit(group.front());
++            if (first && !action_functions(st,current_action_state).unit_can_be_multi_selected(first)) return;
++        }
++        for (auto id : current_selection) {
++            if (group.size() >= 12) break;
++            auto* unit = get_unit(id);
++            if (!unit || unit->owner != my_player) break;
++            if (us_hidden(unit)) continue;
++            if (std::find(group.begin(), group.end(), id) != group.end()) continue;
++            if (!group.empty() && !area_groupable216(unit)) continue;
++            group.push_back(id);
++            if (!area_groupable216(unit)) break;
++        }
++    }
+ 
+ 	void assign_group(int n) {
+ 		if (n < 0 || n >= 10) return;
+@@ -636,10 +666,7 @@
+ 		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(0,n);last_recalled_group=-1;return;}
+ 		auto& g = groups[n];
+ 		g.clear();
+-		for (auto uid : current_selection) {
+-			unit_t* u = get_unit(uid);
+-			if (u && u->owner == my_player) g.push_back(uid);
+-		}
++        store_current_group220(g);
+ 		last_recalled_group = -1;   // next tap of n selects, not centers
+ 	}
+ 
+@@ -648,16 +675,7 @@
+ 		prune_selection();
+ 		if(game_st.eud_enabled95){if(!eud109_group_input109()||eud109_pending_groups109.size()>=eud109_group_intent_limit109)return;sync_selection();eud109_queue_group109(2,n);last_recalled_group=-1;return;}
+ 		auto& group = groups[n];
+-		group.erase(std::remove_if(group.begin(), group.end(), [&](unit_id id) {
+-			auto* u = get_unit(id);
+-			return !u || unit_dying(u) || u_loaded(u) || u->owner != my_player;
+-		}), group.end());
+-		for (auto id : current_selection) {
+-			if (group.size() >= 12) break;
+-			auto* u = get_unit(id);
+-			if (u && u->owner == my_player && std::find(group.begin(), group.end(), id) == group.end())
+-				group.push_back(id);
+-		}
++        store_current_group220(group);
+ 		last_recalled_group = -1;
+ 	}
+ 
+@@ -689,11 +707,10 @@
+ 			if(current_selection.empty()){last_recalled_group=-1;on_selection(false);return;}
+ 			if(refocus)center_on_selection();else on_selection(false);last_recalled_group=n;return;
+ 		}
+-		current_selection_clear();
+-		for (auto uid : groups[n]) {
+-			unit_t* u = get_unit(uid);   // skips units that have since died
+-			if (u && !unit_dying(u) && !u_loaded(u) && u->owner == my_player) current_selection_add(u);
+-		}
++        auto selection = local_group_selection220(n);
++        if (selection.empty()) { last_recalled_group = -1; return; }
++        current_selection_clear();
++        for (auto* unit : selection) current_selection_add(unit);
+ 		if (current_selection.empty()) { last_recalled_group = -1; on_selection(false); return; }
+ 		if (refocus) center_on_selection();   // don't re-ack on a recenter
+ 		else on_selection(false);
+@@ -971,15 +988,18 @@
+         return unit_or_subunit_ground_weapon(u) || unit_air_weapon(u)
+             || unit_is_carrier(u) || unit_is_reaver(u);
+     }
+-    void add_move_orders() {
+-		card.push_back({'m', "Move", C_MOVE, UnitTypes::None});
++    void add_move_orders(const unit_t* primary) {
++        const bool deployed = unit_is_sieged_tank(primary);
++        if (!deployed) card.push_back({'m', "Move", C_MOVE, UnitTypes::None});
+ 		card.push_back({'s', "Stop", C_STOP, UnitTypes::None});
+         bool armed = false;
+         for (auto id : current_selection) if (auto* u = get_unit(id))
+             if (u->owner == my_player && command_can_attack(u)) armed = true;
+         if (armed) card.push_back({'a', "Attack", C_ATTACK, UnitTypes::None});
+-		card.push_back({'h', "Hold", C_HOLD, UnitTypes::None});
+-		card.push_back({'p', "Patrol", C_PATROL, UnitTypes::None});
++        if (!deployed) {
++            card.push_back({'h', "Hold", C_HOLD, UnitTypes::None});
++            card.push_back({'p', "Patrol", C_PATROL, UnitTypes::None});
++        }
+ 	}
+ 
+ 	// Names from rez/stat_txt.tbl (loaded lazily), race prefix stripped — so labels read
+@@ -1503,6 +1523,7 @@
+ 		case C_DARCHON: return "Merges two Dark Templars into a Dark Archon.";
+ 		case C_CANCEL_MODE: return "Cancels the current placement or target.";
+ 		case C_CANCEL:
++            if (c.unit == 46) return "Stops this Ghost from guiding the nuclear strike.";
+             if (c.unit == 52) return "Cancels construction of this add-on.";
+             if (c.unit == 32 && c.eud_cancel_slot96 == 254) return "Cancels the last item in the production queue.";
+             return "Cancels the current action or closes this command menu.";
+@@ -1901,21 +1922,15 @@
+         }
+ 		bool building = ut_building(u), worker = ut_worker(u);
+ 		// Movement orders for commandable mobile units (not buildings, larvae, eggs).
+-		if (!building && !unit_is(u, U::Zerg_Larva) && !unit_is_egg(u)) add_move_orders();
++		if (!building && !unit_is(u, U::Zerg_Larva) && !unit_is_egg(u)) add_move_orders(u);
+ 		if (worker) {
+-			// Carrying minerals/gas swaps Gather for Return Cargo in the same slot, as in
+-			// the original.
++			// A worker carrying minerals or gas offers Return Cargo.
+ 			if (u->carrying_flags & 3) card.push_back({'c', "Return Cargo", C_RETURN, U::None});
+ 			else card.push_back({'g', "Gather", C_GATHER, U::None});
+ 			if (id == U::Terran_SCV) card.push_back({'r', "Repair", C_REPAIR, U::None});
+-			card.push_back({'b', "Build", C_BUILDMENU, U::None});
+-			bool advanced = false;
+-			for (size_t n = 0; n != game_st.unit_types.vec.size(); ++n) {
+-				auto candidate = (UnitTypes)n;
+-				if (game_st.unit_type_allowed[u->owner][candidate] && bw_build_key(candidate) &&
+-				    bw_build_advanced(candidate) && unit_race(get_unit_type(candidate)) == unit_race(u)) { advanced = true; break; }
+-			}
+-			if (advanced) card.push_back({'v', "Advanced", C_ADVMENU, U::None});
++            const auto race = unit_race(u);
++            if (worker_build_menu_available(u, race, false)) card.push_back({'b', "Build", C_BUILDMENU, U::None});
++            if (worker_build_menu_available(u, race, true)) card.push_back({'v', "Advanced", C_ADVMENU, U::None});
+ 		} else {
+ 			add_producible(u, false);   // train/morph units, upgrades, research
+ 		}
+@@ -1950,10 +1965,11 @@
+ 		// Unit abilities (not part of the build/upgrade/research enumeration).
+ 		if (unit_is_marine(u) || unit_is_firebat(u))
+ 			card.push_back({'t', "Stim Pack", C_STIM, U::None});
+-		else if (unit_is_unsieged_tank(u))
+-			card.push_back({'o', "Siege Mode", C_SIEGE, U::None});
+-		else if (unit_is_sieged_tank(u))
+-			card.push_back({'o', "Tank Mode", C_UNSIEGE, U::None});
++		else if (unit_is_tank(u)) {
++			if (unit_is_sieged_tank(u) && unit_can_use_tech(u, get_tech_type(TechTypes::Tank_Siege_Mode)))
++				card.push_back({'o', "Tank Mode", C_UNSIEGE, U::None});
++			else card.push_back({'o', "Siege Mode", C_SIEGE, U::None});
++		}
+ 		// Burrow: Zerg ground units once Burrowing is researched (Lurkers innately).
+ 		if (ut_can_burrow(u) && unit_tech_available(u, get_tech_type(TechTypes::Burrowing), true)) {
+ 			if (u_burrowed(u)) card.push_back({'u', "Unburrow", C_UNBURROW, U::None});
+@@ -1963,9 +1979,12 @@
+         const auto* cloak = get_tech_type(unit_is_wraith(u)
+             ? TechTypes::Cloaking_Field : TechTypes::Personnel_Cloaking);
+         if (unit_tech_available(u, cloak, true)) {
+-            if (unit_cloak_active151(u)) card.push_back({'c', "Decloak", C_DECLOAK, U::None});
+-            else card.push_back({'c', "Cloak", C_CLOAK, U::None,
+-                unit_can_use_tech(u, cloak, my_player), cloak->id});
++            const bool researched = unit_can_use_tech(u, cloak, my_player);
++            if (!researched || !u_passively_cloaked(u) || u_burrowed(u)) {
++                if (researched && unit_cloak_active151(u))
++                    card.push_back({'c', "Decloak", C_DECLOAK, U::None});
++                else card.push_back({'c', "Cloak", C_CLOAK, U::None, researched, cloak->id});
++            }
+         }
+         // Count finished, deployed and queued ammunition against the DAT capacity.
+         if (unit_is_carrier(u) && selected_fighter_capacity(U::Protoss_Interceptor))
+@@ -1994,6 +2013,7 @@
+ 				researched = unit_can_use_tech(u, te, my_player);
+ 			}
+ 			char k = sp[i].key;
++			if (sp[i].tech == TechTypes::Consume && (id == U::Hero_Infested_Kerrigan || id == U::Hero_Infested_Duran)) k = 'u';
+ 			for (auto& c : card) if (c.key == k) { k = 0; break; }
+ 			card.push_back({k ? k : pick_key(sp[i].label), sp[i].label, C_SPELL,
+ 			                U::None, researched, sp[i].tech});
+@@ -2001,9 +2021,7 @@
+ 		// The stock Esc button cancels the last queued unit. The status chips
+ 		// still allow cancelling an individual queue entry.
+ 		int cancel_op = 0;
+-		if (unit_is_ghost(u) && u->connected_unit && unit_is(u->connected_unit, U::Terran_Nuclear_Missile))
+-			cancel_op = 46;
+-		else if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
++		if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
+ 		         && (unit_is_factory(u) || unit_is(u, U::Terran_Nuclear_Silo) || unit_is_reaver(u) || unit_is_carrier(u))) {
+ 			cmd_t cancel{'\x1b', "Cancel", C_CANCEL, U::None, true,
+ 			             TechTypes::None, UpgradeTypes::None, 32};
+@@ -2084,11 +2102,9 @@
+         case C_SIEGE: return player_tech_available(u->owner, T::Tank_Siege_Mode);
+         case C_ARCHON:
+             if (c.ut == U::Hero_Tassadar_Zeratul_Archon) return true;
+-            return game_st.unit_type_allowed[u->owner][U::Protoss_Archon]
+-                && player_tech_available(u->owner, T::Archon_Warp);
++            return player_tech_available(u->owner, T::Archon_Warp);
+         case C_DARCHON:
+-            return game_st.unit_type_allowed[u->owner][U::Protoss_Dark_Archon]
+-                && player_tech_available(u->owner, T::Dark_Archon_Meld);
++            return player_tech_available(u->owner, T::Dark_Archon_Meld);
+         case C_FIGHTER: case C_NYDUS:
+             return c.ut == U::None || game_st.unit_type_allowed[u->owner][c.ut];
+         case C_MORPH:
+@@ -2100,11 +2116,6 @@
+                 return game_st.eud_enabled95 && !st.eud95.requirement_words.empty()
+                     && eud95_requirement_program(st.eud95,0,unsigned(c.ut)).changed;
+             return true;
+-        case C_SPELL:
+-            // Nuclear Strike has no technology flag. Keep a supplied missile
+-            // usable even if the scenario forbids manufacturing replacements.
+-            return c.tech != T::None || has_ready_nuke(u->owner)
+-                || game_st.unit_type_allowed[u->owner][U::Terran_Nuclear_Missile];
+         default: return true;
+         }
+     }
+@@ -2374,19 +2385,14 @@
+ 		}
+ 	}
+ 
++	const unit_t* status_addon198(const unit_t* u) const {
++        if (!u || !u_grounded_building(u) || !u->secondary_order_type || u->secondary_order_type->id != Orders::BuildAddon) return nullptr;
++        return u->current_build_unit && !u_completed(u->current_build_unit) ? u->current_build_unit : nullptr;
++    }
++
+ 	// Producer status for the JS overlay: "<progress%>\t<name>\t<name>…" (the first name
+ 	// is what's in progress), or empty if idle. Covers unit training and — since those
+ 	// live on a different field — tech research and upgrades.
+-	bool archon_merging(const unit_t* u) const {
+-        if (!unit_is(u, UnitTypes::Protoss_Archon) && !unit_is(u, UnitTypes::Protoss_Dark_Archon) && !unit_is(u,UnitTypes::Hero_Tassadar_Zeratul_Archon)) return false;
+-        if (u->order_type->id == Orders::CompletingArchonSummon) return true;
+-        for (const auto& order : u->order_queue) if (order.order_type->id == Orders::CompletingArchonSummon) return true;
+-        return false;
+-    }
+-	const unit_t* status_addon198(const unit_t* u) const {
+-        if (!u || !u_grounded_building(u) || !u->secondary_order_type || u->secondary_order_type->id != Orders::BuildAddon) return nullptr;
+-        return u->current_build_unit && !u_completed(u->current_build_unit) ? u->current_build_unit : nullptr;
+-    }
+     const char* build_status() {
+ 		status_text.clear();
+ 		unit_t* u = primary_selected();

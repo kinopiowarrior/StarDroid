@@ -1,0 +1,49 @@
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -436,6 +436,12 @@
+         } else if(reading) st.eud_pointer105={};
+         if(version>=18)io(st.eud_chat_recipients105);
+         else if(reading)st.eud_chat_recipients105.fill(255);
++        if(version>=18)for(unsigned owner=0;owner<8;++owner){
++            auto& q=st.eud_command_buffers105[owner];fields(q.bytes,q.used);
++            check(eud_commands105::valid(q),"Invalid saved EUD command buffer");
++            check(st.game->eud_enabled95||eud_commands105::empty(q),"Unexpected saved EUD command buffer");
++            check(!q.used||(st.players[owner].controller==player_t::controller_occupied&&!st.players[owner].victory_state),"Saved EUD command buffer has no active player");
++        }else if(reading)st.eud_command_buffers105={};
+         check(st.current_frame>=0 && st.tiles.size()==st.game->map_tile_width*st.game->map_tile_height);
+         check(st.recent_lurker_hit_current_index<st.recent_lurker_hits.size());
+         migrate_ids();
+--- a/native/multiplayer.h
++++ b/native/multiplayer.h
+@@ -293,6 +293,20 @@
+   }
+   for(auto& row:st.eud_key_pulses95)for(auto n:row)mix(n);
+   for(auto& p:st.eud_cameras95){mix(p.x);mix(p.y);}
++  bool action_state105=false;
++  for(const auto& selection:g_ui->current_action_state.selection)if(!selection.empty())action_state105=true;
++  for(const auto& owner:g_ui->current_action_state.control_groups)for(const auto& group:owner)if(!group.empty())action_state105=true;
++  if(action_state105){
++   mix(0x41435453454c3135ull);
++   for(unsigned owner=0;owner<8;++owner){
++    const auto& selection=g_ui->current_action_state.selection[owner];mix(selection.size());
++    for(const auto* unit:selection)mix(g_ui->get_unit_id(unit).raw_value);
++    for(const auto& group:g_ui->current_action_state.control_groups[owner]){mix(group.size());for(auto id:group)mix(id.raw_value);}
++   }
++  }
++  if(std::any_of(st.eud_command_buffers105.begin(),st.eud_command_buffers105.end(),[](const auto& q){return !bwgame::eud_commands105::empty(q);})){
++   mix(0x434d444255463135ull);for(const auto& q:st.eud_command_buffers105){mix(q.used);h=native_save::hash_bytes(q.bytes.data(),q.bytes.size(),h);}
++  }
+   if(std::any_of(st.eud_pointer105.begin(),st.eud_pointer105.end(),[](const auto& p){return !bwgame::eud_mouse105::empty(p);})) {
+    mix(0x504f494e54455235ull);for(const auto& p:st.eud_pointer105){mix(p.flags);mix(p.x);mix(p.y);}
+   }
+--- a/native/replay.h
++++ b/native/replay.h
+@@ -422,7 +422,7 @@
+  g_ui->execute_actions(playing.actions.data(),playing.actions.data()+playing.actions.size());
+  if(g_ui->game_st.eud_enabled95)for(auto& pointer:g_ui->st.eud_pointer105)bwgame::eud_mouse105::pump(pointer);
+  if(g_ui->game_st.eud_enabled95&&g_ui->st.eud95.game_paused104)throw std::runtime_error("Replay has an unmatched shared pause command.");
+- if(g_campaign)g_campaign->campaign_tick();g_ui->state_functions::next_frame();g_ui->outgoing.clear();g_ui->outcome=0;
++ if(g_campaign){g_campaign->eud105_dispatch_command_buffers105();g_campaign->campaign_tick();}g_ui->state_functions::next_frame();g_ui->outgoing.clear();g_ui->outcome=0;
+  if(seeking&&g_campaign)g_campaign->events.clear();refresh_scenario_view();
+ }
+ // A snapshot operation is bounded by one world, unlike replaying a long match.

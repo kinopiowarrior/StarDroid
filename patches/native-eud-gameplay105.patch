@@ -1,0 +1,294 @@
+--- /dev/null
++++ b/ctf105.h
+@@ -0,0 +1,119 @@
++// Classic flag-beacon and flag orders. Included inside state_functions.
++// Retail 1.16.1 witnesses: 4E3FB0/4E4130/4E41A0/4E4210,
++// 440930, 4F3B70, 4F3CA0, 4F3E10 and 4F3EA0. No host callbacks.
++bool unit_is_flag_beacon105(unit_type_autocast u) const {
++    return u->id >= UnitTypes::Special_Zerg_Flag_Beacon && u->id <= UnitTypes::Special_Protoss_Flag_Beacon;
++}
++void ctf_detach105(unit_t* flag) {
++    auto* carrier=flag->ctf_carrier105;
++    if(carrier && ut_worker(carrier) && carrier->worker.powerup==flag) {
++        carrier->worker.powerup=nullptr;
++        carrier->carrying_flags=0;
++        destroy_carrying_images(carrier);
++    }
++    flag->ctf_carrier105=nullptr;
++}
++void ctf_drop105(unit_t* flag,xy pos) {
++    ctf_detach105(flag);
++    // Retail tests the carrier's terrain before trying nearby displacement.
++    const bool ground=unit_type_can_fit_at(flag->unit_type,pos);
++    if(!ground)pos=flag->building.powerup.origin;
++    auto placement=find_unit_placement(flag,pos,true,false);
++    move_unit(flag,placement.first?placement.second:flag->building.powerup.origin);
++    set_unit_order(flag,get_order_type(ground?Orders::UnusedPowerup:Orders::PowerupIdle));
++    if(us_hidden(flag))show_unit(flag);
++    refresh_unit_vision(flag);
++}
++void ctf_pickup105(unit_t* flag) {
++    if(us_hidden(flag)||unit_dying(flag))return;
++    const xy pos=flag->sprite->position;
++    // The original first-match rectangle search is intentionally not nearest-unit.
++    unit_t* carrier=nullptr;
++    for(auto* u:find_units(rect{pos-xy(24,24),pos+xy(24,24)})) {
++        if(!ut_worker(u)||!u_completed(u)||u_burrowed(u)||u_hallucination(u)
++            ||unit_dying(u)||us_hidden(u)||u->worker.powerup||u->owner==flag->owner)continue;
++        carrier=u;break;
++    }
++    if(!carrier)return;
++    // A worker carrying only minerals/gas loses that carry presentation when
++    // it takes a powerup (4F3CB2-4F3CC9); the new carry state is bit2.
++    destroy_carrying_images(carrier);
++    hide_unit(flag);
++    set_unit_order(flag,get_order_type(Orders::Nothing));
++    flag->ctf_carrier105=carrier;
++    carrier->worker.powerup=flag;
++    carrier->carrying_flags=4;
++    auto* image=create_image(get_image_type(ImageTypes::IMAGEID_Flag),carrier->sprite,{},image_order_above);
++    if(image){
++        if(image->modifier==14)image->modifier_data1=flag->owner;
++        i_set_flag(image,image_t::flag_uses_special_offset);update_image_special_offset(image);
++    }
++}
++void order_flag105(unit_t* flag,bool dropped) {
++    ctf_pickup105(flag);
++    if(us_hidden(flag))return;
++    if(!dropped)return;
++    if(!flag->order_state){flag->remaining_build_time=337;flag->order_state=1;return;}
++    if(flag->remaining_build_time){--flag->remaining_build_time;return;}
++    move_unit(flag,flag->building.powerup.origin);
++    set_unit_order(flag,get_order_type(Orders::PowerupIdle));
++}
++void order_CTFCOPInit105(unit_t* u) {
++    if(!unit_is_flag_beacon105(u))return;
++    if(st.current_frame<600)return;
++    u->ctf_placed105=true;
++    auto* flag=create_initial_unit(get_unit_type(UnitTypes::Powerup_Flag),u->sprite->position,u->owner);
++    if(flag)set_unit_order(u,get_order_type(Orders::CTFCOPStarted));
++}
++void order_CTFCOPStarted105(unit_t* beacon) {
++    if(!unit_is_flag_beacon105(beacon))return;
++    for(auto* u:find_units(unit_sprite_inner_bounding_box(beacon))) {
++        unit_t* flag=nullptr;
++        if(u->owner==beacon->owner) {
++            if(ut_worker(u)&&u->worker.powerup&&unit_is(u->worker.powerup,UnitTypes::Powerup_Flag))flag=u->worker.powerup;
++        } else if(unit_is(u,UnitTypes::Powerup_Flag))flag=u;
++        if(!flag||unit_dying(flag))continue;
++        ctf_detach105(flag);
++        flag->user_action_flags|=4;
++        kill_unit(flag);
++    }
++    beacon->main_order_timer=15;
++}
++void order_CTFCOPPlace105(unit_t* u) {
++    if(!unit_is_flag_beacon105(u)){set_unit_order(u,get_order_type(Orders::Nothing));return;}
++    const xy pos=u->order_target.pos;
++    const xy tile=(pos-u->unit_type->placement_size/2)/32;
++    if(!u->ctf_placed105&&st.current_frame<=600&&tile.x>=0&&tile.y>=0
++        &&can_place_building(u,u->owner,u->unit_type,pos,true,false)) {
++        const xy old=u->sprite->position;
++        if(u_grounded_building(u))set_unit_tiles_unoccupied(u,old);
++        move_unit(u,pos);
++        if(u_grounded_building(u))set_unit_tiles_occupied(u,u->sprite->position);
++        refresh_unit_vision(u);
++        u->ctf_placed105=true;
++    }
++    set_unit_order(u,get_order_type(Orders::CTFCOPInit));
++}
++
++template<class IsWorker>
++bool ctf_validate105(IsWorker is_worker) const {
++    auto live=[&](const unit_t* needle){
++        for(unsigned owner=0;owner<12;++owner)for(const auto* u:ptr(st.player_units[owner]))if(u==needle)return !unit_dying(u);
++        return false;
++    };
++    for(unsigned owner=0;owner<12;++owner)for(const auto* u:ptr(st.player_units[owner])) {
++        if(u->ctf_placed105&&!unit_is_flag_beacon105(u))return false;
++        if(auto* carrier=u->ctf_carrier105) {
++            if(!unit_is(u,UnitTypes::Powerup_Flag)||unit_dying(u)||!us_hidden(u)||u->order_type->id!=Orders::Nothing
++                ||!live(carrier)||!is_worker(carrier)||carrier->worker.powerup!=u||!(carrier->carrying_flags&4))return false;
++        }
++        if(is_worker(u))if(auto* item=u->worker.powerup) {
++            if(live(item)&&unit_is(item,UnitTypes::Powerup_Flag)
++                &&(item->ctf_carrier105!=u||!(u->carrying_flags&4)))return false;
++        }
++    }
++    return true;
++}
++bool ctf_validate105() const {
++    return ctf_validate105([&](const unit_t* u){return ut_worker(u);});
++}
+--- a/game_types.h
++++ b/game_types.h
+@@ -626,6 +626,8 @@
+     // Original CHK owner for bounded passive extended-owner compatibility.
+     // Zero means ordinary ownership; 12..255 never index player tables.
+     uint8_t map_owner = 0;
++    bool ctf_placed105 = false;
++    unit_t* ctf_carrier105 = nullptr;
+ 	const order_type_t* order_type;
+ 	int order_state;
+ 	const unit_type_t* order_unit_type;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -2324,7 +2324,11 @@
+ 		});
+ 	}
+ 
++	#include "ctf105.h"
++
+ 	void drop_carried_items(unit_t* u) {
++        if(unit_is(u,UnitTypes::Powerup_Flag)){ctf_detach105(u);return;}
++        if(ut_worker(u)&&u->worker.powerup&&unit_is(u->worker.powerup,UnitTypes::Powerup_Flag)){ctf_drop105(u->worker.powerup,u->sprite->position);return;}
+ 		if (ut_powerup(u) && u->order_type->id==Orders::PowerupIdle) {
+ 			auto* carrier=u->order_target.unit;
+ 			if(carrier && ut_worker(carrier) && carrier->worker.powerup==u) {
+@@ -3105,8 +3109,8 @@
+             if (owner < 8) set_sprite_owner(u->building.silo.nuke, owner);
+         }
+ 		update_unit_speed_upgrades(u);
+-		if (ut_worker(u) && u->worker.gather_target && unit_is(u->worker.gather_target, UnitTypes::Powerup_Flag)) {
+-			if (owner >= 8 || owner == u->worker.gather_target->owner) drop_carried_items(u);
++		if (ut_worker(u) && u->worker.powerup && unit_is(u->worker.powerup, UnitTypes::Powerup_Flag)) {
++			if (owner >= 8 || owner == u->worker.powerup->owner) drop_carried_items(u);
+ 		}
+ 	}
+ 
+@@ -8079,8 +8083,7 @@
+ 			order_ResetHarvestCollision(u);
+ 			break;
+ 		case Orders::CTFCOP2:
+-            // Flag markers remain in place in Use Map Settings games.
+-            set_unit_order(u, get_order_type(Orders::Nothing));
++            order_CTFCOPPlace105(u);
+ 			break;
+ 		case Orders::SelfDestructing:
+ 			order_SelfDestructing(u);
+@@ -8152,8 +8155,12 @@
+ 			error("UnusedNothing");
+ 			break;
+ 		case Orders::UnusedPowerup:
++            if(unit_is(u,UnitTypes::Powerup_Flag))order_flag105(u,true);
++            else order_campaign_powerup(u);
++            break;
+ 		case Orders::PowerupIdle:
+-			order_campaign_powerup(u);
++            if(unit_is(u,UnitTypes::Powerup_Flag))order_flag105(u,false);
++            else order_campaign_powerup(u);
+ 			break;
+ 		case Orders::TowerGuard:
+ 			order_TowerGuard(u);
+@@ -8423,12 +8430,13 @@
+ 			order_Patrol(u);
+ 			break;
+ 		case Orders::CTFCOPInit:
++            order_CTFCOPInit105(u);
++            break;
+         case Orders::CTFCOPStarted:
+-            set_unit_order(u, get_order_type(Orders::Nothing));
++            order_CTFCOPStarted105(u);
+ 			break;
+ 		case Orders::CTFCOP2:
+-            // Flag markers remain in place in Use Map Settings games.
+-            set_unit_order(u, get_order_type(Orders::Nothing));
++            order_CTFCOPPlace105(u);
+ 			break;
+ 		case Orders::ComputerAI:
+             // The stock DAT sends computer-owned silos through ComputerAI.
+@@ -16860,6 +16868,8 @@
+ 	}
+ 
+ 	bool initialize_unit(unit_t* u, const unit_type_t* unit_type, xy pos, int owner) {
++        u->ctf_placed105 = false;
++        u->ctf_carrier105 = nullptr; // A reused pool slot starts without CTF relationships.
+ 
+ 		u->order_queue.clear();
+ 
+@@ -18956,7 +18966,7 @@
+ 			if (!unit_can_receive_order(u, order, owner)) return false;
+ 			return true;
+ 		case Orders::CTFCOP2:
+-			if (st.current_frame > 600) return false;
++			if (st.current_frame > 600 || u->ctf_placed105) return false;
+ 			if (!unit_is(u, unit_type->id)) return false;
+ 			if (!unit_can_receive_order(u, order, owner)) return false;
+ 			return true;
+@@ -20598,6 +20608,7 @@
+ 					u->ghost.nuke_dot = thingy(u->ghost.nuke_dot);
+ 				}
+ 			}
++			remap_unit(u->ctf_carrier105);
+ 			remap_unit(u->worker.powerup);
+ 			remap_unit(u->worker.target_resource_unit);
+ 			remap_unit(u->worker.gather_target);
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -13,6 +13,7 @@
+ // Shared simulation projection for CUnit+0x94 and selected button-set reads.
+ unsigned eud95_native_buttonset95(const unit_t* u) const {
+     if(!u||unit_dead(u))return 228;
++    if(u->ctf_placed105&&unit_is_flag_beacon105(u))return 228;
+     if(!ut_building(u)&&unit_is_disabled(u))return 228;
+     if(u->order_type->id==Orders::NukeTrack)return 237;
+     if(u_grounded_building(u)&&!u_completed(u)){
+@@ -225,6 +226,9 @@
+         else if (unit_is_nydus(u)) value = eud95_unit_pointer(u->building.nydus.exit);
+         else return false;
+         break;
++    case 0x0d4:
++        if(!unit_is(u,UnitTypes::Powerup_Flag))return false;
++        value=eud95_unit_pointer(u->ctf_carrier105);break;
+     case 0x0dc: value = uint32_t(u->status_flags); break;
+     case 0x0e0: value = eud95_unit_bytes(u->carrying_flags, u->wireframe_randomizer, u->secondary_order_state, u->move_target_timer); break;
+     case 0x0e4: value = u->detected_flags; break;
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -79,6 +79,7 @@
+     switch(b.action){
+     case 0x4df2c0:case 0x4df260:case 0x4df300:return true;
+     case 0x424320:case 0x424260:case 0x4233d0:case 0x4233b0:case 0x424200:case 0x4241a0:return true;
++    case 0x423e90:return true;
+     case 0x423c40:return b.act_arg<228;
+     case 0x424440:case 0x4233f0:case 0x424380:case 0x424140:case 0x423370:
+     case 0x4244a0:case 0x4234d0:case 0x423b70:case 0x423760:
+@@ -466,6 +467,7 @@
+         case 0x424320:c.act=C_ATTACK;c.eud_target_unit98=int(Orders::AttackDefault);c.eud_target_ground98=int(Orders::AttackDefault);fallback="Attack";c.key='a';break;
+         case 0x4233d0:c.act=C_STOP;c.eud_stop_packet98=27;fallback="Stop";c.key='s';break;
+         case 0x4233b0:c.act=C_STOP;c.eud_stop_packet98=28;fallback="Stop";c.key='s';break;
++        case 0x423e90:c.act=C_BUILD;c.ut=u->unit_type->id;c.eud_build_order96=int(Orders::CTFCOP2);fallback="Place Flag Beacon";break;
+         case 0x423c40:c.act=C_NYDUS;c.ut=UnitTypes(b.act_arg);fallback="Build Nydus Exit";c.key='n';break;
+         case 0x424440:c.act=C_MOVE;fallback="Move";c.key='m';break;
+         case 0x4233f0:c.act=C_STOP;fallback="Stop";c.key='s';break;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1485,6 +1485,10 @@
+ 	}
+ 	const char* card_for_unit(unit_t* u, UnitTypes id) {
+ 		using U = UnitTypes;
++        if(unit_is_flag_beacon105(u)){
++            if(!u->ctf_placed105&&st.current_frame<600){cmd_t c{'p',"Place Flag Beacon",C_BUILD,id,true};c.eud_build_order96=int(Orders::CTFCOP2);card.push_back(c);}
++            return unit_name(id);
++        }
+         if (archon_merging(u) || (u_completed(u) && unit_unpowered(u))
+             || (ut_addon(u) && !addon_is_attached(u))) return unit_name(id);
+ 		// A Terran SCV mid-construction shows only Cancel (Esc), like the original — all the
+@@ -2084,6 +2088,8 @@
+ 	// Why a visible command can't run right now (E_NONE = it can). Tech is already gated
+ 	// by which buttons appear, so the only live blockers are resources / supply.
+ 	err_kind block_reason(const cmd_t& c) {
++        // COP placement relocates an existing beacon and spends no resources.
++        if(c.act==C_BUILD&&c.eud_build_order96==int(Orders::CTFCOP2))return E_NONE;
+ 		int minc = 0, gasc = 0; const unit_type_t* ut = nullptr;
+ 		if (c.act == C_UPGRADE) {
+ 			const upgrade_type_t* up = get_upgrade_type(c.upg);
+@@ -2798,7 +2804,7 @@
+ 		}
+ 		// Landing an existing building is free; only a real build spends, and the cost is
+ 		// taken now, at placement — report a shortfall and keep the ghost up.
+-		if (!pending_land && !pending_nydus) {
++		if (!pending_land && !pending_nydus && pending_build_order96!=int(Orders::CTFCOP2)) {
+ 			if ((int)st.current_minerals[my_player] < pending_build->mineral_cost) { raise_error(E_MINERALS); return; }
+ 			if ((int)st.current_gas[my_player] < pending_build->gas_cost) { raise_error(E_GAS); return; }
+ 		}

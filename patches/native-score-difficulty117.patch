@@ -1,0 +1,52 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2216,6 +2216,9 @@
+ 			||p.controller==player_t::controller_computer_defeated;
+ 	}
+ 	virtual a_string score_faction_name(int owner) const {return {};}
++	// Presentation metadata only. Plain/imported replays may not identify a
++	// StarDroid CPU policy; never guess a difficulty for those score rows.
++	virtual int score_cpu_difficulty117(int owner) const {return -1;}
+ 	const char* stats_text() {
+ 		stats_out = format("%d\t%d", outcome, (int)st.current_frame);
+ 		for (int i = 0; i != 8; ++i) {
+@@ -2231,9 +2234,11 @@
+ 				std::max(0,st.total_minerals_gathered[i]-(int)st.current_minerals[i]),
+ 				std::max(0,st.total_gas_gathered[i]-(int)st.current_gas[i]),
+ 				i,(int)st.players[i].victory_state,(int)st.players[i].controller);
+-			// One optional name column; keep map bytes for the archive-aware Java decoder.
++			// Keep the optional name column and its raw map bytes for Java's
++			// archive-aware decoder. The following optional number is CPU policy.
+ 			a_string name=score_faction_name(i);stats_out += "\t";
+ 			for(unsigned char c:name)if(c>=32&&c!=127)stats_out += char(c);
++			stats_out += format("\t%d",score_cpu_difficulty117(i));
+ 		}
+ 		return stats_out.c_str();
+ 	}
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -3,6 +3,7 @@
+ #ifndef OPENBW_WEB_CAMPAIGN_H
+ #define OPENBW_WEB_CAMPAIGN_H
+ #include "campaign_ai.h"
++#include "ai_difficulty112.h"
+ namespace bwgame {
+ struct campaign_ui : campaign_ai {
+ 	using campaign_ai::campaign_ai;
+@@ -17,6 +18,16 @@
+     bool use_map_settings = false;
+     bool network_scenario = false;
+     int scenario_view_player = -1; // Local replay view; never simulation or save state.
++    int score_cpu_difficulty117(int owner) const override {
++        if(!melee_ai||use_map_settings||presentation_mission||
++           !valid_ai_difficulty112(melee_ai_level)||!score_player_visible(owner))return -1;
++        // The saved/replayed starting roster survives defeat and departure.
++        // A live controller can change at game over, so it is only a fallback
++        // for lightweight contexts without a recording header.
++        const auto& p=rep.slot_count>0?rep.players[owner]:st.players[owner];
++        return p.controller==player_t::controller_computer_game||
++            p.controller==player_t::controller_computer_defeated?melee_ai_level:-1;
++    }
+     a_string score_faction_name(int owner) const override {
+         // Melee slot names come from participants, never the map editor's forces.
+         if(melee_ai||owner<0||owner>=8)return {};

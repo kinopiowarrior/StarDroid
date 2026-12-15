@@ -1,0 +1,26 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1058,8 +1058,13 @@
+ 	// BW hides units the moment they leave your vision. Self vision normally shows owned units;
+ 	// persistent things you've explored are frozen (unit_frozen_by_fog), not hidden;
+ 	// everything else in fog vanishes. Governs rendering, selection, and sound.
++    bool unit_can_be_box_selected121(const unit_t* u) const {
++        return u->sprite && !unit_hidden_by_fog(u) && ui_util_functions::unit_can_be_selected(u);
++    }
+ 	bool unit_can_be_selected(const unit_t* u) const override {
+-		return u->sprite && !unit_under_ui113(u) && !unit_hidden_by_fog(u) && ui_util_functions::unit_can_be_selected(u);
++        // Point/radius selection must not reach through the local HUD. A box
++        // started in the world may include units beneath that same artwork.
++		return !unit_under_ui113(u) && unit_can_be_box_selected121(u);
+ 	}
+ 
+ 	bool unit_hidden_by_fog(const unit_t* u) const {
+@@ -2412,7 +2417,7 @@
+ 				a_vector<unit_t*> new_units;
+ 				bool any_non_neutrals = false;
+ 				for (unit_t* u : find_units(translate_rect(r, screen_pos))) {
+-					if (!unit_can_be_selected(u)) continue;
++					if (!unit_can_be_box_selected121(u)) continue;
+ 					new_units.push_back(u);
+ 					if (u->owner != 11) any_non_neutrals = true;
+ 				}

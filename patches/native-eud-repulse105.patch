@@ -1,0 +1,41 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -358,6 +358,16 @@
+         u->secondary_order_type = get_order_type(Orders(uint8_t(value >> 16))); return true;
+     case 0x0a8: u->hp_construction_rate = fp8::from_raw(uint16_t(value)); u->shield_construction_rate = fp8::from_raw(uint16_t(value >> 16)); return true;
+     case 0x0ac: u->remaining_build_time = uint16_t(value); u->previous_hp = uint16_t(value >> 16); return true;
++    case 0x14c: {
++        const unsigned x=uint8_t(value>>16),y=uint8_t(value>>24);
++        if(!eud102_repulse_layout102()||x>=game_st.repulse_field_width||y>=game_st.repulse_field_height)return false;
++        // Raw CUnit bytes choose the cell read/decremented by the next native
++        // movement step. A memory store itself does not rebalance grid counts.
++        u->repulse_flags=uint8_t(value);
++        u->repulse_direction=direction_t::from_raw(uint8_t(value>>8));
++        u->repulse_index=size_t(y)*game_st.repulse_field_width+x;
++        return true;
++    }
+     case 0x0c0: if (!unit_is_vulture(u) || value > 255) return false; u->vulture.spider_mine_count = value; return true;
+     case 0x0c4:
+         if (ut_worker(u)) { if (!position(value)) return false; u->worker.target_resource_position = eud95_unit_unpack_xy(value); return true; }
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -258,6 +258,19 @@
+                 if(reading)eud95_read_shadow.erase(shadow);
+                 invalidate_trigger_counts();return;
+             }
++        }
++    }
++    // The four repulsion bytes are live movement state. Legacy destructive
++    // readers may pass through invalid cell coordinates; keep only that
++    // temporary part shadowed, then commit the next valid complete candidate.
++    if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride&&
++       (address-eud95_unit_base)%eud95_unit_stride==0x14cu) {
++        auto shadow=eud95_read_shadow.find(address);
++        const bool reading=shadow!=eud95_read_shadow.end();
++        const uint32_t candidate=reading?merge(shadow->second.second):value;
++        if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {
++            if(reading)eud95_read_shadow.erase(shadow);
++            return;
+         }
+     }
+     if(eud97_write_energy_reader97(address,value,mask))return;

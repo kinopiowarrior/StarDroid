@@ -1,0 +1,96 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "retailFunctionSpans": [
+    {
+      "address": "0x49d52f",
+      "size": 34,
+      "sha256": "f6731019898c2827c6a3e2a7ae91895dac0211e3cdbecf86251ecac852f49586",
+      "meaning": "Free placement copies exact requested x/y to result"
+    },
+    {
+      "address": "0x49cdf5",
+      "size": 40,
+      "sha256": "36401abafb294360edeba5f9bab17ee935cbebd3e98699cfca8af6966390f9ab",
+      "meaning": "Displaced placement rounds perimeter bounds to multiples of eight"
+    },
+    {
+      "address": "0x430a90",
+      "size": 66,
+      "sha256": "f8ad809662a8c76d67901d066172aa2929ed5daa0fa55b3645aee57bf15bf0b1",
+      "meaning": "Rectangle lookup appends matching units in increasing x-index order"
+    },
+    {
+      "address": "0x4c73d2",
+      "size": 33,
+      "sha256": "c15351f86d069f97839b8d27dba3acad62969ac47ce822354f371326d3b6a98f",
+      "meaning": "FindUnitInLocation uses first matching rectangle result"
+    },
+    {
+      "address": "0x42f152",
+      "size": 159,
+      "sha256": "aa3d419b95e8687ab2cc66f08898e1b7c7d62e9b039f419fea581a652d4ac098",
+      "meaning": "Short-path target blocker bounds expand each live collision edge by the opposite mover extent plus one pixel."
+    },
+    {
+      "address": "0x42f1f1",
+      "size": 144,
+      "sha256": "4cf643ebe8a927dea79a960be73d118ffd54b9964f73eca2646be61cb47f1941",
+      "meaning": "A source on the expanded target boundary is copied to the path destination and marked reached, with not-stuck status."
+    },
+    {
+      "address": "0x430be0",
+      "size": 311,
+      "sha256": "f4eb1075f5f737ec59facb58d828c8351c9de85bd532926a1b0291a4d7306032",
+      "meaning": "Destination blocker search uses a broad rectangle then candidate extent plus mover extent plus one, with inclusive boundary comparisons."
+    },
+    {
+      "address": "0x4304d0",
+      "size": 965,
+      "sha256": "6abf2b96ed151868787ef18755d389d182c797750e406c28298de40b2b9c3a9d",
+      "meaning": "Directional movement collision search includes the entering edge and equality at the destination edge; zero displacement has no entering edge."
+    },
+    {
+      "address": "0x4f20d0",
+      "size": 134,
+      "sha256": "4c3bf371693791574b522d76384445d75b71cb17ed204d09f391904e5b811702",
+      "meaning": "FindCollidingUnit consumes the directional collision candidates with unit-state and interaction filters."
+    },
+    {
+      "address": "0x42da00",
+      "size": 144,
+      "sha256": "894bc9ba4e3e070595573941db921be9d67a4438f2826122dfda97b971408897",
+      "meaning": "DoesBlockPoint expands the blocker by mover extents and uses inclusive containment comparisons."
+    },
+    {
+      "address": "0x42fc10",
+      "size": 494,
+      "sha256": "24c2656aaaccc0923eeeb2b4bec245add45ffd5d5c14dc1d4b97708503ca1d14",
+      "meaning": "Path progression consumes the returned adjusted destination and updates the native movement target."
+    },
+    {
+      "address": "0x42fe00",
+      "size": 135,
+      "sha256": "eee6a0f86bf54de185fdf47b5a4ef31bd221623e1bedbd14b50b1207b0beaba2",
+      "meaning": "MakePath wrapper passes the movement unit and path request to path progression."
+    }
+  ],
+  "github": [
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/offsets_funcs_1161.h",
+      "purpose": "Identifies GetFittingPosition0x49D3E0 and FindUnitInLocation0x4C7380; identifies MakePath0x42FE00, FindCollidingUnit0x4F20D0 and DoesBlockPoint0x42DA00"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/possearch.hpp",
+      "purpose": "NewFind lower_bound, Add insertion and Find increasing-left traversal"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unitsearch.cpp",
+      "purpose": "MainUnitSearch::Add and same-x insertion ordering; CheckMovementCollision documents and implements inclusive entering-edge behavior"
+    }
+  ],
+  "limits": [
+    "Static inspection of caller-owned classic1.16.1 executable, not retail execution of the same map and input schedule.",
+    "The unchanged original multiplayer D/W map case remains unsupported; an identical-boundary witness does not establish full pathfinder or map equivalence.",
+    "Only span hashes and interpretations are distributed; no retail executable bytes or game assets."
+  ]
+}

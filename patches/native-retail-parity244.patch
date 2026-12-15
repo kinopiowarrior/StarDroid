@@ -1,0 +1,90 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -223,6 +223,7 @@
+ 	bool retail_parity241 = true;
+ 	bool retail_parity242 = true;
+ 	bool retail_parity243 = true;
++	bool retail_parity244 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -3433,7 +3434,7 @@
+ 		destroy_sprite(u->sprite);
+ 		u->sprite = nullptr;
+ 		free_path(u);
+-		if (!initialize_unit_type(u, unit_type, position, u->owner, game_st.retail_morph_motion203)) error("reinitialize_unit_type: initialize_unit_type failed");
++		if (!initialize_unit_type(u, unit_type, position, u->owner, game_st.retail_morph_motion203 || stock_rules244())) error("reinitialize_unit_type: initialize_unit_type failed");
+ 		int prev_max_hp = prev_unit_type->hitpoints.integer_part();
+ 		int hp = prev_max_hp ? prev_hp.integer_part() * u->unit_type->hitpoints.integer_part() / prev_max_hp : 1;
+ 		if (hp == 0) u->hp = 1_fp8;
+@@ -5692,6 +5693,9 @@
+ 					st.current_minerals[u->owner] -= mineral_cost;
+ 					st.current_gas[u->owner] -= gas_cost;
+ 				} else {
++					// 1.16.1 at 467654 decrements the zero 16-bit timer
++					// before billing. Only successful payment reloads it.
++					if (stock_rules244()) u->worker.repair_timer = 0xffff;
+ 					sprite_run_anim(u->sprite, iscript_anims::WalkingToIdle);
+ 					order_done(u);
+ 					return;
+@@ -6963,6 +6967,16 @@
+ 		}
+ 	}
+ 
++    // The new type is already visible while the birth animation runs.
++    // The command card is blank until the birth signal completes the unit.
++    bool zerg_birth_pending244(const unit_t* u) const {
++        return stock_rules244() && !u_completed(u) && u->order_type
++            && u->order_type->id == Orders::ZergBirth;
++    }
++
++    bool stock_rules244() const {
++        return game_st.retail_parity244 && stock_rules243();
++    }
+     bool stock_rules243() const {
+         return game_st.retail_parity243 && stock_rules242();
+     }
+@@ -17148,12 +17162,15 @@
+ 	                      bool retain_move_target = false) {
+ 		f->flingy_type = flingy_type;
+ 		f->movement_flags = 0;
+-		// Recycled unit/projectile slots must not inherit dormant motion state.
+-		// Free slots are recreated on load, so stale values also broke continuation.
+-		f->current_speed = 0_fp8;
+-		f->velocity = {};
+-		f->current_velocity_direction = heading;
+-		f->desired_velocity_direction = heading;
++		// 1.16.1 (496360) rebuilds the same mover during a morph. Only
++		// the next speed and facing reset. A fresh or recycled slot must
++		// still start clean, including when restoring a saved game.
++		if (!retain_move_target || !stock_rules244()) {
++			f->current_speed = 0_fp8;
++			f->velocity = {};
++			f->current_velocity_direction = heading;
++			f->desired_velocity_direction = heading;
++		}
+ 		f->next_speed = 0_fp8;
+ 		f->flingy_top_speed = flingy_type->top_speed;
+ 		f->flingy_acceleration = flingy_type->acceleration;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2043,7 +2043,7 @@
+             }
+             return unit_name(id);
+         }
+-        if (archon_merging(u) || (u_completed(u) && unit_unpowered(u))
++        if (archon_merging(u) || zerg_birth_pending244(u) || (u_completed(u) && unit_unpowered(u))
+             || (ut_addon(u) && u_completed(u) && !addon_is_attached(u))) return unit_name(id);
+ 		// A Terran SCV mid-construction shows only Cancel (Esc), like the original — all the
+ 		// normal worker actions are hidden. Cancel halts the build via Stop: the worker walks
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -40,7 +40,7 @@
+         return rally?232:231;
+     }
+     if(u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
+-    if(archon_merging(u)) return 228;
++    if(archon_merging(u) || zerg_birth_pending244(u)) return 228;
+     // Older saves have no explicit card for spell-created copies. Raw EUD
+     // writes to the hallucination status alone do not convert a real unit.
+     if(u_hallucination(u) && u->secondary_order_type && u->secondary_order_type->id == Orders::Hallucination2) return 244;

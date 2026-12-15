@@ -1,0 +1,426 @@
+{
+  "repository": "https://github.com/un1maginative/bwmapdb",
+  "revision": "5d841cbea3b5d3907ccccad10dbb4520984bc974",
+  "maps": [
+    {
+      "filename": "BuildingUnitStack.scx",
+      "repositoryPath": "FH - Test/BuildingUnitStack.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/BuildingUnitStack.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/BuildingUnitStack.scx",
+      "bytes": 40742,
+      "sha256": "2804e940e92976b00ab4a52099364b1d4843eb8ae164c499313de0c30715309a",
+      "gitBlobSha": "d287097003aed4dba99678adff69d285fb7aa0e2",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "GroundUnitsStackTest.scx",
+      "repositoryPath": "FH - Test/GroundUnitsStackTest.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/GroundUnitsStackTest.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/GroundUnitsStackTest.scx",
+      "bytes": 53800,
+      "sha256": "7737fd26100da4fbe42b7b858e9d975a8da2ea0936cea4fc667d6aea2a64ab7b",
+      "gitBlobSha": "29806c0ab62f74f0163caced5a25d5e66c672c80",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "StackedUnitsAndOtherTests.scx",
+      "repositoryPath": "FH - Test/StackedUnitsAndOtherTests.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/StackedUnitsAndOtherTests.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/StackedUnitsAndOtherTests.scx",
+      "bytes": 44900,
+      "sha256": "68e4c704aacbda10e774f8071b6a2a34795c7db1bfd539ac2c365de3b0f8ccaf",
+      "gitBlobSha": "fc2f27f663967a3bc7bffc4ef76cc67b8473bbb8",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "trigger order tester.scm",
+      "repositoryPath": "FH - Test/trigger order tester.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/trigger%20order%20tester.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/trigger%20order%20tester.scm",
+      "bytes": 39555,
+      "sha256": "e6cd5d06e6a382fa595f2c6dcfc927778ffc416fedde0c4b02f28366395c46df",
+      "gitBlobSha": "9912ac4ff482efea2b89e4b2f32064ba56c0a953",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Health Triggers.scm",
+      "repositoryPath": "FH - Test/Health Triggers.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Health%20Triggers.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Health%20Triggers.scm",
+      "bytes": 76710,
+      "sha256": "c414062a7960ff082ca9dc65490540c808dcb6e5e7988207dfc6ecc0058cbb6c",
+      "gitBlobSha": "a48c120f1b7e40287dc653a16d470a95468c4d8e",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "RandomizeUnitsPlayers.scm",
+      "repositoryPath": "FH - Test/RandomizeUnitsPlayers.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/RandomizeUnitsPlayers.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/RandomizeUnitsPlayers.scm",
+      "bytes": 53537,
+      "sha256": "5702d9492e57a7905eea841e55d99670ae317d4e4cf1ef8587aa5115f00f61a5",
+      "gitBlobSha": "e5fb1d58aba3153ef341821238e4f44fad5c2432",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Detect Units Dieing.scm",
+      "repositoryPath": "FH - Test/Detect Units Dieing.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Detect%20Units%20Dieing.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Detect%20Units%20Dieing.scm",
+      "bytes": 40341,
+      "sha256": "a19cdbbe50cf9bc3d856d8ae85abb91223200fa26eaaee9a99cd2d18264663e2",
+      "gitBlobSha": "5f992f07919a09d4fd636cf3f0728f4f908095b5",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "door test.scm",
+      "repositoryPath": "FH - Test/door test.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/door%20test.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/door%20test.scm",
+      "bytes": 23399,
+      "sha256": "6772dd731551237cf15599f19292070951d48aaaa7e6fcde752caf3d96e79b7c",
+      "gitBlobSha": "0cb3b85d524fc402d7a8979f91254c94dc5bc6ee",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Invisible Bunkers.scm",
+      "repositoryPath": "FH - Test/Invisible Bunkers.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Invisible%20Bunkers.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Invisible%20Bunkers.scm",
+      "bytes": 40484,
+      "sha256": "fcac05d9853e9c29cd09b84e2e0882a4621753d439287cd632bd7dcd84c4eac6",
+      "gitBlobSha": "6223b3e74a7301282c6435dbf5ca559754c88f7e",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Binary Calculator v1.0.scx",
+      "repositoryPath": "FH - Test/Binary Calculator v1.0.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Binary%20Calculator%20v1.0.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Binary%20Calculator%20v1.0.scx",
+      "bytes": 43718,
+      "sha256": "3e5409b4674193c9e50b7a7b7026a86fc401787ae4858cac450545d0e4517ed3",
+      "gitBlobSha": "dd1a9ec00f9a94dd2f3a8c9dd29ea0b6664035f7",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "RemoveCreep.scx",
+      "repositoryPath": "FH - Test/RemoveCreep.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/RemoveCreep.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/RemoveCreep.scx",
+      "bytes": 40258,
+      "sha256": "f83b1baf7263afc584087c382b29392eaac0c6121302dd4c2ad9a8819bdc6955",
+      "gitBlobSha": "14cc1d020f20108ccfcd2c3968b859005e9a0cea",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Stacked Cannon Defense.scm",
+      "repositoryPath": "F2 - Defense/~Cannon/Stacked Cannon Defense.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Cannon/Stacked%20Cannon%20Defense.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Cannon/Stacked%20Cannon%20Defense.scm",
+      "bytes": 39325,
+      "sha256": "7a31a8ed4d9621c9616a943b33a8455883270dfc7d8a751358b4e8c93f05a99a",
+      "gitBlobSha": "a7f8e9652bb97c2394f8fc499a27c30df9f191be",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Turret Defense with STACK.scm",
+      "repositoryPath": "F2 - Defense/~Turret/Turret Defense with STACK.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Turret/Turret%20Defense%20with%20STACK.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Turret/Turret%20Defense%20with%20STACK.scm",
+      "bytes": 83783,
+      "sha256": "daa14faa88b406ad4b728ed51c81455989e0af29343892748bfb92e4f5391c98",
+      "gitBlobSha": "6dcf08bc8b313d8781fedb8659383b2155ffa8cb",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Another Defense Stackv6.1.scx",
+      "repositoryPath": "F2 - Defense/Another Defense/Another Defense Stackv6.1.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Another%20Defense/Another%20Defense%20Stackv6.1.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Another%20Defense/Another%20Defense%20Stackv6.1.scx",
+      "bytes": 42046,
+      "sha256": "e5dba6b64e0fe378483b182d38354730b69fbecb23404c92ff650644a3aa9e38",
+      "gitBlobSha": "2273e21085e3e96e583682f44d74bf4c39bade1a",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "OMFG The Carriers V231.scx",
+      "repositoryPath": "F1 - Custom/OMFG THE UNITS/OMFG The Carriers V231.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F1%20-%20Custom/OMFG%20THE%20UNITS/OMFG%20The%20Carriers%20V231.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F1%20-%20Custom/OMFG%20THE%20UNITS/OMFG%20The%20Carriers%20V231.scx",
+      "bytes": 340164,
+      "sha256": "730852f4e6b5027e5d1f32f00f3da885cd8edc87f7bc62e09efe024bf3e02316",
+      "gitBlobSha": "1f40b1cd2a6539cc656b9803670e377adfdcb4fe",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "mecaVScarrier1.scx",
+      "repositoryPath": "F8 - Control/~Computer Single/mecaVScarrier1.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F8%20-%20Control/~Computer%20Single/mecaVScarrier1.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F8%20-%20Control/~Computer%20Single/mecaVScarrier1.scx",
+      "bytes": 25022,
+      "sha256": "0a0044ccf55c6c09e8f5060e28ca1b200dc2f8acf688b0a9e76f29be12285792",
+      "gitBlobSha": "77f0a1b46193a67f2fc85f5deaa60324a2c2cd57",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Interceptor Dodge.scx",
+      "repositoryPath": "FE - Obstacle/Dodge/Interceptor Dodge.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FE%20-%20Obstacle/Dodge/Interceptor%20Dodge.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FE%20-%20Obstacle/Dodge/Interceptor%20Dodge.scx",
+      "bytes": 27853,
+      "sha256": "134b1abe5bed093cd0304245aca92dc86154b91dd1d70c7fec1383c939f044aa",
+      "gitBlobSha": "21952bbaa945d5b80cb5d10bb9393080c726e811",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Talking Battleship FINAL.scx",
+      "repositoryPath": "FF - Games/Arcade/Talking Battleship FINAL.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Arcade/Talking%20Battleship%20FINAL.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Arcade/Talking%20Battleship%20FINAL.scx",
+      "bytes": 1598662,
+      "sha256": "731d4f9a91729d967f71b459802ab0d7439e3ae930677c895697bed4e61ffca4",
+      "gitBlobSha": "17df4cfdbc9bafa078c6562b1254dc3c98ef40e3",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "BlackJack.scx",
+      "repositoryPath": "FF - Games/Board/BlackJack.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Board/BlackJack.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Board/BlackJack.scx",
+      "bytes": 32357,
+      "sha256": "6f24401e23d5b72d51bd74c7d1c6648dfc36b6faaa2c6467250cbeaf513838b0",
+      "gitBlobSha": "86b7d28f3b8ead79b1c7c9c2b0f38c1ebd4ca42a",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Final Fantasy 7 v3.0.scx",
+      "repositoryPath": "FA - RPG/Final Fantasy/Final Fantasy 7 v3.0.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FA%20-%20RPG/Final%20Fantasy/Final%20Fantasy%207%20v3.0.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FA%20-%20RPG/Final%20Fantasy/Final%20Fantasy%207%20v3.0.scx",
+      "bytes": 87621,
+      "sha256": "5d158185bf7475ee052f9a0190ebf8e4e6da65b2e6ae021dfe237232cd8ea35c",
+      "gitBlobSha": "30f729769c6f9e86ffccc55452b2a26dac313965",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Desert Strike v0,996.scx",
+      "repositoryPath": "F7 - Tug/Desert Strike/Desert Strike v0,996.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F7%20-%20Tug/Desert%20Strike/Desert%20Strike%20v0%2C996.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F7%20-%20Tug/Desert%20Strike/Desert%20Strike%20v0%2C996.scx",
+      "bytes": 78883,
+      "sha256": "f7c8c083a174069450886d101f2d972bc07286fc435c9d01d8075821b99f8f1c",
+      "gitBlobSha": "9f1e51797818a1adaa5749a18094987ced77a645",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Freeze Tag CPU IT.scm",
+      "repositoryPath": "FD - Tag/Freeze Tag/Freeze Tag CPU IT.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FD%20-%20Tag/Freeze%20Tag/Freeze%20Tag%20CPU%20IT.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FD%20-%20Tag/Freeze%20Tag/Freeze%20Tag%20CPU%20IT.scm",
+      "bytes": 43889,
+      "sha256": "10490d7ff07e9931f9dbba4b5a83016e3cd4e26f628690c77074b500193089bc",
+      "gitBlobSha": "4d3cef99800ff468223d2e4366e9e731abc36213",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Minesweeper v1.7.scx",
+      "repositoryPath": "FF - Games/Arcade/Minesweeper v1.7.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Arcade/Minesweeper%20v1.7.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FF%20-%20Games/Arcade/Minesweeper%20v1.7.scx",
+      "bytes": 31440,
+      "sha256": "4e38668ab3a407c33e2c45381650bf38e7bf73cee3c2facf71a89cb5477816ce",
+      "gitBlobSha": "fc7f68bd35c76c7412dc79fc196700e97c10762d",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Five Triggers.scx",
+      "repositoryPath": "FH - Test/Five Triggers.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Five%20Triggers.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FH%20-%20Test/Five%20Triggers.scx",
+      "bytes": 41790,
+      "sha256": "97ae58dca39f68e6f93a007df8c16cbe0fda5f44ce7335b1491d1e3eb912f995",
+      "gitBlobSha": "bdd7fa768d53b31005936df8da262bff14915ada",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Lights-ONOFF v2.0! NEW.scm",
+      "repositoryPath": "F2 - Defense/Lights-ONOFF v2.0! NEW.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Lights-ONOFF%20v2.0%21%20NEW.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Lights-ONOFF%20v2.0%21%20NEW.scm",
+      "bytes": 38892,
+      "sha256": "4b1ceccff3f3fd13bc337e519b048d8462302f47eef689e06aca5374741e9ab9",
+      "gitBlobSha": "358d6e06d8921ad17bd27e4a84410f441e8aa4bd",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Stacked Cannon Defense 3.scm",
+      "repositoryPath": "F2 - Defense/~Cannon/Stacked Cannon Defense 3.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Cannon/Stacked%20Cannon%20Defense%203.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Cannon/Stacked%20Cannon%20Defense%203.scm",
+      "bytes": 39332,
+      "sha256": "29d95cef9d78a0aac8daa5672d6eb62e7b9fd7755db16167119088cf54a397cf",
+      "gitBlobSha": "50074dd560756b317d954803d45a7278a53d2531",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Turret D Stack Pro 2.78.scx",
+      "repositoryPath": "F2 - Defense/~Turret/Turret D Stack Pro 2.78.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Turret/Turret%20D%20Stack%20Pro%202.78.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Turret/Turret%20D%20Stack%20Pro%202.78.scx",
+      "bytes": 82660,
+      "sha256": "da7e7b74e758b6c37de508724819b3a9f66b917412f0e8a18b1098e7d0727cd7",
+      "gitBlobSha": "df14ad3081871b2c52c654fcee07803d11ecf2a7",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Carrier Defense 6-WAY V5.SCX",
+      "repositoryPath": "F2 - Defense/Carrier Defense 6-WAY V5.SCX",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Carrier%20Defense%206-WAY%20V5.SCX",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Carrier%20Defense%206-WAY%20V5.SCX",
+      "bytes": 79839,
+      "sha256": "77f33b7b056d31f7643085b4783717b430a1c5401854b9dd590fae5a449b7ea5",
+      "gitBlobSha": "65082ac76596ddaa191f44adf9a44b210450ab74",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Art of Defence Stacked$.scx",
+      "repositoryPath": "F1 - Custom/Art of Defence/Art of Defence Stacked$.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F1%20-%20Custom/Art%20of%20Defence/Art%20of%20Defence%20Stacked%24.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F1%20-%20Custom/Art%20of%20Defence/Art%20of%20Defence%20Stacked%24.scx",
+      "bytes": 68480,
+      "sha256": "74e8f38f6378381c0f11a6590a562c5a09770b497d9fdaaa85b8684ca035fbc5",
+      "gitBlobSha": "9f2d1c4d8776032083e9d94a0d766335e3ae72ac",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Battlestack! v1.5.scx",
+      "repositoryPath": "F2 - Defense/Battlestack! v1.5.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Battlestack%21%20v1.5.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Battlestack%21%20v1.5.scx",
+      "bytes": 146843,
+      "sha256": "084b86ebc56145484aada7bc3fe0bacf394812c44c72883c09b1461462fdc98f",
+      "gitBlobSha": "af8c735f51963f035159067f1e58dd83a73c4b39",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Cat N Mouse -Cpu -Stack v.2.scx",
+      "repositoryPath": "FD - Tag/Cat and Mouse CPU/Cat N Mouse -Cpu -Stack v.2.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/FD%20-%20Tag/Cat%20and%20Mouse%20CPU/Cat%20N%20Mouse%20-Cpu%20-Stack%20v.2.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/FD%20-%20Tag/Cat%20and%20Mouse%20CPU/Cat%20N%20Mouse%20-Cpu%20-Stack%20v.2.scx",
+      "bytes": 119013,
+      "sha256": "8efdc91ef0042ff2fba8c3da9d5b289fdd3038a4b7d6b3badf26aa0f19388a7f",
+      "gitBlobSha": "7b9d8748f4275c0502c905a5664f4c3c4f09f554",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "5-Way Stacked v6.scx",
+      "repositoryPath": "F2 - Defense/5-Way Stacked v6.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/5-Way%20Stacked%20v6.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/5-Way%20Stacked%20v6.scx",
+      "bytes": 51337,
+      "sha256": "f58e8c1668e344a005b2554dd5398a7e9808f5c8094990d67e91d7e2c7be2ec2",
+      "gitBlobSha": "3ad1ddd718bda6a367d21b2d058c935f6ba53d79",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Choose Your D 10way Stack!.scm",
+      "repositoryPath": "F2 - Defense/Choose Your Defense/Choose Your D 10way Stack!.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Choose%20Your%20Defense/Choose%20Your%20D%2010way%20Stack%21.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Choose%20Your%20Defense/Choose%20Your%20D%2010way%20Stack%21.scm",
+      "bytes": 67353,
+      "sha256": "d1ee432d8e5e6b25cc997bd3fc9b8903c89109ddf6069f7bf134cb524590125d",
+      "gitBlobSha": "cb4ad4d29b78dd473321ed9a5159125393b65a7e",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "New Stack Defense (3.01).scx",
+      "repositoryPath": "F2 - Defense/New Stack Defense (3.01).scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/New%20Stack%20Defense%20%283.01%29.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/New%20Stack%20Defense%20%283.01%29.scx",
+      "bytes": 57053,
+      "sha256": "1c27170f7078ca5d20a84f84cb4da106a458649adaea6c1634294a4606ff5a2e",
+      "gitBlobSha": "4cd3a2263dc09b0ccee3568a65735b9c46928e7a",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Maze Defense 4.9 stack!.scm",
+      "repositoryPath": "F2 - Defense/Maze Defense/Maze Defense 4.9 stack!.scm",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Maze%20Defense/Maze%20Defense%204.9%20stack%21.scm",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Maze%20Defense/Maze%20Defense%204.9%20stack%21.scm",
+      "bytes": 74661,
+      "sha256": "735c9ffd12a5b571abcebcc05c50d9892119f2a575acfe59450d14ba8941589d",
+      "gitBlobSha": "813f2f0cfc39742ccd38520afed4ac7e9c7852a0",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Income Defense vFinal.scx",
+      "repositoryPath": "F2 - Defense/Income Defense/Income Defense vFinal.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Income%20Defense/Income%20Defense%20vFinal.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Income%20Defense/Income%20Defense%20vFinal.scx",
+      "bytes": 45047,
+      "sha256": "be8e2d382c13e4e8b7fb3e234323ff71c7450f2996f1c83289ea13be04283719",
+      "gitBlobSha": "8efd6ab64cb6bf4cd0b4f71066a2ab052c346a21",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Poker Defense 5.0.i.scx",
+      "repositoryPath": "F2 - Defense/Poker Defense/Poker Defense 5.0.i.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Poker%20Defense/Poker%20Defense%205.0.i.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Poker%20Defense/Poker%20Defense%205.0.i.scx",
+      "bytes": 62415,
+      "sha256": "0a8113f3e103b47cac291e2d87f7524643d58c57c1f9bbda6921451173592a38",
+      "gitBlobSha": "e8e623446cd19761e7db03af079cedaa0ef68576",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Random Bunker Def v.1.2b.scx",
+      "repositoryPath": "F2 - Defense/~Bunker/Random Bunker Def v.1.2b.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Bunker/Random%20Bunker%20Def%20v.1.2b.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Bunker/Random%20Bunker%20Def%20v.1.2b.scx",
+      "bytes": 123429,
+      "sha256": "4d8dc574f3b4388b619ba0591ce20c5b9336f89c4e399f632e7628a0ca28d52e",
+      "gitBlobSha": "c99fd3955506d71d57ca6a6791196dac193ae797",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Diplomacy - 1939.scx",
+      "repositoryPath": "F5 - Conquest/~Diplomacy/Diplomacy - 1939.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F5%20-%20Conquest/~Diplomacy/Diplomacy%20-%201939.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F5%20-%20Conquest/~Diplomacy/Diplomacy%20-%201939.scx",
+      "bytes": 188054,
+      "sha256": "934f9911b5f2ae86bede025212d17e5f6a29a1e22b3ae7ae0332b4e59dff38ad",
+      "gitBlobSha": "60ef97ae86c76e6c225d8714e9afd4973691e7a0",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Impossible Defence 1.1.scx",
+      "repositoryPath": "F2 - Defense/Impossible Defence 1.1.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Impossible%20Defence%201.1.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Impossible%20Defence%201.1.scx",
+      "bytes": 40751,
+      "sha256": "f56fa4b974b2f223f5bd7a91e5f31aacd7f5fa1345478e9fb0a65f1c679fee9e",
+      "gitBlobSha": "75dd0870a34a44cc24baecf5a9a9528123311693",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Nuke Defense.scx",
+      "repositoryPath": "F2 - Defense/~Nuke/Nuke Defense.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Nuke/Nuke%20Defense.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/~Nuke/Nuke%20Defense.scx",
+      "bytes": 64502,
+      "sha256": "67195bfaeba2789509ad69f1f270354165718fc7aa79f61eaddd3e1234c75c08",
+      "gitBlobSha": "6adeefd24767b23c5b88f53e073386fea8f66160",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    },
+    {
+      "filename": "Random Beacon D 2v0.6.scx",
+      "repositoryPath": "F2 - Defense/Random Beacon D 2v0.6.scx",
+      "sourceUrl": "https://github.com/un1maginative/bwmapdb/blob/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Random%20Beacon%20D%202v0.6.scx",
+      "downloadUrl": "https://raw.githubusercontent.com/un1maginative/bwmapdb/5d841cbea3b5d3907ccccad10dbb4520984bc974/F2%20-%20Defense/Random%20Beacon%20D%202v0.6.scx",
+      "bytes": 99212,
+      "sha256": "a48e872883223854180550f299d4a22de9f88e004e539c93cc5ba1d63044f55c",
+      "gitBlobSha": "186d31942cfb199985f82021db0a75bff29c9607",
+      "redistribution": "Not established; test-only, excluded from APK and source archive."
+    }
+  ]
+}

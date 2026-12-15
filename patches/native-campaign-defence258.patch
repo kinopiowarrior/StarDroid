@@ -1,0 +1,81 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -236,8 +236,9 @@
+     bool retail_parity254 = true;
+     bool retail_parity255 = true;
+     bool retail_parity256 = true;
+     bool retail_parity257 = true;
++    bool retail_parity258 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+     // Set only by the admitted Remastered replay loader; ordinary games retain
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2558,9 +2558,11 @@
+         if(!has_available_resources_for(owner,ut))return false;
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(issuer256 && u!=issuer256)continue;
+             const bool enqueue=issuer256 && ut_building(u) && !ut_building(ut) && u->build_queue.size()<5;
+-            if(unit_dying(u)||!u_completed(u)||(!enqueue&&!u->build_queue.empty())||!unit_can_build(u,ut)||!ai_local(owner,u)||ai_defence_reserved97(owner,u))continue;
++            if(unit_dying(u)||!u_completed(u)||(!enqueue&&!u->build_queue.empty())||!unit_can_build(u,ut)||!ai_local(owner,u))continue;
++            // A guard owns its paid slot, not all five slots in this building.
++            if(ai_defence_reserved97(owner,u,enqueue && campaign_normal258()))continue;
+             if(u_order_not_interruptible(u)||u->status_flags&unit_t::status_flag_iscript_nobrk)continue;
+             // PlaceAddon starts its secondary build order on a later frame.
+             // Training during either phase would be overwritten by that order.
+             if(u->order_type->id==Orders::PlaceAddon || u->secondary_order_type->id==Orders::BuildAddon)continue;
+@@ -3716,8 +3718,9 @@
+         if(campaign_normal256() && ai_clock>=next_town_update223) {
+             const int owner=(town_update_owner223+1)%8;
+             jobs256[owner].clear();
+             if(campaign_ready256(owner))ai_guard_tick97(owner);
++            campaign_begin_visit258(owner);
+         }
+         if(campaign_orders254())campaign_reserves254();
+         if(campaign_attacks253())for(int p=0;p<8;++p) {
+             campaign_attack_tick253(p);
+@@ -3744,8 +3747,9 @@
+                 // modes keep their own fixed-rate manager.
+                 if(campaign_ready256(p)) {
+                     campaign_plan256(p);
+                     campaign_bunkers256(p);
++                    campaign_end_visit258();
+                 } else if(!campaign_normal256() && campaign_normal255() && campaign_owner254(p) && ai_clock>=10*16)
+                     ai_guard_tick97(p);
+                 auto& detached=detached_town_units224[p];
+                 detached.erase(std::remove_if(detached.begin(),detached.end(),[&](unit_id id){
+--- a/web/campaign_defence97.h
++++ b/web/campaign_defence97.h
+@@ -1,11 +1,13 @@
+ // Included inside campaign_ai. Retail 43F100/43E760 uses composition batches,
+ // recruits before requesting production, and distinguishes walkable regions.
+ // The surrounding alert/production scheduler is native, not retail timing.
+-    bool ai_defence_reserved97(int owner,const unit_t* u) const {
++    bool ai_defence_reserved97(int owner,const unit_t* u,bool append_training=false) const {
+         if(owner<0||owner>=8||!u)return false;
+-        if(ai_guard_reserved97(owner,u))return true;
+         const auto id=get_unit_id(u);
++        if(append_training) {
++            for(const auto& guard:resource_guards97[owner])if(guard.unit==id)return true;
++        } else if(ai_guard_reserved97(owner,u))return true;
+         for(const auto& region:defence_regions97[owner]) {
+             if(std::find(region.defenders.begin(),region.defenders.end(),id)!=region.defenders.end())return true;
+             for(const auto& pending:region.training)if(pending.unit==id||pending.producer==id)return true;
+         }
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -484,8 +484,13 @@
+         for(auto& r:regions112[owner])if(!r.detector.raw_value&&(r.state==1||r.state==2||r.state==7||r.state==8||r.state==9)) {
+             xy dest=ai_region_center112(r.region);if(!is_reachable(u,dest))continue;
+             r.detector=id;set_unit_move_target(u,dest);return true;
+         }
++        if(campaign_normal258() && campaign_owner254(owner)) {
++            if(u->order_state!=2){u->order_state=2;return true;}
++            if(unit_is_at_move_target(u))campaign_scout258(u);
++            return true;
++        }
+         if(!unit_is_at_move_target(u))return true;
+         auto* current=get_region_at(u->position);
+         ai_region112(owner,int(current->index)).last_scouted=ai_clock;
+         int best=-1,priority=-1,visited=0x7fffffff;

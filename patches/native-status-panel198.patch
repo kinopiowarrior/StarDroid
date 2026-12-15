@@ -1,0 +1,96 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2021,7 +2021,7 @@
+ 		}
+ 
+ 		// Title line carries the unit's status: "name \t HP x/y \t <second stat, or empty>".
+-		int hp = sel->hp.ceil().integer_part(), maxhp = sel->unit_type->hitpoints.ceil().integer_part();
++		int hp = sel->hp.ceil().integer_part(), maxhp = wire_display_type(sel)->hitpoints.ceil().integer_part();
+ 		const unsigned panel97=eud96_unit_panel96(sel);
+         const bool name_only97=panel97==3,full_panel96=panel97==1||panel97==2;
+ 		a_string stat2;
+@@ -2032,14 +2032,14 @@
+ 			stat2 = format("%s %d", unit_is_mineral_field(sel) ? "Minerals" : "Gas", sel->building.resource.resource_count);
+ 		// Energy for casters and energy buildings (Comsat, Nuclear Silo…); shown alongside
+ 		// shields for the Protoss casters that have both.
+-		if (ut_has_energy(sel) && !u_hallucination(sel)) {
++		if ((spectator || sel->owner == my_player) && ut_has_energy(sel) && !u_hallucination(sel)) {
+ 			if (!stat2.empty()) stat2 += " \xb7 ";   // " · "
+ 			stat2 += format("Energy %d/%d", sel->energy.integer_part(), unit_max_energy(sel).integer_part()).c_str();
+ 		}
+         if(name_only97)stat2.clear();
+ 		card_text += title;
+ 		card_text += '\t';
+-		if (!name_only97&&(full_panel96||((!ut_resource(sel)||unit_is_refinery(sel))&&!unit_is_special_beacon(sel)))&&!u_invincible(sel)) card_text += format("HP %d/%d", hp, maxhp).c_str();
++		if (!name_only97&&(full_panel96||((!ut_resource(sel)||unit_is_refinery(sel))&&!unit_is_special_beacon(sel)))&&!u_invincible(sel) && maxhp <= 9999 && sel->unit_type->shield_points <= 9999) card_text += format("HP %d/%d", hp, maxhp).c_str();
+ 		card_text += '\t'; card_text += stat2.c_str();
+ 		// Status effects (field 4). Blind and parasite have no in-world overlay sprite, so
+ 		// this panel line is the only place they're visible; the rest also draw on the unit
+@@ -2147,7 +2147,7 @@
+ 		details_text = format("%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",u->kill_count,
+ 			u->unit_type->has_shield ? u->shield_points.integer_part() : -1,
+ 			u->unit_type->shield_points,
+-            unit_status_energy(u),unit_status_max_energy(u),panel96?int(panel96==2):(ut_building(u)?1:0),
++            (spectator || u->owner == my_player) ? unit_status_energy(u) : -1,unit_status_max_energy(u),panel96?int(panel96==2):(ut_building(u)?1:0),
+ 			unit_can_detect(u) && !u_hallucination(u) ? 1 : 0, supplied,
+ 			st.supply_used[u->owner][ri].raw_value / 2,
+ 			std::min<int>(max_supply95(u->owner,ri).raw_value / 2,available_supply(u->owner,ri).raw_value / 2),ri,cargo ? 1 : 0);
+@@ -2215,14 +2215,18 @@
+         for (const auto& order : u->order_queue) if (order.order_type->id == Orders::CompletingArchonSummon) return true;
+         return false;
+     }
+-	const char* build_status() {
++	const unit_t* status_addon198(const unit_t* u) const {
++        if (!u || !u_grounded_building(u) || !u->secondary_order_type || u->secondary_order_type->id != Orders::BuildAddon) return nullptr;
++        return u->current_build_unit && !u_completed(u->current_build_unit) ? u->current_build_unit : nullptr;
++    }
++    const char* build_status() {
+ 		status_text.clear();
+ 		unit_t* u = primary_selected();
+ 		if (!u || current_selection.size() != 1 || eud96_unit_panel96(u)==3 || (!spectator && u->owner != my_player)) return status_text.c_str();
+ 		// Workers use build_queue internally for a destination building, not a
+ 		// production queue. A Drone walking to morph still shows its normal stats.
+ 		if (ut_worker(u) || (u_completed(u) && unit_unpowered(u))) return status_text.c_str();
+-		auto pct = [](int done, int total) { return total > 0 ? 100 * done / total : 0; };
++		auto pct = [](int done, int total) { return total > 0 ? int(std::clamp<int64_t>(int64_t(done) * 100 / total, 0, 100)) : 0; };
+ 		if (archon_merging(u)) {
+             int bt = u->unit_type->build_time;
+             status_text = format("%d\t%s", std::min(99, pct(bt - u->remaining_build_time, bt)), unit_name(u->unit_type->id));
+@@ -2244,7 +2248,10 @@
+ 		} else if (!u_completed(u)) {
+ 			int bt = u->unit_type->build_time;
+ 			status_text = format("%d\t%s", pct(bt - u->remaining_build_time, bt), unit_name(u->unit_type->id));
+-		} else if (unit_is_researching(u)) {
++		} else if (auto* addon = status_addon198(u)) {
++            int total = addon->unit_type->build_time;
++            status_text = format("%d\t%s", pct(total - addon->remaining_build_time, total), unit_name(addon->unit_type->id));
++        } else if (unit_is_researching(u)) {
+ 			const tech_type_t* te = u->building.researching_type;
+ 			status_text += format("%d", pct(te->research_time - u->building.upgrade_research_time, te->research_time));
+ 			status_text += '\t'; status_text += tech_name(te);
+@@ -2498,6 +2505,7 @@
+ 		sync_selection();
+ 		unit_t* u = primary_selected();
+         if (u && u_grounded_building(u) && !u_completed(u)) { cmd_bare(24); return; }
++        if (slot == 0 && status_addon198(u)) { cmd_bare(52); return; }
+ 		if (u && u->build_queue.empty() && unit_is_researching(u)) { cmd_bare(49); return; }
+ 		if (u && u->build_queue.empty() && unit_is_upgrading(u)) { cmd_bare(51); return; }
+ 		cmd_cancel_slot(slot);
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -526,6 +526,7 @@
+     auto* u = g_ui ? g_ui->primary_selected() : nullptr;
+     if (!u) return -1;
+     if (!u->build_queue.empty()) return (int)u->build_queue.front()->id;
++    if (auto* addon = g_ui->status_addon198(u)) return int(addon->unit_type->id);
+     if (g_ui->unit_is_researching(u)) return u->building.researching_type->icon;
+     if (g_ui->unit_is_upgrading(u)) return u->building.upgrading_type->icon;
+     return -1;
+@@ -537,6 +538,7 @@
+     if (g_ui->archon_merging(u)) return 5;
+     if (!g_ui->u_completed(u)) return 4;
+     if (!u->build_queue.empty()) return 1;
++    if (g_ui->status_addon198(u)) return 6;
+     if (g_ui->unit_is_researching(u)) return 2;
+     if (g_ui->unit_is_upgrading(u)) return 3;
+     return 0;

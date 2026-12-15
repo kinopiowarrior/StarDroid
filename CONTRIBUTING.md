@@ -1,6 +1,6 @@
 # Contributing to StarDroid
 
-Start with the [build guide](docs/BUILDING.md) and the [validation record](docs/archive/VALIDATION.md).
+Start with the [build guide](docs/BUILDING.md) and the [current test results](validation/debris259.json).
 
 ## Reporting a problem
 

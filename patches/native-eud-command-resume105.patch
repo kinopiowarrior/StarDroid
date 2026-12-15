@@ -1,0 +1,10 @@
+--- a/eud_commands105.h
++++ b/eud_commands105.h
+@@ -20,6 +20,7 @@
+     if(remaining<2)return fail("truncated selection",at);
+     if(p[1]>12)return fail("selection count exceeds12",at);
+     size=2+unsigned(p[1])*2;break;
++   case 17:size=1;break; // Real Resume; dispatch already requires an unpaused world.
+    case 19:size=3;break;
+    case 20:size=10;break;
+    case 21:size=11;break;

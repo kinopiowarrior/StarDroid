@@ -1,0 +1,29 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.util.*;
+public final class ObserverProduction159Harness {
+ static int checks;static void need(boolean yes,String reason){checks++;if(!yes)throw new AssertionError(reason);}
+ public static void main(String[] args){
+  for(int mode=0;mode<3;mode++)for(int race=0;race<3;race++)for(int kind=1;kind<=5;kind++)for(int target:new int[]{-1,1})for(boolean readOnly:new boolean[]{false,true}){
+   Hud159 h=new Hud159();h.race=race;h.readOnly159=readOnly;NativeBridge.kind=kind;NativeBridge.target=target;NativeBridge.race=race;RemasteredArt.mode=mode;
+   h.drawProduction(new Canvas(),"50",0,0);
+   int count=(kind==4||kind==5)&&target<0?0:kind==1?5:1;
+   need(h.hits.size()==count,"Production jobs hidden in observer mode");
+   for(int i=0;i<h.hits.size();i++)need(h.hits.get(i).cancel==(readOnly?-1:i),"Production cancel action incorrect");
+   need(h.productionProgress152.calls==1,"Progress bar disappeared");
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+ }
+}
+final class NativeBridge{static int kind,target,race;static int value(int key,int index){return key==3?kind:key==4?(index==0?target:index):key==5?race:key==1?106:key==2?20:0;}}
+final class NativeArt{
+ static final Paint PIXELS=new Paint();static class Font{void draw(Canvas c,String s,float x,float y,int width,int align,int color,int line){}}
+ static class PCX{Bitmap image=new Bitmap();}static class Widget{int x,y,w=32,h=32;}static class Dialog{Widget get(int id){return new Widget();}}
+}
+final class RemasteredArt{static int mode;static Bitmap replacement(Bitmap b){return mode==0?null:b;}}
+final class ProductionProgress152{int calls;void draw(Canvas c,Bitmap empty,Bitmap full,float x,float y,int amount,Paint p){calls++;}}
+final class Hud159{
+ int race;boolean readOnly159;NativeArt.Font small=new NativeArt.Font(),tiny=small;NativeArt.Dialog production=new NativeArt.Dialog();NativeArt.PCX progressEmpty=new NativeArt.PCX(),progressFull=new NativeArt.PCX();Paint consolePaint137=new Paint();ProductionProgress152 productionProgress152=new ProductionProgress152();
+ static class Hit{RectF rect;int cancel=-1;}List<Hit>hits=new ArrayList<>();
+ String string(int index,String fallback){return fallback;}void singleLine137(Canvas c,NativeArt.Font f,String text,float x,float y,int width,int color){}void image(Canvas c,Bitmap b,float x,float y){}Bitmap icon(int id,int color){return new Bitmap();}Bitmap frame(int id){return new Bitmap();}
+ /* PRODUCTION_METHODS */
+}

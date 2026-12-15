@@ -1,0 +1,21 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1265,7 +1265,8 @@
+ 	}
+ 
+     // Technology prerequisites are shown even when already satisfied. The selected
+-    // producer is implicit; consumed morph units are explicit. Addon parents (e.g.
++    // producer (including a building being morphed) is implicit; consumed mobile
++    // morph units are explicit. Addon parents (e.g.
+     // Science Facility behind Physics Lab) are omitted because they are implied.
+     a_string command_requirements113(const cmd_t& c) {
+         using U = UnitTypes;
+@@ -1298,7 +1299,7 @@
+             if(!implied)add(unit_name(id));
+         }
+         if(c.ut==U::Zerg_Lurker)add(tech_name(get_tech_type(TechTypes::Lurker_Aspect)));
+-        if(c.act==C_MORPH || c.act==C_MORPHBLDG) {
++        if(c.act==C_MORPH) {
+             U source=bw_what_builds(c.ut);
+             if(source!=U::None && source!=U::Zerg_Larva && source!=U::Zerg_Drone
+                 && source!=req[0] && source!=req[1])add(unit_name(source));

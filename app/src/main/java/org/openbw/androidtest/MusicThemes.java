@@ -4,6 +4,28 @@ package org.openbw.androidtest;
 final class MusicThemes {
   private MusicThemes() {}
 
+  private static final int[] ORIGINAL_FIRST_ROW = {12, 1, 22};
+  private static final int[] EXPANSION_FIRST_ROW = {49, 40, 32};
+
+  // Installed mapdata rows include the Terran tutorial, the alternate missions,
+  // and the bonus map. The displayed mission number does not encode that order.
+  static int campaignSequenceIndex(byte[] mapData, String[] names, String prefix,
+      int race, boolean expansion, boolean separateFourthTheme) {
+    if (mapData == null || prefix == null || prefix.isEmpty() || race < 0 || race > 2) return 0;
+    String directory = prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
+    int first = (expansion ? EXPANSION_FIRST_ROW : ORIGINAL_FIRST_ROW)[race];
+    for (int row = 1; row < Math.min(65, mapData.length / 4); row++) {
+      long index = u32(mapData, row * 4);
+      if (index < 1 || index > names.length) continue;
+      String path = names[(int)index - 1].replace('\\', '/');
+      if (!directory.equalsIgnoreCase(path)) continue;
+      int offset = Integer.remainderUnsigned(row - first, 3);
+      // Separate HD themes loop 4,1,2,3. The legacy first file plays 4 then 1.
+      return expansion && separateFourthTheme && offset != 0 ? offset + 1 : offset;
+    }
+    return 0;
+  }
+
   static int appendedThemeMs(byte[] combined, byte[] original) {
     Pcm a = Pcm.read(combined), b = Pcm.read(original);
     if (a == null || b == null || a.rate != b.rate || a.channels != b.channels

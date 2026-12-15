@@ -1,0 +1,136 @@
+--- /dev/null
++++ b/eud_drop105.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <cstdint>
++#include <algorithm>
++namespace bwgame { namespace eud_drop105 {
++constexpr uint32_t initial_last=0u-120000u;
++constexpr uint32_t initial_remaining=45;
++// Retail 4A3320: unsigned DWORD addition/comparison, then subtract two and
++// clamp. Preserve wraparound rather than replacing it with elapsed-time math.
++inline uint32_t seconds(uint32_t now,uint32_t last,uint32_t remaining) {
++    if(now>uint32_t(last+120000u))return 45;
++    return remaining<2?0:std::min(remaining-2,45u);
++}
++}}
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -8,6 +8,7 @@
+ #include "eud_damage103.h"
+ #include "eud_redraw103.h"
+ #include "eud_pause104.h"
++#include "eud_drop105.h"
+ #include "web/eud_archive_list101.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+@@ -53,6 +54,7 @@
+     eud_redraw103::memory screen_redraw_tiles103{};
+     eud_pause104::table pause_remaining104=eud_pause104::defaults;
+     bool game_paused104=false;
++    uint32_t drop_last_closed105=eud_drop105::initial_last,drop_remaining105=eud_drop105::initial_remaining;
+     // Native repulse_field owns active map cells. Only nonzero bytes outside
+     // that compact rectangle (including virtual allocator padding) live here.
+     std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+--- a/actions.h
++++ b/actions.h
+@@ -1443,6 +1443,7 @@
+ 
+     virtual bool eud101_valid_chat_mode101(unsigned mode) const {return mode<=2;}
+     virtual bool on_game_pause104(int owner,bool pause) {return true;}
++    virtual bool on_eud_drop105(int owner,uint32_t closed_at,unsigned remaining) {return true;}
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
+ 	virtual void on_action(int owner, int action) {
+@@ -1462,6 +1463,7 @@
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
+         case 16:case 17:return on_game_pause104(owner,action_id==16);
++        case 215:{uint32_t closed_at=r.template get<uint32_t>();unsigned remaining=r.template get<uint8_t>();if(remaining>45)error("Invalid drop-window countdown");return on_eud_drop105(owner,closed_at,remaining);}
+         case 206: case 207: case 208: case 209: case 211: case 212: case 213: case 214:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+--- /dev/null
++++ b/web/eud_drop105.h
+@@ -0,0 +1,33 @@
++// Included inside campaign_ui. The provider uses these fields to decide when
++// its Drop waiting players action becomes available. Only the ordered closing
++// record changes shared state; local clocks never enter simulation directly.
++bool eud105_read_drop105(uint32_t address,uint32_t& value) const {
++    if(address==0x59cc78u){value=st.eud95.drop_last_closed105;return true;}
++    if(address==0x59cc80u){value=st.eud95.drop_remaining105;return true;}
++    return false;
++}
++bool eud105_write_drop105(uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t* field=address==0x59cc78u?&st.eud95.drop_last_closed105:
++        address==0x59cc80u?&st.eud95.drop_remaining105:nullptr;
++    if(!field)return false;
++    *field=(*field&~mask)|(value&mask);return true;
++}
++int eud105_drop_seconds105() const {
++    if(!game_st.eud_enabled95||!network_scenario)return -1;
++    return int(eud_drop105::seconds(uint32_t(st.current_frame)*42u,
++        st.eud95.drop_last_closed105,st.eud95.drop_remaining105));
++}
++void eud105_validate_drop105() const {
++    if(!game_st.eud_enabled95&&(st.eud95.drop_last_closed105!=eud_drop105::initial_last||
++            st.eud95.drop_remaining105!=eud_drop105::initial_remaining))
++        throw std::runtime_error("Unexpected saved EUD drop-window state");
++}
++bool on_eud_drop105(int owner,uint32_t closed_at,unsigned remaining) override {
++    if(remaining>45)throw std::runtime_error("Invalid drop-window countdown");
++    if(game_st.eud_enabled95&&network_scenario&&owner>=0&&owner<8&&
++            st.players[owner].controller==player_t::controller_occupied) {
++        st.eud95.drop_last_closed105=closed_at;
++        st.eud95.drop_remaining105=remaining;
++    }
++    return true;
++}
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -97,6 +97,7 @@
+ #include "eud_session100.h"
+ #include "eud_chat101.h"
+ #include "eud_pause104.h"
++#include "eud_drop105.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
+     if(eud101_read_repulse101(address,value))return true;
+     if(address==0x68c234u){eud102_capture_resource102();value=eud102_resource_root102;return true;}
+@@ -170,6 +171,7 @@
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t drop_value105=0;if(eud105_read_drop105(address,drop_value105))return drop_value105;
+     uint32_t pause_value104=0;if(eud104_read_pause104(address,pause_value104))return pause_value104;
+     uint32_t redraw_value103=0;if(eud103_read_redraw103(address,redraw_value103))return redraw_value103;
+     uint32_t presentation_value102=0;if(eud102_read_presentation102(address,presentation_value102))return presentation_value102;
+@@ -215,6 +217,7 @@
+     if(eud101_write_minimap101(address,value,mask))return;
+     if(eud102_write_presentation102(address,value,mask))return;
+     if(eud103_write_redraw103(address,value,mask))return;
++    if(eud105_write_drop105(address,value,mask))return;
+     if(eud104_write_pause104(address,value,mask))return;
+     if(eud96_write_stattext96(address,value,mask))return;
+     if(eud97_write_terrain97(address,value,mask))return;
+@@ -339,9 +342,11 @@
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+     const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99;
+     const auto pause_remaining104=e.pause_remaining104;const bool game_paused104=e.game_paused104;
++    const auto drop_last_closed105=e.drop_last_closed105,drop_remaining105=e.drop_remaining105;
+     const size_t string_allocation103=eud_string_allocation_size103(game_st.eud_strings95.size());
+     e={};e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
+     e.pause_remaining104=pause_remaining104;e.game_paused104=game_paused104;
++    e.drop_last_closed105=drop_last_closed105;e.drop_remaining105=drop_remaining105;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+     e.strings.resize(string_allocation103,0);
+     size_t count=0;for(const auto& row:st.running_triggers)count+=row.size();
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -60,6 +60,7 @@
+     eud102_validate_presentation102();
+     eud103_validate_redraw103();
+     eud104_validate_pause104();
++    eud105_validate_drop105();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
+     need(eud102_validate_repulse102(),"Invalid saved EUD repulsion allocation");

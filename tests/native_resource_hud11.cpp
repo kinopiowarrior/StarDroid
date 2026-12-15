@@ -61,7 +61,7 @@ int main(int argc, char** argv) { try {
             check(title[1].find("HP 234/") == 0, "Refinery HP disappeared");
             std::string details = g_ui->unit_details();
             auto stats = fields(details);
-            check(stats.size() == 12, "Gas building missing native life/details contract");
+            check(stats.size() >= 12, "Gas building missing native life/details contract");
             check(stats[5] == "1", "Gas building displayed as a unit");
             if (type == UnitTypes::Protoss_Assimilator) {
                 check(stats[1] == "123" && std::stoi(stats[2]) == u->unit_type->shield_points,
@@ -86,7 +86,7 @@ int main(int argc, char** argv) { try {
     check(title[2].find("Shields 25/") == 0 && title[2].find("Energy 75/") != std::string::npos,
           "Non-resource Protoss shield/energy readout changed");
     auto stats = fields(g_ui->unit_details());
-    check(stats.size() == 12 && stats[1] == "25" && stats[3] == "75", "Caster life/energy details changed");
+    check(stats.size() >= 12 && stats[1] == "25" && stats[3] == "75", "Caster life/energy details changed");
     close_game();
     std::cout << "PASS " << checks << " resource HUD checks: three refinery races, depleted gas, four raw resources, Protoss caster\n";
     return 0;

@@ -1,0 +1,17 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -16634,6 +16634,14 @@
+         // complete_unit computes their actual strengths when production ends.
+         u->air_strength = 0;
+         u->ground_strength = 0;
++        // Free pool slots retain their previous occupant's flight-repulsion
++        // state. A saved game reconstructs free slots as zeroed objects, so
++        // initialize all three fields before either a ground or flying unit
++        // can reuse this slot. Flying units establish their own RNG state on
++        // entering the repulsion grid; ground units keep an inert zero state.
++        u->repulse_flags = 0;
++        u->repulse_direction = 0_dir;
++        u->repulse_index = 0;
+ 
+ 		u->building.rally = {};
+ 

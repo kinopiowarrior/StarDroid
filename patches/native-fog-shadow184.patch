@@ -1,0 +1,21 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1635,6 +1635,18 @@
+         // Missing HD frames still use the original GRP and palette remap. Only
+         // destination-reading modifiers need a bounded GPU background resolve.
+         const unsigned modifier=image->modifier;
++        // Keep restored fog snapshots' exact Classic shadow and palette semantics,
++        // but perform the destination lookup on the GPU. Mutable EUD/raw image
++        // programs retain their original uncached fallback.
++        if(modifier==10 && !cloak_shimmer && hd2_palette.ready && hd2_details.gpu_active()
++           && !game_st.eud_enabled95 && !use_new_images && !image->iscript_state.raw_mode98
++           && classic_shadow_fog_supported184(tileset_img.dark_pcx.data.data())) {
++            hd2_details.resolve_indexed165(screen_x+int(offset_x),screen_y+int(offset_y),
++                                          screen_x+int(width),screen_y+int(height));
++            if(classic_shadow_frame184(frame,screen_x,screen_y,offset_x,offset_y,width,height,
++                i_flag(image,image_t::flag_horizontally_flipped),
++                tileset_img.dark_pcx.data.data()+256*18,classic_epoch169))return;
++        }
+         if(hd2_palette.ready && hd2_details.gpu_active() &&
+            !(stardroid::remastered::live::current_scene&&stardroid::remastered::live::current_scene->classic_active169()) &&
+            (cloak_shimmer || (modifier>=2 && modifier<=8) || modifier==10 || modifier==17 ||

@@ -1,0 +1,193 @@
+{
+  "createdUtc": "2026-10-29T21:05:52.867139+00:00",
+  "passed": true,
+  "sourceSha256": {
+    "app/src/main/java/org/openbw/androidtest/NativeMapPreview.java": "4bc8cc836427e6a66f506f7873fd208445241d92565462f2578f6fc7fc527af9",
+    "native/audio.h": "b80165e910ca4a2a0db0869526ed624d2692e82a46c032682339d1afd707db99",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "5aa8d3a17712b78096b9c96878bd5cfb236fd323c3a8f3e2498685d15baf6691",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "db909a25d47729cb8c776285d7b7b54b071817b5914d84ec9242001c876afb83",
+    "native/replay.h": "0b0db5dd4ccf8f7952176dc6c7e7270a69c91165950f41987e41880bf7784cb8",
+    "native/runtime.cpp": "2288410e73d4b010c732089450e84d658b563ca5c2730a41b94e550d3dbc1403",
+    "native/save_state.h": "bf8c89c90e5a20380d0eb7100a5ce240f74e5e64958ba1549d04128fea838884",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native-engine/actions.h": "5785469990d3026d55de3efeff365396ebdf62409252e3b35dd84c1c1daf2c6d",
+    "native-engine/bwenums.h": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+    "native-engine/bwgame.h": "473db33c86f6304e4a56415c2a86d732414d622a0f2f45223b3bab7a7eb4197b",
+    "native-engine/circular_vector.h": "f8f5bedc30d76563639fca4abf6346ab538ce8811c9056a60419ee78744dcc68",
+    "native-engine/containers.h": "2194c3b780a39f703881c90baed28cbcf9ef3b9f67acea6a1992d913f5e75ca1",
+    "native-engine/data_loading.h": "65e6b8fbbe66248cb73a262d31fbdac9ee35494d4080eddc41bbfa4077ccdb5d",
+    "native-engine/data_types.h": "9ce5aa1ed99ce4e75bc929ee30dfeabd6d83aa291173e95048f3a49642b2f1dd",
+    "native-engine/game_types.h": "fd85e4128b3ec7476e8ef337198595064f96ffd015dbdff9498447a0942db90d",
+    "native-engine/intrusive_list.h": "104b93bfa2917560c5e38967e1b5babb331ee3f21ee9251c2aab71a54767afb7",
+    "native-engine/korean.h": "ad16286e3087b26c2315b7a45dabcce2897ac5fe1276ecd12a9590b270715a44",
+    "native-engine/replay.h": "1d91dc56f1bc095d1f66efaa15bf26e54ed7dbdcaff7aa8dd48f4e9a26051435",
+    "native-engine/replay_saver.h": "091bd9b5878f8a3c54d3078485243b71e7111fd8f74264e58db6460222db88f9",
+    "native-engine/static_vector.h": "ddd88713cafc5d93f2c8cbc049279261aed3760bf13f5b08bbe954903b3fb997",
+    "native-engine/strf.h": "7348fbc3366ae8ad7049a203ec684fcb474865c8a025d52700d8339eca3b9769",
+    "native-engine/sync.h": "a4c2cae3b6183a2146798b3b931f19d0ba7a321e9f2ddfdfc7a745441576a5b4",
+    "native-engine/sync_server_asio_local.h": "f08c408b68a61a57a842fef15f0bf1276f9dec8958f2545d5b30e2f0ad831f68",
+    "native-engine/sync_server_asio_posix_stream.h": "1d6961d2c724727f75e6ff1c1eec4ba55b724d22d03c1b55cd7242ee5d4e16ea",
+    "native-engine/sync_server_asio_socket.h": "fe2a5299b9ee9cc8d906cdb68741dc85b512514a5064a24f14d5befa23deed0d",
+    "native-engine/sync_server_asio_tcp.h": "0e1fca553dd1dc62bb3bd5037a8f95a0569e52b9577b410af6bcecdb4dba2bdc",
+    "native-engine/terrain_compat94.h": "0c47b66eeb1cfd55e9392a3c1db182840eb9038a4d6bd6c637e23dd9b79ebd65",
+    "native-engine/ui/common.h": "d6c45d3a47357ba94279c754ad3d94faae4ce528c660e1d651ae7259d6eb24ae",
+    "native-engine/ui/native_sound.h": "c93f192025bb2109cb61737538d214265e4bbb8e12175b9d2f83ba14776812f4",
+    "native-engine/ui/native_window.h": "9f04edbe6e869962bc0da62e135166d4d535180512244f521a8b943d90247093",
+    "native-engine/ui/native_window_drawing.h": "52eaa67b768d2c0bdaee0be64bcfdcd3ae79b414463749e4806cb588049ef072",
+    "native-engine/ui/ui.h": "8ae752fe01febe6cbe15f74f6a46d8c8a49f8e96c0284349b680771ae468687a",
+    "native-engine/util.h": "779cd2d92761c144b2cd31a4f5d36de468b102652bffe5a19e9150c07ba6f3e1",
+    "native-engine/web/campaign.h": "5f171c68e82349207d93b19d64b46fd53525277460bf92559100943237b962ac",
+    "native-engine/web/campaign_ai.h": "82dc91061b1bbe5709f478fd330b679e4003e187afca34857cf0da67eca38461",
+    "native-engine/web/campaign_catalog.h": "47be1b51c739e6b82c3172c80d045ceb59c956ddc0d74111998b0b8c4d81083b",
+    "native-engine/web/sandbox.h": "f7eb7bcc2f67de575d31e424bb2b9d1a4e6c89f8df0c81c7ff86eabacd7f6f20",
+    "tests/native_terrain94.cpp": "e96654206e7a82d58c03e706fe497ec715ecd122a54b12b8e9b8291ab94d0313",
+    "tests/native_ums_progress94.cpp": "c0b69a27cf745cbb9de36b1d25822329e01d51f60b4d4d16b92953ad48adf7a1",
+    "tests/run_terrain94.py": "e5da44363f5a45525ade9ec88e737ba60aa7fe7a6873ed88c53307677b69142a"
+  },
+  "sourcesUnchangedDuringRun": true,
+  "inputSha256": {
+    "/work/recover/Lurker Defense SOLO 1.37.scx": "da1d4077e6d9ac3a8ae0271e606dcd73f029e14b1b1fda335a7941aa6d64ed01",
+    "/work/work/tile-research94/official-Twilight.cv5": "1cd2ab5fb16b8065e6e6922dbe56c6edc3447900575c8b9ad1a0b1112662a10c",
+    "/work/work/tile-research94/official-Twilight.vf4": "51342e5c022dc38a9ea653c3b3f70c2e4818b046d586a5542eec0dd771dda6c3",
+    "/work/runtime-inputs93/StarDat.mpq": "dede48dd9b313817b118a4c117101c9a70cf19264756e9db4e9be1af7f852e9a",
+    "/work/runtime-inputs93/BrooDat.mpq": "5315b4f166bd4cbb125e5009883e52975cac9a669860abc92ab718341c569a35",
+    "/work/runtime-inputs93/patch_rt.mpq": "58bd856aac2328b42af4b9538c248367150c876e57ec596a9f30e3e81d8ddf11"
+  },
+  "inputsUnchangedDuringRun": true,
+  "commands": [
+    [
+      "gcc",
+      "-O2",
+      "-c",
+      "/work/project/StarDroid-1.1.1-UMS-test94/vendor/libsmacker/smacker.c",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/smacker.o"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_terrain94.cpp",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/geometry94"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-g1",
+      "-rdynamic",
+      "-pthread",
+      "-DOPENBW_ENABLE_UI",
+      "-DOPENBW_NO_SDL_IMAGE",
+      "-DOPENBW_NO_SDL_MIXER",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/ui",
+      "-I/work/project/StarDroid-1.1.1-UMS-test94/native-engine/web",
+      "/work/project/StarDroid-1.1.1-UMS-test94/tests/native_ums_progress94.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/native/generated/wasm_backend.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/smacker.o",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/progress94"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/geometry94",
+      "/work/work/game-data93",
+      "/work/recover/Lurker Defense SOLO 1.37.scx",
+      "/work/work/tile-research94/official-Twilight.cv5",
+      "/work/work/tile-research94/official-Twilight.vf4"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/terrain94-final/progress94",
+      "/work/work/game-data93",
+      "/work/recover/Lurker Defense SOLO 1.37.scx",
+      "lurker",
+      "30000",
+      "verify"
+    ]
+  ],
+  "results": [
+    {
+      "name": "build-smacker",
+      "exitCode": 0,
+      "seconds": 0.44,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "build-geometry",
+      "exitCode": 0,
+      "seconds": 16.34,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "build-progress",
+      "exitCode": 0,
+      "seconds": 41.5,
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "geometry",
+      "exitCode": 0,
+      "seconds": 0.46,
+      "logSha256": "13e1e75c8c93a66653e0fa673ff51e755afc82c83fc3cf0c6b2e7a8ffad6214c",
+      "summary": {
+        "checks": 173296,
+        "mappedEntries": 1206,
+        "uniqueTiles": 6,
+        "wholeMapGeometryParity": true,
+        "reachable": true,
+        "geometryHash": 7472548789659118213
+      }
+    },
+    {
+      "name": "lurker-progress",
+      "exitCode": 0,
+      "seconds": 472.33,
+      "logSha256": "3fb8903cbe0ffbae6e0bb99215f599f3392a317499641916bb15f3c717637ca8",
+      "summary": {
+        "map": "/work/recover/Lurker Defense SOLO 1.37.scx",
+        "mode": "lurker",
+        "frames": 30000,
+        "outcome": 0,
+        "commands": 641,
+        "difficultyChosen": 1,
+        "factionChosen": 0,
+        "peakMarines": 0,
+        "initialPopulation": 2049,
+        "peakPopulation": 2132,
+        "peakPylons": 1,
+        "peakCannons": 47,
+        "peakLurkers": 11,
+        "peakBurrowedLurkers": 10,
+        "harvestReturns": 30,
+        "peakWaveCounter": 13,
+        "nextWaveCommands": 9,
+        "chooserSeen": 1,
+        "largestChooserIndex": 3046,
+        "peakCombatKills": 81,
+        "peakEnemies": 1601,
+        "distinctEnemyIds": 1693,
+        "distinctProgressNotices": 1,
+        "saveContinuation": 1,
+        "replayParity": 1,
+        "aiError": "",
+        "entranceCrossers": 83,
+        "checks": 30019
+      }
+    }
+  ],
+  "binarySha256": {
+    "geometry94": "6c37c7d1e574b94067da19d02f2a892816a7f41ec9b5bb25e49f214a9562de2b",
+    "progress94": "881fc99d50e01d0912251152dc7e5a57005779cf606b3a724e63a0136912d9c3"
+  },
+  "limits": [
+    "Exact collision, elevation, buildability and ramp flags for six supported Twilight pieces; not blanket support for every modern tile.",
+    "Rendering uses nearest caller-owned classic minitile recipes; not the newer artwork.",
+    "No original game files or downloaded reference graphics are bundled.",
+    "Save/replay test uses ordinary commands in the unchanged original map; bounded progression is not a winning playthrough.",
+    "Pre-fix save rejection is tested with a checksummed version-6 header fixture; no physical Android run."
+  ]
+}

@@ -1,0 +1,36 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1158,7 +1158,7 @@
+         const bool use_hd2_terrain = hd2_palette.ready && terrain_pack && !game_st.eud_enabled95 && !use_new_images;
+         if (use_hd2_terrain) {
+             hd2_terrain.select(terrain_pack->directory, game_st.tileset_index);
+-            hd2_terrain.begin_frame(st.current_frame, screen_pos.x, screen_pos.y);
++            hd2_terrain.begin_frame(st.current_frame, screen_pos.x, screen_pos.y, int(game_st.map_tile_width)*32);
+             hd2_terrain.draw_stars(hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
+         }
+         else hd2_terrain.release();
+@@ -1262,6 +1262,24 @@
+ 			tile -= width;
+ 			tile += game_st.map_tile_width;
+ 		}
++#ifdef STARDROID_HD2_RUNTIME
++        if (use_hd2_terrain) hd2_terrain.draw_foliage([&](int x,int y) -> int {
++            if(x<0||y<0||size_t(x)>=game_st.map_tile_width||size_t(y)>=game_st.map_tile_height)return -1;
++            // Reject creep and its edge neighbors before scenery placement.
++            // Visibility is applied by the same later fog pass as terrain.
++            for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
++                const int xx=x+dx,yy=y+dy;
++                if(xx>=0&&yy>=0&&size_t(xx)<game_st.map_tile_width&&size_t(yy)<game_st.map_tile_height){
++                    const size_t at=size_t(yy)*game_st.map_tile_width+xx;
++                    const auto& observed=st.tiles[at];
++                    const bool visible=fog_player<0||!(observed.visible&(1u<<fog_player));
++                    if(hd2_terrain.observed_creep(at,game_st.map_tile_width*game_st.map_tile_height,fog_player,
++                       visible,(observed.flags&tile_t::flag_has_creep)!=0))return -1;
++                }
++            }
++            return st.tiles_mega_tile_index[size_t(y)*game_st.map_tile_width+x]&0x7fff;
++        },hd2_details,hd2_palette,tileset_img.wpe.data(),data,data_pitch,int(screen_width),int(screen_height));
++#endif
+ 	}
+ 
+     // Classic maps sometimes store out-of-range COLR values to exploit the

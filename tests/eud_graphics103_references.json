@@ -1,0 +1,8 @@
+{
+  "wireframeImplementation": {
+    "url": "https://github.com/armoha/eudplib/blob/979f2fb4e8ffa4ec62e5872bddc4c0b36ae006cf/src/eudplib/eudlib/wireframe/wireframe.py",
+    "sha256": "251875cab643c6e396eb72afd79783613f97ca77c7a065be7a460d73d1df00b6",
+    "usedFor": "Classic wireframe pointers/layout and 32-bit versus 64-bit layout distinction; no source code copied"
+  },
+  "decoder": "Pinned OpenBW data_loading.h read_grp and ui/ui.h draw_frame, already vendored; tests call actual native renderer"
+}

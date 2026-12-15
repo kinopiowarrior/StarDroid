@@ -1,0 +1,119 @@
+--- a/data_loading.h
++++ b/data_loading.h
+@@ -1065,10 +1065,13 @@
+ 	a_vector<uint8_t> compressed_data;
+ 	a_vector<uint8_t> sector_data;
+ 	size_t file_position = 0;
+-	mpq_archive_file_reader(a_string arg_filename, base_reader_T& r, size_t sector_size, block_table_entry be, uint32_t key, const crypt_table_t& crypt_table) : filename(std::move(arg_filename)), r(r), sector_size(sector_size), be(be), key(key), crypt_table(crypt_table) {
+-
+-		sector_data.resize(sector_size);
+-		r.seek(be.data_offset);
++	size_t archive_offset = 0;
++	mpq_archive_file_reader(a_string arg_filename, base_reader_T& r, size_t sector_size, block_table_entry be, uint32_t key, const crypt_table_t& crypt_table, size_t archive_offset = 0) : filename(std::move(arg_filename)), r(r), sector_size(sector_size), be(be), key(key), crypt_table(crypt_table), archive_offset(archive_offset) {
++
++		// A large valid sector exponent must not allocate beyond this file.
++		// Encrypted final raw sectors can include up to three cipher pad bytes.
++		sector_data.resize(std::min(sector_size, size_t(be.size)) + 3);
++		r.seek(archive_offset + be.data_offset);
+ 		if (!(be.flags & 0x300)) {
+ 			// Uncompressed entries have no sector-offset table. Localized data
+ 			// also uses these for game sprites, not only Java menu assets.
+@@ -1110,7 +1113,7 @@
+ 		if (current_sector >= compressed_sectors.size() - 1) error("mpq: %s: attempt to read past end", filename);
+ 
+ 		size_t sector_data_size = compressed_sectors[current_sector + 1] - compressed_sectors[current_sector];
+-		r.seek(be.data_offset + compressed_sectors[current_sector]);
++		r.seek(archive_offset + be.data_offset + compressed_sectors[current_sector]);
+ 
+ 		int compression_flags;
+ 		auto get_data = [&](auto&& sector_data_r) {
+@@ -1225,29 +1228,51 @@
+ 	crypt_table_t crypt_table = get_crypt_table();
+ 	base_reader_T& r;
+ 
+-	size_t sector_size;
++	size_t sector_size = 0;
++	size_t archive_offset = 0;
+ 	a_vector<hash_table_entry> hash_table;
+ 	a_vector<block_table_entry> block_table;
+ 	explicit mpq_archive_reader(base_reader_T& r) : r(r) {
+-		auto mpq_signature = r.template get<uint32_t>();
+-		if (mpq_signature != 0x1a51504d) error("signature mismatch; file is not an mpq archive");
+-
+-		r.template get<uint32_t>();
+-		r.template get<uint32_t>();
+-		r.template get<uint16_t>(); // version
+-
+-		auto block_size = r.template get<uint16_t>();
+-
+-		sector_size = (size_t)512 * 1<<block_size;
+-
+-		size_t hash_table_offset = (size_t)r.template get<uint32_t>();
+-		size_t block_table_offset = (size_t)r.template get<uint32_t>();
+-
+-		size_t hash_table_size = (size_t)(r.template get<uint32_t>() * 16 / 16);
+-		size_t block_table_size = (size_t)(r.template get<uint32_t>() * 16 / 16);
+-
+-		r.seek(hash_table_offset);
+-
++        // Classic map protectors prepend fake headers. Storm searches aligned
++        // 512-byte positions and ignores signatures whose header size is <32.
++        // Archive/version fields can be deliberately scrambled; table extents
++        // and the low sector-size byte are the usable classic-format bounds.
++        size_t hash_table_offset = 0, block_table_offset = 0;
++        size_t hash_table_size = 0, block_table_size = 0;
++        bool found = false;
++        size_t positions = r.size() >= 32 ? (r.size() - 32) / 512 + 1 : 0;
++        for (size_t position = 0; position < positions; ++position) {
++            size_t offset = position * 512;
++            r.seek(offset);
++            if (r.template get<uint32_t>() != 0x1a51504d) continue;
++            if (r.template get<uint32_t>() < 32) continue;
++            r.template get<uint32_t>(); // archive size is ignored by classic Storm
++            r.template get<uint16_t>(); // version can be protected garbage
++            unsigned block_size = r.template get<uint16_t>() & 0xff;
++            // A classic file has a 32-bit length; sectors above 2 GiB are not
++            // representable. Validate before shifting or allocating any buffer.
++            if (block_size > 22) continue;
++            size_t hash_offset = r.template get<uint32_t>();
++            size_t block_offset = r.template get<uint32_t>();
++            // Match classic 32-bit table-byte overflow, without relying on an
++            // implicit integer promotion or allocating the protector's high bits.
++            size_t hash_count = r.template get<uint32_t>() & 0x0fffffffU;
++            size_t block_count = r.template get<uint32_t>() & 0x0fffffffU;
++            size_t remaining = r.size() - offset;
++            if (hash_offset > remaining || block_offset > remaining
++                || hash_count > (remaining - hash_offset) / 16
++                || block_count > (remaining - block_offset) / 16) continue;
++            archive_offset = offset;
++            sector_size = size_t(512) << block_size;
++            hash_table_offset = offset + hash_offset;
++            block_table_offset = offset + block_offset;
++            hash_table_size = hash_count;
++            block_table_size = block_count;
++            found = true;
++            break;
++        }
++        if (!found) error("mpq: no valid classic archive header");
++        r.seek(hash_table_offset);
+ 		auto hash_table_r = make_encrypted_reader(r, 16 * hash_table_size, string_hash("(hash table)", 3, crypt_table), crypt_table);
+ 
+ 		for (size_t i = 0; i != hash_table_size; ++i) {
+@@ -1314,13 +1339,16 @@
+ 		}
+ 
+ 		auto& be = block_table.at(he->block_index);
++        size_t remaining = r.size() - archive_offset;
++        if (be.data_offset > remaining || be.compressed_size > remaining - be.data_offset)
++            error("mpq: %s: file data outside archive", filename);
+ 
+ 		uint32_t file_key = string_hash(c, 3, crypt_table);
+ 		if (be.flags & 0x20000) {
+ 			file_key = (file_key + be.data_offset) ^ be.size;
+ 		}
+ 
+-		return mpq_archive_file_reader<base_reader_T, default_little_endian>(std::move(filename), r, sector_size, be, file_key, crypt_table);
++		return mpq_archive_file_reader<base_reader_T, default_little_endian>(std::move(filename), r, sector_size, be, file_key, crypt_table, archive_offset);
+ 	}
+ 
+ };

@@ -1,0 +1,109 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production HUD, imported retail art, independent geometry and raster checks. */
+public class RemasteredUiHarness {
+  static int checks, renders, layouts, cursorCases, menus;
+  static NativeArt wireArt;
+  static int wireRace;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  static void near(float a,float b,String reason){check(Math.abs(a-b)<.02f,reason+": "+a+" != "+b);}
+  static void png(Bitmap image,java.nio.file.Path file)throws Exception{ImageIO.write(image.image,"png",file.toFile());renders++;}
+  static void wire(Bitmap bitmap,int slot){
+    byte[] data=wireArt.read("unit/wirefram/"+(bitmap.getWidth()==64?"wirefram":"grpwire")+".grp");int id=new int[]{37,0,65}[wireRace],at=6+id*8,ox=data[at]&255,oy=data[at+1]&255,w=data[at+2]&255,h=data[at+3]&255,base=NativeArt.u32(data,at+4),side=bitmap.getWidth();int[]pix=new int[side*side];
+    int[]shades={0xff30ff40,0xffffb020,0xffff3020};for(int y=0;y<h;y++){int p=base+NativeArt.u16(data,base+y*2),x=0;while(x<w){int control=data[p++]&255,n=(control&128)!=0?control&127:(control&64)!=0?control&63:control;if((control&128)!=0){x+=n;continue;}int repeat=(control&64)!=0?data[p++]&255:-1;for(int i=0;i<n;i++,x++){int index=repeat<0?data[p++]&255:repeat;if(ox+x<side&&oy+y<side)pix[(oy+y)*side+ox+x]=shades[(slot+index/4)%shades.length];}}}bitmap.setPixels(pix,0,side,0,0,side,side);
+  }
+  static void group(int count){StringBuilder b=new StringBuilder();for(int i=0;i<count;i++){if(i>0)b.append('\n');b.append(100+i).append("\t0\t0\t0\t").append(new int[]{37,0,65}[wireRace]).append("\t13");}NativeBridge.texts.put(3,b.toString());NativeBridge.values.put(6,count==1?64:32);}
+  static Bitmap draw(NativeHud hud,int width,int count,boolean large){hud.largeGroupIcons=large;group(count);Bitmap b=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);hud.draw(new Canvas(b),null,width,1,1000);return b;}
+  static int occupied(Bitmap b,int left,int right,int top,int bottom){int n=0;for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if((b.getPixel(x,y)&0xffffff)!=0)n++;return n;}
+  static void layout(NativeHud h,int width,int count,boolean compact){
+    ArrayList<RectF> boxes=new ArrayList<>();for(NativeHud.Hit hit:h.hits)if(hit.selectUnit>=100&&hit.selectUnit<112){boxes.add(hit.rect);NativeHud.Hit picked=h.hit((hit.rect.left+hit.rect.right)/2,(hit.rect.top+hit.rect.bottom)/2);check(picked!=null&&picked.selectUnit==hit.selectUnit,"Visible wireframe hit identity");}
+    check(boxes.size()==count,"All selected units present");
+    float shift=(width-640)/2f;for(int i=0;i<boxes.size();i++){RectF r=boxes.get(i);if(compact){check(r.left>=138+shift&&r.right<=408+shift,"Wireframe overlaps authored metal wings");}else check(r.left>=138&&r.right<=410+width-640,"Wireframe outside information panel");check(r.top>=380&&r.bottom<=480,"Wireframe outside HUD height");if(h.largeGroupIcons&&count>1&&i>0){near(boxes.get(i-1).top,r.top,"Large group remains a single row");check(r.left>=boxes.get(i-1).right,"Large group targets overlap");}}
+    if(compact&&count==1)near(boxes.get(0).left,168+shift,"Single wireframe center-panel registration");layouts++;
+  }
+  static void cursor(NativeHud h,boolean hd,java.nio.file.Path out)throws Exception{
+    java.lang.reflect.Field images=NativeHud.class.getDeclaredField("selectionCursors136");images.setAccessible(true);
+    for(boolean armed:new boolean[]{false,true})for(int size:new int[]{44,66,100}){
+      RectF box=new RectF(10,10,10+size,10+size),r=NativeHud.selectionCursorRect136(box);near((r.left+r.right)/2,10+size/2f,"Cursor horizontal center");near((r.top+r.bottom)/2,10+size/2f,"Cursor vertical center");check(r.left>box.left+3&&r.right<box.right-3&&r.top>box.top+3&&r.bottom<box.bottom-3,"Cursor touches frame");
+      Bitmap a=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);NativeArt.PIXELS.setFilterBitmap(true);h.selectionButton(new Canvas(a),box,armed);
+      if(!hd){Bitmap sprite=((Bitmap[])images.get(h))[armed?1:0];Set<Integer> colors=new HashSet<>();for(int y=0;y<sprite.getHeight();y++)for(int x=0;x<sprite.getWidth();x++){int v=sprite.getPixel(x,y);check((v>>>24)==0||(v>>>24)==255,"Classic cursor has antialiased edge pixels");if((v>>>24)!=0)colors.add(v);}check(colors.size()==2,"Classic cursor must retain fill and outline only");Bitmap b=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);NativeArt.PIXELS.setFilterBitmap(false);h.selectionButton(new Canvas(b),box,armed);for(int y=(int)Math.ceil(r.top)+1;y<r.bottom-1;y++)for(int x=(int)Math.ceil(r.left)+1;x<r.right-1;x++){int av=a.getPixel(x,y),bv=b.getPixel(x,y);if(colors.contains(av)||colors.contains(bv))check(av==bv,"Classic cursor depends on graphics smoothing toggle");}}
+      if(size==100)png(a,out.resolve((hd?"hd":"classic")+"-selection-cursor-"+armed+".png"));cursorCases++;
+    }
+  }
+  static void menu(NativeHud h,boolean hd,int race,java.nio.file.Path out)throws Exception{
+    NativeArt.PIXELS.setFilterBitmap(true);Bitmap b=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(2,2);
+    RemasteredArt.draw(c,h.panel(360,250,false,true),140,100,NativeArt.PIXELS);h.menuLarge.draw(c,"Game Options",155,115,330,1,2,0);
+    String[] labels={"Resume Game","Video Options","Controls guides","Quit Mission"};for(int i=0;i<labels.length;i++){RemasteredArt.draw(c,h.panel(300,32,true,true),170,150+i*44,NativeArt.PIXELS);h.menuSmall.draw(c,labels[i],178,159+i*44,284,1,3,0);}
+    for(NativeArt.Font font:new NativeArt.Font[]{h.menuSmall,h.menuTiny,h.menuLarge}){Bitmap glyph=font.glyph('O',2),replacement=RemasteredArt.replacement(glyph);check(hd?replacement!=null&&replacement.getHeight()>glyph.getHeight():replacement==null,"Menu font must use real HD outline glyph only in HD mode");}
+    Bitmap panel=h.panel(300,32,true,true);check(hd?RemasteredArt.replacement(panel)!=null:RemasteredArt.replacement(panel)==null,"Menu panel raster matches graphics mode");png(b,out.resolve((hd?"hd":"classic")+"-ingame-menu-race"+race+".png"));menus++;
+  }
+  static void statuses(NativeHud h,boolean hd,int race,java.nio.file.Path out)throws Exception{
+    for(String status:new String[]{"Private","Lieutenant","\u0007Parasite Detected"}){
+      Bitmap a=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888),b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);
+      h.drawUnitStatus(new Canvas(a),status,false,240);h.drawUnitStatus(new Canvas(b),status,true,240);
+      int visible=0,green=0;for(int y=0;y<480;y++)for(int x=0;x<640;x++){int p=a.getPixel(x,y);check(p==b.getPixel(x,y),"Detector must not displace rank/status line");if((p>>>24)!=0){visible++;check(x>=240&&x<392&&y>=402&&y<417,"Unit status escapes status row");if(((p>>8)&255)>((p>>16)&255)*1.3&&((p>>8)&255)>(p&255)*1.3)green++;}}
+      check(visible>10,"Missing rank/status glyphs");if(status.charAt(0)==7)check(green>visible/2,"Parasite detected text is not green");
+      png(Bitmap.createBitmap(a,238,398,158,23),out.resolve((hd?"hd":"classic")+"-status-race"+race+"-"+(status.charAt(0)==7?"parasite":status.toLowerCase())+".png"));
+    }
+    String importedDetector=h.names[830];
+    try {
+      // Native status uses imported game text, independently of app UI language.
+      for(String detector:new String[]{importedDetector,"\u0003D\u00e9tecteur"}){
+        h.names[830]=detector;String label=NativeArt.clean(detector);
+        Canvas c=new Canvas(Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888));
+        for(String status:new String[]{"\u0007"+label,"","\u0007Parasite Detected"}){
+          int before=h.hits.size();h.drawUnitStatus(c,status,true,240);
+          check(h.hits.size()==before+1,"Missing status tooltip target");
+          String expected=status.contains("Parasite")?"Parasite Detected\n"+label:label;
+          check(h.hits.get(h.hits.size()-1).help.equals(expected),"Detector tooltip must contain the imported caption once");
+        }
+      }
+    } finally {h.names[830]=importedDetector;}
+  }
+  /* PRODUCTION_PLACEMENT_BUTTONS */
+  static class PlacementSurface {
+    final NativeHud hud; int logicalWidth=853,placeX=250,placeY=220; float zoom=1;
+    boolean placement=true,interruptedPlacement136=true,leak;
+    RectF placementButtonRow;
+    static class Controls { boolean placementButtonsFollow; }
+    final Controls controls=new Controls();
+    static class Button { final RectF rect; final Runnable action; boolean placementButton; Button(RectF r,Runnable a){rect=r;action=a;} }
+    final ArrayList<Button> buttons=new ArrayList<>();
+    PlacementSurface(NativeHud h){hud=h;}
+    void add(RectF r,Runnable a,boolean enabled){buttons.add(new Button(r,a));}
+    void button(Canvas c,String label,float x,float y,float w,float h,Runnable action,boolean enabled){
+      RemasteredArt.draw(c,hud.panel(Math.round(w),Math.round(h),true,enabled),x,y,NativeArt.PIXELS);
+      hud.menuLarge.draw(c,label,x+3,y+(h-hud.menuLarge.height)/2,(int)w-6,1,3,0);add(new RectF(x,y,x+w,y+h),action,enabled);
+      if(leak){Paint p=new Paint();p.setColor(0xffff00ff);c.drawRect(x-40,y,x+w+40,y+h,p);}
+    }
+    /* PRODUCTION_PLACEMENT_SURFACE */
+  }
+  static void placement(NativeHud h,boolean hd,java.nio.file.Path out)throws Exception {
+    for(boolean follow:new boolean[]{false,true})for(boolean leak:new boolean[]{false,true}){
+      PlacementSurface s=new PlacementSurface(h);s.controls.placementButtonsFollow=follow;s.leak=leak;
+      Bitmap b=Bitmap.createBitmap(853,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint under=new Paint();under.setColor(0xff00e0ff);c.drawRect(0,0,853,480,under);s.drawPlacementButtons(c);
+      RectF r=s.placementButtonRow;check(s.buttons.size()==3,"Placement row has an unexpected extra button");for(PlacementSurface.Button button:s.buttons)check(button.placementButton,"Placement hit target loses protected state");
+      for(int y=(int)Math.ceil(r.top);y<r.bottom;y++)for(int x=(int)Math.ceil(r.left+PlacementButtons.BUTTON);x<Math.floor(r.left+PlacementButtons.BUTTON+PlacementButtons.GAP);x++)check(b.getPixel(x,y)==0xff040e26,"Stray graphic remains between Build and Cancel "+follow+" "+leak+" "+x+","+y+" "+Integer.toHexString(b.getPixel(x,y)));
+      check(b.getPixel((int)r.left-1,(int)r.top+5)==0xff00e0ff&&b.getPixel((int)r.right+1,(int)r.top+5)==0xff00e0ff,"Placement button art escapes clipping");
+      if(!leak)png(Bitmap.createBitmap(b,(int)r.left-8,(int)r.top-8,(int)r.width()+16,(int)r.height()+16),out.resolve((hd?"hd":"classic")+"-placement-row-follow"+follow+".png"));
+      s.buttons.get(2).action.run();check(!s.placement&&!s.interruptedPlacement136,"Explicit cancel must clear retained preview");
+    }
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path generation=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");NativeBridge.texts.put(0,"Terran Marine\t40/40");
+    for(boolean hd:new boolean[]{false,true}){RemasteredArt.configure(hd?generation.toFile():null);for(int race=0;race<3;race++){
+      NativeArt art=new NativeArt();NativeHud h=new NativeHud(art,race,new org.json.JSONObject());wireArt=art;wireRace=race;
+      for(int width:new int[]{640,641,700,853,1040,1280})for(int count:new int[]{1,2,6,8,12})for(boolean large:new boolean[]{false,true}){
+        Bitmap b=draw(h,width,count,large);boolean compact=hd&&race==1&&width>640&&!large;check(h.compactTerran136==compact,"Terran separators enabled only for HD compact widescreen");layout(h,width,count,compact);
+        if(compact&&width>=853){int gap=(width-640)/2;check(occupied(b,140,138+gap-2,392,470)>gap*20,"Left metal separator missing");check(occupied(b,410+gap,406+width-640,392,470)>gap*20,"Right metal separator missing");}
+        if((width==853||width==1040)&&(count==1||count==8)&&race==1)png(b,out.resolve((hd?"hd":"classic")+"-terran-"+width+"-group"+count+"-large"+large+".png"));
+      }
+      if(race==1){cursor(h,hd,out);placement(h,hd,out);}menu(h,hd,race,out);statuses(h,hd,race,out);h.close();
+    }}
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"layouts\":"+layouts+",\"cursorCases\":"+cursorCases+",\"menus\":"+menus+"}");
+  }
+}

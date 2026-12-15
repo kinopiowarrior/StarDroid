@@ -1,0 +1,72 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "references": [
+    {
+      "url": "https://github.com/BoomerangAide/GPTP/blob/ce321f0fa83174aee741b91f1b2eaec30300773e/GPTP/hooks/orders/base_orders/die_orders.cpp",
+      "gitBlob": "49b990a92f333698fa2ac0c1f57cbe760c5248fe",
+      "role": "Reconstructed 1.16.1 Die order and original function addresses"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit_death.cpp",
+      "gitBlob": "5bffef783eb68d0cc037f5e810828257d3ddd950",
+      "role": "Independent allocated dying-list lifecycle; normal death retains scalar HP"
+    },
+    {
+      "url": "https://github.com/bwapi/bwapi/blob/main/bwapi/BWAPI/Source/BW/Path.h",
+      "gitBlob": "adf7b840e04f48610651fafa39c007901044c6c0",
+      "role": "Known movement states0x00..0x23; Dormant0x0A and CheckIllegal0x0C"
+    }
+  ],
+  "witnesses": [
+    {
+      "address": "0x004794E6",
+      "bytes": "8b4b0cc6434e01f6410e2075738b",
+      "name": "Die handler sets CUnit order state1 before death animation"
+    },
+    {
+      "address": "0x004795AB",
+      "bytes": "6a016a01e84c0702008bc3e8857102005f5e5b5dc20400",
+      "name": "Visible nonhallucination path starts Death animation and performs cleanup without freeing sprite"
+    },
+    {
+      "address": "0x004A0914",
+      "bytes": "8bc7e8d5daffff",
+      "name": "Cleanup calls the list-removal and dying-list insertion routine"
+    },
+    {
+      "address": "0x0049E429",
+      "bytes": "c7406800000000c7406c00000000",
+      "name": "Player-unit links are cleared during removal"
+    },
+    {
+      "address": "0x0049E49B",
+      "bytes": "8b0d2c84620085c97422390d98cc59007505a398cc590089088b51048950048b510485d274028902894104c3a398cc5900a32c846200c3",
+      "name": "Retained unit is linked into the dying list, separately from free-unit list"
+    },
+    {
+      "address": "0x0049EEE8",
+      "bytes": "c6879700000000c687e300000000",
+      "name": "Unit initialization resets movement state and move-target timer"
+    },
+    {
+      "address": "0x004A022B",
+      "bytes": "668b47647518389f170100007510389f190100007508389f2401000074130fb7d0f6049580406600017506663de400750766898794000000",
+      "name": "Canonical card restoration uses unit type with disable/building predicates"
+    },
+    {
+      "address": "0x004EB290",
+      "bytes": "558bec51568bf08a8605010000a80274080c0488860501000057e8f1a4faff8b7e10668b46648d55fc897dfce8df6cf1ff8b45fc3bc75fc686e30000000f74068946108946185e8be55dc3",
+      "name": "StopUnit changes path flags and target timer, preserving movement-state byte"
+    },
+    {
+      "address": "0x004957A0",
+      "bytes": "538a5e20f6c3040f8587000000668b4628668b4e2a80e38ff6c3026689461066894e128b5610885e20c7461400000000895618745f8a462784c075588bcee8adf7ffff0fb656238b0cd52c2d51008b14d5282d51000fafc80fafd08b462cc1fa0803d08b4630c1f90803c1c1fa08c1f80866895610668946128b4e10894e188b4e0c663b51147506663b4116740680cb04885e205bc3",
+      "name": "StopFlingy updates target/velocity flags rather than movement-state or card fields"
+    }
+  ],
+  "limits": [
+    "No Windows code is executed or redistributed.",
+    "Canonical memory-card projection still excludes arbitrary per-unit buttonset replacement.",
+    "Movement writes are restricted to retained native death-list records and known state0..35."
+  ]
+}

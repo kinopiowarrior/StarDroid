@@ -1,0 +1,116 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1289,33 +1289,67 @@
+     }
+ 
+     bool draw_hd2_image(const image_t* image, uint8_t* data, size_t pitch, size_t player_color,
+-                        const fog_appearance* observed) {
++                        const fog_appearance* observed, bool cloak_shimmer = false) {
+         namespace hd2 = stardroid::remastered::live;
+         if (!hd2_palette.ready || game_st.eud_enabled95 || use_new_images ||
+-            image->iscript_state.raw_mode98 || (image->flags & (image_t::flag_hidden | image_t::flag_y_frozen))) return false;
++            image->iscript_state.raw_mode98 || (image->flags & image_t::flag_hidden)) return false;
+         if (observed && !observed->type) return false; // legacy save: no trusted HD anchor or tint
+ 
+         const unsigned id = unsigned(image->image_type->id);
+         const size_t slot = hd2::slot_for(id);
+         if (slot == hd2::body_count || image->grp != global_st.image_grp[id]) return false;
+         const auto& expected = hd2::bodies[slot];
+-        const bool shadow = expected.modifier == 10;
+-        if (shadow ? image->modifier != 10 : (image->modifier != 0 && image->modifier != 1)) return false;
++        const bool shadow = image->modifier == 10;
++        if (image->modifier == 11 || image->modifier == 15 || image->modifier > 17) return false;
+         if (image->grp->width != expected.grp_width || image->grp->height != expected.grp_height ||
+             image->grp->frames.size() != expected.frames || image->frame_index >= expected.frames) return false;
++        auto center = get_image_center_map_position(image) - screen_pos;
++        if (image->flags & image_t::flag_y_frozen) {
++            const auto& frame = image->grp->frame_at105(image->frame_index);
++            center.y = image->frozen_y_value - int(frame.offset.y-image->grp->height/2) - screen_pos.y;
++        }
++        // The native renderer may submit offscreen sprites. Do not populate
++        // the texture cache for objects whose expanded canvas cannot be seen.
++        const int margin = int(std::max(expected.grp_width, expected.grp_height))*2 + 64;
++        if (center.x < -margin || center.y < -margin || center.x > int(screen_width)+margin ||
++            center.y > int(screen_height)+margin) return false;
+         const auto pack = std::atomic_load(&hd2::active_pack);
+-        if (!pack || pack->poses[slot].empty()) return false;
+-        const auto& pose = pack->poses[slot][image->frame_index];
+-        if (pose.empty()) return false;
+-
+-        const auto center = get_image_center_map_position(image) - screen_pos;
+-        const auto owner = image->sprite->owner;
+-        const auto ramp = observed ? observed->ramp : unit_player_colors101(owner, display_player_color(player_color, owner));
++        const auto sprite = pack ? pack->get(id, image->frame_index) : nullptr;
++        if (!sprite || sprite->poses.empty()) return false;
++        const auto& pose = sprite->poses[0];
++        // A legal empty HD frame intentionally draws nothing.
++        if (pose.empty()) return true;
++
++        unsigned owner = image->sprite->owner;
++        if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12) {
++            owner = unsigned(image->modifier_data1);
++            player_color = st.players[owner].color;
++        }
++        const auto ramp = observed && image->modifier != 14 ? observed->ramp :
++            unit_player_colors101(owner, display_player_color(player_color, owner));
++        hd2::DrawOptions options;
++        options.phase = unsigned(st.current_frame);
++        if (cloak_shimmer || image->modifier == 3 || image->modifier == 6 || image->modifier == 8)
++            options.effect = hd2::SpriteEffect::Cloak;
++        else if (image->modifier == 2 || image->modifier == 4 || image->modifier == 5 || image->modifier == 7)
++            options.opacity = unsigned(255-std::max(0,std::min(8,image->modifier_data1))*27);
++        else if (image->modifier == 9 && image->remap_palette104) options.effect = hd2::SpriteEffect::Additive;
++        else if (image->modifier == 12) options.effect = hd2::SpriteEffect::Warp;
++        else if (image->modifier == 16 || image->modifier == 17) {
++            options.effect = hd2::SpriteEffect::Blue;
++            if (image->modifier == 17) options.opacity=unsigned(std::max(0,std::min(63,image->modifier_data1)))*255/63;
++        } else if (image->modifier == 13) {
++            const unsigned selector=uint8_t(image->modifier_data1);
++            if (selector>=img.selection_colors.size()/8) return false;
++            const auto* color=tileset_img.wpe.data()+size_t(img.selection_colors[selector*8+4])*4;
++            options.effect=hd2::SpriteEffect::Solid;
++            options.solid={{color[0],color[1],color[2]}};
++        }
+         const auto* colors = tileset_img.wpe.data();
+         const bool flipped = i_flag(image, image_t::flag_horizontally_flipped);
+         const uint8_t* tint = colors + size_t(ramp[4]) * 4;
+-        if (!hd2_details.draw(pose, center.x, center.y, flipped, tint, hd2_palette, colors, data, shadow)) {
+-            if (shadow) return false; // low-memory / 1x: use the original shadow lookup once
++        if (!hd2_details.draw(pose, center.x, center.y, flipped, tint, hd2_palette, colors, data, shadow, options)) {
++            if (shadow || options.effect != hd2::SpriteEffect::Normal || options.opacity != 255) return false; // low-memory / 1x: use the original shadow lookup once
+             hd2::blit_reduced(pose, center.x, center.y, flipped, tint, hd2_palette, colors,
+                               data, pitch, int(screen_width), int(screen_height));
+         }
+@@ -1329,7 +1363,7 @@
+         // any image drawing function. Empty source geometry needs no pixels.
+         if(!source_frame105.size.x||!source_frame105.size.y)return;
+ #ifdef STARDROID_HD2_RUNTIME
+-        if (!cloak_shimmer && draw_hd2_image(image, data, data_pitch, color_index, observed)) return;
++        if (draw_hd2_image(image, data, data_pitch, color_index, observed, cloak_shimmer)) return;
+ #endif
+ 
+ 		if (is_new_image(image)) {
+@@ -1611,6 +1645,23 @@
+ 		if (unit_is_mineral_field(u) || unit_is(u, UnitTypes::Resource_Vespene_Geyser)) {
+ 			color = tileset_img.resource_minimap_color;
+ 		}
++#ifdef STARDROID_HD2_RUNTIME
++        if (hd2_palette.ready && !game_st.eud_enabled95 && !use_new_images && (!seen || seen->type)) {
++            namespace hd2 = stardroid::remastered::live;
++            const auto pack=std::atomic_load(&hd2::active_pack);
++            const unsigned id=unsigned(image_type->id);
++            const auto art=pack && grp==global_st.image_grp[id] ? pack->get(id) : nullptr;
++            if(art && !art->poses.empty()) {
++                const auto center=sprite->position+xy(0,sprite->sprite_type->selection_circle_vpos)-screen_pos;
++                const auto* rgb=tileset_img.wpe.data()+size_t(offset<0?color:img.selection_colors[offset+4])*4;
++                hd2::DrawOptions options;options.effect=hd2::SpriteEffect::Solid;
++                options.solid={{rgb[0],rgb[1],rgb[2]}};
++                const uint8_t white[3]={255,255,255};
++                if(hd2_details.draw(art->poses[0],center.x,center.y,false,white,hd2_palette,
++                                   tileset_img.wpe.data(),data,false,options)) return;
++            }
++        }
++#endif
+ 		auto player_color = [this, color, offset](uint8_t new_value, uint8_t) {
+ 			if (new_value < 8) return offset < 0 ? color : img.selection_colors[offset + new_value];
+ 			return new_value;

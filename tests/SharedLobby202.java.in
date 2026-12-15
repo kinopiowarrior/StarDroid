@@ -1,0 +1,106 @@
+import java.util.*;
+import java.util.function.Consumer;
+
+public class SharedLobby202 {
+  static final class Canvas { void save(){} void restore(){} void clipRect(int x,int y,int w,int h){} }
+  static final class RectF { RectF(float x,float y,float w,float h){} }
+  static final class NativeArt { static class Widget {RectF hit(){return new RectF(0,0,1,1);}} }
+  static final class Font {
+    int height=12;List<String> lines(String text,int width){return List.of(text);}
+    void draw(Canvas c,String s,int x,int y,int w,int align,int color,int lines){}
+  }
+  static final class Glue {
+    final Map<Integer,NativeArt.Widget> layout=Map.of(7,new NativeArt.Widget());
+    String name="gluchat";boolean exiting;Font dialogue=new Font(),small=dialogue,tiny=small;
+    boolean transitionDone(){return true;}void labelCaption(Canvas c,int id,String text,boolean enabled){}
+  }
+  static final class MenuLabels {static String forWidget(String name,int id,NativeArt.Widget w,String fallback){return fallback;}}
+  static final class PortText {static String text(String s){return s;}}
+  static final class MatchSetup {
+    static String[] RACES={"Zerg","Terran","Protoss"},SPEEDS={"Slowest","Slower","Slow","Normal","Fast","Faster","Fastest"};
+    boolean teamGame,useMapSettings;int starts=2,speed=6;int[] controllers={1,1},mapForces={0,1},teams={1,2};
+    boolean humanSlot(int slot){return true;}boolean raceSelectable(int slot){return true;}
+    String raceLabel(int slot){return RACES[slot];}String mode(){return "Melee";}String difficultyLabel112(){return "Hard";}
+  }
+  static final class Room {
+    MatchSetup setup=new MatchSetup();boolean host,closed,resuming,briefing140,ready;int countdown,localSlot=1,raceChanged=-1;
+    int[] occupants={0,1};String[] names={"Private host","Private guest"};String status="Ready";List<String> chat=List.of("hello");
+    void changeRace(int slot){raceChanged=slot;}void fail(String s){throw new AssertionError(s);}
+    boolean observers;String watchers="";
+    boolean observersAllowed204(){return observers;}void allowObservers204(boolean enabled){observers=enabled;}
+    String observerRoster204(){return watchers;}
+    void settingsChanged(){}int turnFrames198(){return 4;}void latency198(int f){}void start(){}
+  }
+  static final class ScrLanPeer200 {
+    static final int RANDOM_RACE=6;
+    static class LobbySeat {int slot,peer=-1,type,race=7,color=-1,team,downloadPercent=-1;String name="";boolean mapReady,local;}
+    static class View {int localSlot=3,countdownSeconds=-1;boolean canPickColor(int slot){return slot==localSlot && countdownSeconds<0;}LobbySeat[] seats=new LobbySeat[8];View(){Arrays.setAll(seats,i->{LobbySeat s=new LobbySeat();s.slot=i;return s;});}}
+  }
+  static final class Pc {int sdkType=13,speed=6,turnRate=12;String map="Opposing City States '98",name="PC room";}
+  static final class Client {int race=-1;void chooseRace201(int next){race=next;}}
+  static final class Editor {void draw(Canvas c,Font f,Object state,int x,int y,int w,int h,int color){}}
+  static final class Control {String label;boolean enabled;Runnable action;Control(String label,boolean enabled,Runnable action){this.label=label;this.enabled=enabled;this.action=action;}}
+  final List<Control> controls=new ArrayList<>();final List<String> text=new ArrayList<>();
+  Glue glue=new Glue();Room nearby;MatchSetup nearbySetup=new MatchSetup();
+  Pc scrMatch200;Client scrClient200;ScrLanPeer200.View scrLobby202;List<String> scrLobbyChat202=new ArrayList<>();
+  Object pendingScreen,chatState198;Editor editorField198=new Editor();
+  int movingSlot=-1,customWidth=128,customHeight=128;boolean nearbyExpansion=true,chatEditing;
+  String nearbyStage="lobby",customName="Private map",scrStatus200="Connecting to PC",nearbyStatus="",chatDraft="";
+  void queueMenuButton(RectF bounds,Runnable action,boolean enabled,String label,boolean nav,Consumer<String> draw){record(label,enabled,action);draw.accept(label);}
+  void queueMenuButton(RectF bounds,Runnable action,boolean enabled,String label,Consumer<String> draw){queueMenuButton(bounds,action,enabled,label,false,draw);}
+  void redButton(Canvas c,String label,float x,float y,int w,int h,Runnable action,boolean enabled){record(label,enabled,action);}
+  void mapSettingButton(Canvas c,String label,float x,float y,int w,int h,Runnable action,boolean enabled){record(label,enabled,action);}
+  void customLabel(Canvas c,int id,String label,Font f,int align){text.add(label);}
+  void record(String label,boolean enabled,Runnable action){controls.add(new Control(label,enabled,action));}
+  void uiLine(Canvas c,String label,Font f,float x,float y,int w,int h,int align,int color){text.add(label);}
+  void body(Canvas c,String label,float x,float y,int w,int h){text.add(label);}
+  void drawMapDetailsThumbnail(Canvas c,int x,int y,int w,int h){text.add("map preview "+w+"x"+h);}
+  void redBorder(Canvas c,float x,float y,int w,int h,boolean sel){}int menuColor(float x,float y,int w,int h,boolean active){return 2;}
+  int pickedSlot=-1;void openLobbyColors(MatchSetup setup,int slot,int x,float y,boolean room){pickedSlot=slot;}
+  void drawColorSwatch(Canvas c,int color,float x,float y,int w,int h,boolean enabled,boolean sel){text.add(color==22?"?":"PC color "+color);}
+  void lobbyColorButton(Canvas c,MatchSetup setup,int slot,float x,float y,int w,int h,boolean room,boolean enabled){record("Private color "+slot,enabled,()->{});}
+  void drawMatchOptionsButton113(Canvas c,MatchSetup setup,boolean room,boolean enabled){record("Match Options",enabled,()->{});}
+  void drawMapTeam(Canvas c,int team,int x,float y,int w,int h){}void add(RectF rect,Runnable a,boolean enabled){record("Chat field",enabled,a);}
+  void changeLobbySetting(int i){}void lobbySlot(int i){}void drawRoomPicker199(Canvas c){}void drawConnection200(Canvas c){}
+  void drawResumeHost200(Canvas c){}void drawMenuUnavailable(Canvas c,Runnable back){}void showMain(){}void openChat(){}
+  void sendChat(){}void navigate(Runnable a){a.run();}void joinNearby(){nearbyStage="join";}void showNearby(){nearbyStage="connection";}
+  void glueButton(Canvas c,int id,String label,Runnable action){record("Cancel",true,action);}
+  /* shared renderer */
+  void render(){text.clear();controls.clear();drawNearby(new Canvas());}
+  Control control(String label){return controls.stream().filter(c->label.equals(c.label)).findFirst().orElseThrow(()->new AssertionError(label));}
+  static int checks;static void check(boolean ok,String reason){if(!ok)throw new AssertionError(reason);checks++;}
+  void run(){
+    nearby=new Room();render();
+    check(text.containsAll(List.of("Private host","Private guest","Private map","map preview 128x128","Waiting for host")),"private roster and map");
+    check(!control("Zerg").enabled && control("Terran").enabled,"private guest changes only own race");
+    control("Terran").action.run();check(nearby.raceChanged==1,"original race callback");
+    nearby.host=true;nearby.ready=true;render();check(control("Start Game").enabled,"private host start");
+    control("Observers: Off").action.run();nearby.watchers="Visitor";render();
+    check(control("Observers: On").enabled&&text.contains("Observers: Visitor"),"host observer switch and lobby roster");
+    nearby=null;scrMatch200=new Pc();scrClient200=new Client();render();
+    check(text.containsAll(List.of("Connecting to PC","PC room","Opposing City States '98","map preview 128x128")),"shared lobby during handshake");
+    check(!control("Chat field").enabled,"connecting chat disabled");
+    scrLobby202=new ScrLanPeer200.View();ScrLanPeer200.LobbySeat host=scrLobby202.seats[1],guest=scrLobby202.seats[3],open=scrLobby202.seats[2];
+    host.peer=0;host.name="PC host";host.type=2;host.race=0;host.team=1;host.color=15;host.mapReady=true;
+    guest.peer=1;guest.name="Android";guest.local=true;guest.type=2;guest.color=20;guest.team=2;guest.race=6;guest.downloadPercent=62;
+    open.type=6;open.race=2;open.color=22;scrLobby202.seats[4].type=8;chatDraft="hello";render();
+    check(text.containsAll(List.of("PC host","Player (Open)","Closed","Android (62%)","4","PC color 15","PC color 20")),"live sparse physical roster, download, extended colors");
+    check(text.contains("?")&&!text.contains("PC color 22"),"unassigned color stays neutral");
+    List<Control> colorButtons=new ArrayList<>();for(Control c:controls)if(c.label.equals("Player color")&&c.enabled)colorButtons.add(c);
+    check(colorButtons.size()==1,"Guest can choose its own color");colorButtons.get(0).action.run();check(pickedSlot==3,"Color picker targets physical guest slot");
+    check(text.stream().noneMatch("8"::equals),"unused physical slots hidden");
+    check(!control("Zerg").enabled&&control("Random").enabled,"only local PC race editable");
+    control("Random").action.run();check(scrClient200.race==0,"PC race uses network client");
+    guest.race=7;render();check(control("Select Race").enabled,"unselected PC race has a distinct label");
+    guest.race=2;render();controls.stream().filter(c->c.enabled && c.label.equals("Protoss")).findFirst().orElseThrow().action.run();check(scrClient200.race==6,"PC Random uses retail race 6");
+    guest.race=6;render();
+    check(control("Send").enabled && control("Chat field").enabled,"connected chat");
+    check(!control("Top vs Bottom").enabled&&!control("Speed: Fastest").enabled&&controls.stream().noneMatch(button->button.label.endsWith("turns/s")),"host settings read-only");
+    scrLobby202.countdownSeconds=4;render();check(text.contains("Starting in 4…")&&!control("Random").enabled,"host countdown locks race");
+    scrLobby202.countdownSeconds=0;render();check(text.contains("Starting in 0…"),"display zero while awaiting host start");
+    scrClient200=null;scrStatus200="PC connection ended";render();
+    check(text.contains(scrStatus200)&&!text.contains("Waiting for host")&&!control("Chat field").enabled&&!control("Send").enabled,"closed room cannot submit");
+    control("Cancel").action.run();check(nearbyStage.equals("join"),"closed PC room returns to browser");
+  }
+  public static void main(String[] args){new SharedLobby202().run();System.out.println("PASS "+checks+" shared lobby rendering and interaction checks");}
+}

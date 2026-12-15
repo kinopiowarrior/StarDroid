@@ -1,0 +1,613 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -121,13 +121,11 @@
+     // did not implement these scripts and migrate to the original zero target.
+     std::array<xy,8> generic_targets111{};
+     void ai_make_patrol111(int owner,rect area) {
+-        // Bounded native adaptation of StarEdit's documented patrol intent.
+-        // Retail StPt uses AIPatrol 152 and its region/scouting manager; that
+-        // manager is not reproduced here. Keep this explicit script operation
+-        // separate from automatic computer AIPatrol defaults.
++        // Retail43C330 issues AIPatrol152, whose native region/scouting
++        // handler intentionally ignores the generic command position.
+         for(auto* u:find_units(area)) {
+             if(u->owner!=owner||unit_dying(u)||!u_can_move(u))continue;
+-            set_unit_order(u,get_order_type(Orders::Patrol),generic_targets111[owner]);
++            set_unit_order(u,get_order_type(original_ai112()?Orders::AIPatrol:Orders::Patrol),generic_targets111[owner]);
+         }
+     }
+ 
+@@ -510,6 +508,7 @@
+         ai_transport_requests(owner,spaces,req);
+     }
+     void ai_attack(int owner,bool all=false) {
++        if(original_ai112()){ai_attack112(owner,all);return;}
+         auto& a=ai_town(owner); auto need=a.wave; xy target=ai_target(owner,a.center);
+         int sent=0;
+         for(auto* u:ptr(st.player_units[owner])) {
+@@ -640,6 +639,7 @@
+                     ai_project_defence96(t.owner);
+                 }
+                 auto& base=ai_town(t.owner);base.active=true;base.center=t.pos;
++                region_policy112s[t.owner].difficulty=1; // Native campaign difficulty: normal.
+                 // Never snap a new expansion back to a distant main depot.
+                 unit_t* depot=nullptr;int dist=640;
+                 for(auto* u:ptr(st.player_units[t.owner]))if(ut_resource_depot(u)&&!unit_dying(u)){int d=xy_length(u->sprite->position-t.pos);if(d<dist){dist=d;depot=u;}}
+@@ -656,12 +656,15 @@
+             case 13: // Production is maintained while this instruction waits for the party.
+                 {bool ready=true;for(int i=0;i<228;++i)if(a.wave[i] && ai_count(t.owner,i,true,true)<a.wave[i]+a.defence[i])ready=false;
+                 if(!ready){t.pc=at;t.wake=ai_clock+8;return;}}break;
+-            case 14: ai_attack(t.owner);break;
++            case 14:
++                if(original_ai112()&&(!ai_attack112(t.owner)||region_policy112s[t.owner].attack_phase==1)){t.pc=at;t.wake=ai_clock+30;return;}
++                if(!original_ai112())ai_attack(t.owner);break;
++            case 15: if(!ai_secure112(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}break;
+             case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
+                 {int n=ai_read(t,1),type=ai_read(t,2);if(!t.done)ai_defence_add96(t.owner,unsigned(op-19),n,type);}break;
+             case 27: case 28: case 29: case 30: ai_defence_clear96(t.owner,unsigned(op-27));break;
+             case 31: {int mode=ai_read(t,1);if(mode==1)ai_random_suicide(t.owner);else{a.center=t.pos;ai_attack(t.owner,true);}break;}
+-            case 34: ai_read(t,1);break; // default_min is superseded by explicit build requests
++            case 34: region_policy112s[t.owner].default_min=uint8_t(ai_read(t,1));break;
+             case 35: request_policies112[t.owner].default_build=false;break;
+             case 54: request_policies112[t.owner].default_build=true;break;
+             case 17: case 52: ai_request_static_defences112(t.owner,op==17);break;
+@@ -696,19 +699,22 @@
+             case 41: // enter_bunker in a town script uses the local town area.
+                 ai_enter_bunkers(t.owner,square_at(t.pos,320));break;
+             case 47: // Clear this town's attack bookkeeping after its base falls.
+-                a.attackers.clear();a.wave.fill(0);break;
+-            case 46: ai_read(t,2);break; // max_force: script armies are already bounded to 200 per type
++                ai_end_attack112(t.owner,true);a.attackers.clear();a.wave.fill(0);break;
++            case 46: region_policy112s[t.owner].max_force=uint16_t(ai_read(t,2));break;
+             case 48: {int chance=ai_read(t,1),dest=ai_read(t,2);ai_random=ai_random*1664525u+1013904223u;if((ai_random>>24)<unsigned(chance))t.pc=dest;break;}
+             case 49: {int minutes=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&uint32_t(scenario_elapsed_seconds())>=unsigned(minutes)*60u)t.pc=dest;break;}
+             case 50: case 51: request_policies112[t.owner].farms_timing=op==51;a.supply=true;break;
+-            case 56: a.campaign=true;break;
++            case 56: a.campaign=true;region_policy112s[t.owner].difficulty=1;break;
+             case 57: {int terran=ai_read(t,2),zerg=ai_read(t,2),protoss=ai_read(t,2);if(t.done)break;
+                 int race=ai_enemy_race97(t.owner,a.center);
+                 if(race<0)ai_fail(t,"invalid race_jump town",op);
+                 else if(race==int(race_t::terran))t.pc=terran;else if(race==int(race_t::zerg))t.pc=zerg;else if(race==int(race_t::protoss))t.pc=protoss;break;}
++            case 55: {int factor=ai_read(t,2);if(!t.done)ai_harass_factor112(t.owner,factor);break;}
++            case 58: {int n=ai_read(t,1)*32,dest=ai_read(t,2);if(!t.done&&ai_region_size112(a.center,n)<n)t.pc=dest;break;}
+             case 59: a.old_peons=std::max(a.old_peons,ai_read(t,1));ai_old_peons(t.owner);break;
+             case 60: {int dest=ai_read(t,2);if(t.done)break;int reachable=ai_groundmap97(t.owner,t.pos);
+                 if(reachable<0)ai_fail(t,"invalid groundmap location",op);else if(reachable)t.pc=dest;break;}
++            case 66: {int dest=ai_read(t,2);if(!t.done&&!ai_eval_harass112(t.owner,t.pos))t.pc=dest;break;}
+             case 67: wide_placement[t.owner]=ai_read(t,1)==4;break;
+             case 68: {int dest=ai_read(t,2);if(!t.done)panic_blocks97[t.owner]=uint16_t(dest);break;}
+             case 63: {int type=ai_read(t,2);if(!t.done&&!ai_guard_resources97(t.owner,type))ai_fail(t,"unsupported resource guard request",op);break;}
+@@ -726,24 +732,31 @@
+             case 71:
+                 if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}
+                 break;
++            case 73: {int category=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&ai_rush112(t.owner,t.pos,category))t.pc=dest;break;}
++            case 79: region_policy112s[t.owner].repeat_attacks=uint8_t(ai_read(t,1));break;
+             case 80: generic_targets111[t.owner]=t.pos;break;
+             case 81: ai_make_patrol111(t.owner,square_at(t.pos,320));break;
+             case 82: // give_money: replenish each low resource independently
+                 if(uint32_t(st.current_minerals[t.owner])<500)st.current_minerals[t.owner]+=2000;
+                 if(uint32_t(st.current_gas[t.owner])<500)st.current_gas[t.owner]+=2000;
+                 break;
++            case 83: {int saved=ai_read(t,1),minimum=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
++                if(type>=228){ai_fail(t,"invalid prep_down unit",op);break;}
++                int count=st.unit_counts[t.owner][UnitTypes(type)];
++                if(type==5)count+=st.unit_counts[t.owner][UnitTypes::Terran_Siege_Tank_Siege_Mode];
++                if(type==30)count+=st.unit_counts[t.owner][UnitTypes::Terran_Siege_Tank_Tank_Mode];
++                a.wave[type]=std::min(200,a.wave[type]+std::max(minimum,count-saved));break;}
+             case 84: {int minerals=ai_read(t,2),gas=ai_read(t,2),dest=ai_read(t,2);
+                 if(!t.done&&st.current_minerals[t.owner]>=minerals&&st.current_gas[t.owner]>=gas)t.pc=dest;break;}
+             case 87: case 88: {int p=ai_read(t,1);if(p>=8){ai_fail(t,"invalid vision player",op);break;}if(op==87)st.shared_vision[p]|=1<<t.owner;else st.shared_vision[p]&=~(1<<t.owner);break;}
+-            // capt_expand chooses an expansion as attack target in the original
+-            // manager; this first implementation chooses the nearest enemy base.
+-            case 16: break;
++            case 16: ai_capture_regions112(t.owner);break; // Recompute capturable region territory.
+             case 32: case 33: if(!melee_ai)st.alliances[t.owner][my_player]=op==32?0:1;break; // Melee alliances come from the shared game setup.
+             case 38: case 90: case 101:
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&xy_length(u->sprite->position-t.pos)<640)
+                     issue_order(u,false,get_order_type(op==101?Orders::JunkYardDog:Orders::AttackMove),{ai_target(t.owner,t.pos),nullptr});
+                 break;
+-            case 42: case 77: a.center=t.pos;break;
++            case 42: a.center=t.pos;break;
++            case 77: region_policy112s[t.owner].target_expansion=true;break;
+             case 43: // transports_off: relinquish reservations, never cancel unit orders.
+                 transports_off95[t.owner]=true;
+                 for(size_t i=0;i<=extra_towns[t.owner].size();++i)ai_town(t.owner,int(i)).lifts.clear();
+@@ -759,6 +772,15 @@
+             // consume the bounded operand so following instructions stay aligned.
+             case 74: ai_read(t,2);break;
+             case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)towns[t.owner].limits[type]=n;break;}
++            case 91: ai_implode112(t.owner);break;
++            case 95: {int comparison=ai_read(t,1),value=ai_read(t,1),dest=ai_read(t,2);
++                int difficulty=region_policy112s[t.owner].difficulty;
++                if(!t.done&&(comparison?difficulty>value:difficulty<value))t.pc=dest;break;}
++            case 96: {int count=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
++                if(type>=228){ai_fail(t,"invalid easy_attack unit",op);break;}
++                if(region_policy112s[t.owner].difficulty==0)a.wave[type]=std::min(200,a.wave[type]+count);break;}
++            case 99: if(region_policy112s[t.owner].attack_phase){t.pc=at;t.wake=ai_clock+30;return;}break;
++            case 100: if(original_ai112())ai_attack112(t.owner,false,true);else ai_attack(t.owner);break;
+             case 92: case 110:
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&ai_idle(u))set_unit_order(u,u->unit_type->return_to_idle);
+                 break;
+@@ -1770,7 +1792,7 @@
+         if(index==0)ai_clear_expansion_path(owner);
+         ai_mine(owner);
+         // Reissue only idle attackers, allowing normal targeting/pathfinding to run.
+-        for(auto id:a.attackers) {auto* u=get_unit(id);if(u&&!u_loaded(u)&&!ai_lifting(owner,u)&&ai_idle(u)&&!u_burrowed(u)&&is_reachable(u,ai_target(owner,u->position)))issue_order(u,false,get_order_type(Orders::AttackMove),{ai_target(owner,u->sprite->position),nullptr});}
++        if(custom_melee_ai112())for(auto id:a.attackers) {auto* u=get_unit(id);if(u&&!u_loaded(u)&&!ai_lifting(owner,u)&&ai_idle(u)&&!u_burrowed(u)&&is_reachable(u,ai_target(owner,u->position)))issue_order(u,false,get_order_type(Orders::AttackMove),{ai_target(owner,u->sprite->position),nullptr});}
+         bool reserveExpansion=false;
+         ai_hero_requests(owner,req);ai_spell_research(owner);
+         // A running town stocks each completed silo through ordinary production.
+@@ -1975,7 +1997,7 @@
+         ai_detect(victim,source);
+         int owner=victim->owner;
+         // UMS disables optional nearby assistance, not authored AI commands.
+-        if(!base_defence_enabled&&(owner>=8||!defence_scripted97[owner]||melee_ai))return;
++        if(custom_melee_ai112()&&!base_defence_enabled)return;
+         if(owner>=8 || owner==my_player || !towns[owner].active || !source
+             || st.players[owner].controller!=player_t::controller_computer_game
+             || !unit_target_is_enemy(victim,source) || unit_dying(source))return;
+@@ -1995,7 +2017,7 @@
+     }
+     void ai_defend_legacy97(int owner) {
+         auto& alert=defence_alerts[owner];
+-        if(!base_defence_enabled){alert={};return;}
++        if(custom_melee_ai112()&&!base_defence_enabled){alert={};return;}
+         if(alert.until<=ai_clock||alert.wake>ai_clock)return;
+         auto* source=get_unit(alert.source);auto* victim=get_unit(alert.victim);
+         if(!source||unit_dying(source)||source->owner==owner||st.alliances[owner][source->owner]){alert={};return;}
+@@ -2026,6 +2048,7 @@
+         }
+         if(sent)ai_trace=format("P%d base defence: %d units at frame %d",owner+1,sent,st.current_frame);
+     }
++    #include "campaign_regions112.h"
+     #include "campaign_panic97.h"
+     #include "campaign_requests112.h"
+     #include "campaign_resources97.h"
+@@ -2104,6 +2127,9 @@
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+             if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
++        // Explicit map scripts may assign attacks to a human controller too.
++        if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
++            if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);
+         if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);}
+     }
+     a_string ai_status() {
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -8479,18 +8479,17 @@
+                 ? Orders::NukeTrain : Orders::PlayerGuard));
+ 			break;
+ 		case Orders::AtkMoveEP:
+-			error("AtkMoveEP");
++            order_AtkMoveEP112(u);
+ 			break;
+ 		case Orders::HarassMove:
+-			error("HarassMove");
++            order_HarassMove112(u);
+ 			break;
+ 		case Orders::AIPatrol:
+-			// The campaign town manager owns patrol/attack assignment.
+-			// Unassigned flyers (notably Overlords) wait using normal guard logic.
++            if(scenario_ai_patrol112(u))break;
+ 			set_unit_order(u, get_order_type(Orders::PlayerGuard));
+ 			break;
+ 		case Orders::GuardPost:
+-			error("GuardPost");
++            order_GuardPost112(u);
+ 			break;
+ 		case Orders::RescuePassive:
+ 			order_RescuePassive(u);
+@@ -8499,7 +8498,7 @@
+ 			order_Neutral(u);
+ 			break;
+ 		case Orders::ComputerReturn:
+-			error("ComputerReturn");
++            order_ComputerReturn112(u);
+ 			break;
+ 		case Orders::InitializePsiProvider:
+ 			order_InitializePsiProvider(u);
+@@ -14137,6 +14136,61 @@
+ 	}
+ 
+ 	virtual void on_scenario_attack(unit_t*, unit_t*) {}
++    virtual bool scenario_ai_guard_home112(unit_t*,xy&) { return false; }
++    virtual bool scenario_ai_harass_target112(unit_t*,xy&) { return false; }
++    virtual bool scenario_ai_patrol112(unit_t*) { return false; }
++    // Retail478DE0 stops AtkMoveEP on entry to the destination region;
++    // ordinary AttackMove instead requires reaching its exact point.
++    void order_AtkMoveEP112(unit_t* u) {
++        if(!is_in_map_bounds(u->order_target.pos))u->order_target.pos=restrict_move_target_to_valid_bounds(u,u->order_target.pos);
++        if(!attack_move_movement(u)||u->main_order_timer)return;
++        u->main_order_timer=15;
++        if(get_region_at(u->position)==get_region_at(u->order_target.pos)){
++            stop_unit(u);order_done(u);return;
++        }
++        if(unit_is_at_move_target(u))set_unit_move_target(u,u->order_target.pos);
++        attack_move_acquire_target(u);
++    }
++    void order_HarassMove112(unit_t* u) {
++        if(!is_in_map_bounds(u->order_target.pos))u->order_target.pos=restrict_move_target_to_valid_bounds(u,u->order_target.pos);
++        if(!attack_move_movement(u)||u->main_order_timer)return;
++        u->main_order_timer=15;
++        xy target=u->order_target.pos;
++        if(scenario_ai_harass_target112(u,target)&&target!=u->order_target.pos){
++            u->order_target.pos=target;set_unit_move_target(u,target);
++        }
++        attack_move_acquire_target(u);
++        if(u->order_type->id!=Orders::HarassMove)return;
++        if(unit_is_at_move_target(u)){
++            if(get_region_at(u->position)==get_region_at(target)){stop_unit(u);order_done(u);}
++            else set_unit_move_target(u,target);
++        }
++    }
++    void order_GuardPost112(unit_t* u) {
++        if(u->main_order_timer)return;
++        const auto* before=u->order_type;order_PlayerGuard(u);
++        if(u->order_type!=before||unit_is(u,UnitTypes::Protoss_Observer))return;
++        xy home;if(!scenario_ai_guard_home112(u,home))return;
++        if(u->position==home)return;
++        if(unit_is_sieged_tank(u)){
++            set_unit_order(u,get_order_type(Orders::Unsieging));
++            queue_order_back(u,get_order_type(Orders::ComputerReturn),home);
++        } else set_unit_order(u,get_order_type(Orders::ComputerReturn),home);
++    }
++    void order_ComputerReturn112(unit_t* u) {
++        xy home;
++        if(!scenario_ai_guard_home112(u,home)){set_unit_order(u,get_order_type(Orders::ComputerAI));return;}
++        if(u->order_state==0){u->order_target.pos=home;set_unit_move_target(u,home);set_next_target_waypoint(u,home);u->order_state=1;}
++        if(!attack_move_movement(u))return;
++        if(unit_is(u,UnitTypes::Terran_Medic)){
++            if(auto* target=find_medic_target(u)){
++                queue_order_front(u,get_order_type(Orders::ComputerReturn),home);
++                queue_order_front(u,get_order_type(Orders::MedicHeal),{target->position,target});order_done(u);return;
++            }
++        }
++        if(unit_is_at_move_target(u)){stop_unit(u);set_unit_order(u,get_order_type(Orders::PlayerGuard));return;}
++        if(!u->main_order_timer){u->main_order_timer=15;attack_move_acquire_target(u);}
++    }
+     virtual void scenario_ai_production97(unit_t*, unit_t*) {}
+ 	virtual void on_combat_damage(unit_t*, int) {}
+ 	// Local single-player damage immunity. Never rewrite scenario invincibility
+--- a/web/campaign_defence97.h
++++ b/web/campaign_defence97.h
+@@ -138,7 +138,7 @@
+     void ai_defend(int owner) {
+         if(!defence_scripted97[owner]){ai_defend_legacy97(owner);return;}
+         auto& regions=defence_regions97[owner];
+-        if(melee_ai&&!base_defence_enabled){regions.clear();defence_alerts[owner]={};return;}
++        if(custom_melee_ai112()&&!base_defence_enabled){regions.clear();defence_alerts[owner]={};return;}
+         // A schema9 snapshot can contain an alert from before regional records
+         // existed. Preserve its already elapsed campaign response delay.
+         if(regions.empty()) {
+@@ -174,6 +174,11 @@
+             }),region.defenders.end());
+             if(region.wake>ai_clock){++it;continue;}
+             region.wake=ai_clock+(melee_ai?24:48);
++            if(original_ai112()) {
++                const auto& policy=region_policy112s[owner];
++                threat.strength=std::max(threat.strength,int(policy.default_min)*6);
++                if(policy.max_force)threat.strength=std::min(threat.strength,int(policy.max_force));
++            }
+             const int category=ai_defence_category97(victim,threat.target,threat.air);
+             auto& use=defence_lists96[owner][category+4];auto& build=defence_lists96[owner][category];
+             region.requests.erase(std::remove_if(region.requests.begin(),region.requests.end(),[&](const defence_order97& r){
+--- /dev/null
++++ b/web/campaign_regions112.h
+@@ -0,0 +1,315 @@
++// Included inside campaign_ai. Native region scheduling with retail1161
++// bytecode decisions. No client executable code or pointers are executed.
++    struct region_state112 {
++        int region=0; uint8_t state=0; uint16_t flags=0;
++        int last_scouted=0; unit_id detector;
++    };
++    struct region_policy112 {
++        uint8_t repeat_attacks=0,difficulty=0,default_min=0;
++        uint16_t max_force=0;
++        bool target_expansion=false;
++        int attack_phase=0,attack_town=0,target_region=-1,staging_region=-1;
++        int started=0,last_progress=0;
++        xy target,staging; unit_id target_unit;
++    };
++    std::array<region_policy112,8> region_policy112s{};
++    std::array<a_vector<region_state112>,8> regions112;
++    xy ai_region_center112(int index) const {
++        return to_xy(game_st.regions.regions.at(size_t(index)).center);
++    }
++    region_state112& ai_region112(int owner,int index) {
++        auto& list=regions112[owner];
++        auto it=std::lower_bound(list.begin(),list.end(),index,[](const region_state112& r,int n){return r.region<n;});
++        if(it==list.end()||it->region!=index){region_state112 r;r.region=index;it=list.insert(it,r);}
++        return *it;
++    }
++    bool ai_hostile112(int owner,const unit_t* u) const {
++        if(!u||!u->sprite||unit_dying(u)||ut_turret(u)||us_hidden(u)||u_loaded(u))return false;
++        int other=u->owner==11?u->sprite->owner:u->owner;
++        return other>=0&&other<12&&!st.alliances[owner][other];
++    }
++    void ai_refresh_regions112(int owner) {
++        // Territory is recomputed; construction requests and scout visitation
++        // survive recomputation and are serialized independently.
++        for(auto& r:regions112[owner]) {
++            r.flags&=uint16_t(~1u);
++            r.state=4;
++            auto* detector=get_unit(r.detector);
++            if(!detector||unit_dying(detector)||detector->owner!=owner||detector->order_type->id!=Orders::AIPatrol)r.detector={};
++        }
++        for(auto* u:ptr(st.player_units[owner]))if(u->sprite&&!unit_dying(u)&&u_grounded_building(u)) {
++            auto* region=get_region_at(u->position);
++            auto& home=ai_region112(owner,int(region->index));home.flags|=1;home.state=(home.flags&32)?4:0;
++            for(auto* next:region->walkable_neighbors)ai_region112(owner,int(next->index)).flags|=1;
++        }
++        for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u)) {
++            auto& r=ai_region112(owner,int(get_region_at(u->position)->index));
++            r.state=(r.flags&1)?1:5;
++        }
++        const auto& p=region_policy112s[owner];
++        if(p.attack_phase&&p.target_region>=0)ai_region112(owner,p.target_region).state=8;
++        if(p.attack_phase==1&&p.staging_region>=0)ai_region112(owner,p.staging_region).state=7;
++    }
++    bool ai_secure112(int owner) {
++        ai_refresh_regions112(owner);
++        for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u))
++            if(ai_region112(owner,int(get_region_at(u->position)->index)).flags&1)return false;
++        for(const auto& r:defence_regions97[owner])if(r.until>ai_clock)return false;
++        return true;
++    }
++    int ai_region_size112(xy pos,int limit) const {
++        if(!is_in_map_bounds(pos)||limit<=0)return 0;
++        auto* first=get_region_at(pos);
++        a_vector<const regions_t::region*> queue{first};a_vector<uint8_t> seen(game_st.regions.regions.size(),0);
++        seen[first->index]=1;int total=0;
++        for(size_t i=0;i<queue.size();++i) {
++            auto* r=queue[i];total+=int(r->tile_count);if(total>=limit)return limit;
++            for(auto* n:r->walkable_neighbors)if(!seen[n->index]){seen[n->index]=1;queue.push_back(n);}
++        }
++        return total;
++    }
++    unit_t* ai_attack_target112(int owner,xy from,bool expansion=false) {
++        unit_t* best=nullptr;int score=0x7fffffff;
++        for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u)&&u_grounded_building(u)) {
++            // target_expansion prioritizes resource depots away from the
++            // opponent's first surviving base; other attacks choose distance.
++            int rank=xy_length(u->position-from);
++            if(expansion) {
++                if(!ut_resource_depot(u))rank+=1000000;
++                else {int bases=0;for(auto* b:ptr(st.player_units[u->owner]))
++                    if(b!=u&&!unit_dying(b)&&ut_resource_depot(b)&&b->index<u->index)++bases;
++                    if(!bases)rank+=500000;}
++            }
++            if(rank<score){score=rank;best=u;}
++        }
++        if(best)return best;
++        for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u)) {
++            int rank=xy_length(u->position-from);if(rank<score){score=rank;best=u;}
++        }
++        return best;
++    }
++    void ai_end_attack112(int owner,bool return_home) {
++        auto& p=region_policy112s[owner];
++        if(p.attack_town<0||size_t(p.attack_town)>extra_towns[owner].size()){p.attack_phase=0;return;}
++        auto& a=ai_town(owner,p.attack_town);
++        if(return_home)for(auto id:a.attackers) {
++            auto* u=get_unit(id);if(u&&u->owner==owner&&!unit_dying(u)&&!u_loaded(u)&&!ai_casting(u))
++                issue_order(u,false,get_order_type(Orders::Move),{a.center,nullptr});
++        }
++        a.attackers.clear();p.attack_phase=0;p.target_unit={};p.target_region=-1;p.staging_region=-1;
++    }
++    bool ai_attack112(int owner,bool all=false,bool quick=false) {
++        auto& p=region_policy112s[owner];auto& a=ai_town(owner);
++        if(p.attack_phase)return true;
++        auto* enemy=ai_attack_target112(owner,a.center,p.target_expansion&&p.repeat_attacks);
++        if(!enemy)return false;
++        auto need=a.wave;int sent=0;
++        const xy target=enemy->position;
++        // A separate gather phase keeps a force together before advancing.
++        // Native path-region centers replace retail manager pointer records.
++        xy staging=a.center;
++        for(auto* u:ptr(st.player_units[owner])) {
++            const int type=int(u->unit_type->id);
++            if(type>=228||unit_dying(u)||!u_completed(u)||ut_building(u)||(ut_worker(u)&&(all||need[type]<=0))||ut_turret(u)
++                ||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
++            if(all&&!u->unit_type->ground_weapon&&!u->unit_type->air_weapon&&!unit_is_carrier(u)&&!unit_is_reaver(u)&&!ut_has_energy(u))continue;
++            if(!all&&need[type]<=0)continue;
++            bool reserved=false;for(size_t i=0;i<=extra_towns[owner].size();++i)if(ai_attacking(ai_town(owner,int(i)),u))reserved=true;
++            if(reserved||(u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed)||u_iscript_nobrk(u)||(ai_casting(u)&&!u_burrowed(u)))continue;
++            auto destination=quick?target:staging;
++            auto* order=get_order_type(is_reachable(u,destination)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
++            if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{destination,nullptr});}
++            else issue_order(u,false,order,{destination,nullptr});
++            a.attackers.push_back(get_unit_id(u));--need[type];++sent;
++        }
++        if(!sent)return false;
++        if(p.target_expansion&&p.repeat_attacks){--p.repeat_attacks;p.target_expansion=false;}
++        p.attack_phase=quick?2:1;p.attack_town=active_town_owner==owner?active_town_index:0;
++        p.target=target;p.staging=staging;p.target_unit=get_unit_id(enemy);
++        p.target_region=int(get_region_at(target)->index);p.staging_region=int(get_region_at(staging)->index);
++        p.started=p.last_progress=ai_clock;++a.attacks;
++        ai_trace=format("P%d original wave %d: %d units at frame %d",owner+1,a.attacks,sent,st.current_frame);
++        return true;
++    }
++    void ai_attack_tick112(int owner) {
++        if(!original_ai112())return;
++        ai_refresh_regions112(owner);auto& p=region_policy112s[owner];
++        if(!p.attack_phase) {
++            if(p.target_expansion&&p.repeat_attacks) {
++                town_scope scope(*this,owner,0);bool ready=true,force=false;
++                for(int type=0;type<228;++type)if(towns[owner].wave[type]){
++                    force=true;if(ai_count(owner,type,true,true)<towns[owner].wave[type])ready=false;
++                }
++                if(force&&ready)ai_attack112(owner);
++            }
++            return;
++        }
++        town_scope scope(*this,owner,p.attack_town);auto& a=ai_town(owner);
++        a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());
++        if(a.attackers.empty()){ai_end_attack112(owner,false);return;}
++        int gathered=0;
++        for(auto id:a.attackers){auto* u=get_unit(id);if(xy_length(u->position-p.staging)<=192||u_loaded(u))++gathered;}
++        if(p.attack_phase==1&&(gathered*4>=int(a.attackers.size())*3||ai_clock-p.started>=240)) {
++            p.attack_phase=2;p.last_progress=ai_clock;
++            for(auto id:a.attackers){auto* u=get_unit(id);if(!u_loaded(u)&&!ai_lifting(owner,u)&&!ai_casting(u))
++                issue_order(u,false,get_order_type(is_reachable(u,p.target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop),{p.target,nullptr});}
++        }
++        if(p.attack_phase!=2)return;
++        auto* target=get_unit(p.target_unit);
++        if(!ai_hostile112(owner,target)) {
++            target=nullptr;
++            for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u)&&int(get_region_at(u->position)->index)==p.target_region){target=u;break;}
++            if(target)p.target_unit=get_unit_id(target);
++            else {
++                ai_end_attack112(owner,true);
++                return;
++            }
++        }
++        if(target){p.target=target->position;p.target_region=int(get_region_at(p.target)->index);}
++        for(auto id:a.attackers) {
++            auto* u=get_unit(id);if(u_loaded(u)||ai_lifting(owner,u)||u_burrowed(u)||ai_casting(u))continue;
++            if(xy_length(u->position-p.target)<=320||u->order_target.unit)p.last_progress=ai_clock;
++            if((ai_idle(u)||(xy_length(u->order_target.pos-p.target)>=32&&(u->order_type->id==Orders::AttackMove||u->order_type->id==Orders::HealMove)))&&is_reachable(u,p.target))issue_order(u,false,get_order_type(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove),{p.target,nullptr});
++        }
++        // Stalled forces release their reservations and return, allowing later
++        // script waves and training requests to make progress.
++        if(ai_clock-p.last_progress>=24*180)ai_end_attack112(owner,true);
++    }
++    bool ai_rush112(int owner,xy pos,int category) {
++        auto* target=ai_attack_target112(owner,pos);
++        // Retail43B0B0 branches when target selection fails as well as when
++        // its strict enemy-count predicate is exceeded. Unlike the BWAPI
++        // example it chooses a hostile building near the selected region.
++        if(!target)return true;
++        const int enemy=target->owner;if(enemy>=12)return true;
++        auto count=[&](UnitTypes type,bool completed=true){return int(completed?st.completed_unit_counts[enemy][type]:st.unit_counts[enemy][type]);};
++        int marine=count(UnitTypes::Terran_Marine),bunker=4*count(UnitTypes::Terran_Bunker);
++        int terran=marine+std::min(marine,bunker);
++        int ground=count(UnitTypes::Zerg_Hydralisk)+2*count(UnitTypes::Zerg_Sunken_Colony);
++        int air=count(UnitTypes::Zerg_Hydralisk)+count(UnitTypes::Zerg_Mutalisk)+2*count(UnitTypes::Zerg_Spore_Colony);
++        int zealot=count(UnitTypes::Protoss_Zealot),protossAir=count(UnitTypes::Protoss_Dragoon)+count(UnitTypes::Protoss_Scout);
++        // The retail probe consumes the pending force and cancels grouping.
++        ai_end_attack112(owner,true);ai_town(owner).wave.fill(0);
++        switch(category) {
++        case 0:return count(UnitTypes::Terran_Barracks,false)||count(UnitTypes::Protoss_Gateway,false)||count(UnitTypes::Zerg_Spawning_Pool,false);
++        case 1:return terran>16||ground>10||zealot>6;
++        case 2:return terran>24||air>10;
++        case 3:return terran>5||ground>2||count(UnitTypes::Zerg_Hydralisk_Den)||zealot>1;
++        case 4:return terran>16||ground>10||zealot>8;
++        case 5:return terran>6||ground>6||zealot>3;
++        case 6:return terran>12||count(UnitTypes::Zerg_Sunken_Colony)>1||count(UnitTypes::Protoss_Dragoon)>1;
++        case 7:return count(UnitTypes::Terran_Siege_Tank_Tank_Mode)||count(UnitTypes::Zerg_Queen)||zealot>6;
++        case 8:return terran>5||ground>2||zealot>1;
++        case 9:return terran>9||ground>4||zealot>5;
++        case 10:return terran>4||ground>4||zealot>2;
++        case 11:return terran>10||ground>10||zealot>5;
++        case 12:return terran>16||air>5||protossAir>2;
++        case 13:return terran>24||air>10||protossAir>7;
++        default:return true;
++        }
++    }
++    bool ai_eval_harass112(int owner,xy pos) {
++        auto* target=ai_attack_target112(owner,pos);if(!target)return false;
++        auto& policy=region_policy112s[owner];
++        if(!policy.attack_phase){policy.target_region=int(get_region_at(target->position)->index);policy.target_unit=get_unit_id(target);policy.target=target->position;}
++        const xy center=ai_region_center112(int(get_region_at(target->position)->index));
++        int ground=0,air=0,enemy_ground=0,enemy_air=0;
++        const auto& wave=ai_town(owner).wave;
++        for(int i=0;i<228;++i){ground+=wave[i]*game_st.unit_ground_strength[UnitTypes(i)];air+=wave[i]*game_st.unit_air_strength[UnitTypes(i)];}
++        for(auto* u:ptr(st.visible_units))if(ai_hostile112(owner,u)&&xy_length(u->position-center)<1024){enemy_ground+=u->ground_strength;enemy_air+=u->air_strength;}
++        return ground>enemy_ground||air>enemy_air;
++    }
++    void ai_harass_factor112(int owner,int factor) {
++        if(factor<=0)return;
++        auto& p=region_policy112s[owner];if(p.target_region<0)return;
++        auto* enemy=ai_attack_target112(owner,ai_region_center112(p.target_region));if(!enemy)return;
++        int strength=0;for(auto* u:ptr(st.player_units[enemy->owner]))if(u->sprite&&!unit_dying(u))strength+=std::max(u->ground_strength,u->air_strength);
++        if(!strength)return;
++        int multiplier=std::min(3,(strength+factor-1)/factor-1);
++        if(multiplier>1)for(auto& n:ai_town(owner).wave)n=std::min(200,n*multiplier);
++    }
++    void ai_capture_regions112(int owner) {
++        for(auto& r:regions112[owner])r.flags&=uint16_t(~32u);
++        ai_refresh_regions112(owner);
++    }
++    void ai_implode112(int owner) {
++        ai_refresh_regions112(owner);
++        for(auto& r:regions112[owner])if(r.state<=3) {
++            int adjacent=0;for(auto* n:game_st.regions.regions[r.region].walkable_neighbors)
++                for(const auto& other:regions112[owner])if(other.region==int(n->index)&&other.state<=3)++adjacent;
++            if(adjacent<=1){r.state=4;r.flags|=32;}
++        }
++    }
++    bool scenario_ai_guard_home112(unit_t* u,xy& home) override {
++        if(u->owner>=8)return false;
++        auto id=get_unit_id(u);
++        for(const auto& guard:resource_guards97[u->owner])if(guard.unit==id){home=guard.home;return true;}
++        return false;
++    }
++    bool scenario_ai_harass_target112(unit_t* u,xy& target) override {
++        if(u->owner>=8||!original_ai112())return false;
++        const auto& p=region_policy112s[u->owner];
++        for(size_t i=0;i<=extra_towns[u->owner].size();++i)if(ai_attacking(ai_town(u->owner,int(i)),u)) {
++            target=p.attack_phase==1?p.staging:p.attack_phase==2?p.target:ai_town(u->owner,int(i)).center;
++            return true;
++        }
++        return false;
++    }
++    bool scenario_ai_patrol112(unit_t* u) override {
++        const int owner=u->owner;
++        if(!original_ai112()||owner>=8||!u_can_move(u))return false;
++        if(u->main_order_timer)return true;
++        u->main_order_timer=15;
++        if(u->order_target.unit){set_unit_move_target(u,u->order_target.unit);return true;}
++        ai_refresh_regions112(owner);
++        auto id=get_unit_id(u);
++        for(auto& r:regions112[owner])if(r.detector==id) {
++            if(r.state==1||r.state==2||r.state==7||r.state==8||r.state==9) {
++                xy dest=ai_region_center112(r.region);
++                if(xy_length(u->position-dest)>352)set_unit_move_target(u,dest);
++                else set_unit_move_target(u,u->position);
++                return true;
++            }
++            r.detector={};
++        }
++        // AIPatrol is primarily regional detector/scout support. It neither
++        // oscillates between generic command points nor interrupts combat.
++        for(auto& r:regions112[owner])if(!r.detector.raw_value&&(r.state==1||r.state==2||r.state==7||r.state==8||r.state==9)) {
++            xy dest=ai_region_center112(r.region);if(!is_reachable(u,dest))continue;
++            r.detector=id;set_unit_move_target(u,dest);return true;
++        }
++        if(!unit_is_at_move_target(u))return true;
++        auto* current=get_region_at(u->position);
++        ai_region112(owner,int(current->index)).last_scouted=ai_clock;
++        int best=-1,priority=-1,visited=0x7fffffff;
++        auto consider=[&](const regions_t::region* next) {
++            auto& r=ai_region112(owner,int(next->index));
++            if(r.state!=4&&r.state!=5&&r.state!=0)return;
++            int p=(r.flags&1)?2:0;if(!(r.flags&4))++p;
++            if(p>priority||(p==priority&&r.last_scouted<visited)){best=r.region;priority=p;visited=r.last_scouted;}
++        };
++        for(auto* n:current->walkable_neighbors)consider(n);
++        if(u_flying(u))for(auto* n:current->non_walkable_neighbors)consider(n);
++        if(best>=0){auto& r=ai_region112(owner,best);r.flags|=4;r.last_scouted=ai_clock;set_unit_move_target(u,ai_region_center112(best));}
++        return true;
++    }
++    void ai_validate_regions112() const {
++        const size_t limit=game_st.regions.regions.size();
++        for(int owner=0;owner<8;++owner) {
++            const auto& p=region_policy112s[owner];
++            if(p.difficulty>2||p.attack_phase<0||p.attack_phase>2||p.attack_town<0||size_t(p.attack_town)>extra_towns[owner].size()
++                ||p.target_region< -1||p.staging_region< -1||(p.target_region>=0&&size_t(p.target_region)>=limit)
++                ||(p.staging_region>=0&&size_t(p.staging_region)>=limit)||p.started<0||p.last_progress<0
++                ||(p.attack_phase&&(p.target_region<0||p.staging_region<0||!p.target_unit.raw_value
++                    ||!is_in_map_bounds(p.target)||!is_in_map_bounds(p.staging)
++                    ||int(get_region_at(p.target)->index)!=p.target_region||int(get_region_at(p.staging)->index)!=p.staging_region)))throw std::runtime_error("Invalid saved AI region policy");
++            if(regions112[owner].size()>limit)throw std::runtime_error("Invalid saved AI region count");
++            int previous=-1;a_vector<unit_id> detectors;
++            for(const auto& r:regions112[owner]) {
++                if(r.region<=previous||size_t(r.region)>=limit||r.state>9||(r.flags&~uint16_t(55))||r.last_scouted<0)throw std::runtime_error("Invalid saved AI region");
++                previous=r.region;if(r.detector.raw_value)detectors.push_back(r.detector);
++            }
++            std::sort(detectors.begin(),detectors.end(),[](unit_id a,unit_id b){return a.raw_value<b.raw_value;});
++            if(std::adjacent_find(detectors.begin(),detectors.end())!=detectors.end())throw std::runtime_error("Duplicate saved AI scout");
++        }
++    }

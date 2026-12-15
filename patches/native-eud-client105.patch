@@ -1,0 +1,138 @@
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -3,6 +3,23 @@
+ // Classic CenterView uses a 640 x 400 map viewport and eight-pixel origins.
+ // The displayed Android viewport may be wider or zoomed. Its bookkeeping is
+ // local presentation state, never synchronized or serialized simulation state.
++// Trigger owner, CurrentPlayer and physical client are distinct. A solo match
++// has one client even when computer-owned triggers inspect its local memory.
++// Network games keep the existing per-trigger-owner projection. This cached
++// solo identity comes only from the initial roster, never the current viewer
++// or a live controller that can change after defeat. Restore invalidates it.
++mutable int eud105_single_client105=-2;
++void eud105_reset_client_context105(){eud105_single_client105=-2;}
++int eud105_local_owner105() const {
++    if(network_scenario)return st.eud95.owner;
++    if(eud105_single_client105==-2){
++        int only=-1;unsigned count=0;
++        for(unsigned p=0;p<8;++p)if(rep.players[p].controller==player_t::controller_occupied){only=int(p);++count;}
++        eud105_single_client105=count==1?only:-1;
++    }
++    if(eud105_single_client105<0)eud95_fault("single-client initial roster",0x57f1b0u);
++    return eud105_single_client105;
++}
+ bool eud95_camera_baseline_valid=false;
+ int eud95_camera_baseline_owner=-1;
+ xy eud95_camera_baseline_origin{},eud95_camera_baseline_size{};
+@@ -78,7 +95,7 @@
+ }
+ 
+ int eud95_sprite_selection_index95(const sprite_t* sprite) const override {
+-    int owner=st.eud95.owner;if(owner<0||owner>=8)return -1;
++    int owner=eud105_local_owner105();if(owner<0||owner>=8)return -1;
+     const auto& selection=current_action_state.selection[owner];
+     for(size_t i=0;i<selection.size();++i)if(selection[i]&&selection[i]->sprite==sprite)return int(i);
+     return -1;
+@@ -139,7 +156,7 @@
+     if(eud97_readonly_replay_roster97(address,value))return true;
+     if(eud96_readonly_terrain96(address,value))return true;
+     if(eud96_read_retail_probe96(address,value))return true;
+-    const int owner=st.eud95.owner>=0&&st.eud95.owner<8?st.eud95.owner:0;
++    const int local=eud105_local_owner105();const int owner=local>=0&&local<8?local:0;
+     if(eud101_readonly_chat101(address,value,owner))return true;
+     if(eud96_readonly_graphics96(address,value))return true;
+     if(eud97_readonly_camera_tiles97(address,value,owner))return true;
+@@ -199,7 +216,7 @@
+ }
+ bool eud105_read_command_buffer105(uint32_t address,uint32_t& value) const {
+     if(address!=0x654aa0u&&(address<0x654880u||address>=0x654a80u))return false;
+-    const int owner=st.eud95.owner;if(owner<0||owner>=8)eud95_fault("command buffer player context",uint32_t(owner));
++    const int owner=eud105_local_owner105();if(owner<0||owner>=8)eud95_fault("command buffer player context",uint32_t(owner));
+     const auto& q=st.eud_command_buffers105[owner];
+     if(address==0x654aa0u)value=q.used;
+     else {const unsigned at=address-0x654880u;value=uint32_t(q.bytes[at])|(uint32_t(q.bytes[at+1])<<8)|(uint32_t(q.bytes[at+2])<<16)|(uint32_t(q.bytes[at+3])<<24);}
+@@ -207,10 +224,11 @@
+ }
+ bool eud105_write_command_buffer105(uint32_t address,uint32_t value,uint32_t mask) {
+     uint32_t old=0;if(!eud105_read_command_buffer105(address,old))return false;
+-    value=(old&~mask)|(value&mask);auto& q=st.eud_command_buffers105[st.eud95.owner];
++    const int owner=eud105_local_owner105();
++    value=(old&~mask)|(value&mask);auto& q=st.eud_command_buffers105[owner];
+     if(address==0x654aa0u){
+         if(value>q.bytes.size())return false;
+-        if(value&&(st.players[st.eud95.owner].controller!=player_t::controller_occupied||st.players[st.eud95.owner].victory_state))return false;
++        if(value&&(st.players[owner].controller!=player_t::controller_occupied||st.players[owner].victory_state))return false;
+         q.used=value;
+     }
+     else {const unsigned at=address-0x654880u;for(unsigned b=0;b<4;++b)q.bytes[at+b]=uint8_t(value>>(b*8));}
+@@ -333,14 +351,14 @@
+     if(address==0x6509a0u){st.trigger_timer=scenario_counter_bits(merge(uint32_t(st.trigger_timer)));return;}
+     if(address>=0x650980u&&address<0x6509a0u){auto& timer=st.trigger_wait_timers[(address-0x650980u)/4];timer=scenario_counter_bits(merge(uint32_t(timer)));return;}
+     if(address==0x62848cu||address==0x6284a8u){
+-        const int owner=e.owner;if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
++        const int owner=eud105_local_owner105();if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
+         if(!eud_camera_active105[owner])eud105_begin_camera105(unsigned(owner));
+         eud_camera_dirty105[owner]=true;auto& pos=eud_camera_current105[owner];
+         auto& coordinate=address==0x62848cu?pos.x:pos.y;
+         coordinate=scenario_counter_bits(merge(uint32_t(coordinate)));return;
+     }
+     if(address==0x628448u||address==0x628470u) {
+-        int owner=e.owner;if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
++        int owner=eud105_local_owner105();if(owner<0||owner>=8)eud95_fault("camera player context",uint32_t(owner));
+         auto& pos=st.eud_cameras95[owner];
+         if(!eud95_camera_dirty[owner])eud95_camera_before[owner]=pos;
+         eud95_camera_dirty[owner]=true;
+@@ -525,7 +543,8 @@
+ bool scenario_eud_triggers95(int owner,execute_trigger_struct& ets) override {
+     if(!game_st.eud_enabled95)return false;
+     bool first_pass=!st.eud95.initialized;eud95_initialize();auto& e=st.eud95;e.cp=uint32_t(owner);e.owner=owner;
+-    eud95_camera_dirty[owner]=false;eud105_begin_camera105(unsigned(owner));
++    const int client=eud105_local_owner105();
++    eud95_camera_dirty[client]=false;eud105_begin_camera105(unsigned(client));
+     uint32_t address=e.heads[owner];size_t budget=(first_pass||st.current_frame<=2)?200000000:2000000;
+     while(address&&!(address&0x80000000u)){
+         if(!budget--)eud95_fault("trigger execution budget",address);
+@@ -601,8 +620,8 @@
+     eud96_finish_ai96();
+     eud95_validate_buttons95(e);
+     eud95_validate_requirements95(e);
+-    eud95_finish_camera95(owner);
+-    eud96_finish_text(owner);
++    eud95_finish_camera95(client);
++    eud96_finish_text(client);
+     eud101_archive_transaction.commit(e.archive_links101,e.archive_changed101);
+     e.current=0;eud95_refresh_strings();return true;
+ }
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -187,7 +187,7 @@
+     return id==16?1u:id==19?2u:0xffffu;
+ }
+ bool eud95_read_current_buttonset95(uint32_t& value) const {
+-    const int owner=st.eud95.owner;
++    const int owner=eud105_local_owner105();
+     if(owner<0||owner>=8)return false;
+     // Rendering, local targeting/submenus and replay controls must never leak
+     // into the executing player's deterministic selected-unit state.
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -22,7 +22,7 @@
+ }
+ 
+ unsigned eud96_text_owner() const {
+-    const int owner=st.eud95.owner;
++    const int owner=eud105_local_owner105();
+     if(owner<0||owner>=8)eud95_fault("text player context",uint32_t(owner));
+     return unsigned(owner);
+ }
+--- a/web/eud_session100.h
++++ b/web/eud_session100.h
+@@ -3,7 +3,7 @@
+ // It represents native participants, not a host Storm process or spectators.
+ bool eud100_readonly_session100(uint32_t address,uint32_t& value) const {
+     if(address!=0x57f1e0u)return false;
+-    const int owner=st.eud95.owner>=0&&st.eud95.owner<8?st.eud95.owner:0;
++    const int local=eud105_local_owner105();const int owner=local>=0&&local<8?local:0;
+     unsigned participants=0;
+     for(unsigned player=0;player<8;++player){
+         const auto& initial=rep.slot_count>0?rep.players[player]:st.players[player];

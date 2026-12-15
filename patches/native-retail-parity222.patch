@@ -1,0 +1,1162 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -201,6 +201,7 @@
+ 	bool initial_rules200 = true;
+ 	// Older StarDroid recordings retain the gameplay rules they were recorded with.
+ 	bool retail_parity221 = true;
++	bool retail_parity222 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -426,8 +427,13 @@
+ 
+ struct state_functions {
+ 
++    // Map (0,0) is a valid origin for a weapon or a sprite script.
++    static xy global_sound_position() {
++        return {std::numeric_limits<int>::min(), std::numeric_limits<int>::min()};
++    }
+ 	virtual void play_sound(int id, xy position, const unit_t* source_unit = nullptr, bool add_race_index = false) {}
+ 	virtual void on_nuclear_launch_warning() {}
++	virtual void on_geyser_depleted(int owner) {}
+ 	virtual void on_unit_deselect(unit_t* u) {}
+ 
+ 	virtual void on_unit_destroy(unit_t* u) {}
+@@ -754,11 +760,11 @@
+ 	}
+ 
+ 	void play_sound(int id, const unit_t* source_unit, bool add_race_index = false) {
+-		play_sound(id, source_unit ? source_unit->sprite->position : xy(), source_unit, add_race_index);
++		play_sound(id, source_unit ? source_unit->sprite->position : global_sound_position(), source_unit, add_race_index);
+ 	}
+ 
+ 	void play_sound(int id, bool add_race_index = false) {
+-		play_sound(id, xy(), nullptr, add_race_index);
++		play_sound(id, global_sound_position(), nullptr, add_race_index);
+ 	}
+ 
+ 	unit_t* get_unit(size_t index) const {
+@@ -1879,13 +1885,14 @@
+ 			case UnitTypes::Protoss_Dragoon:
+ 				return player_has_upgrade(u->owner, UpgradeTypes::Singularity_Charge) ? 64 : 0;
+ 			case UnitTypes::Hero_Fenix_Dragoon:
+-				return 64;
++				return !game_st.retail_parity222 || eud198_expansion() ? 64 : 0;
+ 			case UnitTypes::Terran_Goliath:
+ 			case UnitTypes::Terran_Goliath_Turret:
+ 				return w->id == WeaponTypes::Hellfire_Missile_Pack && player_has_upgrade(u->owner, UpgradeTypes::Charon_Boosters) ? 96 : 0;
+ 			case UnitTypes::Hero_Alan_Schezar:
+ 			case UnitTypes::Hero_Alan_Schezar_Turret:
+-				return w->id == WeaponTypes::Hellfire_Missile_Pack_Alan_Schezar ? 96 : 0;
++				return w->id == WeaponTypes::Hellfire_Missile_Pack_Alan_Schezar &&
++					(!game_st.retail_parity222 || eud198_expansion()) ? 96 : 0;
+ 			default:
+ 				return 0;
+ 			};
+@@ -2060,9 +2067,20 @@
+ 		return targets;
+ 	}
+ 
++	virtual bool has_computer_town222(int owner) const { return false; }
++	bool uses_computer_acquisition222(const unit_t* u) const {
++		if (u->owner >= 8 || st.players[u->owner].controller != player_t::controller_computer_game ||
++			ut_turret(u) || unit_is_fighter(u) || u_hallucination(u)) return false;
++		// GiveAi (0x463040) gives ordinary combatants guard AI. Types marked
++		// No Guard AI only acquire a worker/building AI through a computer town.
++		if (!(u->unit_type->ai_internal & 2)) return true;
++		return (ut_worker(u) || ut_building(u)) && has_computer_town222(u->owner);
++	}
+ 	unit_t* find_acquire_target(const unit_t* u) const {
+ 		int acq_range = unit_target_acquisition_range(u);
++		const bool computer = game_st.retail_parity222 && uses_computer_acquisition222(u);
+ 		if (u_in_bunker(u)) acq_range += 2;
++		else if (computer) acq_range = std::max(acq_range, int(u->unit_type->sight_range));
+ 
+ 		int min_distance = 0;
+ 		int max_distance = acq_range * 32;
+@@ -2078,6 +2096,11 @@
+ 		auto targets = get_default_priority_targets(u, min_distance, max_distance);
+ 		for (auto& v : targets) {
+ 			if (v.empty()) continue;
++			if (computer && unit_is(u, UnitTypes::Zerg_Scourge)) {
++				return *std::max_element(v.begin(), v.end(), [&](const unit_t* a, const unit_t* b) {
++					return visible_hp_plus_shields(a) < visible_hp_plus_shields(b);
++				});
++			}
+ 			return *get_best_score(v, [&](const unit_t* target) {
+ 				return xy_length(target->sprite->position - u->sprite->position);
+ 			});
+@@ -2334,10 +2357,8 @@
+ 				if (resource->building.resource.resource_count == 0) {
+ 					kill_unit(resource);
+ 				}
+-			} else {
+-				if (resource->building.resource.resource_count < 8) {
+-					// todo: out of gas error message/sound callback?
+-				}
++			} else if (resource->building.resource.resource_count < 8) {
++				on_geyser_depleted(resource->owner);
+ 			}
+ 		}
+ 		if (gathered) {
+@@ -4919,12 +4940,13 @@
+ 			sprite_run_anim(u->sprite, iscript_anims::Death);
+ 			destroy_unit_impl(u);
+ 		} else {
+-			if (u_hallucination(u)) {
++			if (u_hallucination(u) && (!game_st.retail_parity222 || !us_hidden(u))) {
+ 				play_sound(619, u);
+ 				thingy_t* t = create_thingy(get_sprite_type(SpriteTypes::SPRITEID_Hallucination_Death1), u->sprite->position, 0);
+ 				if (t) {
+ 					t->sprite->elevation_level = u->sprite->elevation_level + 1;
+-					if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
++					if (game_st.retail_parity222) set_sprite_visibility(t->sprite, u->sprite->visibility_flags);
++					else if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
+ 				}
+ 			}
+ 			hide_unit(u);
+@@ -8077,7 +8099,8 @@
+ 		}
+ 		if (u->order_state == 2) {
+ 			set_secondary_order(target, get_order_type(Orders::ShieldBattery));
+-			create_sized_image(u, ImageTypes::IMAGEID_Recharge_Shields_Small, false);
++			create_sized_image(u, ImageTypes::IMAGEID_Recharge_Shields_Small, false,
++				game_st.retail_parity222 ? image_order_above : image_order_top);
+ 			queue_order_front(u, get_order_type(Orders::RechargeShieldsUnitRemoveOverlay), {});
+ 			u->order_state = 3;
+ 		}
+@@ -12865,11 +12888,11 @@
+ 		if (unit_is(u, UnitTypes::Terran_Marine) && player_has_upgrade(u->owner, UpgradeTypes::U_238_Shells)) bonus = 1;
+ 		if (unit_is(u, UnitTypes::Zerg_Hydralisk) && player_has_upgrade(u->owner, UpgradeTypes::Grooved_Spines)) bonus = 1;
+ 		if (unit_is(u, UnitTypes::Protoss_Dragoon) && player_has_upgrade(u->owner, UpgradeTypes::Singularity_Charge)) bonus = 2;
+-		if (unit_is(u, UnitTypes::Hero_Fenix_Dragoon)) bonus = 2;
++		if (unit_is(u, UnitTypes::Hero_Fenix_Dragoon) && (!game_st.retail_parity222 || eud198_expansion())) bonus = 2;
+ 		if (unit_is(u, UnitTypes::Terran_Goliath) && player_has_upgrade(u->owner, UpgradeTypes::Charon_Boosters)) bonus = 3;
+ 		if (unit_is(u, UnitTypes::Terran_Goliath_Turret) && player_has_upgrade(u->owner, UpgradeTypes::Charon_Boosters)) bonus = 3;
+-		if (unit_is(u, UnitTypes::Hero_Alan_Schezar)) bonus = 3;
+-		if (unit_is(u, UnitTypes::Hero_Alan_Schezar_Turret)) bonus = 3;
++		if ((unit_is(u, UnitTypes::Hero_Alan_Schezar) || unit_is(u, UnitTypes::Hero_Alan_Schezar_Turret)) &&
++			(!game_st.retail_parity222 || eud198_expansion())) bonus = 3;
+ 		return u->unit_type->target_acquisition_range + bonus;
+ 	}
+ 
+@@ -14269,7 +14292,10 @@
+ 
+ 	fp8 unit_armor(const unit_t* u) const {
+ 		fp8 r = fp8::integer(u->unit_type->armor);
+-		if (unit_is_ultralisk(u) && player_has_upgrade(u->owner, UpgradeTypes::Chitinous_Plating)) r += fp8::integer(2);
++		if (unit_is_ultralisk(u) && (!game_st.retail_parity222 || eud198_expansion()) &&
++			((game_st.retail_parity222 && ut_hero(u)) || player_has_upgrade(u->owner, UpgradeTypes::Chitinous_Plating))) {
++			r += fp8::integer(2);
++		}
+ 		r += fp8::integer(player_upgrade_level(u->owner, u->unit_type->armor_upgrade));
+ 		return r;
+ 	}
+@@ -15730,7 +15756,9 @@
+ 				b = *p++;
+ 				c = *p++;
+ 				if (noop) break;
+-				if (iscript_bullet && iscript_bullet->bullet_owner_unit && unit_is_goliath(iscript_bullet->bullet_owner_unit) && player_has_upgrade(iscript_bullet->bullet_owner_unit->owner, UpgradeTypes::Charon_Boosters)) {
++				if (iscript_bullet && iscript_bullet->bullet_owner_unit && unit_is_goliath(iscript_bullet->bullet_owner_unit) &&
++					(player_has_upgrade(iscript_bullet->bullet_owner_unit->owner, UpgradeTypes::Charon_Boosters) ||
++					 (game_st.retail_parity222 && eud198_expansion() && ut_hero(iscript_bullet->bullet_owner_unit)))) {
+ 					create_thingy_at_image(image, get_sprite_type(SpriteTypes::SPRITEID_Halo_Rockets_Trail), {b, c}, image->sprite->elevation_level + 1);
+ 				} else {
+ 					create_thingy_at_image(image, get_sprite_type((SpriteTypes)a), {b, c}, image->sprite->elevation_level + 1);
+@@ -16381,6 +16409,8 @@
+ 		if (unit_is(u, UnitTypes::Hero_Yggdrasill)) speed = true;
+ 		if (unit_is(u, UnitTypes::Hero_Fenix_Zealot)) speed = true;
+ 		if (unit_is(u, UnitTypes::Hero_Mojo)) speed = true;
++		if (game_st.retail_parity222 && unit_is(u, UnitTypes::Hero_Devouring_One)) speed = true;
++		if (game_st.retail_parity222 && unit_is(u, UnitTypes::Hero_Torrasque) && eud198_expansion()) speed = true;
+ 		if (unit_is(u, UnitTypes::Hero_Artanis)) speed = true;
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) speed = true;
+ 		if (cooldown != u_cooldown_upgrade(u) || speed != u_speed_upgrade(u)) {
+@@ -20528,13 +20558,16 @@
+             if (rt.flags & 0x10) return true;
+             // Inapplicable transmissions must not enter the owner's shared Wait slot.
+             if (!scenario_transmission_applicable(owner, a)) return true;
+-            // Zero-wait transmissions highlight units, often with a rescue sound.
+-            // Set To 0 must not join an unrelated dialogue wait (Tarsonis handover).
+-            if (!a.group2_n && (a.num_n == 7 || !a.sound_index)) { on_scenario_action(owner, a); return true; }
++            if (!game_st.retail_parity222 && !a.group2_n && (a.num_n == 7 || !a.sound_index)) {
++                on_scenario_action(owner, a);
++                return true;
++            }
+ 			if (st.trigger_waiting[owner]) return false;
+ 			if (ra.flags & 1) { ra.flags &= ~1; return true; }
+ 			st.trigger_wait_timers[owner] = on_scenario_action(owner, a);
+-			st.trigger_waiting[owner] = st.trigger_wait_timers[owner] > 0;
++			// Retail yields even for a zero-duration transmission. The next
++            // wait update clears the slot and schedules the resumed trigger.
++            st.trigger_waiting[owner] = game_st.retail_parity222 || st.trigger_wait_timers[owner] > 0;
+ 			if (!st.trigger_waiting[owner]) return true;
+ 			ra.flags |= 1;
+ 			return false;
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -826,7 +826,7 @@
+ 		loaded_sound_paths102.assign(has_loaded_sound.size(),a_string());
+ 	}
+ 
+-	int global_volume = 50;
++	int global_volume = 100;
+ 
+ 	struct sound_channel {
+         uint64_t serial = 0;
+@@ -838,9 +838,9 @@
+ 		int volume = 0;
+ 	};
+ 	a_vector<sound_channel> sound_channels;
+-    // Keep the 32 combat/selection slots intact. These two otherwise unused
+-    // native-mixer slots cannot be stolen by effects or same-type acknowledgements.
+-    static constexpr int game_sound_channels151 = 32;
++    // The original game allocates eight ordinary sound channels. Keep StarDroid's
++    // ready and rescue slots at their established indices, outside that pool.
++    static constexpr int game_sound_channels151 = 8;
+     static constexpr int ready_sound_channel151 = 32, rescue_sound_channel151 = 33;
+     bool notification_playing151(int channel) const {
+         return channel >= 0 && size_t(channel) < sound_channels.size()
+@@ -849,17 +849,25 @@
+     bool play_notification151(int id, int channel, const unit_type_t* type = nullptr) {
+         if (size_t(channel) >= sound_channels.size() || notification_playing151(channel)) return false;
+         auto serial = sound_play_serial;
+-        play_sound_impl151(id, xy(), nullptr, false, channel, type);
++        play_sound_impl151(id, global_sound_position(), nullptr, false, channel, type);
+         return sound_play_serial != serial;
+     }
+ 
++    virtual bool unit_speech_muted() const { return false; }
++
++    // The portable sound backend accepts 0..128. Each retail level survives
++    // normalization exactly when converted back to 0..99 by the native mixer.
++    int backend_sound_volume(int level) const {
++        const int scaled = std::min(99, level * global_volume / 100);
++        return (scaled * 128 + 49) / 99;
++    }
+ 	void set_volume(int volume) {
+ 		if (volume < 0) volume = 0;
+ 		else if (volume > 100) volume = 100;
+ 		global_volume = volume;
+ 		for (auto& c : sound_channels) {
+ 			if (c.playing) {
+-				native_sound::set_volume(&c - sound_channels.data(), (128 - 4) * (c.volume * global_volume / 100) / 100);
++				native_sound::set_volume(&c - sound_channels.data(), backend_sound_volume(c.volume));
+ 			}
+ 		}
+ 	}
+@@ -879,8 +887,8 @@
+ 		int best_prio = priority;
+ 		for (auto& c : sound_channels) {
+             if (&c - sound_channels.data() >= game_sound_channels151) break;
+-			// Combat effects must not evict a selected-unit voice.
+-			if (c.flags & (0x20 | 2)) continue;
++			// SFXData flag 0x20 protects an active sound from replacement.
++			if (c.flags & 0x20) continue;
+ 			if (c.priority < best_prio) {
+ 				best_prio = c.priority;
+ 				r = &c;
+@@ -903,6 +911,10 @@
+             tiles <= 20 ? 600 : tiles <= 40 ? 1000 : tiles <= 80 ? 5000 : 10000;
+         return offset < 0 ? -pan : pan;
+     }
++    static bool sound_retrigger_ready(std::chrono::high_resolution_clock::time_point last,
++            std::chrono::high_resolution_clock::time_point now) {
++        return now - last >= std::chrono::milliseconds(80);
++    }
+     virtual race_t sound_listener_race() const { return race_t::terran; }
+     void play_sound_impl151(int id, xy position, const unit_t* source_unit, bool add_race_index,
+             int notification_channel = -1, const unit_type_t* notification_type = nullptr, bool apply_retrigger_delay = true) {
+@@ -929,29 +941,32 @@
+ 		if (!s) return;
+ 
+ 		auto now = clock.now();
+-		if (notification_channel < 0 && apply_retrigger_delay && now - last_played_sound[id] <= std::chrono::milliseconds(80)) return;
+-		last_played_sound[id] = now;
++		if (notification_channel < 0 && apply_retrigger_delay && !sound_retrigger_ready(last_played_sound[id], now)) return;
+ 
+ 		const sound_type_t* sound_type = get_sound_type((Sounds)id);
+ 
+ 		int volume = sound_type->min_volume;
+ 
+-		if (position != xy()) {
++		if (position != global_sound_position()) {
++            // At the original 640x480 resolution the sound viewport ends at
++            // y=400. StarDroid passes world dimensions after applying zoom.
++            const int bottom = screen_pos.y + int(view_height) * 5 / 6;
+ 			int distance = 0;
+ 			if (position.x < screen_pos.x) distance += screen_pos.x - position.x;
+ 			else if (position.x > screen_pos.x + (int)view_width) distance += position.x - (screen_pos.x + (int)view_width);
+ 			if (position.y < screen_pos.y) distance += screen_pos.y - position.y;
+-			else if (position.y > screen_pos.y + (int)view_height) distance += position.y - (screen_pos.y + (int)view_height);
++			else if (position.y > bottom) distance += position.y - bottom;
+ 
+ 			int distance_volume = 99 - 99 * distance / 512;
+ 
+ 			if (distance_volume > volume) volume = distance_volume;
+ 		} else {
+-			volume = 99;   // global UI sound (no world position): full volume, as the original plays advisor lines
++			volume = 99;   // Global in-game sounds start centered and at full distance gain.
+ 		}
+ 
++        if (unit_speech_muted()) volume /= 5;
+ 		if (volume > 10) {
+-            const int pan = position == xy() ? 0 : battlefield_sound_pan(position.x);
++            const int pan = position == global_sound_position() ? 0 : battlefield_sound_pan(position.x);
+ 
+ 			const unit_type_t* unit_type = notification_type ? notification_type : source_unit ? source_unit->unit_type : nullptr;
+ 
+@@ -973,7 +988,9 @@
+ 
+ 			auto* c = notification_channel >= 0 ? &sound_channels[notification_channel] : get_sound_channel(sound_type->priority);
+ 			if (c) {
+-				native_sound::play(c - sound_channels.data(), &*s, (128 - 4) * (volume * global_volume / 100) / 100, pan);
++				native_sound::play(c - sound_channels.data(), &*s, backend_sound_volume(volume), pan);
++                if (!native_sound::is_playing(c - sound_channels.data())) return;
++                last_played_sound[id] = now;
+ 				c->serial=++sound_play_serial;
+ 				c->playing = true;
+ 				c->sound_type = sound_type;
+@@ -1280,15 +1297,15 @@
+ 	// when it's in your vision — note a fog-frozen building is not) or a bare map position
+ 	// for iscript/weapon sounds; global UI sounds carry no position and always play.
+ 	bool sound_audible(const unit_t* source_unit, xy position) const {
+-		if (fog_player < 0) return true;
+-		if (source_unit) {
+-			if (source_unit->owner == fog_player) return true;
+-			return (source_unit->sprite->visibility_flags & (1 << fog_player)) != 0;
+-		}
+-		if (position.x <= 0 || position.y <= 0) return true;   // global sound (no position)
+-		if ((size_t)(position.x / 32) >= game_st.map_tile_width) return true;
+-		if ((size_t)(position.y / 32) >= game_st.map_tile_height) return true;
+-		return player_position_is_visible(fog_player, position);
++        if (!source_unit && position != global_sound_position() &&
++            (position.x < 0 || position.y < 0 ||
++             position.x >= int(game_st.map_width) || position.y >= int(game_st.map_height))) return false;
++        if (fog_player < 0) return true;
++        if (source_unit) {
++            if (source_unit->owner == fog_player) return true;
++            return (source_unit->sprite->visibility_flags & (1 << fog_player)) != 0;
++        }
++        return position == global_sound_position() || player_position_is_visible(fog_player, position);
+ 	}
+ 
+ 	void draw_tiles(uint8_t* data, size_t data_pitch) {
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -469,8 +469,9 @@
+         return result;
+     }
+     bool scenario_transmission_applicable(int owner, const trigger::action& a) const override {
+-        return !use_map_settings || (owner >= 0 && owner < 8 && a.location > 0
+-            && st.players[owner].controller == player_t::controller_occupied);
++        if (!game_st.retail_parity222 && !use_map_settings) return true;
++        return owner >= 0 && owner < 8 && a.location > 0
++            && st.players[owner].controller == player_t::controller_occupied;
+     }
+ 	int on_scenario_action(int owner, const trigger::action& a) override {
+         if(a.type==45 && game_st.eud_enabled95 && eud95_memory_operation(a.group_n,a.extra_n,a.unk)) { eud95_action(a,owner); return 0; }
+@@ -482,12 +483,24 @@
+             else if(a.num_n==11){ai_random=ai_random*1664525u+1013904223u;value=bool(ai_random>>31);}return 0;
+         }
+         if (a.type == 14) {
+-            const uint64_t amount = uint64_t(uint32_t(a.time_n)) * 1000;
+-            constexpr uint64_t maximum = 359999000;
+-            if (a.num_n == 7) countdown_ms = int(std::min(maximum, amount));
+-            else if (a.num_n == 8) countdown_ms = int(std::min(maximum, uint64_t(countdown_ms) + amount));
+-            else if (a.num_n == 9) countdown_ms = amount >= uint64_t(countdown_ms) ? 0 : countdown_ms - int(amount);
+-            if (!countdown_ms) st.trigger_timer = 1;
++            if (game_st.retail_parity222) {
++                // 1.16.1 does DWORD arithmetic in seconds, then clamps a
++                // non-positive signed result to zero and caps it at 99:59:59.
++                uint32_t seconds = uint32_t(countdown_ms / 1000);
++                const uint32_t amount = uint32_t(a.time_n);
++                if (a.num_n == 7) seconds = amount;
++                else if (a.num_n == 8) seconds += amount;
++                else if (a.num_n == 9) seconds -= amount;
++                if (seconds > 0x7fffffffu) seconds = 0;
++                countdown_ms = int(std::min(seconds, 359999u)) * 1000;
++            } else {
++                const uint64_t amount = uint64_t(uint32_t(a.time_n)) * 1000;
++                constexpr uint64_t maximum = 359999000;
++                if (a.num_n == 7) countdown_ms = int(std::min(maximum, amount));
++                else if (a.num_n == 8) countdown_ms = int(std::min(maximum, uint64_t(countdown_ms) + amount));
++                else if (a.num_n == 9) countdown_ms = amount >= uint64_t(countdown_ms) ? 0 : countdown_ms - int(amount);
++                if (!countdown_ms) st.trigger_timer = 1;
++            }
+             return 0;
+         }
+         if(a.type==11){campaign_create(owner,a);return 0;}
+@@ -683,7 +696,7 @@
+         campaign_control_lock=units_paused;
+         int duration=std::max(0,a.time_n);
+         if(a.type==7) {
+-            if(use_map_settings&&(a.location<=0||st.players[owner].controller!=player_t::controller_occupied))return 0;
++            if (!scenario_transmission_applicable(owner, a)) return 0;
+             // UMS replays carry the editor's WAV duration, not its audio file.
+             // Use that deterministic value for waits on every participant.
+             int64_t voice=use_map_settings?uint32_t(a.time_n):sound_duration(a.sound_index);
+@@ -698,12 +711,27 @@
+             eud105_set_camera105(unsigned(owner),eud95_classic_camera95((loc.area.from+loc.area.to)/2));
+             eud95_camera_dirty[owner]=false;
+         }
+-        if(a.type==9||a.type==7)eud96_capture_display_text(owner,a.string_index,a.type==7?duration:0);
++        const bool caption_visible=show_subtitles222 || (a.flags&4);
++        if(a.type==9||a.type==7)eud96_capture_display_text(owner,a.string_index,a.type==7?duration:0,caption_visible);
+         const int viewer=scenario_presentation_viewer();
+         if(owner!=viewer)return a.type==7?duration:0;
+         if(playback100.active && a.type==8)return 0; // Play WAV is live-only.
+         objectives=scenario_objectives[owner];
+         campaign_speech_muted=scenario_speech_muted[owner];
++        if (game_st.retail_parity222 && a.type == 7 && a.location > 0 && size_t(a.location) <= st.locations.size()) {
++            // The editor specifies a unit type and location. The PC searches
++            // across all players, so an enemy speaker can be highlighted too.
++            const auto& loc = st.locations[a.location - 1];
++            if (auto* speaker = trigger_find_unit(owner, loc, 17, a.extra_n)) {
++                if (speaker->sprite) {
++                    rescue_flashes[speaker->sprite->index] = {get_unit_id(speaker), st.current_frame, true};
++                    const xy pos = speaker->sprite->position;
++                    alerts.push_back({unit_id(), pos, ALERT_TTL, 0});
++                    last_event_pos = pos;
++                    have_last_event = true;
++                }
++            }
++        }
+         if(a.type==28 && a.location>0 && size_t(a.location)<=st.locations.size()) {
+             const auto& loc=st.locations[a.location-1];xy pos=(loc.area.from+loc.area.to)/2;
+             alerts.push_back({unit_id(),pos,ALERT_TTL,0});last_event_pos=pos;have_last_event=true;
+@@ -714,7 +742,9 @@
+         }
+ 
+ 		char buf[160];
+-		snprintf(buf, sizeof(buf), "%u\t%u\t%u\t%d\t%u\n", a.type, a.string_index, a.sound_index, duration, a.extra_n);
++        const char* visibility=(a.type==7 || a.type==9) && !caption_visible?"\th":"";
++        snprintf(buf,sizeof(buf),"%u\t%u\t%u\t%d\t%u%s\n",
++            a.type,a.string_index,a.sound_index,duration,a.extra_n,visibility);
+ 		events += buf;
+ 		if (a.type == 8 && game_st.eud_enabled95 && st.updated_rules197) {
+ 			// The next trigger action may overwrite this same STR entry before the
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -78,6 +78,11 @@
+     bool base_defence_enabled=true; // User difficulty preference; not an objective/trigger rule.
+     std::array<town,8> towns;
+     std::array<a_vector<town>,8> extra_towns;
++    bool has_computer_town222(int owner) const override {
++        if (towns[owner].active) return true;
++        for (const auto& expansion : extra_towns[owner]) if (expansion.active) return true;
++        return false;
++    }
+     // Retail player-global build GG/AG/GA/AA, then use GG/AG/GA/AA lists.
+     // Each list has twenty packed unit IDs plus one; zero terminates it.
+     std::array<std::array<std::array<uint16_t,20>,8>,8> defence_lists96{};
+@@ -372,6 +377,20 @@
+         line+=':';line+=char(sender==my_player?7:2);line+=' ';line+=text;
+         post_message(std::move(line));
+     }
++    void ai_set_location_alliance222(int owner,rect area,int stance) {
++        if (area.from.x>=area.to.x || area.from.y>=area.to.y) return;
++        for (auto* u:find_units(area))
++            if (u->owner!=owner) st.alliances[owner][u->owner]=stance;
++    }
++    bool ai_enemy_resources222(int owner,int minerals,int gas) const {
++        // The retail interpreter stops at the first hostile in active-list order.
++        for (auto* u:ptr(st.visible_units)) {
++            int allegiance=u->owner==11 ? u->sprite->owner : u->owner;
++            if (!st.alliances[owner][allegiance])
++                return st.current_minerals[u->owner]>=minerals && st.current_gas[u->owner]>=gas;
++        }
++        return false;
++    }
+     void ai_start(int owner, uint32_t id, int location) {
+         if (owner < 0 || owner >= 8) return;
+         const bool builtin=scenario_ai_builtin96(id);
+@@ -383,6 +402,10 @@
+         // is needed and existing snapshot files remain compatible.
+         if (builtin&&(id==0x796d6e45u || id==0x796c6c41u)) { // Enmy / Ally
+             if (location>0 && size_t(location)<=st.locations.size()) {
++                if (game_st.retail_parity222) {
++                    ai_set_location_alliance222(owner,st.locations[location-1].area,id==0x796d6e45u?0:2);
++                    return;
++                }
+                 auto alliances=st.alliances[owner];
+                 const auto& region=st.locations[location-1];
+                 std::array<bool,8> affected{};
+@@ -1195,7 +1218,15 @@
+                     for (auto& r : regions112[t.owner]) {
+                         const xy center=ai_region_center112(r.region);
+                         if (center.x>=t.script_area197.from.x && center.x<=t.script_area197.to.x &&
+-                            center.y>=t.script_area197.from.y && center.y<=t.script_area197.to.y) r.state=0;
++                            center.y>=t.script_area197.from.y && center.y<=t.script_area197.to.y) {
++                            r.state=0;
++                            if (game_st.retail_parity222 && (r.flags&valued_area222)) {
++                                r.flags&=~(valued_area222|engaged_area222);
++                                auto& alerts=defence_regions97[t.owner];
++                                alerts.erase(std::remove_if(alerts.begin(),alerts.end(),
++                                    [&](const defence_region97& alert){return alert.region==r.region;}),alerts.end());
++                            }
++                        }
+                     }
+                 } else {
+                     ai_end_attack112(t.owner,true);a.attackers.clear();a.wave.fill(0);
+@@ -1264,7 +1295,10 @@
+                 if(!t.done&&st.current_minerals[t.owner]>=minerals&&st.current_gas[t.owner]>=gas)t.pc=dest;break;}
+             case 87: case 88: {int p=ai_read(t,1);if(p>=8){ai_fail(t,"invalid vision player",op);break;}if(op==87)st.shared_vision[p]|=1<<t.owner;else st.shared_vision[p]&=~(1<<t.owner);break;}
+             case 16: ai_capture_regions112(t.owner);break; // Recompute capturable region territory.
+-            case 32: case 33: if(!melee_ai)st.alliances[t.owner][my_player]=op==32?0:1;break; // Melee alliances come from the shared game setup.
++            case 32: case 33:
++                if (game_st.retail_parity222) ai_set_location_alliance222(t.owner,t.script_area197,op==32?0:2);
++                else if (!melee_ai) st.alliances[t.owner][my_player]=op==32?0:1;
++                break;
+             case 38: case 90: case 101:
+                 if (!game_st.retail_parity221) {
+                     for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&xy_length(u->sprite->position-t.pos)<640)
+@@ -1276,7 +1310,10 @@
+                 }
+                 // Harass Here (90) advances directly to the next instruction.
+                 break;
+-            case 42: a.center=t.pos;break;
++            case 42:
++                if (game_st.retail_parity222) ai_value_area222(t.owner,t.pos);
++                else a.center=t.pos;
++                break;
+             case 77: region_policy112s[t.owner].target_expansion=true;break;
+             case 43: // transports_off: relinquish reservations, never cancel unit orders.
+                 transports_off95[t.owner]=true;
+@@ -1289,7 +1326,16 @@
+                 auto& owner_town=game_st.retail_parity221?towns[t.owner]:a;
+                 owner_town.nuke_rate=ai_read(t,1); break;
+             }
+-            case 61: {int type=ai_read(t,2);ai_read(t,1);if(type<228){ai_defence_floor96(a,type,std::min(200,a.defence[type]+1));ai_request(a.builds,type,a.defence[type],60);}break;}
++            case 61: {
++                int type=ai_read(t,2),site=ai_read(t,1);
++                if (game_st.retail_parity222) {
++                    if (!t.done && t.has_town197) ai_place_guard222(t.owner,t.town_index,type,site);
++                } else if (type<228) {
++                    ai_defence_floor96(a,type,std::min(200,a.defence[type]+1));
++                    ai_request(a.builds,type,a.defence[type],60);
++                }
++                break;
++            }
+             case 72: {int dest=ai_read(t,2);if(threads.size()+spawned.size()<128){thread child=t;child.pc=dest;child.calls.clear();child.kill_state111=0;spawned.push_back(child);}else ai_fail(t,"thread limit");break;}
+             // scout_with is an inert retail command, with one WORD operand.
+             // BWAPI Scout_With.cpp and PyMS HelpContent document this explicitly;
+@@ -1327,7 +1373,15 @@
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&ai_idle(u))set_unit_order(u,u->unit_type->return_to_idle);
+                 break;
+             case 93: {int type=ai_read(t,2),dest=ai_read(t,2);for(int p=0;p<8;++p)if(st.alliances[t.owner][p]==0&&ai_count(p,type)){t.pc=dest;break;}break;}
+-            case 94: {int minerals=ai_read(t,2),gas=ai_read(t,2),dest=ai_read(t,2);for(int p=0;p<8;++p)if(st.alliances[t.owner][p]==0&&st.current_minerals[p]>=minerals&&st.current_gas[p]>=gas){t.pc=dest;break;}break;}
++            case 94: {
++                int minerals=ai_read(t,2),gas=ai_read(t,2),dest=ai_read(t,2);
++                if (game_st.retail_parity222) {
++                    if (!t.done && ai_enemy_resources222(t.owner,minerals,gas)) t.pc=dest;
++                } else for (int p=0;p<8;++p) if (!st.alliances[t.owner][p] && st.current_minerals[p]>=minerals && st.current_gas[p]>=gas) {
++                    t.pc=dest;break;
++                }
++                break;
++            }
+             case 97:
+                 for(auto* list:{&threads,&spawned})for(auto& other:*list)
+                     if(other.kill_state111==1)other.kill_state111=2;
+--- a/web/campaign_defence97.h
++++ b/web/campaign_defence97.h
+@@ -13,6 +13,9 @@
+     }
+     void ai_note_defence97(int owner,unit_t* victim,unit_t* source) {
+         const int index=int(get_region_at(victim->position)->index);
++        ai_note_region_attack222(owner,index,victim,source);
++    }
++    void ai_note_region_attack222(int owner,int index,unit_t* victim,unit_t* source) {
+         auto& regions=defence_regions97[owner];
+         auto it=std::lower_bound(regions.begin(),regions.end(),index,[](const defence_region97& a,int b){return a.region<b;});
+         if(it==regions.end()||it->region!=index) {
+@@ -31,11 +34,11 @@
+             auto town_valid=[&](const town& a){for(unsigned type=0;type<228;++type)
+                 if(a.defence_floor96[type]<0||a.defence[type]!=a.defence_floor96[type])throw std::runtime_error("Invalid saved AI defence floor");};
+             town_valid(towns[owner]);for(const auto& a:extra_towns[owner])town_valid(a);
+-            if(defence_regions97[owner].size()>game_st.regions.regions.size()
+-                ||(!defence_scripted97[owner]&&!custom_melee_ai112()&&!defence_regions97[owner].empty()))throw std::runtime_error("Invalid saved AI defence regions");
++            if(defence_regions97[owner].size()>game_st.regions.regions.size())throw std::runtime_error("Invalid saved AI defence regions");
+             a_vector<unit_id> assigned,producers;int previous=-1;
+             for(const auto& region:defence_regions97[owner]) {
+-                if(region.region<=previous||size_t(region.region)>=game_st.regions.regions.size()
++                if((!defence_scripted97[owner]&&!custom_melee_ai112()&&!ai_valued_region222(owner,region.region))
++                    ||region.region<=previous||size_t(region.region)>=game_st.regions.regions.size()
+                     ||region.wake<0||region.until<0||region.defenders.size()>unit_limit
+                     ||region.training.size()>unit_limit||region.requests.size()>40)throw std::runtime_error("Invalid saved AI defence region");
+                 previous=region.region;
+@@ -126,6 +129,43 @@
+         }
+         return threat;
+     }
++    defence_threat97 ai_valued_threat222(int owner,int index) {
++        defence_threat97 threat;
++        for (auto* u:ptr(st.visible_units)) {
++            if (!ai_hostile112(owner,u) || u_invincible(u) || int(get_region_at(u->position)->index)!=index) continue;
++            int strength=std::max(u->ground_strength,u->air_strength);
++            if (!strength) continue;
++            threat.strength=std::min(65535,threat.strength+strength);
++            if (!threat.target || (u_flying(u) && !threat.air)) threat.target=u;
++            threat.air=threat.air||u_flying(u);
++        }
++        return threat;
++    }
++    bool ai_update_valued_alerts222(int owner) {
++        bool active=false;
++        for (auto& area:regions112[owner]) if (area.flags&valued_area222) {
++            auto threat=ai_valued_threat222(owner,area.region);
++            if (!threat.target && !(area.flags&engaged_area222)) continue;
++            unit_t* base=nullptr;
++            for (auto* u:ptr(st.player_units[owner]))
++                if (u_grounded_building(u) && !unit_dying(u) && int(get_region_at(u->position)->index)==area.region) {base=u;break;}
++            if (threat.target) {
++                ai_note_region_attack222(owner,area.region,base,threat.target);
++                area.flags|=engaged_area222;
++                active=true;
++            } else if (area.flags&engaged_area222) {
++                area.flags&=~engaged_area222;
++                if (!base) {
++                    area.flags&=~valued_area222;
++                    area.state=0;
++                }
++                auto& alerts=defence_regions97[owner];
++                if (!base || !defence_scripted97[owner])
++                    alerts.erase(std::remove_if(alerts.begin(),alerts.end(),[&](const defence_region97& r){return r.region==area.region;}),alerts.end());
++            }
++        }
++        return active;
++    }
+     int ai_defence_strength97(const unit_t* u,bool air) const {return std::max(0,air?u->air_strength:u->ground_strength);}
+     int ai_defence_type_strength97(int type,bool air) const {
+         return std::max(0,air?game_st.unit_air_strength[UnitTypes(type)]:game_st.unit_ground_strength[UnitTypes(type)]);
+@@ -137,7 +177,8 @@
+     }
+     void ai_defend(int owner) {
+         if(custom_melee_ai112()){ai_defend_expansions117(owner);return;}
+-        if(!defence_scripted97[owner]){ai_defend_legacy97(owner);return;}
++        bool valued_alert=game_st.retail_parity222 && ai_update_valued_alerts222(owner);
++        if(!defence_scripted97[owner]){ai_defend_legacy97(owner);if(!valued_alert)return;}
+         auto& regions=defence_regions97[owner];
+         if(custom_melee_ai112()&&!base_defence_enabled){regions.clear();defence_alerts[owner]={};return;}
+         // A schema9 snapshot can contain an alert from before regional records
+@@ -159,9 +200,10 @@
+                 for(auto* base:ptr(st.player_units[owner]))if(ut_building(base)&&!unit_dying(base)
+                     &&int(get_region_at(base->position)->index)==region.region){victim=base;region.victim=get_unit_id(base);break;}
+             }
+-            if(!victim){it=regions.erase(it);continue;}
+-            if(source&&(unit_dying(source)||!unit_target_is_enemy(victim,source)))source=nullptr;
+-            auto threat=ai_defence_threat97(owner,victim,source);
++            bool valued=ai_valued_region222(owner,region.region);
++            if(!victim && !valued){it=regions.erase(it);continue;}
++            if(source && victim && (unit_dying(source)||!unit_target_is_enemy(victim,source)))source=nullptr;
++            auto threat=valued?ai_valued_threat222(owner,region.region):ai_defence_threat97(owner,victim,source);
+             if(!threat.target) {
+                 region.requests.clear();
+                 if(region.until<=ai_clock){it=regions.erase(it);continue;}
+@@ -180,7 +222,11 @@
+                 threat.strength=std::max(threat.strength,int(policy.default_min)*6);
+                 if(policy.max_force)threat.strength=std::min(threat.strength,int(policy.max_force));
+             }
+-            const int category=ai_defence_category97(victim,threat.target,threat.air);
++            // 4396F0 floors both regional strength requirements at 200.
++            if (valued) threat.strength=std::max(200,threat.strength);
++            const xy anchor=victim?victim->position:ai_region_center112(region.region);
++            const int category=victim?ai_defence_category97(victim,threat.target,threat.air):
++                int(threat.air)+(game_st.regions.regions[region.region].walkable()?0:2);
+             auto& use=defence_lists96[owner][category+4];auto& build=defence_lists96[owner][category];
+             region.requests.erase(std::remove_if(region.requests.begin(),region.requests.end(),[&](const defence_order97& r){
+                 return r.category!=category||!ai_defence_list_has97(build,r.type);
+@@ -192,6 +238,16 @@
+             }
+             for(const auto& pending:region.training)strength+=ai_defence_type_strength97(pending.type,threat.air)
+                 *((pending.type==37||pending.type==47)?2:1);
++            if (valued && !defence_scripted97[owner]) {
++                for (auto* unit:ptr(st.player_units[owner])) {
++                    if (strength>=threat.strength) break;
++                    if (!ai_defence_idle97(owner,unit) || ai_defence_reserved97(owner,unit) ||
++                        !ai_defence_strength97(unit,threat.air) || !unit_can_attack_target(unit,threat.target) ||
++                        !is_reachable(unit,target)) continue;
++                    ai_defence_assign97(owner,region,unit,target);
++                    strength+=ai_defence_strength97(unit,threat.air);
++                }
++            }
+             // Complete each authored use batch. Missing types do not stop the
+             // remaining types, and exhausting one batch repeats its proportions.
+             while(strength<threat.strength) {
+@@ -203,7 +259,7 @@
+                         if(int(u->unit_type->id)!=type||!ai_defence_idle97(owner,u)||ai_defence_reserved97(owner,u)
+                             ||!is_reachable(u,target)||!ai_defence_strength97(u,threat.air)
+                             ||(!unit_can_attack_target(u,threat.target)&&!ut_has_energy(u)))continue;
+-                        const int d=units_distance(u,victim);
++                        const int d=victim?units_distance(u,victim):xy_length(u->position-anchor);
+                         if(d<distance||(d==distance&&best&&u->index<best->index)){best=u;distance=d;}
+                     }
+                     if(best){strength+=ai_defence_strength97(best,threat.air);ai_defence_assign97(owner,region,best,target);recruited=true;}
+@@ -224,7 +280,7 @@
+             }
+             int town_index=0,distance=0x7fffffff;
+             for(size_t i=0;i<=extra_towns[owner].size();++i){auto& town=ai_town(owner,int(i));
+-                if(!town.active)continue;int d=xy_length(town.center-victim->position);if(d<distance){distance=d;town_index=int(i);}}
++                if(!town.active)continue;int d=xy_length(town.center-anchor);if(d<distance){distance=d;town_index=int(i);}}
+             town_scope scope(*this,owner,town_index);
+             for(auto request=region.requests.begin();request!=region.requests.end()&&produced<2;) {
+                 unit_t* producer=nullptr;
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -28,6 +28,21 @@
+         int other=u->owner==11?u->sprite->owner:u->owner;
+         return other>=0&&other<12&&!st.alliances[owner][other];
+     }
++    // Native saved region flags. A marked empty outpost is defended once;
++    // a town with a surviving building retains its defensive status.
++    static constexpr uint16_t valued_area222=64, engaged_area222=128;
++    bool ai_valued_region222(int owner,int index) const {
++        if (!game_st.retail_parity222) return false;
++        const auto& regions=regions112[owner];
++        auto it=std::lower_bound(regions.begin(),regions.end(),index,
++            [](const region_state112& r,int id){return r.region<id;});
++        return it!=regions.end() && it->region==index && (it->flags&valued_area222);
++    }
++    void ai_value_area222(int owner,xy position) {
++        if (!is_in_map_bounds(position)) return;
++        auto& region=ai_region112(owner,int(get_region_at(position)->index));
++        if (region.state<5) {region.flags|=valued_area222;region.state=5;}
++    }
+     void ai_refresh_regions112(int owner) {
+         // Territory is recomputed; construction requests and scout visitation
+         // survive recomputation and are serialized independently.
+@@ -46,6 +61,8 @@
+             auto& r=ai_region112(owner,int(get_region_at(u->position)->index));
+             r.state=(r.flags&1)?1:5;
+         }
++        if (game_st.retail_parity222) for (auto& r:regions112[owner])
++            if (r.flags&valued_area222) r.state=(r.flags&engaged_area222)?6:5;
+         const auto& p=region_policy112s[owner];
+         if(p.attack_phase&&p.target_region>=0)ai_region112(owner,p.target_region).state=8;
+         if(p.attack_phase==1&&p.staging_region>=0)ai_region112(owner,p.staging_region).state=7;
+@@ -352,7 +369,7 @@
+             if(regions112[owner].size()>limit)throw std::runtime_error("Invalid saved AI region count");
+             int previous=-1;a_vector<unit_id> detectors;
+             for(const auto& r:regions112[owner]) {
+-                if(r.region<=previous||size_t(r.region)>=limit||r.state>9||(r.flags&~uint16_t(55))||r.last_scouted<0)throw std::runtime_error("Invalid saved AI region");
++                if(r.region<=previous||size_t(r.region)>=limit||r.state>9||(r.flags&~uint16_t(55|valued_area222|engaged_area222))||((r.flags&engaged_area222)&&!(r.flags&valued_area222))||r.last_scouted<0)throw std::runtime_error("Invalid saved AI region");
+                 previous=r.region;if(r.detector.raw_value)detectors.push_back(r.detector);
+             }
+             std::sort(detectors.begin(),detectors.end(),[](unit_id a,unit_id b){return a.raw_value<b.raw_value;});
+--- a/web/campaign_resources97.h
++++ b/web/campaign_resources97.h
+@@ -98,6 +98,35 @@
+         auto& guards=resource_guards97[owner];guards.insert(guards.end(),additions.begin(),additions.end());
+         return true;
+     }
++    // Retail 433190: center, town mineral, or a nonempty/depleted refinery.
++    // Native towns associate resources by reachable proximity rather than CUnit pointers.
++    void ai_place_guard222(int owner,int town_index,int type,int site) {
++        auto& guards=resource_guards97[owner];
++        const xy center=ai_town(owner,town_index).center;
++        if (!ai_guard_type97(type) || guards.size()>=249 || !is_in_map_bounds(center)) return;
++        xy home=center;
++        if (site) {
++            const auto race=st.players[owner].race;
++            int refinery=race==race_t::terran?110:race==race_t::zerg?149:157;
++            unit_t* best=nullptr;
++            bool best_empty=false;
++            int best_distance=0;
++            for (auto* u:ptr(st.visible_units)) {
++                if (unit_dying(u)) continue;
++                if (site==1 ? !unit_is_mineral_field(u) : (u->owner!=owner || int(u->unit_type->id)!=refinery)) continue;
++                bool empty=u->building.resource.resource_count==0;
++                if (empty && site==1) continue;
++                int distance=xy_length(u->position-center);
++                if (distance>=640 || ai_unit_town(owner,u)!=town_index || !is_reachable(center,u->position)) continue;
++                if (!best || (best_empty && !empty) || (empty==best_empty && distance<best_distance)) {
++                    best=u;best_empty=empty;best_distance=distance;
++                }
++            }
++            if (!best) return;
++            home=best->position;
++        }
++        resource_guard97 guard;guard.type=type;guard.home=home;guards.push_back(guard);
++    }
+     void ai_guard_production97(unit_t* producer,unit_t* child) {
+         if(!producer||!child||producer->owner>=8||child->owner!=producer->owner)return;
+         const auto id=get_unit_id(producer);
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -9,6 +9,51 @@
+ mutable a_vector<uint8_t> eud96_network_raw;
+ a_vector<a_string> eud96_network_strings;
+ a_string eud96_text_snapshot;
++// These HUD rows are local. The map's EUD bytes and deadlines remain deterministic
++// for synchronized triggers, saved games and replay checksums.
++inline static bool show_subtitles222 = true;
++struct caption_row222 {
++    a_string text;
++    std::chrono::steady_clock::time_point until{};
++    bool scripted = false;
++};
++std::array<std::array<caption_row222,13>,8> captions222{};
++
++// The solo save manifest carries the local HUD separately from the native
++// world snapshot, whose bytes must also work for peers and replay checkpoints.
++a_vector<uint8_t> save_caption_rows222() const {
++    a_vector<uint8_t> out;
++    const int owner=scenario_presentation_viewer();
++    if (!game_st.eud_enabled95 || owner<0 || owner>=8) return out;
++    const auto now=std::chrono::steady_clock::now();
++    for (unsigned line=0;line<13;++line) {
++        const auto& row=captions222[owner][line];
++        if (!row.scripted) continue;
++        const auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(row.until-now).count();
++        uint32_t ms=uint32_t(std::max<int64_t>(0,remaining));
++        out.push_back(uint8_t(line));
++        for (int i=0;i<4;++i) out.push_back(uint8_t(ms>>(8*i)));
++        out.push_back(uint8_t(row.text.size()));
++        out.insert(out.end(),row.text.begin(),row.text.end());
++    }
++    return out;
++}
++void restore_caption_rows222(const uint8_t* data,size_t size) {
++    const int owner=scenario_presentation_viewer();
++    if (!game_st.eud_enabled95 || owner<0 || owner>=8) return;
++    std::array<caption_row222,13> rows{};
++    const auto now=std::chrono::steady_clock::now();
++    for (size_t i=0;i<size;) {
++        if (size-i<6) error("Invalid saved caption");
++        const unsigned line=data[i],length=data[i+5];
++        const uint32_t ms=eud95_le(data+i+1);
++        i+=6;
++        if (line>=rows.size() || length>217 || length>size-i || rows[line].scripted) error("Invalid saved caption");
++        rows[line]={a_string(data+i,data+i+length),now+std::chrono::milliseconds(ms),true};
++        i+=length;
++    }
++    captions222[owner]=std::move(rows);
++}
+ // Presentation-only provenance. Map-written rows must never impersonate authenticated chat.
+ std::array<std::array<uint8_t,13>,8> eud_chat_senders203{};
+ std::array<char,12> eud_chat_view203{};
+@@ -44,7 +89,9 @@
+     value=eud95_le(bytes.data()+address-eud96_text_base);return true;
+ }
+ bool eud96_write_text(uint32_t address,uint32_t value,uint32_t mask) {
+-    if(address>=0x640b24u&&address<0x640b58u){auto& deadline=st.eud95.text_deadlines96[eud96_text_owner()][(address-0x640b24u)/4];deadline=(deadline&~mask)|(value&mask);return true;}
++    if(address>=0x640b24u&&address<0x640b58u){unsigned owner=eud96_text_owner(),line=(address-0x640b24u)/4;
++        captions222[owner][line]={};
++        auto& deadline=st.eud95.text_deadlines96[owner][line];deadline=(deadline&~mask)|(value&mask);return true;}
+     if(address==0x640b58u){
+         auto& old=st.eud95.text_index96[eud96_text_owner()];
+         const auto next=(old&~mask)|(value&mask);
+@@ -57,8 +104,10 @@
+         eud95_fault("text buffer boundary write",address);
+     auto& bytes=st.eud95.text_bytes96[owner];
+     const uint32_t old=eud95_le(bytes.data()+at),next=(old&~mask)|(value&mask);
+-    for(unsigned i=0;i<4&&at+i<eud96_text_size;++i)
++    for(unsigned i=0;i<4&&at+i<eud96_text_size;++i) {
++        if((mask>>(8*i))&255u)captions222[owner][(at+i)/218]={};
+         if(((old^next)>>(8*i))&255u)eud_chat_senders203[owner][(at+i)/218]=0;
++    }
+     eud95_put(bytes.data()+at,next);
+     if(at+4>12*218&&old!=next)eud96_status_dirty[owner]=true;
+     return true;
+@@ -67,6 +116,7 @@
+     if(!game_st.eud_enabled95||owner<0||owner>=8||line>=13)return;
+     auto& bytes=st.eud95.text_bytes96[owner];
+     eud_chat_senders203[owner][line]=0;
++    captions222[owner][line]={};
+     const unsigned offset=line*218;
+     const size_t n=std::min<size_t>(217,text.size());
+     // As with a classic C string, the terminating byte ends the new line;
+@@ -96,24 +146,27 @@
+     if(size_t(end-begin)>65536)eud95_fault("display string length",pointer+uint32_t(offset));
+     return a_string(begin,end);
+ }
+-void eud96_display_text96(int owner,const a_string& text,int minimum_ms=0) {
++void eud96_display_text96(int owner,const a_string& text,int minimum_ms=0,bool show=true) {
+     if(!game_st.eud_enabled95||owner<0||owner>=8)return;
+     if(text.empty())return;
+     // 1.16.1 function 0x4C51D0 counts encoded bytes, including CR/color codes.
+     const uint32_t duration=std::max<uint32_t>(std::max(0,minimum_ms),std::max<uint32_t>(4000,uint32_t(text.size())*50u));
+     const uint32_t deadline=eud96_text_now96()+duration;
++    const auto until=std::chrono::steady_clock::now()+std::chrono::milliseconds(duration);
+     auto& line=st.eud95.text_index96[owner];
+     size_t begin=0;
+     do {
+         size_t end=text.find_first_of("\n\f",begin);if(end==a_string::npos)end=text.size();
+-        eud96_store_text(owner,line,text.substr(begin,end-begin));
++        const auto value=text.substr(begin,std::min<size_t>(217,end-begin));
++        eud96_store_text(owner,line,value);
++        captions222[owner][line]={show?value:a_string(),until,true};
+         st.eud95.text_deadlines96[owner][line]=deadline;
+         line=line>=10?0:line+1;
+         if(end==text.size())break;begin=end+1;
+     } while(begin<=text.size());
+ }
+-void eud96_capture_display_text(int owner,int string_index,int minimum_ms=0) {
+-    if(game_st.eud_enabled95)eud96_display_text96(owner,eud96_live_text96(string_index),minimum_ms);
++void eud96_capture_display_text(int owner,int string_index,int minimum_ms=0,bool show=true) {
++    if(game_st.eud_enabled95)eud96_display_text96(owner,eud96_live_text96(string_index),minimum_ms,show);
+ }
+ void on_eud_chat96(int sender,const a_string& body) override {
+     if(!game_st.eud_enabled95||sender<0||sender>=8)return;
+@@ -208,7 +261,7 @@
+         eud96_finish_text(int(owner));
+     }
+ }
+-const char* eud96_text_view96() {
++const char* eud96_text_view96(bool hud=false) {
+     eud96_text_snapshot.clear();if(!game_st.eud_enabled95)return "";
+     const int owner=scenario_presentation_viewer();
+     if(owner<0||owner>=8)return "";
+@@ -218,9 +271,16 @@
+     eud96_text_snapshot="EUD96";
+     const auto& bytes=st.eud95.text_bytes96[owner];
+     const unsigned next=st.eud95.text_index96[owner]<11?st.eud95.text_index96[owner]:0;
++    const auto now=std::chrono::steady_clock::now();
+     for(unsigned row=0;row<13;++row){
+         eud96_text_snapshot+='\n';const unsigned line=row<11?(next+row)%11:row;
+-        for(unsigned i=0;i<218&&bytes[line*218+i];++i){uint8_t byte=bytes[line*218+i];eud96_text_snapshot+=digits[byte>>4];eud96_text_snapshot+=digits[byte&15];}
++        const uint8_t* source=bytes.data()+line*218;
++        const auto& caption=captions222[owner][line];
++        if(hud && caption.scripted) {
++            if(now>=caption.until) continue;
++            source=reinterpret_cast<const uint8_t*>(caption.text.c_str());
++        }
++        for(unsigned i=0;i<218&&source[i];++i){uint8_t byte=source[i];eud96_text_snapshot+=digits[byte>>4];eud96_text_snapshot+=digits[byte&15];}
+     }
+     return eud96_text_snapshot.c_str();
+ }
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -313,7 +313,7 @@
+ 	bool targeting = false;                       // an order awaiting a target click
+ 	bool campaign_control_lock = false;
+ 	bool campaign_speech_muted = false;
+-    virtual bool unit_speech_muted() const { return campaign_speech_muted; }
++    bool unit_speech_muted() const override { return campaign_speech_muted; }
+ 	bool paused = false;                          // frozen: ignore game input (camera still ok)
+     replay_controls100 playback100;
+ 	bool paused_replay_inspection = false;         // host enables only for read-only replay playback
+@@ -822,7 +822,7 @@
+         if (!builder || builder->owner != my_player || spectator || unit_speech_muted()
+             || st.players[builder->owner].controller != player_t::controller_occupied) return;
+         // Use the same original race construction cue as worker placement.
+-        play_sound(4 + int(unit_race(addon)), xy(), nullptr, false);
++        play_sound(4 + int(unit_race(addon)), global_sound_position(), nullptr, false);
+     }
+ 
+ 	// Play one of a unit's voice-ack sounds (first..last inclusive), the way the
+@@ -834,12 +834,20 @@
+         int id = first + ((sound_rotation >> 8) % (last - first + 1));
+         if (id == previous_ack_sound && first != last) id = id == last ? first : id + 1;
+         auto before = sound_play_serial;
+-        play_sound(id, xy(), u, false);
++        play_sound(id, global_sound_position(), u, false);
+         if (sound_play_serial == before) return false;
+         previous_ack_sound = id;
+         return true;
+     }
+ 
++    // An order ends the same-unit selection sequence, even when its voice is suppressed.
++    void play_order_ack(unit_t* u) {
++        ack_unit = {};
++        ack_count = 0;
++        if (!u || u->owner != my_player || unit_is_disabled(u)) return;
++        play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
++    }
++
+     // Retail selection feedback checks completed buildings' hulls before power
+     // or disabling spells. Shields do not count toward the damage threshold.
+     int selection_status_sound(const unit_t* u) const {
+@@ -932,7 +940,7 @@
+             if (selected && !selected->map_owner && selected->owner == 11 && (unit_is_critter(selected)
+                 || unit_is_mineral_field(selected) || unit_is(selected, UnitTypes::Resource_Vespene_Geyser))) u=selected;
+         }
+-		if (!u) { ack_count = 0; refresh_card(); return; }
++		if (!u) { ack_unit = {}; ack_count = 0; refresh_card(); return; }
+ 		// Like the original: selecting a building with a rally waypoint pops the ground
+ 		// marker there, so you can see where its units will gather. (Same real-rally test
+ 		// as draw_order_lines: a set point that isn't just the building itself.)
+@@ -943,11 +951,6 @@
+         bool same = current_selection.size() == 1 && get_unit_id(u) == ack_unit;
+         if (!same) { ack_unit = get_unit_id(u); ack_count = 0; }
+         const auto now = std::chrono::steady_clock::now();
+-        // Annoyance belongs to one burst of repeated clicks, not the unit's
+-        // whole time in the selection. A quiet gap starts its normal voices
+-        // again even when the player leaves that same unit selected.
+-        if (same && now - last_selection_ack >= std::chrono::seconds(5))
+-            ack_count = 0;
+         // Retail's ten-tick selection debounce. Suppressed/inaudible clicks
+         // must not silently advance the annoyed sequence.
+         if (same && now - last_selection_ack < std::chrono::milliseconds(420)) { refresh_card(); return; }
+@@ -966,15 +969,17 @@
+         if (ut_building(u)) ack_count = 0;
+         bool played;
+         const int status_sound = selection_status_sound(u);
++        // Once the final annoyed line has played, the next ordinary response
++        // is the first of the next four. Disabled feedback bypasses the voice range.
++        if (status_sound < 0 && annoyed && ack_count >= 4 + annoyed) ack_count = 0;
+         if (status_sound >= 0) played = play_unit_ack(u, status_sound, status_sound);
+-        else if (ack_count >= 4 && ack_count < 4 + annoyed) {
++        else if (annoyed && ack_count >= 4) {
+             int sound = std::min(ut->first_pissed_sound, ut->last_pissed_sound) + ack_count - 4;
+             played = play_unit_ack(u, sound, sound);
+         } else played = play_unit_ack(u, ut->first_what_sound, ut->last_what_sound);
+         if (played) {
+             last_selection_ack = now;
+-            if (critter && !annoyed) ack_count = std::min(ack_count + 1, 13);
+-            else ack_count = ut_building(u) || ack_count >= 4 + annoyed ? 0 : ack_count + 1;
++            if (!ut_building(u) && ack_count < std::max(13, 4 + annoyed)) ++ack_count;
+         }
+ 		refresh_card();
+ 	}
+@@ -2678,6 +2683,13 @@
+         name[7] = kind == E_GAS ? '1' : kind == E_SUPPLY ? '2' : kind == E_ENERGY ? '6' : '0';
+         return find_sound(name);
+     }
++    void on_geyser_depleted(int owner) override {
++        if (owner != my_player || spectator || playback100.active) return;
++        error_text = stat_name(874); // Retail stat_txt ID 875 is one-based.
++        ++error_seq;
++        play_sound(20, global_sound_position(), nullptr, false); // Misc/OutOfGas.wav
++    }
++
+     int nuclear_warning_seq = -1;
+     void on_nuclear_launch_warning() override {
+         // Retail 0x4647e8 uses the local status row (0x48ccb0), independent of audio.
+@@ -2691,7 +2703,7 @@
+ 		// Advisor errors are global UI feedback in BW: always audible, not gated by fog or
+ 		// where the camera happens to point. Playing at xy() makes sound_audible pass and the
+ 		// shared player picks full volume.
+-		if (s >= 0) play_sound(s, xy(), nullptr, false);
++		if (s >= 0) play_sound(s, global_sound_position(), nullptr, false);
+ 	}
+ 	// "seq\tmessage": the host shows a toast whenever seq changes.
+ 	const char* error_status() {
+@@ -2819,8 +2831,8 @@
+         if (entry < 0) {
+             // Its prior voice already ended. The generic per-effect retrigger delay
+             // would otherwise swallow the next valid completion for a short clip.
+-            play_sound_impl151(~entry, xy(), nullptr, false, -1, nullptr, false);
+-        } else play_sound(entry, xy(), nullptr, false);
++            play_sound_impl151(~entry, global_sound_position(), nullptr, false, -1, nullptr, false);
++        } else play_sound(entry, global_sound_position(), nullptr, false);
+         advisor_voice_serial200 = sound_play_serial != before ? sound_play_serial : 0;
+         advisor_voice_is_upgrade200 = entry < 0;
+     }
+@@ -2904,7 +2916,7 @@
+ 		int sound = attack_sound_for(u);
+ 		if (alert_cooldown == 0 && sound >= 0 && !on_screen) {
+ 			// On-screen centre → full volume, so the advisor is audible wherever the hit is.
+-			play_sound(sound, xy(), nullptr, false);
++			play_sound(sound, global_sound_position(), nullptr, false);
+ 			alert_cooldown = 1800;   // ~30 s at 60 fps
+ 		}
+ 	}
+@@ -3091,9 +3103,9 @@
+ 	}
+ 
+ 	int selection_viewer() const override { return spectator ? fog_player : my_player; }
+-	struct rescue_flash { unit_id id; int start; };
++	struct rescue_flash { unit_id id; int start; bool transmission = false; };
+ 	a_unordered_map<size_t,rescue_flash> rescue_flashes;
+-	static constexpr int RESCUE_FLASH_FRAMES = 60, RESCUE_BLINK_FRAMES = 6;
++	static constexpr int RESCUE_FLASH_FRAMES = 60, RESCUE_BLINK_FRAMES = 6, TRANSMISSION_FLASH_FRAMES = 45;
+ 	void on_unit_given(unit_t* u, int old_owner, int new_owner) override {
+ 		if (old_owner == new_owner || new_owner != my_player || spectator || !u->sprite || ut_turret(u)) return;
+ 		rescue_flashes[u->sprite->index] = {get_unit_id(u),st.current_frame};
+@@ -3105,9 +3117,10 @@
+ 		auto it=rescue_flashes.find(sprite->index);
+ 		if(it==rescue_flashes.end())return nullptr;
+ 		int elapsed=st.current_frame-it->second.start;
+-		if(elapsed<0 || elapsed>=RESCUE_FLASH_FRAMES || (elapsed/RESCUE_BLINK_FRAMES)%2)return nullptr;
++		const int duration = it->second.transmission ? TRANSMISSION_FLASH_FRAMES : RESCUE_FLASH_FRAMES;
++        if(elapsed<0 || elapsed>=duration || (elapsed/RESCUE_BLINK_FRAMES)%2)return nullptr;
+ 		const auto* u=get_unit(it->second.id);
+-		return u && u->sprite==sprite && u->owner==my_player && !unit_dying(u) ? u : nullptr;
++		return u && u->sprite==sprite && (it->second.transmission || u->owner==my_player) && !unit_dying(u) ? u : nullptr;
+ 	}
+ 	int selection_color_offset(const unit_t* u) const override {
+ 		return u->sprite && selection_flash_unit(u->sprite)==u ? 8 : ui_functions::selection_color_offset(u);
+@@ -3493,7 +3506,7 @@
+             }break;
+ 		}
+ 		if (unit_t* u = primary_selected())
+-			play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
++			play_order_ack(u);
+ 	}
+ 
+     // Local-only anchor guides. Match the same visible geysers and detached
+@@ -3563,10 +3576,10 @@
+ 		}
+ 		sync_primary();   // build is a single-unit action (see sync_primary)
+ 		cmd_build(pending_land ? Orders::BuildingLand : pending_nydus ? Orders::BuildNydusExit : pending_build_order96>=0 ? Orders(pending_build_order96) : kit_for(unit_race(pending_build)).build_order, pending_build, tx, ty);
+-		if (!pending_land) play_sound(4 + int(unit_race(pending_build)),xy(),nullptr,false);
++		if (!pending_land) play_sound(4 + int(unit_race(pending_build)),global_sound_position(),nullptr,false);
+         // Placement has its own acknowledgement. Do not also play worker speech.
+         if (pending_land) if (auto* u = primary_selected())
+-            play_unit_ack(u,u->unit_type->first_yes_sound,u->unit_type->last_yes_sound);
++            play_order_ack(u);
+ 		clear_pending();   // one-shot; re-open the menu to place another
+ 	}
+ 
+@@ -3597,7 +3610,7 @@
+         if (u->owner!=my_player || spectator) return;
+         error_text=stat_name(862);++error_seq;
+         int sound=landing_error_sound(true);
+-        if (sound>=0) play_sound(sound,xy(),nullptr,false);
++        if (sound>=0) play_sound(sound,global_sound_position(),nullptr,false);
+     }
+     int placement_error_sound(int index) {
+         int race=int(primary_selected()?unit_race(primary_selected()):my_race);
+@@ -3609,7 +3622,7 @@
+     void raise_placement_error(int index) {
+         error_text=stat_name(index);++error_seq;
+         int sound=placement_error_sound(index);
+-        if (sound>=0) play_sound(sound,xy(),nullptr,false);
++        if (sound>=0) play_sound(sound,global_sound_position(),nullptr,false);
+     }
+ 
+ 	// Precompute the two tint tables (built once): each maps a source palette
+@@ -4859,7 +4872,7 @@
+ 			sync_selection();
+ 			cmd_default_order(map_pos, target, key_shift());
+ 			if (unit_t* u = primary_selected())
+-				play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
++				play_order_ack(u);
+ 			return true;
+ 		}
+ 		if (e.type == ev::type_key_down && (e.scancode == 41 || e.sym == 27)) {   // Escape
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -229,6 +229,8 @@
+ 	g_ui->load_data_file = load_scenario_resource101;
+ 	g_ui->refresh_sound_resources102 = refresh_scenario_audio102;
+ 	g_ui->init();
++	// Preplaced heroes receive their innate upgrades during map loading.
++	g_ui->st.game->eud_expansion95 = campaign ? g_campaign_expansion : g_skirmish_expansion;
+ 
+ 	uint32_t rep_seed0 = 0;   // filled in at the map's setup point (see setup_melee_slots)
+     std::array<bool,12> ums_melee_units{};
+@@ -311,7 +313,6 @@
+     // Freeze-protected EUD payloads derive their key from the original MPQ
+     // header and tables. Capture that portable read-only view before frame zero;
+     // replay loading instead restores its recorded context before VM execution.
+-    g_ui->st.game->eud_expansion95 = campaign ? g_campaign_expansion : g_skirmish_expansion;
+     if (g_ui->game_st.eud_enabled95) {
+         g_ui->st.game->eud_archive95 = eud_archive95::build_reader(map_loader.file, map_loader.mpq.archive_offset);
+         g_ui->st.game->eud_archive_content_hash101=eud_archive95::content_hash_reader101(map_loader.file);
+@@ -467,7 +468,13 @@
+ 	out = buf; return out.c_str();
+ }
+ 
+-OPENBW_EXPORT(openbw_campaign_timer) const char* openbw_campaign_timer() { static char out[24];int sec=g_campaign?(g_campaign->countdown_ms+999)/1000:0;snprintf(out,sizeof(out),"%d:%02d",sec/60,sec%60);return out; }
++OPENBW_EXPORT(openbw_campaign_timer) const char* openbw_campaign_timer() {
++    static char out[24];
++    const int sec = g_campaign ? (g_campaign->countdown_ms + 999) / 1000 : 0;
++    if (sec >= 3600) snprintf(out, sizeof(out), "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
++    else snprintf(out, sizeof(out), "%d:%02d", sec / 60, sec % 60);
++    return out;
++}
+ OPENBW_EXPORT(openbw_campaign_ai) const char* openbw_campaign_ai() { static a_string out; out=g_campaign?g_campaign->ai_status():"";return out.c_str(); }
+ OPENBW_EXPORT(openbw_campaign_ai_error) const char* openbw_campaign_ai_error() { return g_campaign?g_campaign->ai_error.c_str():""; }
+ OPENBW_EXPORT(openbw_campaign_ai_trace) const char* openbw_campaign_ai_trace() { return g_campaign?g_campaign->ai_trace.c_str():""; }

@@ -1,0 +1,13 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -8728,7 +8728,9 @@
+ 						}
+ 						build_unit->fighter.is_outside = false;
+ 					}
+-					u->build_queue.erase(u->build_queue.begin());
++					// A raw EUD store may have cleared the queue while this fighter
++					// was already building. Completion still owns its hangar insertion.
++					if (!u->build_queue.empty()) u->build_queue.erase(u->build_queue.begin());
+ 					u->current_build_unit = nullptr;
+ 					u->secondary_order_state = 0;
+ 				}

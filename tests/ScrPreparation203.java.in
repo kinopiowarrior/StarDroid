@@ -1,0 +1,93 @@
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+public class ScrPreparation203 {
+  enum Case { QUEUED_CANCEL, CANCEL_NATIVE_LOAD, CLOSED_BEFORE_COMMIT, REPLACED_GENERATION, OK }
+  static class NativeHud { boolean closed; void close(){closed=true;} }
+  static class NativeBridge {static int ended;static void endGame(){ended++;}}
+  static class ScrLanClient200 {
+    boolean abort;volatile boolean closed;
+    final CountDownLatch cancelAt;
+    ScrLanClient200(CountDownLatch cancelAt){this.cancelAt=cancelAt;}
+    /* session claim */
+    /* session close */
+    <T>T awaitPreparation203(FutureTask<T> task)throws Exception {
+      if(abort){
+        waitFor(cancelAt);
+        throw new IOException("test cancelled");
+      }
+      try{return task.get(3,TimeUnit.SECONDS);}
+      catch(ExecutionException e){throw (Exception)e.getCause();}
+    }
+  }
+
+  final Case mode;
+  final BlockingQueue<Runnable> queue=new ArrayBlockingQueue<>(1);
+  final CountDownLatch entered=new CountDownLatch(1), release=new CountDownLatch(1);
+  boolean running=true,activeGame,multiplayerGame;
+  int nearbyGeneration=1,starts,huds;
+  ScrLanClient200 scrClient200;
+  NativeHud hud,preparedHud;
+  ScrPreparation203(Case mode){this.mode=mode;}
+  void enqueue(Runnable r){queue.add(r);}
+  void prepareBattlefield204(){}
+  void applyInterfaceGraphicsPolicy(){}
+  NativeHud createHud(int race){
+    check(race==2);huds++;preparedHud=new NativeHud();
+    if(mode==Case.CLOSED_BEFORE_COMMIT)scrClient200.close();
+    return preparedHud;
+  }
+  void startScrGame200(File file,int slot,int hostSlot,int race,NativeHud ready){
+    check(!scrClient200.closed && ready==preparedHud && race==2);
+    hud=ready;activeGame=true;starts++;
+  }
+  /* prepare method */
+  static void check(boolean condition){if(!condition)throw new AssertionError();}
+  static void waitFor(CountDownLatch latch)throws InterruptedException{check(latch.await(3,TimeUnit.SECONDS));}
+  void test()throws Exception {
+    NativeBridge.ended=0;
+    boolean queued=mode==Case.QUEUED_CANCEL, midLoad=mode==Case.CANCEL_NATIVE_LOAD, replaced=mode==Case.REPLACED_GENERATION;
+    ScrLanClient200 original=scrClient200=new ScrLanClient200(midLoad?entered:new CountDownLatch(0));
+    original.abort=queued||midLoad;
+    AtomicInteger nativeLoads=new AtomicInteger();
+    FutureTask<String> caller=new FutureTask<>(()->{
+      try{
+        prepareScrGame203(original,1,new File("map"),1,0,-1,()->{
+          nativeLoads.incrementAndGet();entered.countDown();
+          if(midLoad || replaced)waitFor(release);
+          return new int[]{128,128,2};
+        });
+        return "started";
+      }catch(IOException ex){return ex.getMessage();}
+    });
+    new Thread(caller,"network").start();
+    Runnable job=queue.poll(3,TimeUnit.SECONDS);check(job!=null);
+    NativeHud successor=null;
+    if(queued){check(caller.get(3,TimeUnit.SECONDS).equals("test cancelled"));job.run();}
+    else {
+      Thread render=new Thread(job,"renderer");render.start();
+      if(midLoad || replaced){
+        waitFor(entered);
+        if(midLoad)check(caller.get(3,TimeUnit.SECONDS).equals("test cancelled"));
+        if(replaced){nearbyGeneration++;scrClient200=new ScrLanClient200(new CountDownLatch(0));hud=successor=new NativeHud();activeGame=true;}
+        release.countDown();
+      }
+      render.join(3000);check(!render.isAlive());
+    }
+    String outcome=caller.get(3,TimeUnit.SECONDS);
+    check(nativeLoads.get()==(queued?0:1));
+    if(mode==Case.OK){check(outcome.equals("started") && starts==1 && activeGame && NativeBridge.ended==0);return;}
+    check(starts==0);
+    if(queued || midLoad)check(outcome.equals("test cancelled"));else check(outcome.equals("PC session closed"));
+    if(replaced)check(hud==successor && !hud.closed && activeGame && NativeBridge.ended==0 && huds==0);
+    else check(!activeGame && NativeBridge.ended==(queued?0:1));
+    if(mode==Case.CLOSED_BEFORE_COMMIT)check(preparedHud.closed);
+  }
+  public static void main(String[] args)throws Exception {
+    for(Case mode:Case.values())new ScrPreparation203(mode).test();
+    System.out.println("PASS 5 PC initialization, cancellation and session ownership cases");
+  }
+}

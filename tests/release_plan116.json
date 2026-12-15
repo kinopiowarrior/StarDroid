@@ -1,0 +1,36 @@
+{
+  "build": 116,
+  "reports": [
+    "validation/map-expansion116.json",
+    "validation/cjk-engine116.json",
+    "validation/cjk-ui116.json",
+    "validation/poker116.json",
+    "validation/save-compatibility116.json",
+    "validation/ums-regression116.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Map list counts and expansion admission, CJK interface/legacy-text/font rendering, an explicitly unresolved original Poker Defense slot-area diagnosis, genuine delivered115 save/replay compatibility and retained UMS regression checks."
+  },
+  "limits": [
+    "Poker Defense's slot machine remains unresolved: the original map admits a token but never supplies its reel pools in the tested runs. Investigation checks do not establish working slot gameplay or prove an authored map defect. No artificial pool seeding or map-specific bypass is part of the app.",
+    "Chinese, Korean and Japanese support is validated with synthetic encoded text/localized archives and host font rendering. Authentic CJK installation archives and physical Android rendering were not tested. System CJK fonts are required for fallback glyphs.",
+    "Outgoing player names and chat retain UTF-8; arbitrary EUD scripts comparing raw legacy-codepage chat/password bytes may require a separate input adaptation.",
+    "Classic map admission is conservative static classification, not proof about arbitrary dynamically generated EUD code. Unclassified maps are omitted from Classic.",
+    "Schema22 saves restore their recorded state and continue under engine116. Earlier replays require their original engine; all multiplayer peers must use compatible116/Room84 versions.",
+    "No physical-device, live two-phone radio or full community/campaign playthrough validation is claimed. The unchanged test111 community collection remains historical.",
+    "Remastered graphics, arbitrary Windows/DLL execution, Keys Movement and Bounce Ball remain outside this release."
+  ],
+  "reportPolicies": {
+    "validation/poker116.json": {
+      "assessmentOnly": true,
+      "diagnosticChecksPassed": true,
+      "passed": false,
+      "slotResolved": false,
+      "slotMachineOperational": false
+    }
+  }
+}

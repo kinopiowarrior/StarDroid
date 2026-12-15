@@ -1,0 +1,244 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production option drawing/setters with imported art and the production room state machine. */
+public final class MatchOptionsUi136Harness {
+  static int checks,frames,clicks,locales;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class Engine implements RoomMatch.Engine {
+    int prepares,options;boolean forbidPrepare;
+    public long[] prepare(byte[] map,MatchSetup setup,int slot,boolean bw){
+      check(!forbidPrepare,"An option tap rebuilt the native match before it could paint");
+      prepares++;options=setup.matchOptions113;return new long[]{12345,options};
+    }
+    public byte[] collect(){return new byte[0];}public long hash(){return options;}
+    public void apply(byte[][] commands){}public void step(){}public byte[] snapshot(){return new byte[40];}
+    public void restore(byte[] state){}public void started(){}public void stopped(String reason,boolean surrendered){}
+    public void countdown(int seconds){}public void reloading(){}
+  }
+  static final class Surface {
+    int logicalWidth=640;float frontendWidth131=853,menuHoverX=-1,menuHoverY=-1;
+    String page="custom",modal="",nearbyStage="lobby",hint="";
+    boolean multiplayerSetup,matchOptionsRoom113,chatEditing,menuBehindModal,replayGame;
+    boolean allowZoom=true,eudOptionsRoom107,editableEud=true;
+    MatchSetup eudOptionsSetup107;
+    double speed=42,accumulator=3,hintUntil;int savedSettings,desktopResets;
+    final Controls controls=new Controls();final Desktop desktopSettings=new Desktop();
+    static final class Controls {boolean doubleTap=true,groundOrders=true,attackTap=true,pinchZoom=true,confirmBuild=true,tooltips=true,controlGroups=true;int dragMode;}
+    static final class Desktop {boolean gridHotkeys,edgeScroll=true,wheelZoom=true,middlePan=true,arrowPan=true;float cameraSpeed=1;int saves;void save(Object p){saves++;}}
+    void saveSettings(){savedSettings++;}
+    void modalBack(){check(controlGuideBack136(),"Guide back left its hierarchy");}
+    void desktopSettingsBack(){modal="controls";}
+    boolean eudOptionsAvailable107(){return eudOptionsSetup107!=null;}
+    boolean eudProfileEditable107(){return editableEud;}
+    void closeEudOptions107(){modal="";}
+    void setEudProfile107(int v){if(editableEud)eudOptionsSetup107.eudTiming99=v;}
+    void setEudOptions109(int v){if(editableEud)eudOptionsSetup107.eudOptions109=v;}
+    void setMapTextLanguage107(String v){GameLanguage.selectMapText(v);}
+    void panel(Canvas c,float x,float y,float w,float h){paint.setColor(0xff101728);c.drawRect(x,y,x+w,y+h,paint);}
+    void text(Canvas c,String t,float x,float y,int w,int a,int color){uiLine(c,t,hud.menuLarge,x,y,w,26,a,color);}
+    void menuButton(Canvas c,String t,float x,float y,float w,float h,Runnable r,boolean enabled){queueMenuButton(new RectF(x,y,x+w,y+h),r,enabled,t,true,v->uiLine(c,v,hud.menuLarge,x,y,(int)w,(int)h,1,2));}
+    void navigationOption(Canvas c,String t,float x,float y,float w,Runnable r){menuButton(c,t,x,y,w,28,r,true);}
+    void fallbackMenu(Canvas c,String t,float x,float y,float w,float h,int color){throw new AssertionError("Missing menu font");}
+
+    Runnable pendingScreen;
+    MatchSetup customSetup=new MatchSetup(false),nearbySetup=new MatchSetup(true),matchOptionsSetup113;
+    RoomMatch nearby;Engine engine;
+    NativeArt art=new NativeArt();NativeGlue glue;NativeHud hud;
+    Paint paint=new Paint();Button pressed;
+    final Preferences prefs=new Preferences();
+    final ArrayList<Button> buttons=new ArrayList<>();
+    final ArrayList<MenuCaption> menuCaptions=new ArrayList<>();
+    final MenuHotkeys menuHotkeys=new MenuHotkeys(),backgroundMenuHotkeys=new MenuHotkeys();
+    final ArrayDeque<Runnable> events=new ArrayDeque<>();int sounds;
+    static final class Preferences {
+      final Map<String,Integer> values=new HashMap<>();
+      int getInt(String key,int fallback){return values.getOrDefault(key,fallback);}
+      Preferences edit(){return this;}Preferences putInt(String key,int value){values.put(key,value);return this;}
+      void apply(){}
+    }
+    static final class Button {
+      final RectF rect;final Runnable action;final boolean enabled;int key;String page,modal;java.util.function.Consumer<Float> slider;
+      Button(RectF r,Runnable run,boolean on){rect=r;action=run;enabled=on;}
+    }
+    static final class MenuCaption {
+      final Button button;final MenuHotkeys.Entry entry;final java.util.function.Consumer<String> draw;
+      final boolean highlight,navigation;
+      MenuCaption(Button b,MenuHotkeys.Entry e,boolean h,boolean n,java.util.function.Consumer<String>d){button=b;entry=e;highlight=h;navigation=n;draw=d;}
+    }
+    void cancelGesture(){}void resetDesktop(boolean ignored){desktopResets++;}void closeChat(){chatEditing=false;}
+    void fallback(Canvas c,String text,float x,float y,int size,int color){throw new AssertionError("Missing retail font");}
+    void setup(boolean room)throws Exception {
+      if(glue!=null)glue.close();glue=new NativeGlue(art,room?"gluchat":"glucustm","palnl",false);glue.elapsed=1000;hud=new NativeHud();hud.glue=glue;hud.small=glue.small;hud.menuSmall=glue.small;hud.menuLarge=glue.large;hud.menuTiny=glue.tiny;
+      page=room?"nearby":"custom";
+      if(room){
+        engine=new Engine();nearby=new RoomMatch(true,1,"Host",engine,new RoomMatch.Link(){public void send(int peer,byte[] data){}public void drop(int peer){}public void close(){}},null,()->0);
+        MatchSetup setup=new MatchSetup(true);setup.controllers[1]=2;
+        nearby.hostSettings(setup,null);nearby.hostMap(new byte[16],"Test map",true);nearbySetup=nearby.setup;
+      }
+      openMatchOptions113(room);
+    }
+    Bitmap render(int width,int height) {
+      Bitmap frame=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(frame);
+      c.drawColor(Color.BLACK);float scale=Math.min(width/640f,height/480f);
+      frontendWidth131=FrontendViewport131.width(width,height,RemasteredArt.enabled());
+      c.translate((width-640*scale)/2,(height-480*scale)/2);c.scale(scale,scale);c.clipRect(frontendBounds131());
+      glue.draw(c,0,frontendWidth131);buttons.clear();menuCaptions.clear();menuBehindModal=false;
+      if(modal.equals("match-options"))check(drawMatchOptions113(c),"Popup did not render");
+      else if(modal.equals("eud-options")||modal.equals("map-text-language"))check(drawEudOptions107(c),"EUD/language popup missing");
+      else if(modal.equals("speed"))drawSpeedOptions136(c,136,32);
+      else if(modal.equals("control-desktop"))check(drawDesktopSettings(c),"Desktop sheet missing");
+      else if(modal.startsWith("control-guide"))check(drawControlGuides136(c),"Guide missing");
+      flushMenuButtons();frames++;
+      return frame;
+    }
+    Button hit(float x,float y){for(Button b:buttons)if(b.rect.contains(x,y))return b;return null;}
+    void click(float x,float y){
+      Button b=hit(x,y);check(b!=null&&b.enabled,"Missing enabled row "+x+","+y);
+      events.add(()->{sounds++;b.action.run();});while(!events.isEmpty())events.remove().run();clicks++;
+    }
+    /* METHODS */
+  }
+  static int pixel(Bitmap bitmap,float logicalX,float logicalY){
+    float scale=Math.min(bitmap.getWidth()/640f,bitmap.getHeight()/480f);
+    return bitmap.getPixel(Math.round((bitmap.getWidth()-640*scale)/2+logicalX*scale),Math.round((bitmap.getHeight()-480*scale)/2+logicalY*scale));
+  }
+  static void selection(Bitmap frame,boolean expanded){
+    int a=pixel(frame,106,179),b=pixel(frame,106,213);
+    check((expanded?b:a)==0xffb8e080,"Selected radio center did not paint on first frame");
+    check((expanded?a:b)!=0xffb8e080,"Unselected radio retained its center dot");
+  }
+  static void geometry(Surface s){
+    check(s.buttons.size()==7,"Expected seven modal controls");
+    for(Surface.Button b:s.buttons){check(b.key==0,"Setting unexpectedly gained a mnemonic");check(b.modal.equals("match-options"),"Wrong modal scope");}
+    for(float y:new float[]{179,213}){
+      Surface.Button row=s.hit(106,y);check(row!=null,"Radio circle missed row");
+      check(s.hit(535,y)==row,"Label/right side missed same radio row");
+      check(s.hit(90, y-15)==row,"Top left of hit rectangle missed");
+      check(s.hit(550,y)==null,"Right exclusive edge overlaps another control");
+    }
+  }
+  static void checkbox(Bitmap b,int y,boolean selected) {
+    int colored=0;for(int x=102;x<=111;x++)for(int yy=y-4;yy<=y+4;yy++)if(pixel(b,x,yy)==0xffb8e080)colored++;
+    check(selected?colored>5:colored==0,"Checkbox state did not update on first frame: "+y+" / "+selected);
+  }
+  static void choices(Surface s,boolean hd,java.nio.file.Path out)throws Exception {
+    s.setup(false);
+    int[] ys={83,251,285,319};int[] bits={0,2,4,8};
+    for(int i=0;i<ys.length;i++){
+      s.render(640,480);checkbox(s.render(640,480),ys[i],false);
+      s.click(106,ys[i]);Bitmap frame=s.render(640,480);checkbox(frame,ys[i],true);
+      check(i==0?s.customSetup.heroMode:s.customSetup.matchOption113(bits[i]),"Boolean click state mismatch");
+      s.click(540,ys[i]);checkbox(s.render(640,480),ys[i],false);
+      check(i==0?!s.customSetup.heroMode:!s.customSetup.matchOption113(bits[i]),"Clicking checked row did not clear");
+    }
+    ImageIO.write(s.render(1536,709).image,"png",out.resolve((hd?"hd":"classic")+"-checkboxes.png").toFile());
+    Surface room=new Surface();room.setup(true);int prepared=room.engine.prepares;room.engine.forbidPrepare=true;
+    for(int i=0;i<ys.length;i++){
+      room.render(640,480);room.click(106,ys[i]);checkbox(room.render(640,480),ys[i],true);
+      check(i==0?room.nearby.setup.heroMode:room.nearby.setup.matchOption113(bits[i]),"Room checkbox did not update host setup");
+      check(room.engine.prepares==prepared,"Room checkbox rebuilt before visible feedback");
+      room.click(540,ys[i]);checkbox(room.render(640,480),ys[i],false);
+    }
+    room.nearby.resuming=true;room.render(640,480);
+    for(int i=0;i<ys.length;i++){
+      Surface.Button row=room.hit(106,ys[i]);check(row!=null&&!row.enabled,"Saved match checkbox editable");
+      row.action.run();check(i==0?!room.nearby.setup.heroMode:!room.nearby.setup.matchOption113(bits[i]),"Disabled callback changed saved options");
+    }
+    room.glue.close();
+    s.modal="map-text-language";s.eudOptionsSetup107=s.customSetup;
+    String[] codes={"auto","western","ru","zh","zh-TW","ko","ja"};
+    for(int i=0;i<codes.length;i++){
+      s.render(640,480);s.click(106+(i%2)*236,153+(i/2)*38);Bitmap f=s.render(640,480);
+      check(GameLanguage.mapTextCode().equals(codes[i]),"Language callback wrong");
+      for(int j=0;j<codes.length;j++)check((pixel(f,106+(j%2)*236,153+(j/2)*38)==0xffb8e080)==(i==j),"Language radios not exclusive");
+      s.click(106+(i%2)*236,153+(i/2)*38);check(GameLanguage.mapTextCode().equals(codes[i]),"Selected language deselected");
+    }
+    ImageIO.write(s.render(1536,709).image,"png",out.resolve((hd?"hd":"classic")+"-language.png").toFile());
+    GameLanguage.selectMapText("auto");
+    s.modal="speed";double[] speeds={167,111,83,67,56,48,42,21,10.5,5.25,2.625};
+    for(int i=0;i<speeds.length;i++){
+      s.render(640,480);s.accumulator=13;s.click(165+(i%2)*165,90+(i/2)*34);Bitmap f=s.render(640,480);
+      check(s.speed==speeds[i]&&s.accumulator==0,"Speed radio did not reset timing");
+      for(int j=0;j<speeds.length;j++)check((pixel(f,165+(j%2)*165,90+(j/2)*34)==0xffd1be56)==(j==i),"Speed radios not exclusive");
+    }
+    check(s.savedSettings==11,"Speed not persisted exactly once per click");
+    ImageIO.write(s.render(1536,709).image,"png",out.resolve((hd?"hd":"classic")+"-speed.png").toFile());
+    s.modal="control-desktop";
+    for(boolean grid:new boolean[]{true,true,false,false}){
+      s.render(640,480);s.click(grid?343:215,126);Bitmap f=s.render(640,480);
+      check(s.desktopSettings.gridHotkeys==grid&&s.hud.gridHotkeys==grid,"Hotkey radio did not reach command card");
+      check((pixel(f,215,126)==0xffd1be56)==!grid&&(pixel(f,343,126)==0xffd1be56)==grid,"Hotkey radio paint mismatch");
+    }
+    check(s.desktopSettings.saves==4,"Desktop hotkeys not persisted");
+    ImageIO.write(s.render(1536,709).image,"png",out.resolve((hd?"hd":"classic")+"-hotkeys.png").toFile());
+    s.modal="control-guides";
+    String[] modes={"gamepad","desktop","touch"};
+    for(int i=0;i<3;i++){
+      s.render(640,480);s.click(320,102+i*48);check(s.modal.equals("control-guide-"+modes[i]),"Guide destination wrong");
+      Bitmap f=s.render(1536,709);check(s.buttons.size()==1,"Guide contains settings/duplicate links");
+      ImageIO.write(f.image,"png",out.resolve((hd?"hd":"classic")+"-guide-"+modes[i]+".png").toFile());
+      s.click(320,430);check(s.modal.equals("control-guides"),"Guide Previous skipped index");
+    }
+    s.render(640,480);s.click(320,336);check(s.modal.equals("controls"),"Guide index Previous missed Controls");
+    check(!s.controlGuideBack136(),"Unrelated modal was consumed by guide navigation");
+    s.glue.close();
+  }
+  public static void main(String[] args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path pack=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+    int preventedRebuilds=0,commits=0;
+    for(boolean hd:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?pack.toFile():null);
+      choices(new Surface(),hd,out);
+      for(boolean room:new boolean[]{false,true}){
+        Surface s=new Surface();s.setup(room);Bitmap before=s.render(640,480);selection(before,false);geometry(s);
+        int prepared=room?s.engine.prepares:0;
+        if(room)s.engine.forbidPrepare=true;
+        for(int i=0;i<12;i++){
+          boolean expanded=i%2==0;int oldSounds=s.sounds;
+          s.click(320,expanded?213:179);
+          check(s.sounds==oldSounds+1,"Click feedback lost");
+          Bitmap after=s.render(640,480);selection(after,expanded);geometry(s);
+          MatchSetup setup=room?s.nearby.setup:s.customSetup;
+          check(setup.matchOption113(1)==expanded,"State differs from visible radio");
+          check(s.prefs.getInt("custom-match-options113",-1)==setup.matchOptions113,"Preference not saved");
+          s.click(106,expanded?213:179);selection(s.render(640,480),expanded);
+          check(setup.matchOption113(1)==expanded,"Clicking selected radio toggled it off");
+          if(room){check(s.engine.prepares==prepared,"Tap rebuilt engine");s.nearby.start();check(s.nearby.countdown==0,"Pending options started stale state");s.prepareNearbyAfterFrame135();check(s.engine.prepares==prepared,"Open editor committed pending settings");preventedRebuilds++;}
+        }
+        s.click(320,213);Bitmap selected=s.render(1536,709);selection(selected,true);
+        ImageIO.write(selected.image,"png",out.resolve((hd?"hd":"classic")+"-"+(room?"room":"solo")+"-radios.png").toFile());
+        if(room){
+          s.closeMatchOptions113();s.render(640,480);check(s.engine.prepares==prepared,"Close action prepared before visible lobby");
+          s.engine.forbidPrepare=false;s.prepareNearbyAfterFrame135();
+          check(s.engine.prepares==prepared+1&&s.engine.options==1,"Final options did not prepare exactly once");
+          s.prepareNearbyAfterFrame135();check(s.engine.prepares==prepared+1,"Pending revision prepared twice");commits++;
+        }else s.closeMatchOptions113();
+        s.glue.close();
+      }
+      // The successful-frame hook releases batching for any replaced modal/page,
+      // not just the explicit Close action. A visible editor survives suspension.
+      for(boolean changePage:new boolean[]{false,true}){
+        Surface s=new Surface();s.setup(true);s.render(640,480);int before=s.engine.prepares;
+        s.click(320,213);s.prepareNearbyAfterFrame135();check(s.engine.prepares==before,"Visible editor committed early");
+        if(changePage)s.page="custom";else s.modal="";
+        s.render(640,480);s.prepareNearbyAfterFrame135();check(s.engine.prepares==before+1,"Generic navigation left a hidden editor pending");
+        s.prepareNearbyAfterFrame135();check(s.engine.prepares==before+1,"Generic navigation committed twice");s.glue.close();
+      }
+      Surface localized=new Surface();localized.setup(false);
+      for(String locale:PortText.availableLanguages(true)){
+        PortText.select(locale);localized.render(640,480);geometry(localized);
+        for(String label:new String[]{"Selected Hatchery (up to 3)","All Hatcheries (up to 12)"}){
+          String text=PortText.text(label);check(!text.startsWith("*"),"Radio label has an asterisk");
+          check(localized.glue.small.measure(text)<=418,"Radio label clips for "+locale+": "+text);
+        }
+        locales++;
+      }
+      PortText.select("en");localized.glue.close();
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"frames\":"+frames+",\"clicks\":"+clicks+",\"localeStyleCases\":"+locales+",\"tapRebuildsAvoided\":"+preventedRebuilds+",\"finalBatchedCommits\":"+commits+"}");
+  }
+}

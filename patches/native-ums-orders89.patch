@@ -1,0 +1,63 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -8003,7 +8003,8 @@
+ 			order_ResetHarvestCollision(u);
+ 			break;
+ 		case Orders::CTFCOP2:
+-			error("CTFCOP2");
++            // Flag markers remain in place in Use Map Settings games.
++            set_unit_order(u, get_order_type(Orders::Nothing));
+ 			break;
+ 		case Orders::SelfDestructing:
+ 			order_SelfDestructing(u);
+@@ -8346,10 +8347,12 @@
+ 			order_Patrol(u);
+ 			break;
+ 		case Orders::CTFCOPInit:
+-			error("CTFCOPInit");
++        case Orders::CTFCOPStarted:
++            set_unit_order(u, get_order_type(Orders::Nothing));
+ 			break;
+ 		case Orders::CTFCOP2:
+-			error("CTFCOP2");
++            // Flag markers remain in place in Use Map Settings games.
++            set_unit_order(u, get_order_type(Orders::Nothing));
+ 			break;
+ 		case Orders::ComputerAI:
+             // The stock DAT sends computer-owned silos through ComputerAI.
+@@ -15049,7 +15052,7 @@
+ 		while (true) {
+ 			using namespace iscript_opcodes;
+ 			size_t pc = p - program_data;
+-			if (pc == 0) error("iscript: program counter is null");
++			if (pc == 0) error("iscript: program counter is null (image %d, animation %d, unit %d)", int(image->image_type->id), state.animation, iscript_unit ? int(iscript_unit->unit_type->id) : -1);
+ 			int opc = *p++ - 0x808091;
+ 			int a, b, c;
+ 			switch (opc) {
+@@ -15485,7 +15488,10 @@
+ 		auto* script = image->iscript_state.current_script;
+ 		if (!script) error("attempt to start animation without a script");
+ 		auto& anims_pc = script->animation_pc;
+-		if ((size_t)new_anim >= anims_pc.size()) error("script %d does not have animation %d", script->id, new_anim);
++		// Optional animation entries are zero in original iscript data. Keep the
++        // current animation when absent, as retail's SetIscriptAnimation does.
++        // UMS maps can use a unit sprite without a building's Built sequence.
++        if ((size_t)new_anim >= anims_pc.size() || !anims_pc[new_anim]) return true;
+ 		image->iscript_state.animation = new_anim;
+ 		image->iscript_state.program_counter = anims_pc[new_anim];
+ 		image->iscript_state.return_address = 0;
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1147,7 +1147,11 @@
+ 			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, glow);
+ 		};
+ 
+-		if (image->modifier == 0 || image->modifier == 1) {
++        // Flag overlays retain their original player's palette while carried
++        // by another owner's sprite (images.dat OverrideColor / draw function14).
++        if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12)
++            color_index = st.players[image->modifier_data1].color;
++		if (image->modifier == 0 || image->modifier == 1 || image->modifier == 14) {
+ 			uint8_t* ptr = img.player_unit_colors.at(color_index).data();
+ 			auto player_color = [ptr](uint8_t new_value, uint8_t) {
+ 				if (new_value >= 8 && new_value < 16) return ptr[new_value - 8];

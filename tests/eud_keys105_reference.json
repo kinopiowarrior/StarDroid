@@ -1,0 +1,46 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "retailFunctionSpans": [
+    {
+      "address": "0x49d52f",
+      "size": 34,
+      "sha256": "f6731019898c2827c6a3e2a7ae91895dac0211e3cdbecf86251ecac852f49586",
+      "meaning": "Free placement copies exact requested x/y to result"
+    },
+    {
+      "address": "0x49cdf5",
+      "size": 40,
+      "sha256": "36401abafb294360edeba5f9bab17ee935cbebd3e98699cfca8af6966390f9ab",
+      "meaning": "Displaced placement rounds perimeter bounds to multiples of eight"
+    },
+    {
+      "address": "0x430a90",
+      "size": 66,
+      "sha256": "f8ad809662a8c76d67901d066172aa2929ed5daa0fa55b3645aee57bf15bf0b1",
+      "meaning": "Rectangle lookup appends matching units in increasing x-index order"
+    },
+    {
+      "address": "0x4c73d2",
+      "size": 33,
+      "sha256": "c15351f86d069f97839b8d27dba3acad62969ac47ce822354f371326d3b6a98f",
+      "meaning": "FindUnitInLocation uses first matching rectangle result"
+    }
+  ],
+  "github": [
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/offsets_funcs_1161.h",
+      "purpose": "Identifies GetFittingPosition0x49D3E0 and FindUnitInLocation0x4C7380"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/possearch.hpp",
+      "purpose": "NewFind lower_bound, Add insertion and Find increasing-left traversal"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unitsearch.cpp",
+      "purpose": "MainUnitSearch::Add and same-x insertion ordering"
+    }
+  ],
+  "limits": [
+    "Static instruction inspection, not a retail game execution or complete gameplay equivalence proof."
+  ]
+}

@@ -1,0 +1,37 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1354,7 +1354,9 @@
+         if (center.x < -margin || center.y < -margin || center.x > int(screen_width)+margin ||
+             center.y > int(screen_height)+margin) return false;
+         const auto pack = std::atomic_load(&hd2::active_pack);
+-        const auto sprite = pack ? pack->get(id, image->frame_index) : nullptr;
++        // Decode material layers only when this draw will use live lighting.
++        const bool want_material = !shadow && hd2::current_lighting && hd2::current_lighting->enabled;
++        const auto sprite = pack ? pack->get(id, image->frame_index, want_material) : nullptr;
+         if (!sprite || sprite->poses.empty()) return false;
+         const auto& pose = sprite->poses[0];
+         // A legal empty HD frame intentionally draws nothing.
+@@ -1690,7 +1692,7 @@
+             namespace hd2 = stardroid::remastered::live;
+             const auto pack=std::atomic_load(&hd2::active_pack);
+             const unsigned id=unsigned(image_type->id);
+-            const auto art=pack && grp==global_st.image_grp[id] ? pack->get(id) : nullptr;
++            const auto art=pack && grp==global_st.image_grp[id] ? pack->get(id, 0, false) : nullptr;
+             if(art && !art->poses.empty()) {
+                 const auto center=sprite->position+xy(0,sprite->sprite_type->selection_circle_vpos)-screen_pos;
+                 const auto* rgb=tileset_img.wpe.data()+size_t(offset<0?color:img.selection_colors[offset+4])*4;
+@@ -2106,7 +2108,13 @@
+             if(id==ImageTypes::IMAGEID_Floor_Gun_Trap || id==ImageTypes::IMAGEID_Floor_Missile_Trap)
+                 v.first=uint32_t(v.second->position.y)<<1;
+         }
+-        std::sort(sorted_sprites.begin(),sorted_sprites.end());
++        // Sprite blocks are not contiguous. Use stable pool offsets for equal
++        // depths instead of heap addresses, retaining classic/EUD index order.
++        using sprite_pool_type=decltype(st.sprites_container);
++        std::sort(sorted_sprites.begin(),sorted_sprites.end(),[](const auto& a,const auto& b) {
++            if(a.first!=b.first)return a.first<b.first;
++            return sprite_pool_type::offset_for(a.second->index)<sprite_pool_type::offset_for(b.second->index);
++        });
+     }
+ #ifdef STARDROID_HD2_RUNTIME
+     void prepare_hd2_lighting127() {

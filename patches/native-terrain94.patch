@@ -1,0 +1,149 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -7,6 +7,7 @@
+ #include "data_loading.h"
+ #include "bwenums.h"
+ #include "korean.h"
++#include "terrain_compat94.h"
+ 
+ #include <algorithm>
+ #include <utility>
+@@ -188,6 +189,9 @@
+ 	a_vector<cv5_entry> cv5;
+ 	a_vector<vf4_entry> vf4;
+ 	a_vector<uint16_t> mega_tile_flags;
++	bool terrain_compat94_available = false;
++	bool terrain_compat94_modern_map = false;
++	bool terrain_compat94_used = false;
+ 
+ 	bool hero_mode = false;
+     bool team_game = false;
+@@ -12586,9 +12591,22 @@
+ 		return ~st.tiles[tile_index(pos)].explored;
+ 	}
+ 
++	// Keep authored MTXM bytes intact. Only verified newer ramp IDs gain a
++	// legacy-data substitute; unknown invalid tiles retain the safe tile-0 fallback.
++	tile_id resolve_terrain_tile(tile_id id) const {
++		size_t groups = game_st.terrain_compat94_available ? terrain_compat94::classic_groups : game_st.cv5.size();
++		if (game_st.terrain_compat94_available) {
++			int piece = terrain_compat94::find(id.raw_value);
++			if (piece >= 0 && (piece != 5 || game_st.terrain_compat94_modern_map))
++				return tile_id(terrain_compat94::classic_groups, size_t(piece));
++		}
++		if (id.group_index() < groups) return id;
++		return {};
++	}
++
+ 	int get_ground_height_at(xy pos) const {
+ 		size_t index = tile_index(pos);
+-		tile_id tile_id = game_st.gfx_tiles.at(index);
++		tile_id tile_id = resolve_terrain_tile(game_st.gfx_tiles.at(index));
+ 		size_t megatile_index = game_st.cv5.at(tile_id.group_index()).mega_tile_index[tile_id.subtile_index()];
+ 		size_t ux = pos.x;
+ 		size_t uy = pos.y;
+@@ -21877,6 +21896,24 @@
+ 			}
+ 		}
+ 
++		// Extend only the known legacy definitions, in game state (not the global
++		// asset bytes/signature). Native newer definitions always take precedence.
++		if (game_st.tileset_index == 7 && game_st.cv5.size() == terrain_compat94::classic_groups &&
++			game_st.vf4.size() == terrain_compat94::classic_megatiles &&
++			terrain_compat94::fingerprint(cv5_data) == UINT64_C(0x023114032cb9c000) &&
++			terrain_compat94::fingerprint(vf4_data) == UINT64_C(0x0766116e0922d564)) {
++			game_st.terrain_compat94_available = true;
++			cv5_entry group{};
++			group.flags = tile_t::flag_unbuildable;
++			for (size_t i = 0; i != terrain_compat94::pieces.size(); ++i) {
++				vf4_entry tile{};
++				tile.flags = terrain_compat94::pieces[i].flags;
++				group.mega_tile_index[i] = uint16_t(game_st.vf4.size());
++				game_st.vf4.push_back(tile);
++			}
++			game_st.cv5.push_back(group);
++		}
++
+ 		set_mega_tile_flags();
+ 	}
+ 
+@@ -22117,9 +22154,17 @@
+ 				if (i >= game_st.gfx_tiles.size()) break;
+ 				game_st.gfx_tiles.at(i) = tile_id(r.get<uint16_t>());
+ 			}
++			game_st.terrain_compat94_used = false;
++			game_st.terrain_compat94_modern_map = false;
++			for (const auto& tile : game_st.gfx_tiles) {
++				int piece = terrain_compat94::find(tile.raw_value);
++				if (piece >= 0 && piece != 5) game_st.terrain_compat94_modern_map = true;
++			}
+ 			for (size_t i = 0; i != game_st.gfx_tiles.size(); ++i) {
+-				tile_id tile_id = game_st.gfx_tiles[i];
+-				if (tile_id.group_index() >= game_st.cv5.size()) tile_id = {};
++				tile_id authored = game_st.gfx_tiles[i];
++				tile_id tile_id = resolve_terrain_tile(authored);
++				if (game_st.terrain_compat94_available && tile_id.raw_value != authored.raw_value && terrain_compat94::find(authored.raw_value) >= 0)
++					game_st.terrain_compat94_used = true;
+ 				size_t megatile_index = game_st.cv5.at(tile_id.group_index()).mega_tile_index[tile_id.subtile_index()];
+ 				int cv5_flags = game_st.cv5.at(tile_id.group_index()).flags & ~(tile_t::flag_walkable | tile_t::flag_unwalkable | tile_t::flag_very_high | tile_t::flag_middle | tile_t::flag_high | tile_t::flag_partially_walkable);
+ 				st.tiles_mega_tile_index[i] = (uint16_t)megatile_index;
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -234,6 +234,17 @@
+ 	for (size_t i = 0; i != img.vx4.size(); ++i) {
+ 		for (size_t i2 = 0; i2 != 16; ++i2) {
+ 			img.vx4[i].images[i2] = vx4_r.get<uint16_t>();
++		}
++	}
++
++	// Six collision-compatible SC:R ramp pieces use nearest classic minitile
++	// recipes. The original art remains caller supplied; no pixels are bundled.
++	if (tileset_index == 7 && img.vx4.size() == terrain_compat94::classic_megatiles &&
++		img.vr4.size() >= terrain_compat94::classic_minitiles) {
++		for (const auto& piece : terrain_compat94::pieces) {
++			vx4_entry tile{};
++			tile.images = piece.images;
++			img.vx4.push_back(tile);
+ 		}
+ 	}
+ 
+--- /dev/null
++++ b/terrain_compat94.h
+@@ -0,0 +1,37 @@
++#ifndef BWGAME_TERRAIN_COMPAT94_H
++#define BWGAME_TERRAIN_COMPAT94_H
++
++// Functional compatibility for six SC:R Twilight ramp pieces missing from the
++// original BrooDat tileset. Collision flags are verified against Blizzard's
++// 1.23.10.13515 CV5/VF4. Art recipes reference only caller-owned classic VR4
++// minitiles; their appearance approximates the newer artwork. No pixels here.
++// See docs/UMS_TERRAIN94.md for provenance and the bounded support scope.
++namespace bwgame { namespace terrain_compat94 {
++constexpr size_t classic_groups = 1494;
++constexpr size_t classic_megatiles = 5232;
++constexpr size_t classic_minitiles = 28124;
++struct piece {
++    uint16_t tile;
++    std::array<uint16_t, 16> flags;
++    std::array<uint16_t, 16> images;
++};
++static const std::array<piece, 6> pieces = {{
++    {29687, {{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, {{55248, 3723, 2638, 22366, 3487, 4084, 55800, 1822, 24024, 47996, 49205, 1946, 24002, 3817, 38696, 20746}}},
++    {30145, {{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3}}, {{33868, 48759, 22098, 52774, 48307, 51926, 52302, 52376, 4046, 3890, 56100, 51446, 4058, 4032, 3952, 3998}}},
++    {30388, {{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3}}, {{52775, 22099, 48758, 33869, 52377, 52303, 51927, 48306, 51447, 56101, 3891, 3889, 3999, 3953, 3944, 3946}}},
++    {30883, {{17, 17, 1, 1, 17, 17, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, {{49689, 4082, 55029, 2626, 2808, 2626, 3817, 4031, 56127, 49689, 39271, 18143, 47996, 48230, 1964, 1966}}},
++    {31122, {{1, 1, 17, 17, 1, 1, 17, 17, 1, 1, 1, 1, 1, 1, 1, 1}}, {{2872, 55028, 4063, 2852, 3976, 50423, 31625, 55187, 55819, 39270, 49688, 56126, 1732, 24042, 48231, 47997}}},
++    {15953, {{2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 18, 18, 2, 2, 18, 18}}, {{51684, 49874, 16493, 1786, 56039, 9498, 55961, 1790, 35929, 21751, 55624, 1802, 31711, 22340, 55979, 1806}}},
++}};
++inline int find(uint16_t raw) {
++    for (size_t i = 0; i != pieces.size(); ++i)
++        if ((raw & 0x7fff) == pieces[i].tile) return int(i);
++    return -1;
++}
++template<typename T> uint64_t fingerprint(const T& bytes) {
++    uint64_t result = UINT64_C(14695981039346656037);
++    for (uint8_t value : bytes) result = (result ^ value) * UINT64_C(1099511628211);
++    return result;
++}
++} }
++#endif

@@ -82,8 +82,8 @@ static void audio77() {
  for(int i=1;i<50;i++)naudio::play_effect(clip,i);
  require(naudio::voices[62].clip==clip && naudio::voices[62].effect_id==-1,"Trigger effect replaced dialogue");
  require(naudio::voices[63].clip==clip && naudio::voices[63].loop,"Trigger effect replaced music");
- require(naudio::effect_playing(49),"Effect did not start");
- auto before=naudio::voices;naudio::play_effect(clip,49);
+ require(naudio::effect_playing(1)&&naudio::effect_playing(8)&&!naudio::effect_playing(49),"Full map effect pool replaced an active WAV");
+ auto before=naudio::voices;naudio::play_effect(clip,1);
  for(int i=48;i<=55;i++)require(naudio::voices[i].clip==before[i].clip&&naudio::voices[i].effect_id==before[i].effect_id,"Duplicate effect stole a voice");
  int16_t pcm[512];naudio::mix(pcm,256,44100);
  require(pcm[0]>0&&naudio::voices[62].position==256,"Mixer did not advance protected speech");

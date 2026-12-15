@@ -1,0 +1,32 @@
+{
+  "build": 118,
+  "reports": [
+    "validation/patch-version118.json",
+    "validation/orbit118.json",
+    "validation/orbit-hud118.json",
+    "validation/save-compatibility118.json",
+    "validation/ums-regression118.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Imported game-data patch identification and App Options presentation; a new original one-to-four-player cooperative EUD Poker Defense map with generated source, card-rule checks, real command-driven native gameplay, save/network scenarios and rendered layout review; genuine test117 save/replay acceptance and retained ordinary UMS regression."
+  },
+  "originalMap": {
+    "path": "dist/DeadMansOrbit-PokerDefense-v1.scx",
+    "report": "validation/orbit118.json",
+    "sourceArchive": "dist/DeadMansOrbit-map-source-v1.zip",
+    "sourceManifest": "docs/DEAD_MANS_ORBIT_SOURCE118.json"
+  },
+  "reportPolicies": {},
+  "limits": [
+    "Patch identification describes imported game-data compatibility, not an installed Windows executable. Unknown or modified inputs are not assigned an invented exact version.",
+    "The original map is designed and tested against the StarDroid runtime. Original Windows StarCraft, other ports and arbitrary EUD clients are not claimed as tested.",
+    "Automated play validates rules, progression and bounded strategies; it is not a substitute for human balance and enjoyment feedback.",
+    "Multiplayer scenarios run through native command streams and deterministic simulation. Physical Android controls and live two-phone radio play are not validated here.",
+    "No new full community/campaign playthrough is claimed. Historical test105 corpus and test111 community evidence retain their original scope.",
+    "The protected original Poker map still has unresolved slot initialization; test117 safe-copy behavior is unchanged. Arbitrary Windows/DLL execution, Remastered graphics, Keys Movement and Bounce Ball remain outside this release."
+  ]
+}

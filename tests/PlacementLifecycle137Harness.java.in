@@ -1,0 +1,169 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.util.function.Consumer;
+
+// Execute the complete production touch entry point and router. Android/JNI are
+// bounded adapters; JNI pointer events are queued and discarded like wasm_backend.
+class Placement137Base {
+  public boolean onTouchEvent(PlacementLifecycle137Harness.MotionEvent event){return false;}
+}
+public final class PlacementLifecycle137Harness extends Placement137Base {
+  static int checks,scenarios,frames;
+  static boolean traceEnabled;
+  static final StringBuilder trace=new StringBuilder();
+  static void trace(String s){if(traceEnabled)trace.append(s).append("\n");}
+  static void need(boolean ok,String why){++checks;if(!ok)throw new AssertionError(why);}
+  static class RectF {
+    float left,top,right,bottom;
+    RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+    boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}
+    float width(){return right-left;} float height(){return bottom-top;}float centerX(){return (left+right)/2;}
+  }
+  static class MotionEvent {
+    static final int ACTION_DOWN=0,ACTION_UP=1,ACTION_MOVE=2,ACTION_CANCEL=3,ACTION_POINTER_DOWN=5;
+    final int action;final float x,y;final long time;
+    MotionEvent(int action,float x,float y,long time){this.action=action;this.x=x;this.y=y;this.time=time;}
+    static MotionEvent obtain(MotionEvent e){return new MotionEvent(e.action,e.x,e.y,e.time);}
+    int getActionMasked(){return action;}float getX(){return x;}float getY(){return y;}
+    float getX(int i){return x;}float getY(int i){return y;}long getEventTime(){return time;}
+    int getPointerCount(){return 1;}void recycle(){}
+  }
+  static class NativeBridge {
+    static int cursor=2,x=-100,y=-100,buttons,commits,worldWidth,worldHeight;
+    static final List<int[]> queued=new ArrayList<>(),calls=new ArrayList<>();
+    static int value(int q,int i){return q==0?cursor:q==1?7:0;}
+    static String text(int q){return "";}
+    static void command(int op,int a,int b,int c,int d){
+      int[] e={op,a,b,c,d};calls.add(e);trace("C "+op+" "+a+" "+b+" "+c+" "+d);
+      if(op==5||op==34){queued.removeIf(v->op==34||v[0]==0||v[0]==1);buttons=0;}
+      else if(op==0||op==1||op==2)queued.add(e);
+    }
+    static void resize(int w,int h,float z){trace("R "+w+" "+h+" "+z);worldWidth=w;worldHeight=h;x=y=-100;}
+    static void frame(){
+      trace("F");
+      for(int[]e:queued){if(e[0]==0){x=e[1];y=e[2];}
+        if(e[0]==1){buttons=e[1];if(e[1]==1&&cursor==2){commits++;cursor=0;}}
+        if(e[0]==2&&e[1]==27)cursor=0;}
+      queued.clear();++frames;
+    }
+  }
+  static class Reset {void reset(){}void cancel(){}}
+  static class Hover extends Reset {
+    void begin(NativeHud.Hit h,float x,float y,long t){}void move(float x,float y,long t,float d){}
+    NativeHud.Hit release(List<NativeHud.Hit> h,float x,float y,long t){return null;}
+  }
+  static class Font {void draw(Object c,String s,float x,float y,float w,int a,int b,int h){}}
+  static class NativeArt {static class Widget {RectF rect(){return new RectF(0,0,0,0);}}}
+  static class NativeGlue {int hot;Layout layout=new Layout();}
+  static class Layout {NativeArt.Widget get(int id){return null;}}
+  static class NativeHud {
+    static final int WORLD_BOTTOM=376;int page,race;boolean gridHotkeys;
+    Font menuSmall=new Font();RectF minimap=new RectF(0,338,136,480);List<Hit>hits=new ArrayList<>();
+    static class Hit {int centerUnit,unload=-1,cancel=-1,selectUnit=-1;boolean terrainToggle,more,diplomacy151;String help;String[]fields;RectF rect;}
+    Hit hit(float x,float y){return null;}String hint(Hit h){return "";}static int number(String[]a,int i,int f){return f;}
+  }
+  static class Canvas {void drawRect(RectF r,Paint p){}void drawRect(float l,float t,float r,float b,Paint p){}void save(){}void restore(){}void clipRect(float l,float t,float r,float b){}}
+  static class Paint {void setColor(int c){}}
+  static class Button {String label;RectF rect;Runnable action,longAction;boolean enabled,vertical,placementButton,graphicsSwitch,controlGroup;Consumer<Float>slider;}
+  static class PlacementButtons {static final int BUTTON=104,GAP=6,HEIGHT=28;static RectF position(int w,float x,float y,float z){return new RectF(w/2f-107,268,w/2f+107,296);}}
+  static class MapDetailsLayout {RectF description=new RectF(0,0,0,0);MapDetailsLayout(int w){}}
+  static class ZoomPolicy113 {static float limit(boolean allowed,float z){return allowed?Math.max(.5f,Math.min(3,z)):1;}}
+  static class Controls {
+    int placementOffset,selectionButton,holdMs=180,radius=28,doubleTapMs=300,dragMode,tooltipMs,miniHoldMs=450;
+    float panSpeed=1,pinchSpeed=1;
+    boolean lowerSelectionButton149,placementButtonsFollow=true,confirmBuild=true,holdSelect,doubleTap,controlGroups,pinchZoom,reversePan,placementScroll,minimapOrders,groundOrders,attackTap,tooltips,commandModeButton;
+    float panFactor(){return 1;}String dragGesture(long time){return "pan";}
+  }
+  static class Desktop {
+    int buttons;int[]releaseKeys(){return new int[0];}void releaseButtons(){buttons=0;}
+  }
+  static class DesktopControls {static int virtualKey95(int k){return k;}}
+  static class EudPointer {void release(Consumer<int[]> sink){}}
+  static class Settings {boolean gridHotkeys;}
+  final Reset padClicks143=new Reset(),cameraPan=new Reset(),eudDesktopScroll102=new Reset(),eudTouchScroll102=new Reset(),eudPadScroll102=new Reset();
+  final Hover commandHover=new Hover();final Controls controls=new Controls();final Desktop desktop=new Desktop();final EudPointer eudPointer105=new EudPointer();
+  final Settings desktopSettings=new Settings();final NativeHud hud=new NativeHud();NativeGlue glue;
+  final Map<Integer,Boolean>gamepadHeld=new HashMap<>();final List<Button>buttons=new ArrayList<>();
+  boolean activeGame=true,replayGame,placement,interruptedPlacement136,oneShotSelect,targeting;
+  boolean desktopMouseActive,desktopInside,desktopShift,desktopCtrl,desktopTextEditing,profileEditing,chatEditing,padActive,padPrecision,padNativeDrag,padTouchDrag;
+  boolean graphicsSwitchDragging,graphicsSwitchPreview,allowZoom=true,wide=true;
+  boolean[]eudTouchHeld95=new boolean[256];Object eudInput95,pendingScreen,world;Button pressed;NativeHud.Hit desktopHudHit;
+  String page="game",modal="",gesture="",scrollingList="",hint="",desktopPrimary="",desktopPage="game",desktopModal="";
+  int logicalWidth=1040,physicalWidth=1560,physicalHeight=720,worldWidth,worldHeight,commandPercent=100,placeX,placeY;
+  int hoverButton,hintSupplyRace,desktopMouseDevice=-1,desktopKeyboardDevice=-1,desktopNativeButtons,padDevice=-1;
+  float zoom=1,desktopX=430,desktopY=220,padX=120,padY=90,padPointerX,padPointerY,padCameraX,padCameraY,padHatX,padHatY;
+  float downX,downY,lastX,lastY,lastTapX,lastTapY,pinchDistance,pinchZoom,listVelocity,listStart,briefManual,briefScroll;
+  float missionOffset,mapOffset,profileOffset;long downAt,lastTapAt,listMoveTime,desktopLastClickAt;
+  double accumulator,clock,briefManualUntil,hintUntil;
+  RectF placementButtonRow,missionViewport=new RectF(0,0,0,0),mapViewport=missionViewport,profileViewport=missionViewport;
+  void enqueue(Runnable r){r.run();}boolean handleDesktopMotion(MotionEvent e){return false;}
+  boolean eudMouseTouch105(MotionEvent e,float x,float y){return false;}
+  void eudPointerEvent105(int[]e){}void clearEudInput95(){}void syncSelectionOcclusion113(boolean force){}
+  void updateHover(float x,float y,boolean leave){}void saveSettings(){}void sfx(String name){}
+  void syncControls(){}void allocateWorldBitmap(){}void panCamera(double x,double y){}
+  float currentListOffset(){return 0;}float briefScrollLimit(NativeArt.Widget w){return 0;}void setListOffset(float x){}
+  boolean remasteredGraphics(){return true;}void switchGraphics(boolean mode){}void mini(float x,float y,boolean orders){}
+  boolean gamepadWorld(float x,float y){return x>=0&&x<logicalWidth&&y>=0&&y<cameraBottom(x)&&!placementButtonAt(x,y);}
+  void openDiplomacy151(){}void body(Canvas c,String s,float x,float y,int w,int h){}void centerPortrait(int id){}boolean activateCardCommand105(NativeHud.Hit h){return false;}
+  void renderWorld132(Object bitmap,int steps,double clock){NativeBridge.frame();}
+  void add(RectF r,Runnable action,boolean enabled){Button b=new Button();b.rect=r;b.action=action;b.enabled=enabled;buttons.add(b);}
+  void button(Canvas c,String s,float x,float y,float w,float h,Runnable a,boolean e){add(new RectF(x,y,x+w,y+h),a,e);buttons.get(buttons.size()-1).label=s;}
+  void navigationOption(Canvas c,String s,float x,float y,float w,Runnable a){button(c,s,x,y,w,28,a,true);}
+  void toggle(Canvas c,String s,boolean on,float x,float y,Runnable a){navigationOption(c,s,x,y,324,a);}
+  void controlOption(Canvas c,String s,float x,float y,Runnable a){navigationOption(c,s,x+22,y,324,a);}
+  void changeControls(Runnable r){r.run();}void openGamepadSettings(){modal="gamepad";}void openDesktopSettings(){modal="control-desktop";}
+  /* PRODUCTION_METHODS */
+  static PlacementLifecycle137Harness fresh(){
+    ++scenarios;traceEnabled=scenarios<=5||scenarios>=7&&scenarios<=9;trace("S "+scenarios);
+    NativeBridge.cursor=2;NativeBridge.commits=0;NativeBridge.queued.clear();NativeBridge.calls.clear();
+    PlacementLifecycle137Harness h=new PlacementLifecycle137Harness();h.aim(480,180);h.frame();h.redraw();return h;
+  }
+  void event(int action,float x,float y){float scale=physicalScale();onTouchEvent(new MotionEvent(action,x*scale+(physicalWidth-logicalWidth*scale)/2,y*scale+(physicalHeight-480*scale)/2,(long)clock+1000));clock+=16;}
+  void frame(){NativeBridge.frame();}
+  void redraw(){buttons.clear();drawPlacementButtons(new Canvas());}
+  void visible(int x,int y,String reason){frame();trace("V "+x+" "+y);need(NativeBridge.x==x&&NativeBridge.y==y,reason+" pointer="+NativeBridge.x+","+NativeBridge.y);need(NativeBridge.commits==0,reason+" committed an unintended build");need(NativeBridge.cursor==2,reason+" cancelled the pending order");}
+  public static void main(String[]args)throws Exception{
+    PlacementLifecycle137Harness h;
+    // Exactly the lost-preview sequence: focus reset, then a stale UP from
+    // the pre-interruption stream. The old router hid the pointer at this UP.
+    h=fresh();h.interruptInput136();h.event(MotionEvent.ACTION_UP,900,400);h.visible(480,180,"focus then orphan UP");
+    h=fresh();h.event(MotionEvent.ACTION_CANCEL,480,180);h.event(MotionEvent.ACTION_UP,480,180);h.visible(480,180,"CANCEL then orphan UP");
+    // New touch DOWN always resets gamepad input, including with no gamepad.
+    h=fresh();h.event(MotionEvent.ACTION_DOWN,520,282);h.visible(480,180,"press confirmation gap");h.event(MotionEvent.ACTION_UP,520,282);h.visible(480,180,"release confirmation gap");
+    h=fresh();h.event(MotionEvent.ACTION_DOWN,420,282);h.visible(480,180,"press Build");h.event(MotionEvent.ACTION_CANCEL,420,282);h.event(MotionEvent.ACTION_UP,420,282);h.visible(480,180,"interrupt held Build");
+    h=fresh();h.event(MotionEvent.ACTION_DOWN,950,450);h.visible(480,180,"press unused console");h.event(MotionEvent.ACTION_UP,950,450);h.visible(480,180,"release unused console");
+    h=fresh();for(int n=0;n<20;n++){h.interruptInput136();h.event(MotionEvent.ACTION_CANCEL,0,0);h.event(MotionEvent.ACTION_UP,0,0);h.resetGamepad();h.visible(480,180,"repeated overlay/reset");need(NativeBridge.buttons==0,"Held input survived reset");}
+    // Actual fresh movement, unlike a stale release, replaces the preview.
+    h=fresh();h.interruptInput136();h.event(MotionEvent.ACTION_DOWN,600,190);h.event(MotionEvent.ACTION_MOVE,620,200);h.event(MotionEvent.ACTION_UP,620,200);h.visible(620,200,"fresh placement after overlay");
+    // Resize runs the production native resize, buffer allocation and pointer
+    // restore sequence, with changed width/zoom and without a focus callback.
+    h=fresh();h.physicalWidth=960;h.physicalHeight=720;h.zoom=2;h.resizeWorld();h.visible(319,176,"resize with live preview");
+    h=fresh();h.interruptInput136();h.physicalWidth=960;h.physicalHeight=720;h.zoom=2;h.resizeWorld();h.visible(319,176,"destroy/resume resize preview");
+    h=fresh();h.placement=false;h.desktopMouseActive=h.desktopInside=true;h.interruptInput136();h.event(MotionEvent.ACTION_UP,0,0);h.visible(430,220,"desktop preview interrupted");
+    h=fresh();h.placement=false;h.padActive=true;h.interruptInput136();h.event(MotionEvent.ACTION_UP,0,0);h.visible(120,90,"controller preview interrupted");
+    h=fresh();h.desktopMouseActive=h.desktopInside=true;h.desktopNativeButtons=1;NativeBridge.command(1,1,1,430,220);h.interruptInput136();h.visible(480,180,"held desktop click discarded");need(NativeBridge.buttons==0,"Desktop click stayed held");
+    h=fresh();h.padActive=h.padNativeDrag=true;NativeBridge.command(1,1,1,120,90);h.interruptInput136();h.visible(480,180,"held controller click discarded");need(NativeBridge.buttons==0,"Controller click stayed held");
+    h=fresh();h.padActive=h.padTouchDrag=true;h.interruptInput136();h.visible(480,180,"controller UI drag interrupted");
+    // A real Build or Cancel remains the only confirmation action.
+    h=fresh();h.event(MotionEvent.ACTION_DOWN,420,282);h.event(MotionEvent.ACTION_UP,420,282);h.frame();need(NativeBridge.commits==1&&NativeBridge.cursor==0,"Explicit Build failed");h.parkWorldPointer137();h.frame();need(NativeBridge.x<0,"Completed order kept ghost");
+    h=fresh();h.event(MotionEvent.ACTION_DOWN,590,282);h.event(MotionEvent.ACTION_UP,590,282);h.frame();need(NativeBridge.commits==0&&NativeBridge.cursor==0&&!h.placement&&!h.interruptedPlacement136,"Explicit Cancel failed");
+    h=fresh();h.cancelGesture();h.event(MotionEvent.ACTION_UP,0,0);h.frame();need(!h.placement&&!h.interruptedPlacement136&&NativeBridge.x<0,"Deliberate gesture cancellation restored ghost");
+    for(String page:new String[]{"game","campaign"})for(String modal:new String[]{"","menu"}){
+      h=fresh();h.page=page;h.modal=modal;h.interruptInput136();h.frame();boolean keep=page.equals("game")&&modal.isEmpty();need((NativeBridge.x>=0)==keep,"Wrong-page preview restored");
+    }
+    h=fresh();h.activeGame=false;h.interruptInput136();need(!h.placement&&!h.interruptedPlacement136,"Ended match preview restored");
+    h=fresh();NativeBridge.cursor=0;h.interruptInput136();h.frame();need(!h.placement&&!h.interruptedPlacement136&&NativeBridge.x<0,"Completed mode restored");
+    for(int width:new int[]{640,854,1040,1600})for(float zoom:new float[]{.5f,1,2}){
+      h=fresh();h.logicalWidth=width;h.physicalWidth=width*2;h.physicalHeight=960;h.zoom=zoom;h.buttons.clear();
+      h.event(MotionEvent.ACTION_DOWN,width*.5f,180);h.event(MotionEvent.ACTION_MOVE,width*.5f+10,190);h.event(MotionEvent.ACTION_UP,width*.5f+10,190);
+      int px=h.placeX,py=h.placeY;h.interruptInput136();h.event(MotionEvent.ACTION_UP,0,0);h.visible(px,py,"density/zoom interruption");
+    }
+    h=fresh();h.buttons.clear();h.modal="controls";h.drawControls(new Canvas(),0,0);
+    need(h.buttons.size()==6,"Controls menu size changed");
+    need(h.buttons.get(5).label.equals("Controls guides"),"Controls guides is not last");
+    for(int i=1;i<h.buttons.size();i++)need(h.buttons.get(i).rect.top>h.buttons.get(i-1).rect.bottom,"Controls rows overlap");
+    h.buttons.get(5).action.run();need(h.modal.equals("control-guides"),"Last guide entry has wrong action");
+    if(args.length>0)java.nio.file.Files.writeString(java.nio.file.Path.of(args[0]),trace);
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scenarios\":"+scenarios+",\"frames\":"+frames+"}");
+  }
+}

@@ -1,0 +1,46 @@
+package org.openbw.androidtest;
+import java.io.*;import java.util.*;
+public final class FinalRegistry192Test {
+  static int checks;static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static class Paint{void setColor(int c){}} static class Canvas{void drawRect(float a,float b,float c,float d,Paint p){}void save(){}void restore(){}void clipRect(float a,float b,float c,float d){}}
+  static class RectF{float left,top,right,bottom;RectF(){}RectF(float a,float b,float c,float d){set(a,b,c,d);}void set(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;}boolean intersect(RectF r){return true;}}
+  static class NativeArt{static String clean(String s){return s;}static class Widget{int x=100,y=150,w=250,h=200;}static class Layout{Widget get(int id){return new Widget();}}static class Font{void draw(Canvas c,String s,float x,float y,int w,int a,int b,int d){}}}
+  static class NativeGlue{static int ENTER_MS=200;int elapsed=200;NativeArt.Layout layout=new NativeArt.Layout();NativeArt.Font large=new NativeArt.Font(),dialogue=new NativeArt.Font();float shift(NativeArt.Widget w){return 0;}void label(Canvas c,int id,String s,boolean enabled){}}
+  static class MenuHotkeys{static String fit(NativeArt.Font f,String s,int w){return s;}}
+  static class GameDataOperation{static boolean busy;static boolean busy(){return busy;}}
+  static class Activity{void runOnUiThread(Runnable r){r.run();}}
+  static class Prefs{boolean fail;String value="";Prefs edit(){return this;}Prefs putString(String k,String v){if(!fail)value=v;return this;}boolean commit(){boolean result=!fail;fail=false;return result;}}
+  static class Action{final Runnable action;final boolean enabled;final RectF r;Action(Runnable a,boolean e,RectF r){action=a;enabled=e;this.r=r;}void click(){if(enabled)action.run();}}
+  static class Surface{
+    String page="registry",modal="",selectedProfile="Alice",campaignAccessProfile192="",hint="";boolean campaignAccessBusy192,profileEditing,running=true,registryForMultiplayer;Runnable pendingScreen;
+    final ArrayList<String> profiles=new ArrayList<>(Arrays.asList("Alice","Bob"));final CampaignProgress campaignProgress=new CampaignProgress("",profiles);final ArrayDeque<Runnable> tasks=new ArrayDeque<>();
+    final Activity activity=new Activity();final Prefs prefs=new Prefs();final Paint paint=new Paint();final RectF profileViewport=new RectF();NativeGlue glue=new NativeGlue();int logicalWidth=640,profileScroll,listRace;float profileOffset;final Map<String,Action> buttons=new LinkedHashMap<>();
+    void enqueue(Runnable r){tasks.add(r);}void run(){while(!tasks.isEmpty())tasks.remove().run();}void missionList(int race){}void cancelGesture(){}void closeChat(){}void message(String s){hint=s;modal="message";}
+    void dimBackground134(Canvas c,int color){}void redBorder(Canvas c,float x,float y,int w,int h,boolean a){}void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int a,int b){}void text(Canvas c,String s,float x,float y,int w,int a,int b){}void body(Canvas c,String s,float x,float y,int w,int h){}void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){}void panel(Canvas c,float x,float y,int w,int h){}
+    void button(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean enabled){buttons.put(s,new Action(a,enabled,new RectF(x,y,x+w,y+h)));}void button(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean enabled,boolean hot){button(c,s,x,y,w,h,a,enabled);}void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e);}void redNavigationButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e);}
+    void add(RectF r,Runnable a,boolean e){}void saveProfiles(){}int accepted,created,deleted;void acceptPlayerId114(){accepted++;}void navigate(Runnable r){r.run();}void showMain(){page="main";}void newProfile(){created++;}void deleteProfile(){deleted++;}void glueButton(Canvas c,int id,String s,Runnable a){button(c,"glue-"+id,0,0,1,1,a,true);}
+@METHODS@
+  }
+  public static void main(String[] args){
+    int layouts=0;
+    for(boolean artwork:new boolean[]{true,false})for(boolean multiplayer:new boolean[]{true,false})
+      for(boolean unlocked:new boolean[]{true,false})for(int count:new int[]{0,1,12}){
+      Surface s=new Surface();s.glue=artwork?s.glue:null;s.registryForMultiplayer=multiplayer;
+      s.profiles.clear();for(int i=0;i<count;i++)s.profiles.add(i==0?"Alice":"Player"+i);
+      s.selectedProfile=count==0?"":"Alice";s.campaignProgress.synchronize(s.profiles);
+      if(count>0)s.campaignProgress.setUnlockAll("Alice",unlocked);
+      String before=s.campaignProgress.serialize();s.drawRegistry(new Canvas());layouts++;
+      Set<String> expected=new LinkedHashSet<>(Arrays.asList(artwork?
+          new String[]{"glue-4","glue-5","glue-6","glue-7"}:
+          new String[]{"Up","Down","New ID","Delete ID","OK","Back"}));
+      check(s.buttons.keySet().equals(expected),"Unexpected registry control: "+s.buttons.keySet());
+      check(s.campaignProgress.serialize().equals(before),"Registry redraw changed campaign access");
+      check(s.modal.isEmpty(),"Registry unexpectedly opens campaign modal");
+      s.buttons.get(artwork?"glue-6":"New ID").click();check(s.created==1,"New ID callback lost");
+      s.buttons.get(artwork?"glue-5":"Back").click();check(s.page.equals("main"),"Back callback lost");
+      if(count>0){s.buttons.get(artwork?"glue-4":"OK").click();check(s.accepted==1,"Choose profile callback lost");}
+      if(!artwork&&count==0){check(!s.buttons.get("OK").enabled&&!s.buttons.get("Delete ID").enabled,"No-profile controls enabled");}
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"layouts\":"+layouts+"}");
+  }
+}

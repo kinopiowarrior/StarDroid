@@ -1,0 +1,66 @@
+{
+  "version": "1.9.54",
+  "build": 235,
+  "passed": true,
+  "commandTests": {
+    "status": "passed",
+    "cursor": 18166,
+    "extended": 37740,
+    "script": 41,
+    "scores": 6,
+    "normalAndSweepFrames": 61,
+    "directAudioChecks": 6
+  },
+  "notes": "The two command sweeps overlap. The PC reference executes isolated routines from the supplied 1.16.1 installation. The Android application has no dependency on that executable.",
+  "spells": {
+    "targetDecisions": 116768,
+    "differences": 0,
+    "approach": 145,
+    "rejections": 116,
+    "approachDifferences": 0
+  },
+  "boarding": {
+    "decisions": 9360,
+    "priorDifferences": 275,
+    "differences": 0
+  },
+  "towers": {
+    "ordersAndWarnings": 1604,
+    "differences": 0
+  },
+  "cloak": {
+    "techLookups": 228,
+    "creationCases": 228
+  },
+  "workerArt": {
+    "nativeTransitions": 135,
+    "pcModifierRuns": 270,
+    "workerTypes": 3,
+    "objectTypes": 15,
+    "initialCarryStates": 3
+  },
+  "movement": {
+    "maps": 16,
+    "views": 2,
+    "timingModes": 2,
+    "itemRoutes": 56,
+    "flagCaptures": 8,
+    "checks": 129893,
+    "restoredFrames": 47388,
+    "replayFrames": 128320,
+    "description": "Uses 14 authored object maps plus UMS and EUD flag maps. One check per replay frame and separate comparisons after reloading saved branches."
+  },
+  "rebuild": {
+    "matches": true,
+    "nativeInputs": 1007,
+    "nativeLibraries": 6,
+    "payloadEntries": 112,
+    "method": "Build both ABIs in a new directory with NDK r27d and remap the source prefix for __FILE__. Compare the uncompressed entries to the signed APK. The signing block is outside this comparison."
+  },
+  "scripts": [
+    "tests/compare226/reproduce.sh",
+    "tests/cast227/reproduce.sh",
+    "tests/compare228/reproduce.sh",
+    "tests/compare235/reproduce.sh"
+  ]
+}

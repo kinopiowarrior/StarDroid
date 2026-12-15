@@ -9,8 +9,10 @@ final class ControlSettings {
   int dragMode, holdMs, radius, doubleTapMs, tooltipMs, miniHoldMs, placementOffset, selectionButton;
   float panSpeed, pinchSpeed;
   boolean doubleTap, holdSelect, attackTap, pinchZoom, reversePan, minimapOrders,
-      tooltips, confirmBuild, placementButtonsFollow, placementScroll, groundOrders, controlGroups, commandModeButton, originalLarvae, singleLarvaMorph;
+      tooltips, confirmBuild, placementButtonsFollow, placementScroll, groundOrders, controlGroups, commandModeButton, lowerSelectionButton149, sideMargins192, originalLarvae, singleLarvaMorph;
 
+  // originalLarvae/singleLarvaMorph are retained only to migrate pre113 preferences.
+  // Gameplay reads MatchSetup.matchOptions113; these never reach native controls.
   ControlSettings() { preset("Comfortable"); }
 
   void preset(String name) {
@@ -22,6 +24,7 @@ final class ControlSettings {
     panSpeed = pinchSpeed = 1;
     doubleTap = holdSelect = attackTap = pinchZoom = tooltips = confirmBuild = placementButtonsFollow = placementScroll = true;
     minimapOrders = false; reversePan = false; groundOrders = true; selectionButton = 1; controlGroups = false; commandModeButton = true;
+    lowerSelectionButton149 = false; sideMargins192 = false;
     originalLarvae = true; singleLarvaMorph = false;
   }
 
@@ -35,6 +38,8 @@ final class ControlSettings {
       groundOrders = j.optBoolean("groundOrders", true);
       controlGroups = j.optBoolean("controlGroups", false);
       commandModeButton = j.optBoolean("commandModeButton", true);
+      lowerSelectionButton149 = j.optBoolean("lowerSelectionButton", false);
+      sideMargins192 = j.optBoolean("sideMargins", false);
       originalLarvae = j.optBoolean("originalLarvae", true);
       singleLarvaMorph = j.optBoolean("singleLarvaMorph", false);
       dragMode = clamp(j.optInt("dragMode", dragMode), 0, 1);
@@ -62,7 +67,7 @@ final class ControlSettings {
   void save(SharedPreferences prefs) {
     try {
       JSONObject j = new JSONObject();
-      j.put("version", 2).put("commandModeButton", commandModeButton).put("controlGroups", controlGroups).put("preset", preset).put("selectionButton", selectionButton).put("groundOrders", groundOrders).put("dragMode", dragMode).put("holdMs", holdMs)
+      j.put("version", 2).put("sideMargins", sideMargins192).put("commandModeButton", commandModeButton).put("lowerSelectionButton", lowerSelectionButton149).put("controlGroups", controlGroups).put("preset", preset).put("selectionButton", selectionButton).put("groundOrders", groundOrders).put("dragMode", dragMode).put("holdMs", holdMs)
           .put("radius", radius).put("doubleTapMs", doubleTapMs).put("tooltipMs", tooltipMs)
           .put("miniHoldMs", miniHoldMs).put("placementOffset", placementOffset)
           .put("panSpeed", panSpeed).put("pinchSpeed", pinchSpeed)

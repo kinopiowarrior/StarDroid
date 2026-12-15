@@ -1,0 +1,47 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -11,8 +11,8 @@
+ virtual int eud95_sprite_selection_index95(const sprite_t*) const { return -1; }
+ 
+ // Shared simulation projection for CUnit+0x94 and selected button-set reads.
+-unsigned eud95_native_buttonset95(const unit_t* u) const {
+-    if(!u||unit_dead(u))return 228;
++unsigned eud95_native_buttonset95(const unit_t* u,bool memory_record=false) const {
++    if(!u||(!memory_record&&unit_dead(u)))return 228;
+     if(u->ctf_placed105&&unit_is_flag_beacon105(u))return 228;
+     if(!ut_building(u)&&unit_is_disabled(u))return 228;
+     if(u->order_type->id==Orders::NukeTrack)return 237;
+@@ -190,7 +190,8 @@
+     // 0x96 is an invisibility-effect count (teippi Unit::invisibility_effects),
+     // despite the older BWAPI bool label. Native movement states use the same
+-    // retail 0x00..0x23 numbering. This whole dword is read-only here.
++    // retail 0x00..0x23 numbering. Live writes remain read-only; retained
++    // death records admit only the bounded movement byte below.
+-    case 0x094: value = uint16_t(eud95_native_buttonset95(u)) | (uint32_t(uint8_t(u->cloak_counter)) << 16) | (uint32_t(uint8_t(u->movement_state)) << 24); break;
++    case 0x094: value = uint16_t(eud95_native_buttonset95(u,true)) | (uint32_t(uint8_t(u->cloak_counter)) << 16) | (uint32_t(uint8_t(u->movement_state)) << 24); break;
+     case 0x098: case 0x09c: case 0x0a0: {
+         size_t slot = (offset - 0x98) / 2;
+         int lo = slot < u->build_queue.size() ? int(u->build_queue[slot]->id) : 228;
+@@ -301,6 +301,11 @@
+         auto* retained = eud105_retained_dead_unit105(address - offset);
+         if (!retained) return false;
+         if (old == value) return true;
++        // Retained records no longer execute the movement FSM. Keep only its
++        // known state byte mutable, without touching card or cloak bytes.
++        if (offset == 0x094 && !((old ^ value) & 0x00ffffffu) && (value >> 24) <= movement_states::UM_TerrainSlide) {
++            retained->movement_state = value >> 24; return true;
++        }
+         // Energy remains an independent WORD during the death animation.
+         // Preserve the neighboring queue word and the native lifecycle.
+         if (offset != 0x0a0 || ((old ^ value) & 0xffffu)) return false;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -295,7 +295,7 @@
+     }
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride) {
+         const unsigned offset=(address-eud95_unit_base)%eud95_unit_stride;
+-        if(offset==0x8cu||offset==0x98u||offset==0x9cu||offset==0xa0u){
++        if(offset==0x8cu||offset==0x94u||offset==0x98u||offset==0x9cu||offset==0xa0u){
+             auto shadow=eud95_read_shadow.find(address);const bool reading=shadow!=eud95_read_shadow.end();
+             const uint32_t candidate=reading?merge(shadow->second.second):value;
+             if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {

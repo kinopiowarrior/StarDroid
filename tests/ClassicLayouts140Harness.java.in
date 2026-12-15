@@ -1,0 +1,52 @@
+package org.openbw.androidtest;
+import java.io.*;import java.nio.file.*;import java.util.*;import org.json.*;
+public final class ClassicLayouts140Harness {
+ static int checks,layouts;static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+ public static void main(String[]args)throws Exception{
+  Path input=Paths.get(args[0]),out=Paths.get(args[1]),legacy=Paths.get(args[2]);Files.createDirectories(out);
+  Map<String,String> labels=ClassicLayouts140.labels(Files.readAllBytes(input.resolve("rc3.json")));
+  check(labels.get("gluhist-1").equals("Select starting mission:"),"History heading label");
+  check(labels.get("glumain-3").equals("s\u0004S\u0001ingle Player"),"RC3 control escapes");
+  String[]names={"glumain","glucmpgn","gluexpcmpgn","glulogin","gluload","gluconn","gluchat","glujoin","glucustm","gluhist","glugamemode","glurdyz","glurdyt","glurdyp","gamemenu","options","abrtmenu","statdata","statres","statbtnt","statbtnp","statbtnz","gluscore"};
+  for(String name:names){
+   Path file=input.resolve((name.equals("gluchat")?"glugamelobby":name)+".ui.json");
+   byte[] data=ClassicLayouts140.convert(name,Files.readAllBytes(file),labels);NativeArt.Dialog d=new NativeArt.Dialog(data);layouts++;
+   Files.write(out.resolve(name+".bin"),data);
+   Set<Integer>ids=new HashSet<>();for(NativeArt.Widget w:d.widgets){check(ids.add(w.id)||w.id==65535,"Duplicate action ID "+name);check(w.w>=0&&w.h>=0,"Invalid rectangle");check(w.text.indexOf("\\u000")<0,"Literal escape leaked "+name);}
+   if(name.equals("glumain")){
+    for(int id:new int[]{2,3,4,5,8,9})check(d.get(id)!=null,"Missing main action "+id);
+    check(d.get(5).text.contains("ptions")&&d.get(9).text.contains("edits"),"Modern action IDs remapped incorrectly");
+    check(MenuLabels.mnemonic(MenuLabels.forWidget(name,3,d.get(3),null))=='s',"Single Player hotkey changed");
+    check(d.get(5).x==0&&d.get(5).y==345,"Authored options geometry");
+   }
+   if(name.equals("gluchat")){
+    for(int id:new int[]{1,2,3,4,5,7,8})check(d.get(id)!=null,"Missing lobby widget "+id);
+    check(d.get(7).x==441&&d.get(7).y==383&&d.get(8).x==477&&d.get(8).y==419,"Lobby action alignment");
+    check(d.get(1).text.equals("glue/chatroom/pchat.pcx")&&d.get(3).text.equals("glue/chatroom/plist.pcx"),"Wrong lobby panel");
+   }
+   if(name.equals("statres")){check(NativeArt.u16(data,4)==220&&NativeArt.u16(data,6)==0&&NativeArt.u16(data,12)==420&&NativeArt.u16(data,14)==20,"Resource root origin or extent missing");check(NativeArt.u16(data,8)==419&&NativeArt.u16(data,10)==19,"Dialog root relative edges");}
+   if(name.equals("glucmpgn")||name.equals("gluexpcmpgn"))check(d.get(12)==null&&d.get(13)==null,"Campaign frame duplicated above characters");
+   if(name.equals("gluhist")){check(d.get(65535).text.equals("Select starting mission:"),"Unresolved popup heading");check(MenuLabels.mnemonic(MenuLabels.forWidget(name,1,d.get(1),null))=='o',"Popup hotkey");}
+   if(name.equals("glurdyt")){
+    NativeArt.Widget start=d.get(13);check(start.tx==60&&start.ty==140&&start.rw==192&&start.rh==160,"Briefing textbox did not preserve inclusive edges");
+    check(start.rx==18&&start.ry==39&&start.rx2==202&&start.ry2==160,"Briefing hitbox did not preserve authored edges");
+    List<NativeArt.Anim>movies=d.animations(start);check(movies.size()==3,"HD movies leaked into SD layout");
+    check(movies.get(0).name.equals("glue/readyt/start.smk")&&movies.get(0).flags==7&&movies.get(0).x==6&&movies.get(0).y==3,"Briefing movie order/flags/offset");
+   }
+   if(name.equals("glujoin")){check(d.get(13).type==14&&d.get(13).y==383&&d.get(14).type==14&&d.get(14).y==419,"Join/Cancel actions missing or mapped to labels");}
+   if(name.equals("gamemenu")){for(int id=1;id<=6;id++)check(d.get(id)!=null,"In-game action missing");check(d.get(65533)!=null,"Resume action missing");check(d.get(4).y==138&&d.get(5).y==172&&d.get(6).y==206,"Tips/objectives/end alignment");}
+   if(name.equals("options")){for(int id=1;id<=4;id++)check(d.get(id)!=null,"Option action missing");check(d.get(4).y==138,"Controls placement");}
+   if(name.startsWith("statbtn")){for(int id=1;id<=9;id++)check(d.get(id)!=null,"Missing command cell");}
+   // Compare stable original controls against caller-owned BIN data, independently
+   // of the JSON converter's serialization implementation.
+   if(name.equals("gluhist")||name.startsWith("statbtn")){
+    Path old=null;for(String slot:new String[]{"2","1","0","4"}){Path candidate=legacy.resolve(slot+"/rez/"+name+".bin");if(Files.isRegularFile(candidate)){old=candidate;break;}}
+    if(old!=null){NativeArt.Dialog original=new NativeArt.Dialog(Files.readAllBytes(old));for(NativeArt.Widget w:original.widgets){NativeArt.Widget n=d.get(w.id);check(n!=null,"Original control lost");check(n.x==w.x&&n.y==w.y&&n.w==w.w&&n.h==w.h,"Original control geometry changed "+name+" "+w.id);check(n.type==w.type,"Original control type changed");}}
+   }
+  }
+  for(String bad:new String[]{"{}","{\"type\":\"DIALOG\",\"children\":[]}","{\"type\":\"DIALOG\",\"children\":[{\"type\":\"RECT\",\"id\":1,\"content\":\"../escape.dds\",\"rect\":[0,0,1,1]}]}"}){
+   boolean refused=false;try{ClassicLayouts140.convert("test",bad.getBytes("UTF-8"),labels);}catch(IOException e){refused=true;}check(refused,"Malformed metadata accepted");
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"layouts\":"+layouts+"}");
+ }
+}

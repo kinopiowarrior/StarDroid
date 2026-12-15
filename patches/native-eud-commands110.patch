@@ -1,0 +1,44 @@
+--- a/eud_commands105.h
++++ b/eud_commands105.h
+@@ -20,6 +20,17 @@
+     if(remaining<2)return fail("truncated selection",at);
+     if(p[1]>12)return fail("selection count exceeds12",at);
+     size=2+unsigned(p[1])*2;break;
++   // Standard gameplay packet shapes follow BWAPI's packed Orders structs.
++   // A complete batch is decoded before dispatch, including later owners.
++   case 12:size=8;break; // Build / addon / land: order, tile x/y, unit WORD.
++   case 13:size=3;break; // Shared vision WORD.
++   case 14:size=5;break; // Twelve packed two-bit alliance values.
++   case 24:case 25:case 27:case 28:case 39:case 46:
++   case 49:case 51:case 52:case 54:size=1;break;
++   case 30:case 33:case 34:case 37:case 38:case 40:
++   case 44:case 45:case 48:case 50:size=2;break;
++   case 32:case 35:case 41:case 53:size=3;break;
++   case 47:size=5;break; // Lift-off position (ordinary command consumer).
+    case 17:size=1;break; // Real Resume; dispatch already requires an unpaused world.
+    case 31:size=3;break; // Train unit: opcode + little-endian unit WORD.
+    case 42:case 90:size=1;break; // Archon / Dark Archon merge.
+@@ -30,7 +41,11 @@
+    default:return fail("unsupported opcode",at);
+   }
+   if(size>remaining)return fail("truncated command",at);
+-  if(p[0]==31&&(unsigned(p[1])|(unsigned(p[2])<<8))>=228)return fail("invalid trained unit type",at);
++  const auto word=[&](unsigned offset){return unsigned(p[offset])|(unsigned(p[offset+1])<<8);};
++  if((p[0]==31||p[0]==35||p[0]==53)&&word(1)>=228)return fail("invalid production unit type",at);
++  if(p[0]==12&&(p[1]>=189||word(6)>=228))return fail("invalid build order or unit type",at);
++  if(p[0]==48&&p[1]>=44)return fail("invalid technology type",at);
++  if(p[0]==50&&p[1]>=61)return fail("invalid upgrade type",at);
+   if(p[0]==19&&(p[1]>2||p[2]>=10))return fail("invalid control group",at);
+   if((p[0]==20||p[0]==21)&&(unsigned(p[7])|(unsigned(p[8])<<8))>228)return fail("invalid target unit type",at);
+   if(p[0]==21&&p[9]>=189)return fail("invalid order type",at);
+--- a/actions.h
++++ b/actions.h
+@@ -918,7 +918,7 @@
+ 	bool action_cancel_nuke(int owner) {
+ 		bool retval = false;
+ 		for (unit_t* u : selected_units(owner)) {
+-			if (!unit_is_ghost(u)) continue;
++			if (u->owner != owner || !unit_is_ghost(u)) continue;
+ 			if (!u->connected_unit || !unit_is(u->connected_unit, UnitTypes::Terran_Nuclear_Missile)) continue;
+ 			u->connected_unit->connected_unit = nullptr;
+ 			u->connected_unit = nullptr;

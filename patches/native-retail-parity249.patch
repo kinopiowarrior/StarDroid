@@ -1,0 +1,242 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -121,6 +121,7 @@
+ 	order_types_t order_types;
+ 	iscript_t iscript;
+     size_t empty_attack245 = 0;
++    size_t empty_attack249 = 0;
+ 
+ 	a_vector<grp_t> grps;
+ 	a_vector<grp_t*> image_grp;
+@@ -229,6 +230,7 @@
+     bool retail_parity246 = true;
+     bool retail_parity247 = true;
+     bool retail_parity248 = true;
++    bool retail_parity249 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -6992,6 +6994,10 @@
+     bool zerg_birth_pending244(const unit_t* u) const {
+         return stock_rules244() && !u_completed(u) && u->order_type
+             && u->order_type->id == Orders::ZergBirth;
++    }
++
++    bool stock_rules249() const {
++        return game_st.retail_parity249 && stock_rules248();
+     }
+ 
+     bool stock_rules248() const {
+@@ -14772,6 +14778,19 @@
+ 		set_image_offset(image, get_image_lo_offset(image->sprite->main_image, 2, 0));
+ 	}
+ 
++    // Only the zero-entry program below can issue out-of-file poses.
++    // On wrap, resume regular drawing as soon as the whole direction set fits.
++    void set_empty_frame249(image_t* image, uint16_t value) {
++        const size_t end = size_t(value) + (i_flag(image,image_t::flag_has_directional_frames) ? 16 : image->frame_index_offset);
++        if (end < image->grp->frames.size()) {
++            image->pending_base249 = 0;
++            image->frame_index_base = value;
++        } else {
++            image->pending_base249 = value;
++        }
++        update_image_frame_index(image);
++    }
++
+ 	void update_image_frame_index(image_t* image) {
+ 		size_t frame_index = image->frame_index_base + image->frame_index_offset;
+ 		if (image->frame_index != frame_index) {
+@@ -16465,6 +16484,7 @@
+         struct execution_guard98 { unsigned& depth; explicit execution_guard98(unsigned& value):depth(value){++depth;} ~execution_guard98(){--depth;} } depth_guard98(iscript_depth98);
+ 
+ 		auto play_frame = [&](size_t frame_index) {
++            image->pending_base249 = 0;
+ 			if (image->frame_index_base == frame_index) return;
+ 			image->frame_index_base = frame_index;
+ 			update_image_frame_index(image);
+@@ -16570,6 +16590,10 @@
+ 			case opc_playfram:
+ 				a = *p++;
+ 				if (noop) break;
++                if (!raw98 && global_st.empty_attack249 && pc >= global_st.empty_attack249) {
++                    set_empty_frame249(image, uint16_t(a));
++                    break;
++                }
+ 				play_frame(a);
+ 				break;
+ 			case opc_playframtile:
+@@ -16761,6 +16785,14 @@
+ 				if (noop) break;
+ 				if (image_t* main_image = image->sprite->main_image) {
+ 					auto frame_index = main_image->frame_index;
++                    // A shadow can have a shorter frame table. It tracks the same
++                    // script register but samples only frames in its own file.
++                    if (main_image->pending_base249 || image->pending_base249) {
++                        set_empty_frame249(image, uint16_t(main_image->animation_base249()));
++                        set_image_frame_index_offset(image, main_image->frame_index_offset,
++                            i_flag(main_image, image_t::flag_horizontally_flipped));
++                        break;
++                    }
+ 					bool flipped = i_flag(main_image, image_t::flag_horizontally_flipped);
+ 					if (image->frame_index != frame_index  || i_flag(image, image_t::flag_horizontally_flipped) != flipped) {
+ 						image->frame_index_base = main_image->frame_index_base;
+@@ -16852,7 +16884,12 @@
+ 			case opc_engset:
+ 				a = *p++;
+ 				if (noop) break;
+-				image->frame_index_base = image->sprite->main_image->frame_index_base + (image->sprite->main_image->grp->frames.size() & 0x7fff) * a;
++				if (!raw98 && global_st.empty_attack249 && pc >= global_st.empty_attack249) {
++                    auto* main = image->sprite->main_image;
++                    set_empty_frame249(image, uint16_t(main->animation_base249() + (main->grp->frames.size() & 0x7fff) * a));
++                } else {
++                    image->frame_index_base = image->sprite->main_image->frame_index_base + (image->sprite->main_image->grp->frames.size() & 0x7fff) * a;
++                }
+ 				set_image_frame_index_offset(image, image->sprite->main_image->frame_index_offset, i_flag(image->sprite->main_image, image_t::flag_horizontally_flipped));
+ 				break;
+ 
+@@ -17028,15 +17065,19 @@
+             // An unfinished tower can enter attack and then return to
+             // idle while the warp anchor is still its main image. Both
+             // missing entries restart the fallback, cancelling pending turns.
++            const bool infested249 = stock_rules249() && global_st.empty_attack249 &&
++                image->image_type->id == ImageTypes::IMAGEID_Infested_Terran;
++            const bool empty_return249 = infested249 &&
++                (new_anim == GndAttkToIdle || new_anim == AirAttkToIdle);
+             const bool empty_return247 = stock_rules247() &&
+                 image->image_type->id == ImageTypes::IMAGEID_Warp_Anchor &&
+                 (new_anim == GndAttkToIdle || new_anim == AirAttkToIdle);
+             if (!stock_rules245() || !global_st.empty_attack245 || !iscript_unit ||
+                 !iscript_unit->sprite || image != iscript_unit->sprite->main_image ||
+                 iscript_unit->flingy_movement_type != 2 ||
+-                (!empty_return247 && new_anim != GndAttkInit && new_anim != AirAttkInit &&
++                (!empty_return247 && !empty_return249 && new_anim != GndAttkInit && new_anim != AirAttkInit &&
+                  new_anim != GndAttkRpt && new_anim != AirAttkRpt)) return true;
+-            animation_pc = global_st.empty_attack245;
++            animation_pc = infested249 ? global_st.empty_attack249 : global_st.empty_attack245;
+         }
+ 		if(animation_pc&iscript_raw_tag98)iscript_prepare_raw98(image->iscript_state);
+ 		image->iscript_state.animation = new_anim;
+@@ -17130,6 +17171,7 @@
+ 		image->flags = flags;
+ 		// Reused construction overlays must not retain a prior frozen position.
+ 		image->frozen_y_value = 0;
++        image->pending_base249 = 0;
+ 		image->frame_index_base = 0;
+ 		image->frame_index_offset = 0;
+ 		image->frame_index = 0;
+@@ -25115,6 +25157,7 @@
+         // execute directory bytes, invalid frame numbers or unknown opcodes.
+         // Keep ordinary compiled addresses stable for previous recordings.
+         st.empty_attack245 = 0;
++        st.empty_attack249 = 0;
+         if (data.size() >= 1423) {
+             uint32_t prefix = 2166136261u;
+             for (size_t i=0; i<1423; ++i) prefix = (prefix ^ uint8_t(data[i])) * 16777619u;
+@@ -25135,6 +25178,27 @@
+                 int hold=int(program_data.size());
+                 append(1414,opc_wait,1);
+                 append(1420,opc_goto,hold);
++
++                // Infested Terran. The signature above fixes all bytes through
++                // the short loop. Use only known effects, with a normal compiled
++                // cursor and bounded drawing. No execution from an arbitrary
++                // directory address. Keep old synthetic programs at their IDs.
++                st.empty_attack249 = program_data.size();
++                append(1370,opc_playfram,0x5300);
++                append(1381,opc_wait,32);
++                for (size_t at=1384; at<1400; at+=2) {
++                    if (at!=1390 && data[at]==opc_turncwise)
++                        append(at==1384?1383:at,opc_turncwise,data[at+1]);
++                }
++                append(1400,opc_playfram,0x8400);
++                append(1403,opc_wait,32);
++                append(1405,opc_playfram,0x7920);
++                const int loop249=int(program_data.size());
++                append(1412,opc_engset,0);
++                append(1414,opc_wait,1);
++                append(1416,opc_engset,1);
++                append(1418,opc_wait,1);
++                append(1420,opc_goto,loop249);
+             }
+         }
+ 		st.iscript.program_data = std::move(program_data);
+--- a/game_types.h
++++ b/game_types.h
+@@ -458,6 +458,15 @@
+     // Portable identity of the blend pointer captured by classic image init.
+     // DAT edits affect later images, not already initialized image instances.
+     uint8_t remap_palette104 = 0;
++    // The original zero-entry attack can request numbers outside the GRP.
++    // Keep its 16-bit script register distinct from the drawable pose.
++    uint16_t pending_base249 = 0;
++    size_t animation_base249() const {
++        return pending_base249 ? size_t(pending_base249) : frame_index_base;
++    }
++    size_t animation_frame249() const {
++        return pending_base249 ? size_t(uint16_t(pending_base249 + frame_index_offset)) : frame_index;
++    }
+ 	sprite_t* sprite;
+ 	int frozen_y_value;
+ 
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1753,7 +1753,39 @@
+     }
+ #endif
+ 
+-	void draw_image(const image_t* image, uint8_t* data, size_t data_pitch, size_t color_index, bool cloak_shimmer = false, const fog_appearance* observed = nullptr) {
++    // Apply the viewing player's draw variant only after the fog and
++    // detection checks. Never put viewer-dependent flags into lockstep state.
++    // The Mine sets its sprite flag on the burrowing tick. The detected
++    // draw variant only takes effect when the first detection pass runs.
++    static constexpr uint8_t pending_sight249 = 3;
++    uint8_t unit_sprite_class249(const unit_t* unit, bool landing) const {
++        if (landing) return landing_sprite200;
++        return unit->detected_flags == 0x80000000u && u_burrowed(unit)
++            ? pending_sight249 : 1;
++    }
++
++    int draw_modifier249(const image_t* image, bool undetected, uint8_t sprite_class) const {
++        const int mode = image->modifier;
++        if (mode < 2 || mode > 7 || !stock_rules249() || !image->sprite) return mode;
++        if (sprite_class == pending_sight249) return mode;
++        if (undetected) return mode > 4 ? mode - 3 : mode;
++        if (image->sprite->flags & sprite_t::flag_burrowed) return 0;
++        return mode <= 4 ? mode + 3 : mode;
++    }
++
++	void draw_image(const image_t* source, uint8_t* data, size_t data_pitch, size_t color_index, bool cloak_shimmer = false, const fog_appearance* observed = nullptr) {
++        const image_t* image = source;
++        const int visual = source->modifier >= 2 && source->modifier <= 7
++            ? draw_modifier249(source, cloak_shimmer,
++                  source->sprite && source->sprite->index < live_unit_sprite115.size()
++                      ? live_unit_sprite115[source->sprite->index] : 0)
++            : source->modifier;
++        image_t local;
++        if (visual != source->modifier) {
++            local = *source;
++            local.modifier = visual;
++            image = &local;
++        }
+         const auto& source_frame105=image->grp->frame_at105(image->frame_index);
+         // Retail drawSprites tests the prepared width/height before calling
+         // any image drawing function. Empty source geometry needs no pixels.
+@@ -1763,7 +1795,7 @@
+ #endif
+ 
+ 		if (image->modifier != 16 && is_new_image(image)) {
+-			image_draw_queue.push_back(image);
++			image_draw_queue.push_back(source);
+ 			return;
+ 		}
+ 
+@@ -2534,7 +2566,7 @@
+ 		for (size_t i = 0; i != 12; ++i)
+ 			for (unit_t* u : ptr(st.player_units[i])) {
+                 const bool landing = ut_flying_building(u) && u_flying(u) && u->order_type->id == Orders::BuildingLand;
+-                live_unit_sprite115.at(u->sprite->index) = landing ? landing_sprite200 : 1;
++                live_unit_sprite115.at(u->sprite->index) = unit_sprite_class249(u,landing);
+                 if (u_hallucination(u) && (u->owner == selection_viewer() || all_private_status223())) {
+                     hallucination_tint223[u->sprite->index] = 1;
+                     if (u->subunit) hallucination_tint223[u->subunit->sprite->index] = 1;

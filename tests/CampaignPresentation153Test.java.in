@@ -1,0 +1,87 @@
+package org.openbw.androidtest;
+import java.io.*;import java.util.*;import org.json.*;
+public final class CampaignPresentation153Test {
+  static int checks;
+  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static class Canvas {final List<String> text=new ArrayList<>();final List<float[]> positions=new ArrayList<>();int rectangles;void save(){}void restore(){}void clipRect(float a,float b,float c,float d){}void drawRect(float a,float b,float c,float d,Paint p){rectangles++;}}
+  static class Bitmap {} static class Paint {void setColor(int color){}}
+  static class Rect {Rect(int a,int b,int c,int d){}} static class RectF {RectF(float a,float b,float c,float d){}}
+  static class NativeArt {
+    static final Paint PIXELS=new Paint();
+    static class Widget {int x,y,w,h,tx,ty,rw;Widget(int x){this.x=x;y=25;w=188;h=350;tx=0;ty=316;rw=188;}}
+    static class Layout {Map<Integer,Widget> widgets=new HashMap<>();Widget get(int id){return widgets.get(id);}}
+    static class Font {int height=16;List<String> lines(String s,int width){List<String> l=new ArrayList<>();for(String line:s.split("\n"))for(int i=0;i<Math.max(1,line.length());i+=Math.max(1,width/8))l.add(line.substring(i,Math.min(line.length(),i+Math.max(1,width/8))));return l;}
+      void draw(Canvas c,String text,float x,float y,int width,int align,int color,int spacing){c.text.add(text);c.positions.add(new float[]{x,y,width,align,color,spacing});}}
+  }
+  static class NativeGlue {String name="glucmpgn";NativeArt.Layout layout=new NativeArt.Layout();NativeArt.Font large=new NativeArt.Font(),dialogue=new NativeArt.Font(),small=new NativeArt.Font();boolean visible=true;float pedestalOffset;
+    NativeGlue(){layout.widgets.put(6,new NativeArt.Widget(224));layout.widgets.put(7,new NativeArt.Widget(18));layout.widgets.put(8,new NativeArt.Widget(430));}
+    float labelTop153(NativeArt.Widget w,String text){return w.y+w.ty;}
+    boolean labelVisible(int id){return visible&&layout.get(id)!=null;}float labelX(NativeArt.Widget w,int width){return w.x+w.tx+pedestalOffset;}float shift(NativeArt.Widget w){return 0;}Bitmap panel(int w,int h,boolean button){return new Bitmap();}}
+  static class RemasteredArt {static void draw(Canvas c,Bitmap b,Rect r,RectF f,Paint p){c.rectangles++;}}
+  static class MenuLabels {static String forWidget(String name,int id,NativeArt.Widget w,String s){return "Race\nEpisode";}}
+  static class PortText {static String text(String text){return text;}}
+  static class Surface {
+    final CampaignProgress campaignProgress=new CampaignProgress("",Arrays.asList("Alice","Bob"));String selectedProfile="Alice",page="campaign",modal="";boolean expansion;Runnable pendingScreen;
+    final List<JSONObject> visibleMissions=new ArrayList<>();final Set<String> missing=new HashSet<>();JSONArray missions;int listRace,listScroll,chosenMission=-1,hoverButton=8,logicalWidth=640,gestures;float missionOffset,listVelocity,menuHoverX,menuHoverY;Paint paint=new Paint();NativeGlue glue=new NativeGlue();CampaignPresentation153.Advice campaignAdvisory153;
+    final Map<String,Runnable> actions=new HashMap<>();
+    Surface(String source)throws Exception {missions=new JSONArray(source);}
+    boolean installed(JSONObject m){return !missing.contains(m.optString("id",m.optString("cinematic")));}
+    void cancelGesture(){gestures++;}void body(Canvas c,String s,float x,float y,int w,int h){c.text.add(s);}
+    void redBorder(Canvas c,float x,float y,int w,int h,boolean hot){c.rectangles++;}
+    void redNavigationButton(Canvas c,String s,float x,float y,int w,int h,Runnable r,boolean enabled){actions.put(s,r);}
+    void button(Canvas c,String s,float x,float y,int w,int h,Runnable r,boolean enabled){actions.put(s,r);}
+@METHODS@
+  }
+  static boolean has(Surface s,String id){for(JSONObject m:s.visibleMissions)if(m.optString("id",m.optString("cinematic")).equals(id))return true;return false;}
+  static void visible(String source)throws Exception {
+    for(boolean expansion:new boolean[]{false,true})for(int race=0;race<3;race++) {
+      Surface s=new Surface(source);s.expansion=expansion;s.missionList(race);
+      check(s.modal.equals("missions")&&s.chosenMission==0,"First available row not selected");
+      check(s.visibleMissions.size()==(!expansion&&race==1?2:1),"Fresh profile shows future missions/films");
+      for(JSONObject m:s.visibleMissions)check(!m.has("cinematic")&&(m.optInt("number")==1||m.optString("id").equals("terrantutorial")),"Future mission visible");
+      s.campaignProgress.setUnlockAll("Alice",true);s.missionList(race);
+      int expected=0;
+      for(int i=0;i<s.missions.length();i++){JSONObject m=s.missions.getJSONObject(i);if(m.optString("game").equals(expansion?"broodwar":"starcraft")&&m.optInt("campaignRace",m.optInt("race"))==race&&!m.optBoolean("hidden")){expected++;if(CinematicCatalog.after(m.optInt("code"))!=null)expected++;}}
+      check(s.visibleMissions.size()==expected,"Unlock all missing authored rows");
+      for(JSONObject m:s.visibleMissions){check(!m.optBoolean("hidden"),"Hidden variant appears");check(s.missionAvailable152(m),"Unavailable row appears");}
+      s.selectedProfile="Bob";s.missionList(race);check(s.visibleMissions.size()==(!expansion&&race==1?2:1),"Unlock all leaked to another profile");
+    }
+    Surface s=new Surface(source);String owner=s.campaignProgress.playerId("Alice");s.missionList(1);check(!has(s,"terran02")&&!has(s,"smk/terran1.smk"),"Future mission/cinematic not hidden");
+    s.campaignProgress.record(owner,"terran01",1,true,false,false);s.missionList(1);check(has(s,"terran02")&&!has(s,"terran03")&&!has(s,"smk/terran1.smk"),"Next mission/history sequencing");
+    s.campaignProgress.record(owner,"terran02",1,true,false,false);s.missionList(1);check(has(s,"terran03")&&has(s,"smk/terran1.smk"),"Earned cinematic missing");
+    s.missing.add("terran02");s.missionList(1);check(!has(s,"terran02")&&has(s,"smk/terran1.smk"),"Installed earned movie incorrectly depends on missing mission file");
+    s.missing.add("terran01");s.missing.add("smk/terran1.smk");s.missionList(1);check(!has(s,"terran01")&&!has(s,"smk/terran1.smk"),"Uninstalled item visible");
+    s.expansion=true;s.campaignProgress.unlockScenario(owner,"expzerg04f");s.missionList(0);check(has(s,"expzerg04a")&&!has(s,"expzerg04f"),"Earned variant must use canonical history row");
+    check(!has(s,"expbonus"),"Secret visible before earned");s.campaignProgress.unlockScenario(owner,"expbonus");s.missionList(0);check(has(s,"expbonus"),"Earned secret hidden");
+  }
+  static void advice(String source)throws Exception {
+    String[] finalIds={"terran12","zerg10","protoss10","expprotoss08","expterran08","expzerg10"};
+    for(boolean expansion:new boolean[]{false,true})for(int mask=0;mask<8;mask++)for(boolean override:new boolean[]{false,true})for(int race=0;race<3;race++) {
+      Surface s=new Surface(source);s.expansion=expansion;String owner=s.campaignProgress.playerId("Alice");s.campaignProgress.setUnlockAll("Alice",override);
+      for(int i=0;i<3;i++)if((mask&(1<<i))!=0)s.campaignProgress.record(owner,finalIds[i+(expansion?3:0)],1,true,false,false);
+      int order=expansion?(race==2?0:race==1?1:2):(race==1?0:race==0?1:2);boolean warn=(mask&((1<<order)-1))!=((1<<order)-1);
+      String before=s.campaignProgress.serialize();s.openCampaign153(race);
+      check(s.modal.equals(warn?"campaign-advisory153":"missions"),"Campaign ordering/override advisory incorrect");
+      if(warn){check(s.visibleMissions.isEmpty(),"Warning already opened mission list");Canvas c=new Canvas();check(s.drawCampaignAdvisory153(c),"Popup not drawn");check(c.text.size()==2&&c.text.get(1).contains(new String[]{"Zerg","Terran","Protoss"}[race]),"Popup missing original recommendation/question");check(s.actions.containsKey("OK")&&s.actions.containsKey("Cancel"),"Popup controls missing");s.actions.get("Cancel").run();check(s.modal.isEmpty()&&s.visibleMissions.isEmpty()&&s.campaignAdvisory153==null,"Cancel launched/retained dialog");s.openCampaign153(race);s.drawCampaignAdvisory153(new Canvas());s.actions.get("OK").run();check(s.modal.equals("missions")&&!s.visibleMissions.isEmpty(),"OK failed to allow first mission");}
+      check(before.equals(s.campaignProgress.serialize()),"Advisory manufactured campaign progress");
+    }
+    Surface s=new Surface(source);s.expansion=true;s.openCampaign153(0);
+    check(s.campaignAdvisory153.warning.equals("Protoss Campaign\nincomplete"),"BW Zerg wrong fixed warning");
+    check(s.campaignAdvisory153.recommendation.equals("We recommend that you complete the Protoss and Terran Campaigns before playing this campaign."),"Original BW Zerg popup text mismatch");
+    check(s.campaignAdvisory153.question.equals("Do you wish to play the Zerg Campaign anyway?"),"Original popup question mismatch");
+    s.answerCampaign153(false);s.pendingScreen=()->{};s.openCampaign153(0);check(s.modal.isEmpty(),"Transition accepts stale campaign click");s.pendingScreen=null;s.page="main";s.openCampaign153(0);check(s.modal.isEmpty(),"Stale campaign callback opens popup elsewhere");
+    s.page="campaign";s.modal="message";s.openCampaign153(0);check(s.modal.equals("message"),"Background campaign click replaced modal");
+  }
+  static void overlay(String source)throws Exception {
+    for(boolean expansion:new boolean[]{false,true})for(int widget:new int[]{6,7,8})for(float offset:new float[]{0,12.5f,-20}) {
+      Surface s=new Surface(source);s.expansion=expansion;s.hoverButton=widget;s.glue.pedestalOffset=offset;Canvas first=new Canvas();s.menuHoverX=2;s.menuHoverY=2;s.drawCampaignWarning152(first);
+      s.menuHoverX=630;s.menuHoverY=470;Canvas second=new Canvas();s.drawCampaignWarning152(second);
+      check(first.text.equals(second.text),"Pointer changes warning text");check(first.positions.size()==second.positions.size(),"Pointer changes warning count");
+      for(int i=0;i<first.positions.size();i++){check(Arrays.equals(first.positions.get(i),second.positions.get(i)),"Warning follows pointer");float[] p=first.positions.get(i);check(p[0]+p[2]/2f==s.glue.layout.get(widget).x+94+offset,"Warning not anchored to actual character label");check(p[1]==229,"Warning placed away from portrait torso");}
+      check(first.rectangles==0,"Warning became tooltip box");
+      s.modal="missions";Canvas hidden=new Canvas();s.drawCampaignWarning152(hidden);check(hidden.text.isEmpty(),"Warning overdraws modal");s.modal="";s.glue.visible=false;s.drawCampaignWarning152(hidden);check(hidden.text.isEmpty(),"Warning shown before character");
+    }
+    Surface fallback=new Surface(source);fallback.expansion=true;fallback.glue=null;fallback.openCampaign153(0);Canvas c=new Canvas();check(fallback.drawCampaignAdvisory153(c)&&c.text.size()==2,"Missing original artwork removes warning or choices");fallback.actions.get("OK").run();check(fallback.modal.equals("missions"),"Fallback OK not usable");
+  }
+  public static void main(String[] args)throws Exception{String source=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),"UTF-8");visible(source);advice(source);overlay(source);System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");}
+}

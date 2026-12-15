@@ -10,6 +10,17 @@ static void advance(int n){for(int i=0;i<n&&!g_ui->outcome;++i){native_step();ch
 static std::vector<unit_t*> units(U type,int owner=-1){std::vector<unit_t*> out;for(auto& list:g_ui->st.player_units)for(auto*u:ptr(list))if(g_ui->unit_is(u,type)&&!g_ui->unit_dying(u)&&(owner<0||u->owner==owner))out.push_back(u);return out;}
 static void warp(unit_t* u,xy pos){openbw_debug_warp(g_ui->get_unit_id(u).raw_value,pos.x,pos.y);}
 static void dump(){std::cout<<"FRAME "<<g_ui->st.current_frame<<" clock="<<g_campaign->ai_clock<<" outcome="<<g_ui->outcome<<" AIERR="<<g_campaign->ai_error<<"\n"<<g_campaign->ai_status();}
+static campaign_ai::town& confederate_combat_town() {
+ // The same activation trigger launches Ter5 at Combat Town and Te5H at
+ // Harvest Town. Script scheduling can allocate either in the first slot.
+ const auto& area=g_ui->st.locations.at(3).area;
+ for(size_t i=0;i<=g_campaign->extra_towns[6].size();++i){
+  auto& town=g_campaign->ai_town(6,int(i));
+  if(town.active && town.center.x>=area.from.x && town.center.x<=area.to.x &&
+     town.center.y>=area.from.y && town.center.y<=area.to.y)return town;
+ }
+ throw std::runtime_error("Original Confederate combat town was not created at its trigger location");
+}
 static void revolution(){
  advance(2400);check(!g_campaign->switches[6]&&!g_campaign->towns[6].active,"Confederates activated before original mission event");
  check(g_campaign->towns[6].built==0&&g_campaign->towns[6].trained==0,"Inactive campaign economy produced units");
@@ -21,7 +32,10 @@ static void revolution(){
  check(!g_campaign->switches[6],"Ground unit incorrectly activated aircraft-only region");
  warp(marine,{149,1233});advance(1800);
  auto kerrigan=units(U::Hero_Sarah_Kerrigan,0);check(kerrigan.size()==1,"Original Kerrigan rescue failed");
- warp(kerrigan[0],{2720,464});advance(3000);
+ warp(kerrigan[0],{2720,464});
+ // The newly rescued army can legitimately destroy all three bunkers. Snapshot
+ // as soon as the handover finishes, while both activation paths are still open.
+ for(int i=0;i<3000 && (g_campaign->units_paused || !g_ui->st.completed_building_counts[0]);++i)advance(1);
  check(!g_campaign->units_paused&&g_ui->st.completed_building_counts[0]>0,"Antigan rebellion/handover failed");
  auto beforeActivation=save_game();
  // Clearing the Confederate bunkers near Antiga is the other original path.
@@ -37,12 +51,12 @@ static void revolution(){
  check(g_campaign->switches[6]&&g_campaign->towns[6].active,"Original aircraft-entry trigger did not activate Confederate AI");
  std::cout<<"PASS Kerrigan rescue, Antigan rebellion and original aircraft activation trigger\n";
  // Keep the player's original objective heroes alive; no AI resources granted.
- check(g_campaign->towns[6].attacks==0,"Original first-attack delay was bypassed");
+ check(confederate_combat_town().attacks==0,"Original first-attack delay was bypassed");
  int activationClock=g_campaign->ai_clock,firstAttack=-1;
- for(int i=0;i<10000&&!g_ui->outcome;i++){advance(1);if(g_campaign->ai_clock-activationClock<5800)check(!g_campaign->towns[6].attacks,"AI attacked before original script wait");if(firstAttack<0&&g_campaign->towns[6].attacks)firstAttack=g_ui->st.current_frame;}
+ for(int i=0;i<10000&&!g_ui->outcome;i++){advance(1);if(g_campaign->ai_clock-activationClock<5800)check(!confederate_combat_town().attacks,"AI attacked before original script wait");if(firstAttack<0&&confederate_combat_town().attacks)firstAttack=g_ui->st.current_frame;}
  dump();std::cout<<"REVOLUTION firstAttack="<<firstAttack<<"\n";
  for(auto*u:units(U::Terran_SCV,6))std::cout<<"WORKER "<<u->position.x<<","<<u->position.y<<" order="<<int(u->order_type->id)<<" target="<<(u->worker.gather_target?int(u->worker.gather_target->unit_type->id):-1)<<"\n";
- check(!g_ui->outcome&&g_campaign->towns[6].built>0&&g_campaign->towns[6].trained>0&&firstAttack>=0,"Activated Confederates did not build/train/attack");
+ check(!g_ui->outcome&&confederate_combat_town().built>0&&confederate_combat_town().trained>0&&firstAttack>=0,"Activated Confederates did not build/train/attack");
  check(g_ui->st.total_minerals_gathered[6]>6000&&g_ui->st.total_gas_gathered[6]>6000,"Activated Confederates did not gather both resources");
  std::cout<<"PASS original Confederate production, mining and delayed first attack\n";
  auto barracks=units(U::Terran_Barracks,6);check(barracks.size()==1,"Original Confederate Barracks fixture differs");g_ui->kill_unit(barracks[0]);advance(5000);

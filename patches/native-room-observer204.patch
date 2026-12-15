@@ -1,0 +1,13 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -655,8 +655,8 @@
+ 	void cmd_type(int opcode, UnitTypes t) { cmds.type(opcode, t); }
+ 	void cmd_id8(int opcode, int v) { cmds.id8(opcode, v); }
+ 	void cmd_cancel_slot(int slot) { cmds.cancel_slot(slot); }
+-	void apply_commands(int owner, const uint8_t* data, size_t size) {
+-        if(observer159)return;
++	void apply_commands(int owner, const uint8_t* data, size_t size, bool confirmed_network_turn = false) {
++        if(observer159 && !confirmed_network_turn)return;
+ 		// Every applied action is also recorded, so the replay matches the game exactly —
+ 		// including in multiplayer, where the peer's actions come through here too.
+ 		apply_bw_commands(*this, owner, data, size,

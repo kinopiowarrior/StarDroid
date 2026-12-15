@@ -99,10 +99,10 @@ static void matrix65(bool bw,int mode,bool heroes,const char* dump){
    check65(g_ui->unit_is_upgrading(producer)&&producer->building.upgrading_level==level,"Upgrade command did not start correct level");
    check65(g_ui->st.current_minerals[owner]==minerals-mc&&g_ui->st.current_gas[owner]==gas-gc,"Wrong next-level resource charge");
    check65(producer->building.upgrade_research_time>0&&producer->building.upgrade_research_time<=time,"Wrong upgrade duration");
-   auto* busy=button65(producer,id);check65(busy&&!busy->enabled,"In-progress upgrade missing or repeatable");
+   auto* busy=button65(producer,id);check65(!busy,"In-progress upgrade remains on the researching building card");
    auto* other=create55(UnitTypes(item.producer),owner,{1300,1000});
    if(item.race==2){create55(UnitTypes::Protoss_Pylon,owner,other->position+xy(128,0));ticks65(24);g_ui->update_psionic_matrix();}
-   auto* duplicate=button65(other,id);check65(duplicate&&!duplicate->enabled,"Second producer can duplicate in-progress upgrade");
+   auto* duplicate=button65(other,id);check65(!duplicate,"In-progress upgrade remains on another building card");
    if(item.id==7&&level==2){
     auto unitId=g_ui->get_unit_id(producer);int remaining=producer->building.upgrade_research_time;
     auto saved=net_active?net_save():save_game();if(net_active)net_restore(saved);else restore_game(saved);

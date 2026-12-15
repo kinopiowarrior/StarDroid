@@ -1,0 +1,127 @@
+package org.openbw.androidtest;
+import java.util.*;
+import android.graphics.*;
+import android.content.SharedPreferences;
+
+public final class FpsOverlay161Test {
+  static int checks;
+  static void check(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
+  static void close(double actual,double expected,double tolerance,String why){check(Math.abs(actual-expected)<=tolerance,why+": "+actual+" versus "+expected);}
+  static void rates(){
+    for(int hz:new int[]{1,5,24,30,60,90,120,144}) {
+      FrameRateCounter161 meter=new FrameRateCounter161();meter.setActive(true);
+      long start=-(1L<<40);
+      for(int i=0;i<=hz*4;i++)meter.presented(start+Math.round(i*1e9/hz));
+      close(meter.rate(),hz,0.00001,"Steady rate "+hz);
+      check(meter.label().equals(String.format(Locale.ROOT,"%.1f FPS",(double)hz)),"Cached rate label");
+      meter.setActive(false);String off=meter.label();
+      for(int i=0;i<200;i++)meter.presented(i*100000000L);
+      check(Double.isNaN(meter.rate())&&meter.label()==off,"Disabled meter samples/allocates");
+    }
+    FrameRateCounter161 m=new FrameRateCounter161();m.setActive(true);m.presented(0);
+    String pending=m.label();for(int i=1;i<30;i++) {m.presented(i*16000000L);check(m.label()==pending,"Per-frame label allocation");}
+    m.presented(500000000L);close(m.rate(),60,0,"Half-second boundary");
+    String sampled=m.label();m.presented(500000000L);check(m.label()==sampled,"Duplicate timestamp sampled");
+    m.presented(3500000000L);close(m.rate(),1.0/3,0.0000001,"Slow frame hidden as reset");
+    check(m.label().equals("0.3 FPS"),"Low rate precision");
+    m.presented(3400000000L);check(Double.isNaN(m.rate()),"Backward clock kept old sample");
+    m.presented(3900000000L);close(m.rate(),2,0,"Backward-clock recovery");
+    m.reset();check(Double.isNaN(m.rate())&&m.label().equals("-- FPS"),"Reset state");
+    m.presented(9000000000L);check(Double.isNaN(m.rate()),"Reset must disable sampling");
+    m.setActive(true);m.presented(9000000000L);m.presented(9500000000L);close(m.rate(),2,0,"Resume excludes old idle gap");
+    m.setActive(false);m.setActive(true);m.presented(20000000000L);check(Double.isNaN(m.rate()),"Context re-entry carries old sample");
+    // Uneven successful display intervals average elapsed time, not target FPS.
+    m.presented(20100000000L);m.presented(20200000000L);m.presented(20500000000L);close(m.rate(),6,0,"Stutter average");
+  }
+  static Surface161 surface(){Surface161 s=new Surface161();s.showFpsOverlay161=true;s.activeGame=true;s.page="game";s.hud=new NativeHud();return s;}
+  static void preferences(){
+    MemoryPrefs prefs=new MemoryPrefs();Surface161 s=new Surface161(prefs);
+    check(!s.showFpsOverlay161,"Default must be off");
+    s.setFpsOverlayEnabled161(true);check(prefs.getBoolean(FpsOverlay161.KEY,false),"Preference not written immediately");
+    check(!s.showFpsOverlay161,"UI thread changed worker meter state");s.drain();check(s.showFpsOverlay161,"Worker enable missing");
+    for(int i=0;i<1000;i++)s.setFpsOverlayEnabled161((i&1)==0);s.drain();check(!s.showFpsOverlay161&&!prefs.getBoolean(FpsOverlay161.KEY,true),"Rapid toggle state mismatch");
+    Activity161 a=new Activity161();LinearLayout panel=new LinearLayout();a.showFpsOverlay161(panel,prefs);
+    check(panel.box!=null&&!panel.box.checked&&panel.box.enabled,"App Options default");
+    panel.box.change(true);check(prefs.getBoolean(FpsOverlay161.KEY,false),"No-surface options persist");
+    Surface161 recreated=new Surface161(prefs);check(recreated.showFpsOverlay161,"Activity recreation loses option");
+    a.game=recreated;panel=new LinearLayout();a.showFpsOverlay161(panel,prefs);check(panel.box.checked,"App Options persisted state");
+    panel.box.change(false);check(!prefs.getBoolean(FpsOverlay161.KEY,true)&&recreated.showFpsOverlay161,"App Options must queue worker change");recreated.drain();check(!recreated.showFpsOverlay161,"App Options setter missing");
+    a.isBusy=true;panel=new LinearLayout();a.showFpsOverlay161(panel,prefs);check(!panel.box.enabled,"Busy import permits option action");
+  }
+  static void visibility(){
+    Surface161 s=surface();Canvas c=new Canvas();
+    s.drawFpsOverlay161(c);check(c.rectangles==1&&c.texts==1,"Gameplay readout missing");
+    check(c.lastText.equals("-- FPS"),"Initial sample placeholder");
+    check(c.rectColor==0x98000000&&c.textColor==0xffecf3e9,"Readout contrast/transparency");
+    check(s.hud.layoutQueries==1,"Layout was not cached");s.drawFpsOverlay161(c);check(s.hud.layoutQueries==1,"Per-frame HUD layout allocation");
+    s.activeInterfaceDirectory="hd";s.drawFpsOverlay161(c);check(s.hud.layoutQueries==2,"SD/HD switch kept stale geometry");
+    s.commandPercent=120;s.drawFpsOverlay161(c);check(s.hud.layoutQueries==3,"Command scale kept stale geometry");
+    for(String modal:new String[]{"menu","video","observer-stats159","diplomacy151"}){s.modal=modal;c.clear();s.drawFpsOverlay161(c);check(c.rectangles==0&&c.texts==0,"Overlay covers modal "+modal);}
+    s.modal="";s.chatEditing=true;c.clear();s.drawFpsOverlay161(c);check(c.texts==0,"Overlay covers chat input");s.chatEditing=false;
+    s.lastOutcome=1;c.clear();s.drawFpsOverlay161(c);check(c.texts==0,"Overlay covers result transition");s.lastOutcome=0;
+    for(String page:new String[]{"main","results","replays","movie","briefing"}){s.page=page;c.clear();s.drawFpsOverlay161(c);check(c.texts==0,"Overlay leaked to "+page);}
+    s.page="game";s.showFpsOverlay161=false;c.clear();s.drawFpsOverlay161(c);check(c.texts==0,"Disabled overlay draws");
+    check(s.inputs==0,"Overlay intercepted touch/input");
+    for(int width:new int[]{640,854,1080,1280,1600})for(float bottom:new float[]{292,308,320,340,368,376}) {
+      float left=FpsOverlay161.left(width),top=FpsOverlay161.top(bottom);
+      check(left>=8&&left+FpsOverlay161.WIDTH<=width-8&&top>=8&&top+FpsOverlay161.HEIGHT<=bottom,"Readout outside visible world");
+      check(left>=134&&left+FpsOverlay161.WIDTH<=246,"Minimap/leaderboard overlap in narrowest layout");
+      check(top>220,"Resource/control-group/network overlay overlap");
+    }
+  }
+  static void presentation(){
+    Surface161 s=surface();s.presenter132=new GpuPresenter132();
+    System.now=0;s.drawSurface132(16);System.now=500000000L;s.drawSurface132(16);close(s.fpsOverlay161.counter.rate(),2,0,"GPU successful presentations");
+    check(s.presenter132.presents==2,"GPU path changed presentation count");
+    Surface161 legacy=surface();System.now=0;legacy.drawSurface132(16);System.now=500000000L;legacy.drawSurface132(16);close(legacy.fpsOverlay161.counter.rate(),2,0,"Legacy Canvas successful presentations");
+    check(legacy.legacyCanvas132.posts==2,"Legacy path changed post count");
+    Surface161 nullCanvas=surface();nullCanvas.legacyCanvas132=new LegacyCanvas132(null);nullCanvas.legacyCanvas132.nullCanvas=true;
+    System.now=0;nullCanvas.drawSurface132(16);System.now=500000000L;nullCanvas.drawSurface132(16);check(Double.isNaN(nullCanvas.fpsOverlay161.counter.rate()),"Null Canvas counted");
+    Surface161 failed=surface();failed.presenter132=new GpuPresenter132();failed.presenter132.failPresent=true;
+    System.now=0;failed.drawSurface132(16);check(failed.failures==1&&failed.legacyCanvas132.posts==1,"GPU fallback not retained");
+    System.now=500000000L;failed.drawSurface132(16);close(failed.fpsOverlay161.counter.rate(),2,0,"Fallback counted failed GPU and Canvas twice");
+    Surface161 failPost=surface();System.now=0;failPost.drawSurface132(16);failPost.legacyCanvas132.failPost=true;
+    System.now=250000000L;try{failPost.drawSurface132(16);throw new AssertionError("Expected post failure");}catch(IllegalStateException expected){}
+    failPost.legacyCanvas132.failPost=false;System.now=500000000L;failPost.drawSurface132(16);close(failPost.fpsOverlay161.counter.rate(),2,0,"Failed Canvas post counted");
+    Surface161 drawError=surface();drawError.presenter132=new GpuPresenter132();drawError.failDraw=true;
+    try{drawError.drawSurface132(16);throw new AssertionError("Expected draw error");}catch(IllegalArgumentException expected){}
+    check(drawError.presenter132.presents==0&&drawError.failures==0&&Double.isNaN(drawError.fpsOverlay161.counter.rate()),"Drawing exception misclassified or counted");
+    s=surface();s.presenter132=new GpuPresenter132();System.now=0;s.drawSurface132(16);s.modal="menu";System.now=500000000L;s.drawSurface132(16);check(Double.isNaN(s.fpsOverlay161.counter.rate()),"Pause retains stale rate");
+    s.modal="";System.now=10000000000L;s.drawSurface132(16);check(Double.isNaN(s.fpsOverlay161.counter.rate()),"Resume includes pause duration");System.now=10500000000L;s.drawSurface132(16);close(s.fpsOverlay161.counter.rate(),2,0,"Resume samples");
+  }
+  public static void main(String[] args){rates();preferences();visibility();presentation();java.lang.System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");}
+}
+
+final class Surface161 {
+  final MemoryPrefs prefs;final ArrayDeque<Runnable> tasks=new ArrayDeque<>();
+  boolean showFpsOverlay161,activeGame,chatEditing,surface=true,legacySurface132,smoothGraphics,failDraw;
+  String page="main",modal="",activeInterfaceDirectory="";int lastOutcome,logicalWidth=640,commandPercent=100,physicalWidth=640,physicalHeight=480;
+  int renderedEpoch132=1,surfaceEpoch132=1,failures,inputs;double clock;
+  Object world=new Object();NativeHud hud,fpsLayoutHud161;String fpsLayoutInterface161="";int fpsLayoutWidth161,fpsLayoutCommand161;float fpsLeft161,fpsTop161;
+  final FpsOverlay161 fpsOverlay161=new FpsOverlay161();GpuPresenter132 presenter132;LegacyCanvas132 legacyCanvas132;
+  Surface161(){this(new MemoryPrefs());}Surface161(MemoryPrefs p){prefs=p;showFpsOverlay161=p.getBoolean(FpsOverlay161.KEY,false);}
+  void enqueue(Runnable r){tasks.add(r);}void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+  void renderWorld132(Object world,int unused,double clock){}boolean gpuWorldVisible132(){return presenter132!=null;}
+  void renderCanvas(Canvas c,double dt){if(failDraw)throw new IllegalArgumentException("draw");drawFpsOverlay161(c);}
+  void closePresenter132(){presenter132=null;legacyCanvas132=null;}void rendererFailure132(String error){failures++;}
+  Holder getHolder(){return new Holder();}static final class Holder{Object getSurface(){return null;}}
+  /* SURFACE_METHODS */
+}
+final class Activity161 {
+  Surface161 game;boolean isBusy;boolean busy(){return isBusy;}
+  /* ACTIVITY_METHOD */
+}
+final class MemoryPrefs implements SharedPreferences {
+  final Map<String,Boolean> values=new HashMap<>();
+  public boolean getBoolean(String k,boolean d){return values.containsKey(k)?values.get(k):d;}
+  public Editor edit(){return new Editor(){String key;boolean value;public Editor putBoolean(String k,boolean v){key=k;value=v;return this;}public void apply(){values.put(key,value);}};}
+}
+final class NativeHud {static final int WORLD_BOTTOM=376;int layoutQueries;float messageBottom125(float l,float r,int w){layoutQueries++;return 348;}}
+final class GpuPresenter132 {int presents;boolean failPresent;Canvas lockCanvas(int w,int h){return new Canvas();}void unlockCanvas(Canvas c){}void present(boolean v,int w,int b,boolean s){if(failPresent)throw new IllegalStateException("present");presents++;}}
+final class LegacyCanvas132 {int posts;boolean nullCanvas,failPost;LegacyCanvas132(Object surface){}Canvas lockCanvas(){return nullCanvas?null:new Canvas();}void unlockCanvas(Canvas c){if(failPost)throw new IllegalStateException("post");posts++;}}
+final class AppDiagnostics {static void recordFailure(String label,Throwable error){}}
+final class System {static long now;static long nanoTime(){return now;}}
+final class LinearLayout {CheckBox box;void addView(CheckBox b){box=b;}}
+final class CheckBox {boolean enabled,checked;Listener listener;CheckBox(Object context){}void setText(String t){}void setTextColor(int c){}void setButtonTintList(Object c){}void setEnabled(boolean v){enabled=v;}void setChecked(boolean v){checked=v;}void setOnCheckedChangeListener(Listener l){listener=l;}void change(boolean v){if(!enabled)return;checked=v;listener.changed(this,v);}interface Listener{void changed(CheckBox box,boolean v);}}
+final class ColorStateList {static Object valueOf(int c){return null;}}
+final class PortText {static String text(String text){return text;}}

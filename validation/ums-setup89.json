@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "physicalDevices": false,
+  "output": "PASS 61 UMS setup checks; 385 deterministic lobby/save/network checks\n",
+  "sourceSha256": {
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\RoomProtocol.java": "5e9cf626ececbcd7b5652f4cc291f91ec575e5a96255e63daf8b84bcc0fea979",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\RoomSnapshot.java": "343bb7fb799fb22882cff994338215d068327b00f896f9acd372a8e1ce3c6de1",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\RoomMatch.java": "1731f3db5f74451152e96426e1fa3d29ac42e45ab2e36f4b5f9362a8ba7a35aa",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\MatchSetup.java": "bd2e1cc0b9e6a9e32b7b9a148e247deafff2302214ce216b8e9a04bd2dc03c86",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\MatchSnapshot.java": "eee215c45747736472340fbac989231e585ac85002f54b915932b2589611e4e4",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NearbyProtocol.java": "54f0c505824130c46bd5bc86c342911263154fea9e519ca4230382efdae5048f",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NearbyMatch.java": "264848393ef493c88cc325510bf3032c8fbab25736d03e6867d2b230dbc2d1a4",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NearbyMapCodec.java": "e0ba711990daa662cddf78a660adec3492a0a3558d19c254ada4f4b7f8ed4628",
+    "tests\\RoomMatchTest.java": "7d31057b1bba267a846271d4d6df95a934695f596806f6bf57dd7edfa8eb2a14",
+    "tests\\UmsSetup89Test.java": "01d13ad35bc49ca75de57bffab0b2f1706fe499839ad0e0dddc6e658ef8f6646",
+    "tests\\run_ums_setup89.py": "83e6468f7a9090574a6c8aba5e5f6098dfb203aae16e19f3c4ff5afe2d06903d"
+  }
+}

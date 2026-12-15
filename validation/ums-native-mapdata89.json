@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "status": "passed",
+  "created_utc": "2026-10-29T12:40:19.493756+00:00",
+  "scope": "Native CHK/UMS loading and stock trigger count/action semantics; external original MPQs, no game data bundled in test sources.",
+  "source_patches": [
+    {
+      "path": "patches/native-ums-mapdata89.patch",
+      "sha256": "b0d3c6b4dc1acbb029cdd1378b2dbb02167bf8766c805fee9887b0c4ade216dd"
+    },
+    {
+      "path": "patches/native-ums-counts89.patch",
+      "sha256": "2af9bfafbd2ac0aa7bd3029f07e78a4cb493b089843f75b8088e590214e1d90a"
+    }
+  ],
+  "test_sources": [
+    {
+      "path": "tests/native_ums_mapdata89.cpp",
+      "sha256": "523814d3cdcf939096836896434537c7d920a998c66cf30a0d20155c200f2dd0"
+    },
+    {
+      "path": "tests/native_ums_counts89.cpp",
+      "sha256": "ce6ba76082c5888d501e14ca6c7a83473f81e19fd6be9257f842a5ed19d55e9c"
+    },
+    {
+      "path": "tests/native_ums_triggers89.cpp",
+      "sha256": "d35562ff2223613b8a5f00f37010f9cb1ff9bbcc9fb2501851e69cdaa465c20b"
+    }
+  ],
+  "builds": [
+    {
+      "suite": "mapdata",
+      "command": "work/build-tools/w64devkit/bin/g++.exe -std=c++17 -O0 -g1 -pthread -Wl,--stack,16777216 -Iwork/ums89/counts-engine StarDroid86/tests/native_ums_mapdata89.cpp -o work/ums89/native-ums-mapdata89.exe",
+      "exit_code": 0
+    },
+    {
+      "suite": "counts_actions",
+      "command": "work/build-tools/w64devkit/bin/g++.exe -std=c++17 -O0 -g1 -pthread -DOPENBW_ENABLE_UI -DOPENBW_NO_SDL_IMAGE -DOPENBW_NO_SDL_MIXER -Wl,--stack,16777216 -IStarDroid86/tests/win32 -Iwork/ums89/counts-engine -Iwork/ums89/counts-engine/ui -Iwork/ums89/counts-engine/web StarDroid86/tests/native_ums_counts89.cpp StarDroid86/native/generated/wasm_backend.cpp StarDroid86/build-native/host/smacker.o -o work/ums89/native-ums-counts89.exe",
+      "exit_code": 0
+    }
+  ],
+  "private_build_snapshot": {
+    "description": "Canonical prepared engine plus final Command snapshot death-filter delta; the source patches above are integrated by prepare_native.py.",
+    "bwgame_sha256": "90b9da28d8197da77acebb3a1e8693f2eda3775d23dc0321a5cf497dac76ec98",
+    "campaign_sha256": "78a20ff740e33acc3a5372fe7265968ff829ef5e5f99e8fa44cb8338e7eda3eb"
+  },
+  "suites": [
+    {
+      "name": "mapdata",
+      "status": "passed",
+      "checks": 53,
+      "exit_code": 0,
+      "command": "$corpusMaps = @(Get-ChildItem work/ums89/maps-external -File | Where-Object { $_.Extension -in '.scm','.scx' -and $_.BaseName -ne 'EndWar2014' } | Select-Object -ExpandProperty FullName); & work/ums89/native-ums-mapdata89.exe work/data86 StarDroid86/app/src/main/assets/native/weave.scx @corpusMaps",
+      "working_directory": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat",
+      "output": "PASS unit/weapon/upgrade/technology tables, availability, duplicate overrides and melee isolation\nPASS STR/STRx, version 64, truncated strings/headers and protected signed/cyclic section seeks\nPASS short/invalid forces, last location table, duplicate trigger registration/stable pointers and overlapping owners\nPASS initial hangars/capacities, neutral start bounds, duplicate starts and resource quantities\nPASS malformed records/dimensions and tiny-map terrain boundaries\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\2002 Turret Defense Final.scx (64 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Aeon of Strife 1.2.scx (68 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Defend the Temple (Final).scm (175 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Diablo RPG vGold v2.6.scx (88 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\EclecticDefense_v1.scx (558 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Marine Special Forces 7.0b.scm (173 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Sunken Clock Defence v1.2.scx (246 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Sunken Colony Defense!5-Way.scm (223 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Temple Siege v1.4.scx (957 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\TerranObstacleCourse_v1.scx (253 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\Yoon's Classic Turret D.scm (185 triggers)\nPASS native loader corpus C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\maps-external\\ZergObstacleCourse_v1.scx (124 triggers)\nPASS 53 UMS map data checks\n",
+      "coverage": [
+        "UMS custom unit/weapon/upgrade/technology values and player limits",
+        "Melee ignores custom scenario stat tables",
+        "STRx precedence, Remastered version64 and bounded strings",
+        "Protected signed section traversal, duplicate/truncated sections and payload amplification bounds",
+        "Short force records, duplicate locations, additive trigger ownership and stable pointers",
+        "Placed hangars/resources/start locations and unplaceable editor units",
+        "Fresh-state loading of12 real classic UMS maps, including protected Sunken Clock Defence"
+      ]
+    },
+    {
+      "name": "counts_actions",
+      "status": "passed",
+      "checks": 411,
+      "exit_code": 0,
+      "command": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\ums89\\native-ums-counts89.exe C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\data86",
+      "working_directory": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS unsigned death variables, Current/Force/All/unused players, comparisons, Set/Add/Subtract Score and save/load\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS Most/Least Command, location, kills, scores, all resource types and tied leaders\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS RemoveAt/resource affected-counts, real Carrier/Reaver hangars, caps/upgrades, Bring, save/load and ammunition used in combat\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS both Create actions apply UPRP slot, low-byte hangar, percentages and minimum HP\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS trigger kills/removals leave death/score counters alone, natural unsigned death increments, unit classes and hallucination exclusion\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS per-player waits, classic2-frame hyper cadence, preserved resumption/save/load,16-frame clocks, countdown pause/clamp and result settlement\nPASS 333 UMS trigger checks\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS Command/Bring pass snapshots, Create/Give visibility, mutation invalidation, inverted locations and transient-cache scope\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS modifier count limits, fractional HP,16-bit sources,unsigned resources and aggregate-score components\nPASS 411 cumulative UMS count/action checks\n",
+      "coverage": [
+        "Existing stock trigger regression baseline",
+        "Per-pass Command and last-location Bring snapshots",
+        "Create/Give retain snapshots; Bring and Kill/Remove/Move invalidate appropriately",
+        "Dying/hallucinated/turret exclusions and hidden cargo/hangar plus incomplete-unit handling",
+        "Transient count caches reset outside passes and across save/restore",
+        "Fractional minimum HP and eligible-unit count limits",
+        "Unsigned resource arithmetic and16-bit resource sources",
+        "Aggregate score component distribution, rounding and save/restore"
+      ]
+    }
+  ],
+  "limitations": [
+    "Native corpus entries in this report verify loading only; timed simulation/render/save/replay evidence is in the separate integration reports.",
+    "Arbitrary EUD memory/code execution is not implemented."
+  ]
+}

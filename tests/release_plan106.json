@@ -1,0 +1,37 @@
+{
+  "reports": [
+    "validation/text-retail-reference106.json",
+    "validation/eud-text-native106.json",
+    "validation/text-ui106.json",
+    "validation/eud-single-dark106.json",
+    "validation/ums-retained106.json",
+    "validation/audio-flow-retained106.json",
+    "validation/eud-migration106.json",
+    "validation/multiplayer106.json",
+    "validation/keys-trace106.json",
+    "validation/keys-reference106.json",
+    "validation/universe-diagnostic106.json"
+  ],
+  "corpora": [],
+  "newRegressionMaps": [
+    {
+      "path": "build-native/text-native106/fixtures/classic-actions.scx",
+      "packPath": "Regression tests/EUD text and sound actions106.scx",
+      "report": "validation/eud-text-native106.json",
+      "generator": "tests/create_eud_text106.py"
+    }
+  ],
+  "limits": [
+    "Current evidence targets text consumers, selected original-map controls, ordinary UMS/audio/save behavior, and version gates. The complete test105 corpus matrix remains historical.",
+    "Original Keys Movement obstructed upward movement and the Universe graphics boundary remain unresolved. Their current diagnostic receipts do not establish map compatibility.",
+    "Affected test105 schema18 checkpoints with the collapsed Single Dark Defense string table are rejected atomically. Valid older saves are covered separately by the genuine12-save gate.",
+    "All106 baseline maps remain byte-identical. The newly supplied Single Dark Defense file matches an existing original, so the original-map count remains28.",
+    "Only the positive synthetic CC0 text/sound regression is added to the user map pack. Thirteen malformed/helper fixtures remain reproducible test inputs from the source generator."
+  ],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current text/ID and UI consumers, original Single Dark control/text/save/replay, affected-map inventory and diagnostics, retained ordinary UMS/audio/save behavior, and multiplayer build gates. The full test105 gameplay matrix remains historical."
+  }
+}

@@ -1,0 +1,15 @@
+--- a/web/eud_ai96.h
++++ b/web/eud_ai96.h
+@@ -80,8 +80,10 @@
+         for(size_t at=table,n=0;at+4<=size&&n<4096;at+=stride,++n){
+             if(!ai_script_word96(file,at)){ended=true;break;}
+             if(at+stride>size)eud96_ai_fault96("AI script index bounds",pointer+uint32_t(at));
+-            uint32_t pc=ai_script_word96(file,at+4);
+-            if((pc&&pc<4)||pc>=table)eud96_ai_fault96("AI script entry point",pointer+uint32_t(at+4));
++            // Retail lookup (0045B170) compares the requested identifier before
++            // reading its entry point. Unrequested records may contain staging
++            // bytes. ai_start validates the selected PC and ai_read bounds every
++            // operand; an unused bad PC must not stop unrelated valid scripts.
+         }
+         if(!ended)eud96_ai_fault96("AI script index terminator",pointer+uint32_t(table));
+     }

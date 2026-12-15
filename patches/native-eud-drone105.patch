@@ -1,0 +1,30 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -6796,6 +6796,16 @@
+ 	}
+ 
+ 	void order_DroneBuild(unit_t* u) {
++        // Retail45E09B compares the target before reading the queue. EUD maps
++        // can assign this order to nonworkers with no construction reservation.
++        if(u->sprite->position!=u->order_target.pos) {
++            auto* shadow=&u->sprite->images.back();
++            if(shadow->modifier==10)set_image_offset(shadow,xy(shadow->offset.x,7));
++            queue_order_front(u,get_order_type(Orders::ResetCollision),{});
++            u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
++            order_done(u);
++            return;
++        }
+ 		if (u->build_queue.empty()) error("order_DroneBuild: empty build queue");
+ 		const unit_type_t* build_type = u->build_queue.front();
+ 		auto done = [&]() {
+@@ -6805,10 +6815,6 @@
+ 			u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 			order_done(u);
+ 		};
+-		if (u->sprite->position != u->order_target.pos) {
+-			done();
+-			return;
+-		}
+ 		if (!can_place_building(u, u->owner, build_type, u->sprite->position, true, true)) {
+ 			// todo: callback for sound
+ 			done();

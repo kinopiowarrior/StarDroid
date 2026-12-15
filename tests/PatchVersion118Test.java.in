@@ -1,0 +1,153 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
+import java.util.*;
+import java.util.concurrent.Executor;
+
+final class GameDataStorage {
+  static boolean available(PatchVersion118Test context) { return context.available; }
+}
+
+/** Production detector + verbatim Activity presenter; only Android/executor primitives are doubled. */
+public class PatchVersion118Test {
+  static int checks, scenarios;
+  static void check(boolean yes, String message) { checks++; if (!yes) throw new AssertionError(message); }
+  static void state(GameDataPatch118.Result result, GameDataPatch118.State expected, String reason) {
+    check(result.state == expected, reason + ": " + result.state);
+  }
+  static class LinearLayout {}
+  static class TextView {
+    String value; int updates;
+    TextView(String value) { this.value = value; }
+    void setText(String value) { this.value = value; updates++; }
+  }
+  static class Queue implements Executor {
+    final ArrayDeque<Runnable> jobs = new ArrayDeque<>();
+    public void execute(Runnable job) { jobs.add(job); }
+    void next() { jobs.remove().run(); }
+  }
+  final Queue io = new Queue(), ui = new Queue();
+  TextView patchVersionView118;
+  long patchVersionRequest118;
+  boolean optionsVisible = true, available = true, working, destroyed;
+  File directory;
+  PatchVersion118Test(File directory) { this.directory = directory; }
+  File dataDir() { return directory; }
+  boolean busy() { return working; }
+  boolean isDestroyed() { return destroyed; }
+  void runOnUiThread(Runnable job) { ui.execute(job); }
+  TextView text(LinearLayout panel, String value, int size, int color) { return new TextView(value); }
+
+  @@ACTIVITY@@
+
+  void open() { showPatchVersion118(new LinearLayout()); }
+  static void detector(Path known, Path reference, Path out) throws Exception {
+    Files.createDirectories(out);
+    state(GameDataPatch118.inspectArchive(known.toFile()), GameDataPatch118.State.KNOWN, "Supplied archive");
+    state(GameDataPatch118.inspectArchive(reference.toFile()), GameDataPatch118.State.KNOWN, "Independent reference archive");
+    check(GameDataPatch118.inspectArchive(known.toFile()).sha256.equals(GameDataPatch118.KNOWN_1161), "Known fingerprint");
+    check(GameDataPatch118.inspectArchive(reference.toFile()).sha256.equals(GameDataPatch118.REFERENCE_1161), "Reference fingerprint");
+    check(GameDataPatch118.inspectArchive(known.toFile()).value().equals("1.16.1-compatible"), "Must describe data compatibility, not executable build");
+    state(GameDataPatch118.inspect(null), GameDataPatch118.State.UNAVAILABLE, "Missing storage root");
+    state(GameDataPatch118.inspectArchive(null), GameDataPatch118.State.UNAVAILABLE, "Null archive");
+    Path patch = out.resolve("patch_rt.mpq"); Files.deleteIfExists(patch);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.MISSING, "No installed patch");
+    Path lookalike = out.resolve("patch_rt(1).mpq"); Files.copy(known, lookalike, StandardCopyOption.REPLACE_EXISTING);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.MISSING, "Unused filename is not active archive");
+    Files.createDirectory(patch);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.UNAVAILABLE, "Directory is not archive");
+    Files.delete(patch); Files.write(patch, new byte[31]);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.UNKNOWN, "Truncated data");
+    Files.copy(known, patch, StandardCopyOption.REPLACE_EXISTING);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.KNOWN, "Imported canonical archive");
+    FileTime time = Files.getLastModifiedTime(patch); long length = Files.size(patch);
+    try (RandomAccessFile file = new RandomAccessFile(patch.toFile(), "rw")) { file.seek(64); int value = file.read(); file.seek(64); file.write(value ^ 1); }
+    Files.setLastModifiedTime(patch, time);
+    check(Files.size(patch) == length && Files.getLastModifiedTime(patch).equals(time), "Cache attack preserves size/mtime");
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.UNKNOWN, "Modified same-size/same-mtime archive must rehash");
+    Files.copy(known, patch, StandardCopyOption.REPLACE_EXISTING); Files.setLastModifiedTime(patch, time);
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.KNOWN, "Reimport refreshes immediately");
+    Thread.currentThread().interrupt();
+    try { state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.UNAVAILABLE, "Cancelled hash"); }
+    finally { Thread.interrupted(); }
+    Path other = Files.createDirectories(out.resolve("different-storage"));
+    Files.write(other.resolve("patch_rt.mpq"), new byte[(int)length]);
+    state(GameDataPatch118.inspect(other.toFile()), GameDataPatch118.State.UNKNOWN, "Other active storage cannot inherit old result");
+    Files.write(patch, new byte[32]);
+    try (RandomAccessFile file = new RandomAccessFile(patch.toFile(), "rw")) { file.setLength(GameDataPatch118.MAX_BYTES + 1); }
+    state(GameDataPatch118.inspect(out.toFile()), GameDataPatch118.State.UNKNOWN, "Oversize data is bounded");
+    Files.delete(patch);
+    state(GameDataPatch118.inspectArchive(new File(out.toFile(), "denied") {
+      @Override public boolean exists() { throw new SecurityException("test denial"); }
+    }), GameDataPatch118.State.UNAVAILABLE, "Storage access failure is contained");
+    Files.copy(known, patch, StandardCopyOption.REPLACE_EXISTING);
+    scenarios += 18;
+  }
+
+  static void presenter(Path known, Path out) throws Exception {
+    File directory = out.toFile(); PortText.select("en");
+    PatchVersion118Test h = new PatchVersion118Test(directory); h.open(); TextView first = h.patchVersionView118;
+    check(first.value.endsWith("Checking…") && h.io.jobs.size() == 1 && h.ui.jobs.isEmpty(), "Opening is asynchronous");
+    h.io.next(); check(first.updates == 0 && h.ui.jobs.size() == 1, "Background detection never mutates Android view");
+    h.ui.next(); check(first.value.endsWith("1.16.1-compatible") && first.updates == 1, "Active row displays recognized data");
+    h.open(); TextView stale = h.patchVersionView118; h.io.next();
+    PortText.select("ko"); h.open(); TextView korean = h.patchVersionView118; h.ui.next();
+    check(stale.updates == 0 && korean.updates == 0, "Old request cannot overwrite reopened language view");
+    h.io.next(); h.ui.next(); check(korean.value.equals(GameDataPatch118.label("1.16.1-compatible")), "New view uses current language");
+    PortText.select("en");
+    String[] reasons = {"destroyed", "game open", "import busy", "unavailable storage", "storage moved", "request superseded", "view replaced"};
+    for (String reason : reasons) {
+      h = new PatchVersion118Test(directory); h.open(); TextView target = h.patchVersionView118; h.io.next();
+      switch (reason) {
+        case "destroyed": h.destroyed = true; break;
+        case "game open": h.optionsVisible = false; break;
+        case "import busy": h.working = true; break;
+        case "unavailable storage": h.available = false; break;
+        case "storage moved": h.directory = out.resolve("different-storage").toFile(); break;
+        case "request superseded": h.patchVersionRequest118++; break;
+        case "view replaced": h.patchVersionView118 = new TextView("new"); break;
+      }
+      h.ui.next(); check(target.updates == 0, "Suppress stale result: " + reason);
+    }
+    h = new PatchVersion118Test(directory); h.working = true; h.open();
+    check(h.patchVersionView118.value.endsWith("Updating…") && h.io.jobs.isEmpty(), "Import in progress never reports old patch");
+    h = new PatchVersion118Test(directory); h.available = false; h.open();
+    check(h.patchVersionView118.value.endsWith("Unavailable") && h.io.jobs.isEmpty(), "Unavailable storage skips work");
+    h = new PatchVersion118Test(directory); h.open(); h.io.next(); h.ui.next();
+    Files.write(out.resolve("patch_rt.mpq"), new byte[64]);
+    h.open(); h.io.next(); h.ui.next(); check(h.patchVersionView118.value.endsWith("Unknown"), "Reopen after reimport reads new bytes");
+    Files.delete(out.resolve("patch_rt.mpq"));
+    h.open(); h.io.next(); h.ui.next(); check(h.patchVersionView118.value.endsWith("No patch file"), "Removed patch never retains old version");
+    Files.copy(known, out.resolve("patch_rt.mpq"));
+    scenarios += 14;
+  }
+
+  static void localization(Path catalog) throws Exception {
+    PortText.load(Files.newInputStream(catalog));
+    Map<String,String[]> rows = new HashMap<>();
+    for (String line : Files.readAllLines(catalog, StandardCharsets.UTF_8)) {
+      if (line.isEmpty() || line.startsWith("#")) continue;
+      String[] cells = line.split("\t", -1); check(cells.length == 9, "Nine language columns"); rows.put(cells[0], cells);
+    }
+    String[] values = {"1.16.1-compatible", "No patch file", "Unavailable", "Unknown", "Files changed; reopen options", "Updating…", "Checking…"};
+    String[] codes = PortText.availableLanguages(false);
+    for (int i=0;i<codes.length;i++) {
+      PortText.select(codes[i]);
+      for (String value : values) {
+        check(rows.containsKey(value) && !rows.get(value)[i].isEmpty(), "Translated state " + value);
+        String expected = rows.get("Game-data patch")[i] + ": " + rows.get(value)[i];
+        check(GameDataPatch118.label(value).equals(expected), "Localized patch label " + codes[i]);
+        check(PortText.text(expected).equals(expected), "Second rendering pass preserves localized label");
+      }
+    }
+    PortText.select("en"); scenarios += 9;
+  }
+  public static void main(String[] args) throws Exception {
+    Path known=Paths.get(args[0]), reference=Paths.get(args[1]), out=Paths.get(args[2]), catalog=Paths.get(args[3]);
+    localization(catalog); detector(known, reference, out); presenter(known, out);
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scenarios\":"+scenarios+",\"languages\":9}");
+  }
+}

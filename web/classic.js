@@ -194,7 +194,7 @@ window.OpenBWClassic = async function(x, memory, assets, race, canvas, viewScale
       'Yamato Gun':6,'Lockdown':6,'Nuclear Strike':8,'Defensive Matrix':6,'EMP Shockwave':7,Irradiate:8,
       'Psionic Storm':6,Hallucination:7,Recall:6,'Stasis Field':7,'Disruption Web':6,
       Feedback:6,'Mind Control':7,Maelstrom:8,Parasite:6,'Spawn Broodlings':7,Ensnare:8,'Infest CC':5,
-      'Dark Swarm':6,Plague:7,Consume:8,Restoration:6,'Optical Flare':7,Heal:3,
+      'Dark Swarm':6,Plague:7,Consume:8,Restoration:7,'Optical Flare':8,Heal:6,
       Cloak:id===1?7:6,Decloak:id===1?7:6,Unload:8,'Scanner Sweep':0};
     if(id===46){slots.Burrow=5;slots.Unburrow=5;}
     if([72,82,83,81].includes(id))slots['Build Scarab']=slots['Build Interceptor']=6;

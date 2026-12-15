@@ -1,0 +1,149 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.net.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class ScrRoomUi200 {
+  static int checks;
+  static void check(boolean yes,String label){++checks;if(!yes)throw new AssertionError(label);}
+  static final class PortText {static String text(String key){return key;}}
+  static final class Radio{
+    RemasteredMdns200.Room room;Network network=new Network();boolean closed;
+    RemasteredMdns200.Room remasteredRoom200(String id){return room!=null&&room.id.equals(id)?room:null;}
+    Network remasteredNetwork200(){return network;}
+    void close(){closed=true;}String diagnostics(){return "";}void join(String id){throw new AssertionError("PC routed as Android peer");}
+  }
+  static final class Network{boolean bound;void bindSocket(DatagramSocket socket){bound=true;}}
+  static final class NativeMaps {
+    static List<File> list(File dir){File[] children=dir.listFiles();return children==null?Collections.emptyList():Arrays.asList(children);}
+    static boolean owns113(File dir,File map){return map!=null&&map.isFile()&&map.getParentFile().equals(dir)&&map.getName().endsWith(".scx");}
+  }
+  static final class ScrMapTransfer201 {interface Installer {File install(File staged,String name)throws Exception;}}
+  File installPcMap201(File staged,String name)throws Exception {throw new AssertionError("unused mock installer");}
+  static final class ScrLanPeer200 {
+    static final class LobbySeat{int peer;String name;}
+    static final class LobbyView{int countdownSeconds=-1;LobbySeat[] seats={};}
+  }
+  static final class ScrLanClient200 {
+    interface Listener{void preparing203(ScrLanClient200 session);void status(String label);void prepare(File map,int slot,int[] races,long seed)throws Exception;
+      void prepare201(File map,int slot,int[] peers,int[] races,int[] controllers,int[] teams,int[] colors,int mode,int speed,int rate,long seed)throws Exception;
+      void turns201(int seq,byte[][] turns)throws Exception;
+      void lobby202(ScrLanPeer200.LobbyView view);void chat202(int peer,String name,String text);void gameNames202(String[] names);void gameChat202(int slot,String name,String text,boolean whisper);
+      void turns202(int sequence,byte[][] commands,int[] slots,int[] reasons)throws Exception;
+      byte[] localTurn(int update)throws Exception;void turns(int sequence,byte[] host,byte[] guest)throws Exception;void ended(String reason);}
+    interface Binder{void bind(DatagramSocket socket)throws IOException;}
+    final Listener listener;final File map;boolean closed;
+    ScrLanClient200(RemasteredMdns200.Room room,String name,File map,File cache,ScrMapTransfer201.Installer install,Listener listener){this.listener=listener;this.map=map;}
+    synchronized boolean claimPrepared203(java.util.concurrent.atomic.AtomicBoolean gate){return !closed&&gate.compareAndSet(true,false);}
+    <T>T awaitPreparation203(java.util.concurrent.FutureTask<T> task)throws Exception{return task.get(3,java.util.concurrent.TimeUnit.SECONDS);}
+    void start(Binder binder)throws IOException{listener.preparing203(this);try(DatagramSocket local=new DatagramSocket()){binder.bind(local);}}
+    void close(){closed=true;}
+  }
+  static final class NativeBridge{
+    static final List<String> events=new ArrayList<>();static int outcome;
+    static void call(String text){if(!Thread.currentThread().getName().equals("render-worker"))throw new AssertionError("JNI on network thread");events.add(text);}
+    static int[] scrInit201(String map,int slot,int[] peers,int[] races,int[] controllers,int[] teams,int[] colors,int mode,int speed,int rate,long seed){
+      call("retail:"+slot+":"+peers[0]+":"+mode+":"+rate);return new int[]{128,128,2};}
+    static void scrApplyTurn201(int seq,byte[][] turns){call("retail-turn:"+seq+":"+turns.length);}
+    static void scrApplyTurn202(int seq,byte[][] turns,int[] slots,int[] why){call("departure:"+seq+":"+slots[0]+":"+why[0]);}
+    static int[] scrInit200(String map,int slot,int[] races,long seed){call("init:"+slot+":"+races[slot]+":"+seed);return new int[]{128,128};}
+    static byte[] scrLocalTurn200(int update,int row){call("collect:"+update+":"+row);return new byte[]{55,0,0,0,0,0,(byte)update};}
+    static void scrApplyTurn200(int sequence,byte[] host,byte[] guest){call("apply:"+sequence+":"+host[0]+":"+guest[0]);}
+    static void endGame(){call("end");}static int value(int id,int arg){return outcome;}
+  }
+  static final class Nearby{boolean requestObserver204(boolean observer){check(!observer,"PC room routed as player");return true;}String diagnostics(){return "";}void leave(){}}
+  static final class NativeHud{void close(){}}
+  final ExecutorService engine=Executors.newSingleThreadExecutor(r->new Thread(r,"render-worker"));
+  final File gameFiles,cache;final Map<String,String> nearbyGames=new HashMap<>();
+  boolean foreground=true;int countdownSounds;
+  void sfx(String sound){check(sound.equals("countdown")&&Thread.currentThread().getName().equals("render-worker"),"lobby countdown sound");countdownSounds++;}
+  boolean running=true,activeGame,multiplayerGame,replayGame,multiplayerSaves,instant,expansion;
+  String page="nearby",nearbyStage="join",selectedNearby="",selectedProfile="Android",lastNetworkDiagnostics="",nearbyTransport="",scrStatus200="",customName="",commandError="",modal="",lastMessage="";
+  int scrHostSlot201=-1,scrLocalRace201=-1,nearbyGeneration,scrLookup200,scrSlot200=-1,movingSlot,missionCode,missionRace,lastOutcome,errorSeq;
+  Thread scrScan200;File scrMap200,activeMapSource;RemasteredMdns200.Room scrSelected200,scrMatch200;ScrLanClient200 scrClient200;
+  ScrLanPeer200.LobbyView scrLobby202;
+  final ArrayList<String> scrLobbyChat202=new ArrayList<>();
+  final ArrayList<GameChat203.Line> scrGameChat202=new ArrayList<>();
+  final String[] scrGameNames202=new String[8];double clock,scrChatUntil202;
+  File previewMap;String glueName;
+  void previewPcMap202(File map){previewMap=map;}
+  void showNearbyLobby(){nearbyStage="lobby";screen("nearby","gluchat","palnl",true);}
+  Radio nearbyRadio=new Radio();Nearby nearby=new Nearby();Object pendingScreen,campaign,currentMission,statisticsSession195;NativeHud hud;float roomOffset199;
+  final Set<String> observerOnlyRooms204=new HashSet<>();
+  ScrRoomUi200(File dir){gameFiles=dir;cache=dir;}
+  void enqueue(Runnable r){engine.execute(r);}void screen(String dest,String bin,String pal,boolean animate){page=dest;glueName=bin;}
+  void closeChat(){}void releaseSavedMap(){}NativeHud createHud(int race){return new NativeHud();}void applyInterfaceGraphicsPolicy(){}
+  void cancelGesture(){}void showResults(){page="results";}void message(String s){lastMessage=s;}
+  void prepareBattlefield204(){NativeBridge.events.add("prepare battlefield");}
+  boolean requireCurrentImports160(){return true;}void startMission(){page="game";}
+  <T> T run(Callable<T> c)throws Exception{return engine.submit(c).get(10,TimeUnit.SECONDS);}
+  void scanned()throws Exception{for(int i=0;i<200;i++){if(run(()->scrScan200==null))return;Thread.sleep(10);}throw new AssertionError("Map lookup never completed");}
+  /* FUNCTIONS */
+  static RemasteredMdns200.Room advertised(Path file)throws Exception{
+    RemasteredMdns200 mdns=new RemasteredMdns200();byte[] bytes=Files.readAllBytes(file);
+    mdns.receive(bytes,bytes.length,InetAddress.getLoopbackAddress(),0);return mdns.rooms(0).values().iterator().next();
+  }
+  void exercise(Path fixtures,File original)throws Exception{
+    RemasteredMdns200.Room room=advertised(fixtures.resolve("game.bin"));
+    check(ScrRoomMap200.supported(room),"valid actual game record");
+    try(java.nio.file.DirectoryStream<Path> list=Files.newDirectoryStream(fixtures,"bad-*.bin")){
+      for(Path f:list)check(!ScrRoomMap200.supported(advertised(f)),"incompatible profile accepted: "+f.getFileName());
+    }
+    check(ScrRoomMap200.find(Collections.singletonList(original),room.mapFileSize,room.mapCrc,room.mapMd5).equals(original),"exact map");
+    check(ScrRoomMap200.find(Collections.singletonList(original),room.mapFileSize,~room.mapCrc&0xffffffffL,room.mapMd5)==null,"plain CRC rejected");
+    check(ScrRoomMap200.find(Collections.singletonList(original),room.mapFileSize,room.mapCrc,"00000000000000000000000000000000")==null,"wrong MD5");
+    boolean[] cleared={false};Radio discovery=nearbyRadio;
+    run(()->{nearbyRadio.room=room;selectRoom200(room.id);return null;});scanned();
+    check(scrMap200==null&&scrStatus200.startsWith("Join to download"),"missing map offered for download");
+    Radio initial=nearbyRadio;run(()->{joinSelectedRoom199();return null;});
+    check(initial.closed&&scrClient200!=null&&scrClient200.map==null,"missing-map join opens the PC connection");
+    run(()->{closeNearby();nearbyRadio=new Radio();nearbyRadio.room=room;return null;});discovery=nearbyRadio;
+    File installed=new File(gameFiles,"renamed-import.scx");
+    Files.copy(original.toPath(),installed.toPath(),StandardCopyOption.REPLACE_EXISTING);
+    run(()->{selectRoom200("android-room");selectRoom200(room.id);return null;});scanned();
+    check(installed.equals(scrMap200),"renamed import matched by contents");
+    run(()->{joinSelectedRoom199();return null;});
+    ScrLanClient200 client=scrClient200;check(discovery.closed&&discovery.network.bound&&client!=null&&nearby==null,"Android transport replaced with selected PC network");
+    check(page.equals("nearby")&&nearbyStage.equals("lobby")&&"gluchat".equals(glueName)&&installed.equals(previewMap),"shared game lobby and verified map preview");
+    ScrLanPeer200.LobbyView view=new ScrLanPeer200.LobbyView();
+    client.listener.lobby202(view);client.listener.chat202(0,"Host","Hello");run(()->null);
+    for(int seconds:new int[]{5,5,4,3,2,1,1,0,0}){
+      ScrLanPeer200.LobbyView step=new ScrLanPeer200.LobbyView();step.countdownSeconds=seconds;
+      client.listener.lobby202(step);
+    }
+    run(()->null);check(countdownSounds==6,"one countdown sound per second, including zero");
+    client.listener.lobby202(view);run(()->null);
+    check(scrLobby202==view&&scrLobbyChat202.equals(Collections.singletonList("Host: Hello")),"published lobby snapshot and chat");
+    client.listener.status("Waiting for PC host");run(()->null);check(scrStatus200.equals("Waiting for PC host"),"PC lobby status");
+    client.listener.prepare(installed,1,new int[]{0,1},71);check(run(()->page.equals("game")&&activeGame&&multiplayerGame&&hud!=null),"HUD started");
+    check(client.listener.localTurn(1)[6]==1,"outgoing payload");client.listener.turns(3,new byte[]{5},new byte[]{5});
+    check(NativeBridge.events.equals(Arrays.asList("prepare battlefield","init:1:1:71","collect:1:-1","apply:3:5:5")),"native seed/slot, camera and ordered pair");
+    int[] peers={2,3};int[] slots=new int[8];
+    String[] realNames=new String[8];realNames[2]="Host";realNames[3]="Android";client.listener.gameNames202(realNames);
+    client.listener.prepare201(installed,3,peers,slots,slots,slots,slots,2,6,12,71);
+    check("Android".equals(scrGameNames202[3])&&"Host".equals(scrGameNames202[2]),"names follow resolved game slots");
+    check(scrSlot200==3&&scrHostSlot201==2&&missionRace==2,"resolved random race and moved slots reach HUD");
+    client.listener.turns201(88,new byte[8][]);
+    check(NativeBridge.events.contains("retail:3:2:2:12")&&NativeBridge.events.contains("retail-turn:88:8"),"ordinary four-slot room reaches expanded JNI");
+    client.listener.turns202(89,new byte[8][],new int[]{2},new int[]{3});
+    client.listener.gameChat202(2,"Host","gg",false);run(()->null);
+    check(NativeBridge.events.contains("departure:89:2:3")&&scrGameChat202.size()==1&&scrGameChat202.get(0).slot==2&&scrGameChat202.get(0).text.equals("Host: gg"),"departure and in-game chat reach game thread");
+    client.listener.ended("Host left");run(()->null);
+    check(client.closed&&scrClient200==null&&!activeGame&&page.equals("nearby")&&scrStatus200.contains("Host left"),"disconnect returns to lobby");
+    try{client.listener.localTurn(2);}catch(Exception expected){cleared[0]=true;}
+    check(cleared[0],"stale callback reached native after disconnect");
+    run(()->{nearbyRadio=new Radio();nearbyRadio.room=room;selectRoom200(room.id);return null;});scanned();run(()->{joinScrRoom200();return null;});
+    ScrLanClient200 next=scrClient200;
+    try(RandomAccessFile file=new RandomAccessFile(installed,"rw")){int old=file.read();file.seek(0);file.write(old^1);}
+    boolean changed=false;try{next.listener.prepare(installed,1,new int[]{0,1},12);}catch(IOException expected){changed=true;}
+    check(changed,"changed same-size file rejected before native engine init");run(()->{closeNearby();return null;});
+    next.listener.status("Old room");run(()->null);check(!scrStatus200.equals("Old room"),"old discovery/session callbacks ignored");
+  }
+  public static void main(String[] args)throws Exception{
+    Path root=Paths.get(args[0]);Files.createDirectories(root.resolve("installed"));ScrRoomUi200 test=new ScrRoomUi200(root.resolve("installed").toFile());
+    try{test.exercise(root,Paths.get(args[1]).toFile());System.out.println("PASS "+checks+" room eligibility, map identity, render-thread routing, startup and teardown checks");}
+    finally{test.engine.shutdownNow();}
+  }
+}

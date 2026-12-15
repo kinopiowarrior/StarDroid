@@ -1,0 +1,27 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -737,6 +737,7 @@
+     virtual int unit_portrait(UnitTypes id) const {
+         return get_unit_type(id)->portrait;
+     }
++    std::array<a_string, 228> unit_name_fields;
+ 	const char* unit_name(UnitTypes id) {
+         // Campaigns and Use Map Settings maps can rename a unit in UNIS/UNIx.
+         // Aldaris is deliberately a renamed Tassadar, for example. Preserve the
+@@ -745,7 +746,15 @@
+             size_t index = get_unit_type(id)->unit_map_string_index;
+             if (index && index <= game_st.map_strings.size()) {
+                 const auto& name = game_st.map_strings[index - 1];
+-                if (!name.empty()) return name.c_str();
++                if (!name.empty()) {
++                    // Names are fields of the native HUD wire format. Map
++                    // line/tab controls must not create commands or columns.
++                    if (name.find_first_of("\t\n\r\f") == a_string::npos) return name.c_str();
++                    auto& field = unit_name_fields[size_t(id)];
++                    field = name;
++                    for (char& ch : field) if (ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f') ch = ' ';
++                    return field.c_str();
++                }
+             }
+         }
+         return stat_name((int)id);

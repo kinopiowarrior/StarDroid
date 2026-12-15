@@ -1,0 +1,124 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+
+public class Options166Harness {
+  static final boolean CANDIDATE = /* CANDIDATE */;
+  static int checks, migrations, layouts, callbacks;
+  static void check(boolean value,String why){++checks;if(!value)throw new AssertionError(why);}
+  static class Prefs {
+    final Map<String,Object> values=new LinkedHashMap<>();int writes,removals;
+    boolean getBoolean(String key,boolean fallback){return values.containsKey(key)?(Boolean)values.get(key):fallback;}
+    int getInt(String key,int fallback){return values.containsKey(key)?(Integer)values.get(key):fallback;}
+    boolean contains(String key){return values.containsKey(key);}Prefs edit(){return this;}
+    Prefs putBoolean(String key,boolean value){values.put(key,value);writes++;return this;}
+    Prefs putInt(String key,int value){values.put(key,value);writes++;return this;}
+    Prefs remove(String key){values.remove(key);removals++;return this;}void apply(){}
+  }
+  static class NativeBridge {
+    static List<Boolean> oldRender=new ArrayList<>(),oldLight=new ArrayList<>(),effects=new ArrayList<>();static int commands;
+    static void setOptimizationTest162(boolean enabled){oldRender.add(enabled);}
+    static void setLightingTest163(boolean enabled){oldLight.add(enabled);}
+    static void setRemasteredEffects(boolean enabled){effects.add(enabled);}
+    static void command(int a,int b,int c,int d,int e){commands++;}static int value(int a,int b){return 0;}
+  }
+  static class NativeArt {static Object PIXELS=new Object();static boolean smooth;static void setSmoothGraphics(boolean enabled){smooth=enabled;}}
+  static class RemasteredArt {static void draw(Canvas c,Object b,float x,float y,Object p){}}
+  static class Canvas {void drawCircle(float a,float b,float d,Paint p){}void drawRect(float a,float b,float d,float e,Paint p){}void drawLine(float a,float b,float d,float e,Paint p){}}
+  static class Paint {enum Style{STROKE,FILL}void setColor(int c){}void setStyle(Style s){}void setStrokeWidth(float w){}}
+  static class RectF {final float left,top,right,bottom;RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}public String toString(){return left+","+top+","+right+","+bottom;}}
+  static class Control {RectF rect;String label;Runnable action;Control(RectF r,String l,Runnable a){rect=r;label=l;action=a;}}
+  static class Font {void draw(Canvas c,String s,float x,float y,int w,int a,int b,int d){}}
+  static class Hud {Font menuSmall=new Font();Object panel(int w,int h,boolean a,boolean b){return null;}}
+  static class Counter {int resets;void reset(){resets++;}}
+  static class Fps {Counter counter=new Counter();}
+  static class FpsOverlay161 {static final String KEY="fps-overlay161";}
+  static class RendererSettings {
+    static final int CPU=0,GPU=1;static final String KEY="renderer-mode";
+    static int read(Prefs p){return p.getInt(KEY,CPU)==GPU?GPU:CPU;}
+    static void write(Prefs p,int v){p.edit().putInt(KEY,v==GPU?GPU:CPU).apply();}
+  }
+  static class ZoomPolicy113 {static double limit(boolean a,double z){return z;}static double next(double z){return .5;}}
+  static class Surface {
+    /* KEYS */
+    Prefs prefs;boolean renderTest162,lightingTest163,smoothGraphics,enhancedEffects,showFpsOverlay161;
+    final ArrayDeque<Runnable> queue=new ArrayDeque<>();Fps fpsOverlay161=new Fps();String modal="video",page="game";int logicalWidth=640,lastOutcome;
+    boolean startupTips,orderLines,wide,overCamera,allowZoom=true,showGraphicsSwitch=true,largeGroupIcons,activeGame=true,chatEditing;double zoom=1;int fps=60,rendererMode=1;
+    String preparedHd2Directory="test";Hud hud=new Hud();Paint paint=new Paint();Control pressed;String lastLabel="";int saved,resized;
+    List<Control> controls=new ArrayList<>();Surface(Prefs p){prefs=p;/* FPS_INITIALIZER */ rendererMode=RendererSettings.read(prefs);}
+    void enqueue(Runnable r){queue.add(r);}void drain(){while(!queue.isEmpty())queue.remove().run();}
+    /* SETTINGS_METHODS */
+    void setRendererMode(int mode){rendererMode=mode;RendererSettings.write(prefs,mode);}void setWideMode(int mode){wide=mode!=0;overCamera=mode==2;}void saveSettings(){saved++;}void resizeWorld(){resized++;}
+    void uiLine(Canvas c,String label,Font f,float x,float y,int w,int h,int align,int color){lastLabel=label;}
+    void add(RectF r,Runnable a,boolean enabled){if(enabled)controls.add(new Control(r,lastLabel,a));}
+    void queueMenuButton(RectF r,Runnable a,boolean e,String label,boolean n,java.util.function.Consumer<String> draw){draw.accept(label);if(e)controls.add(new Control(r,label,a));}
+    void menuButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){if(e)controls.add(new Control(new RectF(x,y,x+w,y+h),s,a));}
+    /* CONTROL_METHODS */
+    void drawVideo(){Canvas c=new Canvas();controls.clear();boolean sheet=true;float x=(logicalWidth-368)/2f,y=4;final float left=x;
+      /* VIDEO_BODY */
+      /* FOOTER */
+    }
+    /* BACK_METHOD */
+    Control get(String label){for(Control c:controls)if(c.label.equals(label))return c;throw new AssertionError("Missing "+label);}
+    void checkGeometry(){for(Control c:controls){check(c.rect.left>=0&&c.rect.right<=logicalWidth&&c.rect.top>=0&&c.rect.bottom<=480,"Out of bounds "+c.label);for(Control other:controls)if(c!=other)check(!(c.rect.left<other.rect.right&&c.rect.right>other.rect.left&&c.rect.top<other.rect.bottom&&c.rect.bottom>other.rect.top),"Overlap "+c.label+" / "+other.label);}}
+  }
+  static class NativeSurface extends Surface {NativeSurface(Prefs p){super(p);}}
+  static class LinearLayout {static class LayoutParams{LayoutParams(int w,int h,float f){}}List<Object> children=new ArrayList<>();void addView(Object o){children.add(o);}}
+  static class ColorStateList {static Object valueOf(int c){return null;}}
+  static class RadioButton {
+    int id;String label;boolean enabled=true;RadioButton(Object context){}void setId(int value){id=value;}void setText(String value){label=value;}void setTextColor(int c){}void setButtonTintList(Object v){}void setEnabled(boolean value){enabled=value;}
+  }
+  static class RadioGroup {
+    static final int HORIZONTAL=0;List<RadioButton> children=new ArrayList<>();int checked;java.util.function.BiConsumer<RadioGroup,Integer> listener;
+    RadioGroup(Object context){}void setOrientation(int v){}void addView(RadioButton b,Object lp){children.add(b);}void check(int id){checked=id;if(listener!=null)listener.accept(this,id);}void setOnCheckedChangeListener(java.util.function.BiConsumer<RadioGroup,Integer> l){listener=l;}
+    void choose(int id){for(RadioButton b:children)if(b.id==id&&b.enabled)check(id);}
+  }
+  static class CheckBox extends RadioButton {
+    boolean checked;java.util.function.BiConsumer<CheckBox,Boolean> listener;CheckBox(Object context){super(context);}void setChecked(boolean value){checked=value;}void setOnCheckedChangeListener(java.util.function.BiConsumer<CheckBox,Boolean> l){listener=l;}void click(){if(enabled){checked=!checked;if(listener!=null)listener.accept(this,checked);}}
+  }
+  static class PortText {static String text(String s){return s;}}
+  static class AppButton {String label;Runnable action;boolean enabled=true;AppButton(String l,Runnable a){label=l;action=a;}void setEnabled(boolean e){enabled=e;}}
+  static class Activity {
+    NativeSurface game;Prefs settings;boolean isBusy;int redraws;Activity(Prefs p){settings=p;}boolean busy(){return isBusy;}void showHome(){redraws++;}Prefs getSharedPreferences(String n,int mode){return settings;}
+    AppButton button(LinearLayout panel,String label,Runnable action){AppButton b=new AppButton(label,action);panel.addView(b);return b;}
+    void text(LinearLayout panel,String label,int size,int color){panel.addView(label);}
+    /* ACTIVITY_METHODS */
+    LinearLayout options(){LinearLayout panel=new LinearLayout();showRendererSettings(panel);return panel;}
+  }
+  static CheckBox fpsBox(LinearLayout p){CheckBox result=null;for(Object o:p.children)if(o instanceof CheckBox){check(result==null,"Duplicate App FPS checkbox");result=(CheckBox)o;}check(result!=null,"Missing App FPS checkbox");return result;}
+  static RadioGroup radios(LinearLayout p){for(Object o:p.children)if(o instanceof RadioGroup)return(RadioGroup)o;throw new AssertionError("Renderer radio absent");}
+  public static void main(String[] args)throws Exception{
+    List<String> records=new ArrayList<>();
+    for(int oldRender=-1;oldRender<=1;oldRender++)for(int oldLight=-1;oldLight<=1;oldLight++)for(boolean fps:new boolean[]{false,true})for(boolean effects:new boolean[]{false,true})for(boolean smooth:new boolean[]{false,true})for(int mode:new int[]{0,1}){
+      Prefs p=new Prefs();if(oldRender>=0)p.values.put("render-optimization-test162",oldRender!=0);if(oldLight>=0)p.values.put("lighting-optimization-test163",oldLight!=0);
+      p.values.put(FpsOverlay161.KEY,fps);p.values.put("remastered-effects",effects);p.values.put("smooth-graphics",smooth);p.values.put(RendererSettings.KEY,mode);p.values.put("profiles","[Player,Other]");p.values.put("campaign-progress","unchanged");p.values.put("fps",120);p.values.put("control-preset","custom");
+      Map<String,Object> expected=new LinkedHashMap<>(p.values);if(CANDIDATE){expected.remove("render-optimization-test162");expected.remove("lighting-optimization-test163");}
+      int renderCalls=NativeBridge.oldRender.size(),lightCalls=NativeBridge.oldLight.size();Surface s=new Surface(p);s.loadGraphicsSettings();migrations++;
+      check(p.values.equals(expected),"Migration changed unrelated or retained obsolete prefs");check(s.showFpsOverlay161==fps&&s.enhancedEffects==effects&&s.smoothGraphics==smooth&&s.rendererMode==mode,"Normal video state changed");check(NativeArt.smooth==smooth&&NativeBridge.effects.get(NativeBridge.effects.size()-1)==effects,"Normal video native dispatch changed");
+      if(CANDIDATE)check(NativeBridge.oldRender.size()==renderCalls&&NativeBridge.oldLight.size()==lightCalls,"Obsolete preference drives native policy");
+      int writes=p.writes,removals=p.removals;Surface restarted=new Surface(p);restarted.loadGraphicsSettings();check(restarted.showFpsOverlay161==fps&&p.values.equals(expected),"Restart reset preserved choices");check(p.writes==writes&&p.removals==removals,"Migration rewrites already migrated prefs");
+    }
+    for(int width:new int[]{640,853,1040})for(boolean hd:new boolean[]{false,true})for(int mode:new int[]{0,1}){
+      Prefs p=new Prefs();p.values.put(RendererSettings.KEY,mode);Surface s=new Surface(p);s.logicalWidth=width;s.preparedHd2Directory=hd?"test":"";s.drawVideo();s.checkGeometry();layouts++;
+      for(Control c:s.controls)if(!c.label.equals("Test optimizations"))records.add("VIDEO:"+width+":"+hd+":"+mode+":"+c.label+":"+c.rect);
+      int fpsControls=0;for(Control c:s.controls)if(c.label.equals("Show FPS"))fpsControls++;check(fpsControls==1,"Video FPS missing or duplicate");
+      s.get("Show FPS").action.run();check(p.getBoolean(FpsOverlay161.KEY,false),"Video FPS did not persist immediately");check(!s.showFpsOverlay161,"Video FPS mutated outside worker queue");s.drain();check(s.showFpsOverlay161&&s.fpsOverlay161.counter.resets==1,"Video FPS not applied/reset");callbacks++;
+      s.modal="";check(s.fpsOverlayVisible161(),"FPS hidden during game");s.modal="video";check(!s.fpsOverlayVisible161(),"FPS visible over options");s.modal="";s.lastOutcome=1;check(!s.fpsOverlayVisible161(),"FPS visible over results");s.lastOutcome=0;s.chatEditing=true;check(!s.fpsOverlayVisible161(),"FPS visible over chat");
+      s.chatEditing=false;s.modal="video";s.get("GPU").action.run();check(s.rendererMode==1,"GPU choice lost");s.get("CPU").action.run();check(s.rendererMode==0,"CPU choice lost");
+      boolean previous=s.enhancedEffects;s.get("Enhanced lighting & effects").action.run();check(s.enhancedEffects!=previous&&NativeBridge.effects.get(NativeBridge.effects.size()-1)==s.enhancedEffects,"Effects choice lost");callbacks+=3;
+      s.get("Previous").action.run();check(s.modal.equals("options"),"Video Previous target");s.modalBack();check(s.modal.equals("menu"),"Options Previous target");s.modal="ui-sizes";s.modalBack();check(s.modal.equals("video"),"Sizes Previous target");
+    }
+    for(boolean running:new boolean[]{false,true})for(boolean busy:new boolean[]{false,true})for(boolean fps:new boolean[]{false,true})for(int mode:new int[]{0,1}){
+      Prefs p=new Prefs();p.values.put(FpsOverlay161.KEY,fps);p.values.put(RendererSettings.KEY,mode);Activity a=new Activity(p);a.isBusy=busy;if(running)a.game=new NativeSurface(p);LinearLayout panel=a.options();CheckBox box=fpsBox(panel);RadioGroup group=radios(panel);
+      check(box.checked==fps&&box.enabled==!busy,"App FPS display/busy guard");check(group.checked==101+mode,"App renderer selection changed");
+      for(Object o:panel.children){if(o instanceof CheckBox){CheckBox b=(CheckBox)o;records.add("APP:"+running+":"+busy+":"+fps+":"+mode+":"+b.label+":"+b.checked+":"+b.enabled);}else if(o instanceof RadioGroup){for(RadioButton b:((RadioGroup)o).children)records.add("RADIO:"+running+":"+busy+":"+fps+":"+mode+":"+b.label+":"+b.enabled);}}
+      if(CANDIDATE)for(Object o:panel.children)check(!(o instanceof AppButton),"Removed optimization App button remains");
+      box.click();check(p.getBoolean(FpsOverlay161.KEY,false)==(busy?fps:!fps),"App FPS callback/busy guard");if(a.game!=null){check(a.game.showFpsOverlay161==fps,"App FPS bypassed worker");a.game.drain();check(a.game.showFpsOverlay161==(busy?fps:!fps),"App FPS queue did not apply");}callbacks++;
+      group.choose(101+(1-mode));check(RendererSettings.read(p)==(busy?mode:1-mode),"App renderer callback/busy guard");if(a.game!=null){a.game.drain();check(a.game.rendererMode==(busy?mode:1-mode),"Renderer live queue changed");}callbacks++;
+    }
+    check(NativeBridge.commands==0,"Options issued simulation commands");
+    Files.write(Paths.get(args[0]),records,StandardCharsets.UTF_8);
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"migrationCases\":"+migrations+",\"menuLayouts\":"+layouts+",\"callbacks\":"+callbacks+",\"comparisonRecords\":"+records.size()+",\"simulationCommands\":"+NativeBridge.commands+",\"candidate\":"+CANDIDATE+"}");
+  }
+}

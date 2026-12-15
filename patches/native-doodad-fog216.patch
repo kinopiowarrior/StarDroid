@@ -1,0 +1,22 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -6,6 +6,7 @@
+ #include "native_window_drawing.h"
+ #include "native_sound.h"
+ #include "../../native/classic_stars157.h"
++#include "../../native/doodad_fog216.h"
+ #ifdef STARDROID_HD2_RUNTIME
+ #include "../../native/remastered/compositor.h"
+ #include "../../native/remastered/terrain.h"
+@@ -1109,7 +1110,10 @@
+ 				tx = tx < 0 ? 0 : tx >= mw ? mw - 1 : tx;
+ 				ty = ty < 0 ? 0 : ty >= mh ? mh - 1 : ty;
+                 auto& previous = fog_raw_levels198[size_t(gy) * gw + gx];
+-                const uint8_t raw = uint8_t(fog_tile_level(tx, ty, mask, true));
++                uint8_t raw = uint8_t(fog_tile_level(tx, ty, mask, true));
++                if (raw < 31 && !game_st.eud_enabled95 &&
++                    enclosed_doodad_fog216(global_st.tileset_cv5[game_st.tileset_index], game_st.gfx_tiles,
++                            st.tiles, mw, mh, tx, ty, mask)) raw = 31;
+                 changed |= previous != raw;
+                 previous = raw;
+ 			}

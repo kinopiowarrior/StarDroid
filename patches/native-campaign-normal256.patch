@@ -1,0 +1,883 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -235,6 +235,7 @@
+     bool retail_parity253 = true;
+     bool retail_parity254 = true;
+     bool retail_parity255 = true;
++    bool retail_parity256 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1802,6 +1803,13 @@
+ 
+ 	virtual bool campaign_orders254() const { return false; }
+     virtual bool campaign_normal255() const { return false; }
++    bool campaign_normal256() const { return game_st.retail_parity256 && campaign_normal255(); }
++    virtual void campaign_ship256(unit_t*) {}
++    virtual int campaign_building256(unit_t*) { return 15; }
++    bool campaign_transport256(unit_t* u) const {
++        return campaign_normal256() && has_order_ai223(u) &&
++            (unit_is(u,UnitTypes::Terran_Dropship)||unit_is(u,UnitTypes::Protoss_Shuttle));
++    }
+     virtual void campaign_ammo254(unit_t*) {}
+     virtual bool campaign_worker255(unit_t*) { return false; }
+     virtual bool campaign_mine255(unit_t*) { return false; }
+@@ -2744,8 +2752,11 @@
+ 		return true;
+ 	}
+ 
++    virtual void campaign_queue_removed256(unit_t*,size_t,bool) {}
++
+ 	void finish_production251(unit_t* u) {
+ 		if (u->build_queue.empty()) return;
++        if(campaign_normal256())campaign_queue_removed256(u,0,true);
+ 		u->build_queue.erase(u->build_queue.begin());
+ 		if (stock_rules251()) u->production_head251 = uint8_t((u->production_head251 + 1) % 5);
+ 	}
+@@ -2879,6 +2890,7 @@
+ 	void cancel_build_queue(unit_t* u, size_t index) {
+ 		if (index >= u->build_queue.size()) return;
+ 		const unit_type_t* unit_type = u->build_queue[index];
++        if(campaign_normal256())campaign_queue_removed256(u,index,false);
+ 		u->build_queue.erase(u->build_queue.begin() + index);
+ 		if (index != 0 || !u->current_build_unit) {
+ 			if (!ut_building(unit_type)) {
+@@ -4959,7 +4971,10 @@
+ 			u->order_state = 1;
+ 		} else {
+ 			if (unit_is_at_move_target(u)) {
+-				order_done(u);
++                if(campaign_transport256(u) && u->order_queue.empty() && loaded_units(u).empty()) {
++                    set_unit_order(u,get_order_type(Orders::PickupIdle));
++                    u->order_process_timer=8;
++                } else order_done(u);
+ 			}
+ 		}
+ 	}
+@@ -6442,6 +6457,13 @@
+ 	}
+ 
+ 	void order_PickupIdle(unit_t* u) {
++        // An idle computer transport can have an explicit pickup in the queue.
++        if(!u->order_target.unit && u->order_queue.empty() && campaign_transport256(u)
++            && !u_loaded(u) && loaded_units(u).empty()) {
++            u->order_type=get_order_type(Orders::ComputerAI);
++            u->main_order_timer=15;
++            return;
++        }
+ 		unit_t* target = u->order_target.unit;
+ 		if (target) {
+ 			queue_order_front(u, get_order_type(Orders::PickupTransport), {target->sprite->position, target});
+@@ -9449,6 +9471,29 @@
+ 				}
+ 				break;
+ 			}
++            if(campaign_normal256() && u->owner<8 &&
++                st.players[u->owner].controller==player_t::controller_computer_game) {
++                // ComputerAI returns subunits to their own DAT order. Generic
++                // PlayerGuard consumes an extra random timer on these turrets.
++                if(ut_turret(u)) {
++                    if(!u->main_order_timer) {
++                        u->main_order_timer=15;
++                        set_unit_order(u,u->unit_type->return_to_idle);
++                    }
++                    break;
++                }
++                if(campaign_transport256(u)) {
++                    if(!u->main_order_timer) {
++                        u->main_order_timer=15;
++                        campaign_ship256(u);
++                    }
++                    break;
++                }
++                if(ut_building(u) && !unit_is(u,UnitTypes::Terran_Nuclear_Silo)) {
++                    if(!u->main_order_timer)u->main_order_timer=campaign_building256(u);
++                    break;
++                }
++            }
+             if (campaign_normal255() && has_order_ai223(u) && (unit_is_carrier(u)||unit_is_reaver(u))) {
+                 if (!u->main_order_timer) {
+                     u->main_order_timer=15;
+@@ -9459,7 +9504,12 @@
+             }
+             if (campaign_orders254() && has_order_ai223(u) && !ut_building(u) && !ut_worker(u)) {
+                 xy home;
+-                if (scenario_ai_guard_home112(u,home)) {
++                // The first order cycle precedes creation of the guard list.
++                // A buried Lurker already has its post when ComputerAI runs.
++                const bool initialBuriedPost = campaign_normal256() && !st.current_frame &&
++                    unit_is(u,UnitTypes::Zerg_Lurker) && u_burrowed(u) &&
++                    !(u->unit_type->ai_internal & 2);
++                if (initialBuriedPost || scenario_ai_guard_home112(u,home)) {
+                     if (campaign_normal255() && !u_loaded(u) &&
+                         (!u_burrowed(u)||unit_is(u,UnitTypes::Zerg_Lurker))) {
+                         // ComputerAI returns through the DAT idle order. Guard
+@@ -9674,6 +9724,7 @@
+ 					if (!u->build_queue.empty()) {
+ 						if (u->current_build_unit) cancel_building_unit(u->current_build_unit);
+ 						else if (!ut_building(u->build_queue.front())) refund_unit_costs(u->owner, u->build_queue.front());
++                        if(campaign_normal256())campaign_queue_removed256(u,0,false);
+ 						u->build_queue.erase(u->build_queue.begin());
+ 					}
+ 					u->current_build_unit = nullptr;
+@@ -18110,6 +18161,7 @@
+ 			building_union_used = true;
+ 			u->building.resource.resource_count = 0;
+ 			u->building.resource.resource_iscript = 0;
++            u->building.resource.claimed256 = false;
+ 			u->building.resource.is_being_gathered = false;
+ 			u->building.resource.gather_queue.clear();
+ 		} else if (unit_is_mineral_field(unit_type)) error("mineral field is not a resource");
+@@ -20741,6 +20793,9 @@
+ 	}
+ 
+ 	bool unit_can_research(const unit_t* u, const tech_type_t* tech) const {
++        return research_slot256(u,tech,false);
++    }
++    bool research_slot256(const unit_t* u, const tech_type_t* tech, bool planning) const {
+         if (ut_addon(u) && !addon_is_attached(u)) return false;
+ 		if (!u_completed(u)) return false;
+ 		if (unit_is_disabled(u)) return false;
+@@ -20754,119 +20809,119 @@
+ 		switch (tech->id) {
+ 		case TechTypes::Stim_Packs:
+ 			if (!unit_is(u, UnitTypes::Terran_Academy)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Lockdown:
+ 			if (!unit_is(u, UnitTypes::Terran_Covert_Ops)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Spider_Mines:
+ 			if (!unit_is(u, UnitTypes::Terran_Machine_Shop)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Tank_Siege_Mode:
+ 			if (!unit_is(u, UnitTypes::Terran_Machine_Shop)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::EMP_Shockwave:
+ 			if (!unit_is(u, UnitTypes::Terran_Science_Facility)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Irradiate:
+ 			if (!unit_is(u, UnitTypes::Terran_Science_Facility)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Yamato_Gun:
+ 			if (!unit_is(u, UnitTypes::Terran_Physics_Lab)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Cloaking_Field:
+ 			if (!unit_is(u, UnitTypes::Terran_Control_Tower)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Personnel_Cloaking:
+ 			if (!unit_is(u, UnitTypes::Terran_Covert_Ops)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Restoration:
+ 			if (!unit_is(u, UnitTypes::Terran_Academy)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Optical_Flare:
+ 			if (!unit_is(u, UnitTypes::Terran_Academy)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			return true;
+ 		case TechTypes::Burrowing:
+ 			if (!unit_is(u, UnitTypes::Zerg_Hatchery) && !unit_is(u, UnitTypes::Zerg_Lair) && !unit_is(u, UnitTypes::Zerg_Hive)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Spawn_Broodlings:
+ 			if (!unit_is(u, UnitTypes::Zerg_Queens_Nest)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Parasite:
+ 			// Queens start with Parasite; it has no research button or research order.
+ 			return false;
+ 		case TechTypes::Plague:
+ 			if (!unit_is(u, UnitTypes::Zerg_Defiler_Mound)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Consume:
+ 			if (!unit_is(u, UnitTypes::Zerg_Defiler_Mound)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Ensnare:
+ 			if (!unit_is(u, UnitTypes::Zerg_Queens_Nest)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Lurker_Aspect:
+ 			if (!unit_is(u, UnitTypes::Zerg_Hydralisk_Den)) return false;
+ 			if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_completed_unit(owner, UnitTypes::Zerg_Hive)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Psionic_Storm:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Hallucination:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Recall:
+ 			if (!unit_is(u, UnitTypes::Protoss_Arbiter_Tribunal)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Stasis_Field:
+ 			if (!unit_is(u, UnitTypes::Protoss_Arbiter_Tribunal)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Disruption_Web:
+ 			if (!unit_is(u, UnitTypes::Protoss_Fleet_Beacon)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Mind_Control:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case TechTypes::Feedback:
+ 			// The newer PC dispatcher accepts this otherwise hidden
+ 			// research command. Keep it off the normal command card.
+ 			return game_st.tournament247 && unit_is(u, UnitTypes::Protoss_Templar_Archives)
+-				&& !unit_is_constructing(u) && !unit_is_researching(u) && !unit_is_upgrading(u);
++				&& (planning || (!unit_is_constructing(u) && !unit_is_researching(u) && !unit_is_upgrading(u)));
+ 		case TechTypes::Maelstrom:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		default:
+ 			return false;
+@@ -20879,6 +20934,9 @@
+ 	}
+ 
+ 	bool unit_can_upgrade(const unit_t* u, const upgrade_type_t* upgrade) const {
++        return upgrade_slot256(u,upgrade,false);
++    }
++    bool upgrade_slot256(const unit_t* u, const upgrade_type_t* upgrade, bool planning) const {
+         if (ut_addon(u) && !addon_is_attached(u)) return false;
+ 		if (!u_completed(u)) return false;
+ 		if (unit_is_disabled(u)) return false;
+@@ -20892,7 +20950,7 @@
+ 		case UpgradeTypes::Terran_Infantry_Armor:
+ 			if (!unit_is(u, UnitTypes::Terran_Engineering_Bay)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Infantry_Armor) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+@@ -20900,7 +20958,7 @@
+ 		case UpgradeTypes::Terran_Vehicle_Plating:
+ 			if (!unit_is(u, UnitTypes::Terran_Armory)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Vehicle_Plating) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+@@ -20908,14 +20966,14 @@
+ 		case UpgradeTypes::Terran_Ship_Plating:
+ 			if (!unit_is(u, UnitTypes::Terran_Armory)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Ship_Plating) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+ 			return true;
+ 		case UpgradeTypes::Zerg_Carapace:
+ 			if (!unit_is(u, UnitTypes::Zerg_Evolution_Chamber)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			switch (player_upgrade_level(owner, UpgradeTypes::Zerg_Carapace)) {
+ 			case 1:
+ 				if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_unit(owner, UnitTypes::Zerg_Hive)) return false;
+@@ -20927,7 +20985,7 @@
+ 			return true;
+ 		case UpgradeTypes::Zerg_Flyer_Carapace:
+ 			if (!unit_is(u, UnitTypes::Zerg_Spire) && !unit_is(u, UnitTypes::Zerg_Greater_Spire)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			switch (player_upgrade_level(owner, UpgradeTypes::Zerg_Flyer_Carapace)) {
+ 			case 1:
+ 				if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_unit(owner, UnitTypes::Zerg_Hive)) return false;
+@@ -20939,14 +20997,14 @@
+ 			return true;
+ 		case UpgradeTypes::Protoss_Ground_Armor:
+ 			if (!unit_is(u, UnitTypes::Protoss_Forge)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Protoss_Ground_Armor) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Protoss_Templar_Archives)) return false;
+ 			}
+ 			return true;
+ 		case UpgradeTypes::Protoss_Air_Armor:
+ 			if (!unit_is(u, UnitTypes::Protoss_Cybernetics_Core)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Protoss_Air_Armor) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Protoss_Fleet_Beacon)) return false;
+ 			}
+@@ -20954,7 +21012,7 @@
+ 		case UpgradeTypes::Terran_Infantry_Weapons:
+ 			if (!unit_is(u, UnitTypes::Terran_Engineering_Bay)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Infantry_Weapons) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+@@ -20962,7 +21020,7 @@
+ 		case UpgradeTypes::Terran_Vehicle_Weapons:
+ 			if (!unit_is(u, UnitTypes::Terran_Armory)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Vehicle_Weapons) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+@@ -20970,14 +21028,14 @@
+ 		case UpgradeTypes::Terran_Ship_Weapons:
+ 			if (!unit_is(u, UnitTypes::Terran_Armory)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Terran_Ship_Weapons) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Terran_Science_Facility)) return false;
+ 			}
+ 			return true;
+ 		case UpgradeTypes::Zerg_Melee_Attacks:
+ 			if (!unit_is(u, UnitTypes::Zerg_Evolution_Chamber)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			switch (player_upgrade_level(owner, UpgradeTypes::Zerg_Melee_Attacks)) {
+ 			case 1:
+ 				if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_unit(owner, UnitTypes::Zerg_Hive)) return false;
+@@ -20989,7 +21047,7 @@
+ 			return true;
+ 		case UpgradeTypes::Zerg_Missile_Attacks:
+ 			if (!unit_is(u, UnitTypes::Zerg_Evolution_Chamber)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			switch (player_upgrade_level(owner, UpgradeTypes::Zerg_Missile_Attacks)) {
+ 			case 1:
+ 				if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_unit(owner, UnitTypes::Zerg_Hive)) return false;
+@@ -21001,7 +21059,7 @@
+ 			return true;
+ 		case UpgradeTypes::Zerg_Flyer_Attacks:
+ 			if (!unit_is(u, UnitTypes::Zerg_Spire) && !unit_is(u, UnitTypes::Zerg_Greater_Spire)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			switch (player_upgrade_level(owner, UpgradeTypes::Zerg_Flyer_Attacks)) {
+ 			case 1:
+ 				if (!player_has_completed_unit(owner, UnitTypes::Zerg_Lair) && !player_has_unit(owner, UnitTypes::Zerg_Hive)) return false;
+@@ -21013,21 +21071,21 @@
+ 			return true;
+ 		case UpgradeTypes::Protoss_Ground_Weapons:
+ 			if (!unit_is(u, UnitTypes::Protoss_Forge)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Protoss_Ground_Weapons) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Protoss_Templar_Archives)) return false;
+ 			}
+ 			return true;
+ 		case UpgradeTypes::Protoss_Air_Weapons:
+ 			if (!unit_is(u, UnitTypes::Protoss_Cybernetics_Core)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Protoss_Air_Weapons) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Protoss_Fleet_Beacon)) return false;
+ 			}
+ 			return true;
+ 		case UpgradeTypes::Protoss_Plasma_Shields:
+ 			if (!unit_is(u, UnitTypes::Protoss_Forge)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (player_upgrade_level(owner, UpgradeTypes::Protoss_Plasma_Shields) != 0) {
+ 				if (!player_has_completed_unit(owner, UnitTypes::Protoss_Cybernetics_Core)) return false;
+ 			}
+@@ -21035,147 +21093,147 @@
+ 		case UpgradeTypes::U_238_Shells:
+ 			if (!unit_is(u, UnitTypes::Terran_Academy)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Ion_Thrusters:
+ 			if (!unit_is(u, UnitTypes::Terran_Machine_Shop)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Titan_Reactor:
+ 			if (!unit_is(u, UnitTypes::Terran_Science_Facility)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Ocular_Implants:
+ 			if (!unit_is(u, UnitTypes::Terran_Covert_Ops)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Moebius_Reactor:
+ 			if (!unit_is(u, UnitTypes::Terran_Covert_Ops)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Apollo_Reactor:
+ 			if (!unit_is(u, UnitTypes::Terran_Control_Tower)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Colossus_Reactor:
+ 			if (!unit_is(u, UnitTypes::Terran_Physics_Lab)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Ventral_Sacs:
+ 			if (!unit_is(u, UnitTypes::Zerg_Lair) && !unit_is(u, UnitTypes::Zerg_Hive)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Antennae:
+ 			if (!unit_is(u, UnitTypes::Zerg_Lair) && !unit_is(u, UnitTypes::Zerg_Hive)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Pneumatized_Carapace:
+ 			if (!unit_is(u, UnitTypes::Zerg_Lair) && !unit_is(u, UnitTypes::Zerg_Hive)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Metabolic_Boost:
+ 			if (!unit_is(u, UnitTypes::Zerg_Spawning_Pool)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Adrenal_Glands:
+ 			if (!unit_is(u, UnitTypes::Zerg_Spawning_Pool)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!player_has_completed_unit(owner, UnitTypes::Zerg_Hive)) return false;
+ 			return true;
+ 		case UpgradeTypes::Muscular_Augments:
+ 			if (!unit_is(u, UnitTypes::Zerg_Hydralisk_Den)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Grooved_Spines:
+ 			if (!unit_is(u, UnitTypes::Zerg_Hydralisk_Den)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Gamete_Meiosis:
+ 			if (!unit_is(u, UnitTypes::Zerg_Queens_Nest)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Metasynaptic_Node:
+ 			if (!unit_is(u, UnitTypes::Zerg_Defiler_Mound)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Singularity_Charge:
+ 			if (!unit_is(u, UnitTypes::Protoss_Cybernetics_Core)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Leg_Enhancements:
+ 			if (!unit_is(u, UnitTypes::Protoss_Citadel_of_Adun)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Scarab_Damage:
+ 			if (!unit_is(u, UnitTypes::Protoss_Robotics_Support_Bay)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Reaver_Capacity:
+ 			if (!unit_is(u, UnitTypes::Protoss_Robotics_Support_Bay)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Gravitic_Drive:
+ 			if (!unit_is(u, UnitTypes::Protoss_Robotics_Support_Bay)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Sensor_Array:
+ 			if (!unit_is(u, UnitTypes::Protoss_Observatory)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Gravitic_Boosters:
+ 			if (!unit_is(u, UnitTypes::Protoss_Observatory)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Khaydarin_Amulet:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Apial_Sensors:
+ 			if (!unit_is(u, UnitTypes::Protoss_Fleet_Beacon)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Gravitic_Thrusters:
+ 			if (!unit_is(u, UnitTypes::Protoss_Fleet_Beacon)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Carrier_Capacity:
+ 			if (!unit_is(u, UnitTypes::Protoss_Fleet_Beacon)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Khaydarin_Core:
+ 			if (!unit_is(u, UnitTypes::Protoss_Arbiter_Tribunal)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Argus_Jewel:
+ 			if (!unit_is(u, UnitTypes::Protoss_Fleet_Beacon)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Caduceus_Reactor:
+ 			if (!unit_is(u, UnitTypes::Terran_Academy)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Argus_Talisman:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Chitinous_Plating:
+ 			if (!unit_is(u, UnitTypes::Zerg_Ultralisk_Cavern)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Anabolic_Synthesis:
+ 			if (!unit_is(u, UnitTypes::Zerg_Ultralisk_Cavern)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			return true;
+ 		case UpgradeTypes::Charon_Boosters:
+ 			if (!unit_is(u, UnitTypes::Terran_Machine_Shop)) return false;
+-			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
++			if (!planning && (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u))) return false;
+ 			if (!player_has_completed_unit(owner, UnitTypes::Terran_Armory)) return false;
+ 			return true;
+ 		default:
+@@ -22381,6 +22439,10 @@
+ 		if (larva) {
+ 			finish_building_unit(larva);
+ 			complete_unit(larva);
++            // A hatchery's newborn follows the Larva order even if the
++            // owner's generic computer idle order is ComputerAI.
++            if(campaign_normal256() && st.players[larva->owner].controller==player_t::controller_computer_game)
++                set_unit_order(larva,get_order_type(Orders::Larva));
+ 			larva->connected_unit = u;
+ 			if (larva->sprite->position.x < u->sprite->position.x - u->unit_type->dimensions.from.x) {
+ 				larva->order_state = 0;
+--- a/game_types.h
++++ b/game_types.h
+@@ -775,6 +775,7 @@
+ 				int resource_count;
+ 				int resource_iscript;
+ 				bool is_being_gathered;
++                bool claimed256; // Assigned by a computer worker, including its outbound trip.
+ 				intrusive_list<unit_t, worker_gather_link> gather_queue;
+ 			} resource;
+ 			struct {
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1852,6 +1852,7 @@
+                 ||!unit_is_at_elevation_flags(u,elevation_flags))continue;
+             // Town maintenance only uses idle local defenders. A mission's
+             // explicit EnBk action may also order compatible non-firing troops.
++            if(idle_only && campaign_normal256() && u->military_home_region223<0)continue;
+             if(idle_only&&(!ai_idle(u)||!unit_can_fire_from_bunker(u)
+                 ||ai_attacking(towns[owner],u)||(ai_defence_reserved97(owner,u)&&!campaign_post254(owner,u)
+                     &&!(campaign_orders254() && u->military_home_region223==int(get_region_at(u->position)->index)))||!u->order_queue.empty()||ut_hero(u)))continue;
+@@ -2420,6 +2421,7 @@
+         }
+     }
+     #include "../../native/campaign_normal255.h"
++    #include "../../native/campaign_normal256.h"
+     void ai_mine(int owner) {
+         if(custom_melee_ai112()){ai_mine_melee(owner);return;}
+         auto& a=ai_town(owner); action_functions af(st,ai_actions);
+@@ -2534,7 +2536,7 @@
+             if(target){af.action_select(owner,u);af.action_default_order(owner,target->sprite->position,target,nullptr,false);++a.orders;}
+         }
+     }
+-    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr,const xy* placement112=nullptr,bool scripted158=false) {
++    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr,const xy* placement112=nullptr,bool scripted158=false,unit_t* issuer256=nullptr) {
+         if(produced_by97)*produced_by97=nullptr;
+         // The flag suppresses AI transport/Observer construction, including
+         // requests made before it was set. Player build commands bypass this
+@@ -2555,7 +2557,9 @@
+         }
+         if(!has_available_resources_for(owner,ut))return false;
+         for(auto* u:ptr(st.player_units[owner])) {
+-            if(unit_dying(u)||!u_completed(u)||!u->build_queue.empty()||!unit_can_build(u,ut)||!ai_local(owner,u)||ai_defence_reserved97(owner,u))continue;
++            if(issuer256 && u!=issuer256)continue;
++            const bool enqueue=issuer256 && ut_building(u) && !ut_building(ut) && u->build_queue.size()<5;
++            if(unit_dying(u)||!u_completed(u)||(!enqueue&&!u->build_queue.empty())||!unit_can_build(u,ut)||!ai_local(owner,u)||ai_defence_reserved97(owner,u))continue;
+             if(u_order_not_interruptible(u)||u->status_flags&unit_t::status_flag_iscript_nobrk)continue;
+             // PlaceAddon starts its secondary build order on a later frame.
+             // Training during either phase would be overwritten by that order.
+@@ -3697,6 +3701,8 @@
+     }
+     void ai_tick() {
+         ++ai_clock;
++        // Two map setup updates have already advanced the PC visit clock.
++        if(ai_clock==1 && campaign_normal256())next_town_update223=59;
+         if (ai_clock==1 && campaign_orders254()) campaign_posts254();
+         if (retail_ai223()) {
+             for(auto it=threads.rbegin();it!=threads.rend();++it)if(!it->done&&it->wake<=ai_clock)ai_run(*it);
+@@ -3707,6 +3713,11 @@
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+             if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){if(game_st.updated_ai193&&ai_clock%48==0)ai_clear_friendly_choke(p);if(!campaign_orders254())ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);if(!campaign_orders254())ai_fighter_production(p);}}
++        if(campaign_normal256() && ai_clock>=next_town_update223) {
++            const int owner=(town_update_owner223+1)%8;
++            jobs256[owner].clear();
++            if(campaign_ready256(owner))ai_guard_tick97(owner);
++        }
+         if(campaign_orders254())campaign_reserves254();
+         if(campaign_attacks253())for(int p=0;p<8;++p) {
+             campaign_attack_tick253(p);
+@@ -3731,7 +3742,10 @@
+                 const int p=town_update_owner223;
+                 // Service the guard list once per owner turn. Other game
+                 // modes keep their own fixed-rate manager.
+-                if(campaign_normal255() && campaign_owner254(p) && ai_clock>=10*16)
++                if(campaign_ready256(p)) {
++                    campaign_plan256(p);
++                    campaign_bunkers256(p);
++                } else if(!campaign_normal256() && campaign_normal255() && campaign_owner254(p) && ai_clock>=10*16)
+                     ai_guard_tick97(p);
+                 auto& detached=detached_town_units224[p];
+                 detached.erase(std::remove_if(detached.begin(),detached.end(),[&](unit_id id){
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -24,6 +24,15 @@
+         return it != list.end() && it->region == index ? it->state : 0;
+     }
+     void return_to_defended_base223(unit_t* u, Orders order) override {
++        return_to_base256(u,order,false);
++    }
++    void campaign_ship256(unit_t* u) override {
++        if(!has_computer_town222(u->owner) || campaign_control_lock || scenario_units_paused() || !campaign_owner254(u->owner)
++            || !ai_transport_available_home117(u->owner,u,true) || ai_attacking_any115(u->owner,u)
++            || ai_assault_member158(u->owner,u))return;
++        return_to_base256(u,Orders::Move,true);
++    }
++    void return_to_base256(unit_t* u, Orders order, bool opening) {
+         const int current=int(get_region_at(u->position)->index);
+         const auto& regions=regions112[u->owner];
+         std::set<int> occupied;
+@@ -38,6 +47,14 @@
+             int d=xy_length(u->position-ai_region_center112(r.region));
+             if(d<distance){distance=d;best=r.region;}
+         }
++        // The territory table starts empty. Until its first survey, use
++        // occupied regions only for the idle transport's initial move home.
++        if(opening && regions.empty())for(int id:occupied) {
++            if(id==current)return;
++            if(id<=0)continue;
++            int d=xy_length(u->position-ai_region_center112(id));
++            if(d<distance){distance=d;best=id;}
++        }
+         if(best<0)return;
+         if(u->military_home_region223>=0)u->military_home_region223=best;
+         set_unit_order(u,get_order_type(order),ai_region_center112(best));
+--- a/web/campaign_requests112.h
++++ b/web/campaign_requests112.h
+@@ -139,6 +139,7 @@
+                 const auto& goals=kind==1?a.upgrades:a.techs;
+                 if(size_t(slot)>=goals.size())continue;
+                 (kind==1?listed_upgrades:listed_techs)[slot]=true;
++                if(campaign_normal256() && campaign_owner254(owner) && !a.pending)continue;
+                 auto r=goals[slot];
+                 if(r.type==int(kit_for(st.players[owner].race).worker))
+                     r.amount=std::min(r.amount,int(a.worker_limit223));
+@@ -189,6 +190,7 @@
+                 if(!game_st.unit_type_allowed[owner][type->id]||ai_limit_reached112(owner,j.r.type)
+                     ||(transports_off95[owner]&&(j.r.type==11||j.r.type==69||j.r.type==84)&&!(j.kind==3&&melee_ai&&melee_ai_level==3))){if(j.kind==3)erase_wanted(j.r.type);continue;}
+                 if(j.kind==0&&ai_build_count(owner,j.r.type)>=j.r.amount)continue;
++                if(j.kind==0 && campaign_normal256() && campaign_scheduled256(ai_town(owner),j.r.type))continue;
+                 if(j.kind==5) {
+                     const int limit=towns[owner].limits[j.r.type];
+                     if((limit>0&&ai_count(owner,j.r.type)>=limit) || ai_wave_available223(owner,j.r.type)>=j.r.amount)continue;
+--- a/web/campaign_resources97.h
++++ b/web/campaign_resources97.h
+@@ -4,7 +4,7 @@
+ // clusters and scheduling replace retail's private resource-area/guard manager;
+ // this is not a claim of identical site placement or frame timing.
+     struct resource_guard97 {
+-        int type=0; xy home{}; unit_id unit,producer; int wake=0,deaths=0;
++        int type=0; xy home{}; unit_id unit,producer; int wake=0,deaths=0,slot256=0;
+     };
+     std::array<a_vector<resource_guard97>,8> resource_guards97{};
+     bool ai_guard_type97(int type) const {
+@@ -23,7 +23,7 @@
+         for(unsigned owner=0;owner<8;++owner) {
+             const auto& guards=resource_guards97[owner];
+             if(guards.size()>249)throw std::runtime_error("Invalid saved AI resource guard count");
+-            a_vector<unit_id> units,producers;
++            a_vector<unit_id> units;
+             auto id_valid=[&](unit_id id){return !id.raw_value||(id.index()>0
+                 &&id.index()<=decltype(st.units_container)::maximum_size&&id.generation()<(1u<<19));};
+             for(const auto& guard:guards) {
+@@ -34,11 +34,16 @@
+                     ||!id_valid(guard.unit)||!id_valid(guard.producer))
+                     throw std::runtime_error("Invalid saved AI resource guard");
+                 if(guard.unit.raw_value)units.push_back(guard.unit);
+-                if(guard.producer.raw_value)producers.push_back(guard.producer);
++                if(guard.slot256<0||guard.slot256>=5)
++                    throw std::runtime_error("Invalid saved AI training slot");
+             }
+             auto distinct=[](a_vector<unit_id>& ids){std::sort(ids.begin(),ids.end(),[](unit_id a,unit_id b){return a.raw_value<b.raw_value;});
+                 if(std::adjacent_find(ids.begin(),ids.end())!=ids.end())throw std::runtime_error("Duplicate saved AI resource guard reservation");};
+-            distinct(units);distinct(producers);
++            distinct(units);
++            for(size_t i=0;i<guards.size();++i)for(size_t j=i+1;j<guards.size();++j)
++                if(guards[i].producer.raw_value&&guards[i].producer==guards[j].producer&&
++                   guards[i].slot256==guards[j].slot256)
++                    throw std::runtime_error("Duplicate saved AI producer slot");
+             // A larva is its own pending child, but one guard cannot own the
+             // producer or child already assigned to a different guard.
+             for(size_t i=0;i<guards.size();++i)for(size_t j=i+1;j<guards.size();++j)
+@@ -188,7 +193,7 @@
+     void ai_guard_production97(unit_t* producer,unit_t* child) {
+         if(!producer||!child||producer->owner>=8||child->owner!=producer->owner)return;
+         const auto id=get_unit_id(producer);
+-        for(auto& guard:resource_guards97[producer->owner])if(guard.producer==id) {
++        for(auto& guard:resource_guards97[producer->owner])if(guard.producer==id&&!guard.slot256) {
+             if(int(child->unit_type->id)==guard.type&&!guard.unit.raw_value)guard.unit=get_unit_id(child);
+             // A two-unit egg provides one requested guard. Its second native
+             // child remains a normal recruit for another site or an attack.
+@@ -196,6 +201,9 @@
+         }
+     }
+     void ai_guard_home97(int owner,resource_guard97& guard,unit_t* u) {
++        // A homebound ship still owns its guard record. Do not turn
++        // it around after it reaches an occupied region.
++        if(campaign_transport256(u))return;
+         if(!is_in_map_bounds(u->position)||!is_in_map_bounds(guard.home)||!ai_idle(u)||!u->order_queue.empty()||u_loaded(u)||us_hidden(u)||u_burrowed(u)
+             ||unit_is_disabled(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)
+             ||xy_length(u->position-guard.home)<=96||!is_reachable(u,guard.home))return;
+@@ -212,7 +220,7 @@
+             // Retail463123 retires an assigned hallucination guard outright.
+             if(unit&&u_hallucination(unit)){it=guards.erase(it);continue;}
+             if(guard.producer.raw_value) {
+-                if(!unit&&producer&&!unit_dying(producer)&&producer->owner==owner) {
++                if(!guard.slot256&&!unit&&producer&&!unit_dying(producer)&&producer->owner==owner) {
+                     auto* child=ut_building(producer)?producer->current_build_unit:producer;
+                     if(child&&(int(child->unit_type->id)==guard.type
+                         ||(!child->build_queue.empty()&&int(child->build_queue.front()->id)==guard.type))) {
+@@ -227,11 +235,12 @@
+                     &&((!u_completed(unit)&&int(unit->unit_type->id)==guard.type)
+                         ||(!unit->build_queue.empty()&&int(unit->build_queue.front()->id)==guard.type));
+                 bool queue_pending=!unit&&producer&&!unit_dying(producer)&&producer->owner==owner
+-                    &&!producer->build_queue.empty()&&int(producer->build_queue.front()->id)==guard.type;
++                    &&size_t(guard.slot256)<producer->build_queue.size()
++                    &&int(producer->build_queue[guard.slot256]->id)==guard.type;
+                 if(child_pending||queue_pending){++it;continue;}
+                 // Cancellation and ownership transfer release the reservation;
+                 // they do not cancel native production or create free units.
+-                guard.producer={};guard.unit={};guard.wake=ai_clock+120;unit=nullptr;
++                guard.producer={};guard.unit={};guard.slot256=0;guard.wake=ai_clock+120;unit=nullptr;
+             } else if(guard.unit.raw_value) {
+                 if(unit&&!unit_dying(unit)&&unit->owner==owner&&u_completed(unit)&&ai_type(unit,guard.type)) {
+                     ai_guard_home97(owner,guard,unit);++it;continue;
+@@ -255,6 +264,12 @@
+                 if(d<distance||(d==distance&&best&&candidate->index<best->index)){best=candidate;distance=d;}
+             }
+             if(best){guard.unit=get_unit_id(best);if(campaign)guard.wake=ai_clock;ai_guard_home97(owner,guard,best);++it;continue;}
++            // The visit creates an intent. The producer remains free until
++            // its own ComputerAI order takes the request off the heap.
++            if(campaign_normal256() && campaign_guard_job256(owner,int(it-guards.begin()),guard.type)) {
++                ++it;continue;
++            }
++            if(campaign_normal256() && ai_clock<10*16){++it;continue;}
+             guard.wake=ai_clock+24;
+             if(produced>=(campaign_normal255()?63:2) || (campaign&& !towns[owner].active && extra_towns[owner].empty())){++it;continue;}
+             int town_index=0;distance=0x7fffffff;
+@@ -265,7 +280,7 @@
+             // Existing completed Archons can guard; do not start an untracked
+             // two-unit merge from this single-request lifecycle.
+             if(guard.type!=63&&guard.type!=68&&ai_produce(owner,guard.type,&producer)&&producer) {
+-                guard.producer=get_unit_id(producer);
++                guard.producer=get_unit_id(producer);guard.slot256=0;
+                 if(!ut_building(producer))guard.unit=guard.producer;
+                 else if(producer->current_build_unit)guard.unit=get_unit_id(producer->current_build_unit);
+                 ++produced;
+--- a/web/campaign_transports117.h
++++ b/web/campaign_transports117.h
+@@ -1,6 +1,6 @@
+ // Included inside campaign_ai. An ordinary Move is already saved and hashed:
+ // recovery needs no separate transport phase, timer or runtime-only ownership.
+-    bool ai_transport_available_home117(int owner,unit_t* ship) {
++    bool ai_transport_available_home117(int owner,unit_t* ship,bool allow_post=false) {
+         if(!unit_is(ship,UnitTypes::Terran_Dropship)
+             &&!unit_is(ship,UnitTypes::Protoss_Shuttle)
+             &&!unit_is(ship,UnitTypes::Zerg_Overlord))return false;
+@@ -9,7 +9,8 @@
+             ||us_hidden(ship)||u_loaded(ship)||u_hallucination(ship)
+             ||!loaded_units(ship).empty()||!ship->order_queue.empty()
+             ||u_order_not_interruptible(ship)||u_iscript_nobrk(ship)
+-            ||ai_lifting(owner,ship)||ai_defence_reserved97(owner,ship))return false;
++            ||ai_lifting(owner,ship)||
++            (ai_defence_reserved97(owner,ship)&&!(allow_post && campaign_post254(owner,ship))))return false;
+         const auto order=ship->order_type->id;
+         // Native hit evasion, detector responses, escorting and current transport
+         // jobs keep their orders. Only reclaim the idle ship once that work ends.

@@ -1,0 +1,17 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1749,9 +1749,12 @@
+ 			card.push_back({'\x1b', "Halt Construction", C_STOP, U::None, true});
+ 			return unit_name(id);
+ 		}
+-        // Research and upgrades occupy the building's command card. Keep the
+-        // progress panel and its cancel chip, plus the normal Escape/Cancel slot.
++        // Research and upgrades occupy the building's command card, but a
++        // Hatchery-family building can still select its independent larvae.
++        // Selection must not issue an order or cancel the research in progress.
+         if (ut_building(u) && (unit_is_researching(u) || unit_is_upgrading(u))) {
++            if (unit_is_hatchery(u) && u_completed(u) && u_grounded_building(u))
++                card.push_back({pick_key("Select"), "Select Larva", C_SELECT, U::Zerg_Larva});
+             card.push_back({'\x1b', "Cancel", C_CANCEL, U::None, true,
+                 TechTypes::None, UpgradeTypes::None,
+                 uint16_t(unit_is_researching(u) ? 49 : 51)});

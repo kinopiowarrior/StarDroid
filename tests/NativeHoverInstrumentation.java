@@ -51,6 +51,9 @@ public final class NativeHoverInstrumentation extends NativeInstrumentation {
       check(pointer.release(hits,510,390,2220)==null,"Long press activates before next render");
       pointer.begin(updated,510,390,3000);
       check(pointer.release(hits,510,390,3100)==updated,"Quick tap no longer activates");
+      pointer.begin(updated,510,390,3500);
+      check(pointer.tooltip(hits,3900)==updated,"Late frame did not show the held-state tooltip");
+      check(pointer.release(hits,510,390,3550)==updated,"A late draw discarded an already-released short tap");
       pass("holdNeverActivatesButQuickTapDoes");
       pointer.begin(updated,510,390,4000);pointer.move(555,390,4300,10);
       check(pointer.tooltip(hits,4300)==b,"Hold and slide cannot inspect another button");

@@ -30,10 +30,9 @@ public final class Presentation78Test {
   NativeCampaign.Action first=new NativeCampaign.Action();first.type=2;first.sound=20;
   NativeCampaign.Action second=new NativeCampaign.Action();second.type=8;second.sound=21;second.text=2;second.duration=1;
   restored.actions.add(first);restored.actions.add(second);restored.replay();restored.tick(1);
-  check(NativeBridge.voice==20,"Briefing WAV immediately overwritten by transmission");
-  restored.tick(99999);check(NativeBridge.voice==20,"Unfinished briefing WAV was cut off");
-  NativeBridge.active=false;restored.tick(1);check(NativeBridge.voice==21,"Briefing did not continue after WAV");
-  check(restored.transmissionDuration>=8000,"Briefing timer truncates actual audio duration");
+  check(NativeBridge.voice==21,"Briefing transmission failed to play at its authored cue");
+  check(restored.transmissionDuration==1,"Recording length overrode the authored hold");
+  restored.tick(1);check(!restored.transmission && NativeBridge.voice==21,"Ending a hold cut off its recording");
   FakePrefs prefs=new FakePrefs();prefs.value="{\"version\":2,\"preset\":\"Custom\",\"holdMs\":350}";
   ControlSettings controls=new ControlSettings();controls.load(prefs);
   check(controls.originalLarvae&&!controls.singleLarvaMorph&&controls.holdMs==350,"Existing-user migration lost settings or default-on larvae");

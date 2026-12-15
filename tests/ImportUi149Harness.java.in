@@ -1,0 +1,113 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.widget.*;
+
+/** Real UI callbacks and preference sequencing on host Android adapters. */
+public final class ImportUi149Harness {
+  static int checks;
+  static void check(boolean yes,String why) { checks++;if(!yes)throw new AssertionError(why); }
+  static final class Queue { final ArrayDeque<Runnable> values=new ArrayDeque<>();void execute(Runnable r){values.add(r);}void drain(){while(!values.isEmpty())values.remove().run();} }
+  static final class NativeSurface {
+    boolean allowed=true,shutdown,awaited;int checks;
+    void checkDataMove(java.util.function.Consumer<Boolean> callback){checks++;callback.accept(allowed);}
+    void shutdown(){shutdown=true;}void awaitShutdown()throws IOException{check(shutdown,"Shutdown before await");awaited=true;}
+  }
+  static final class Host {
+    static final int PICK_DATA=10,PICK_REMASTERED_FOLDER=15;
+    final android.content.SharedPreferences prefs=new android.content.SharedPreferences();
+    final Queue io=new Queue(),main=new Queue();
+    final List<Object> widgets=new ArrayList<>();
+    NativeSurface game;GameDataOperation.Lease dataLease;
+    String notice="";boolean destroyed,throwPicker;int homes,request,picks;Intent intent;
+    File root;Host(File root){this.root=root;}
+    boolean busy(){return GameDataOperation.busy();}boolean isDestroyed(){return destroyed;}
+    int dp(int n){return n;}File gameDataDir(){return root;}File hd2SpriteRoot(){return root;}File dataDir(){return root;}
+    android.content.SharedPreferences getSharedPreferences(String name,int flags){return prefs;}
+    void showHome(){homes++;}void runOnUiThread(Runnable r){main.execute(r);}
+    void startActivityForResult(Intent value,int code){if(throwPicker)throw new android.content.ActivityNotFoundException();intent=value;request=code;picks++;}
+    LinearLayout section(LinearLayout parent,String label){LinearLayout panel=new LinearLayout();panel.items.add(label);parent.items.add(panel);return panel;}
+    TextView text(LinearLayout panel,String value,int size,int color){TextView view=new TextView();view.setText(PortText.text(value));panel.items.add(view);widgets.add(view);return view;}
+    Button button(LinearLayout panel,String value,Runnable action){Button view=new Button();view.setText(PortText.text(value));view.action=action;panel.items.add(view);widgets.add(view);return view;}
+    void languageSection(){LinearLayout panel=new LinearLayout();/* LANGUAGE_SECTION */}
+    /* METHODS */
+  }
+  static void click(Host host,int index) {AlertDialog.last.listener.onClick(AlertDialog.last,index);host.io.drain();host.main.drain();}
+  public static void main(String[]args)throws Exception {
+    PortText.load(new FileInputStream(args[0]));GameLocales149.configured=false;
+    Host h=new Host(new File(args[1]));
+    h.pickData();check(AlertDialog.last.adapter.getCount()==2,"Exactly two import choices");
+    for(int i=0;i<2;i++) {
+      android.view.View row=AlertDialog.last.adapter.getView(i,null,new android.view.ViewGroup());
+      TextView title=row.findViewById(android.R.id.text1),detail=row.findViewById(android.R.id.text2);
+      check(!title.text.isEmpty()&&!detail.text.isEmpty(),"Both choices have explanations");
+      check(!title.singleLine&&!detail.singleLine,"Import choice text wraps");
+      check(row.padding[1]>=12&&row.padding[3]>=12,"Choice touch target spacing");
+      if(i==0)check(detail.text.contains("Data")&&detail.text.contains(".build.info"),"Folder content requirement visible");
+      else check(detail.text.contains("MPQ")&&detail.text.contains("ZIP/RAR")&&detail.text.contains("all parts"),"Files accepts bothdataformats andmultipart hint");
+    }
+    click(h,0);check(h.request==15&&h.intent.action.equals(Intent.ACTION_OPEN_DOCUMENT_TREE),"Folder choice dispatch");
+    check((h.intent.flags&Intent.FLAG_GRANT_READ_URI_PERMISSION)!=0&&(h.intent.flags&Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)!=0,"Folder permission flags");
+    h.pickData();click(h,1);check(h.request==10&&h.intent.action.equals(Intent.ACTION_OPEN_DOCUMENT),"All files use automatic import dispatcher");
+    check(Boolean.TRUE.equals(h.intent.extras.get(Intent.EXTRA_ALLOW_MULTIPLE)),"Multipart andmultipleMPQ selection retained");
+    check(h.intent.type.equals("*/*")&&h.intent.categories.contains(Intent.CATEGORY_OPENABLE),"Both supported filetypes selectable");
+    int picks=h.picks;GameDataOperation.Lease busy=GameDataOperation.begin("Test import");h.pickData();h.pickFileData149();h.pickInstallationFolder149();check(h.picks==picks,"Busy import rejects newpickers");GameDataOperation.finish(busy,"");
+    GameDataStorage.present=false;h.pickFileData149();h.pickInstallationFolder149();check(h.picks==picks,"Missing SD doesnotopenpicker");GameDataStorage.present=true;
+    h.throwPicker=true;h.pickInstallationFolder149();check(h.notice.contains("No file picker"),"Missing folderpicker reported");h.pickFileData149();check(h.notice.contains("No file picker"),"Missing filepicker reported");h.throwPicker=false;
+
+    for(String language:PortText.availableLanguages(false)) {
+      PortText.select(language);h.pickData();
+      for(int i=0;i<2;i++){android.view.View row=AlertDialog.last.adapter.getView(i,null,new android.view.ViewGroup());TextView t=row.findViewById(android.R.id.text1),d=row.findViewById(android.R.id.text2);check(!t.text.isEmpty()&&!d.text.isEmpty(),"Localized choice populated");}
+      if(language.equals("ru")){android.view.View row=AlertDialog.last.adapter.getView(0,null,new android.view.ViewGroup());check(((TextView)row.findViewById(android.R.id.text1)).text.equals("Папка установленной игры"),"Russian import title");}
+    }
+    PortText.select("en");GameLocales149.media=new String[0];h.widgets.clear();h.languageSection();
+    List<Button> buttons=new ArrayList<>();for(Object w:h.widgets)if(w instanceof Button)buttons.add((Button)w);
+    check(buttons.size()==2&&buttons.get(0).enabled&&!buttons.get(1).enabled,"Text available butabsentmedia disabled");
+    check(buttons.get(1).text.equals("No game languages installed"),"Absentmedia isnotadvertisedEnglishinstalled");
+    check(h.widgets.indexOf(buttons.get(0))<h.widgets.indexOf(buttons.get(1)),"Independent languagecontrols");
+    check(((TextView)h.widgets.get(h.widgets.indexOf(buttons.get(0))+1)).text.contains("Menus"),"Text help below control");
+    check(((TextView)h.widgets.get(h.widgets.indexOf(buttons.get(1))+1)).text.contains("Briefings"),"Media help below control");
+    GameLocales149.media=new String[]{"en","ru"};
+    h.chooseLanguage149(false);check(AlertDialog.last.labels.length==3,"Only offered media+Auto displayed");
+    check(AlertDialog.last.labels[2].equals("Русский"),"Russian native language label");click(h,2);
+    check(h.prefs.getString("media-language149","").equals("ru"),"Selected Russianmedia persisted");
+    check(!h.prefs.values.containsKey("ui-language"),"Mediachoice doesnot overwriteappchoice");
+    h.chooseLanguage149(true);int pt=Arrays.asList(AlertDialog.last.labels).indexOf("Português (Brasil)");check(pt>0,"Imported Portuguese apptext selectable");click(h,pt);
+    check(h.prefs.getString("ui-language","").equals("pt-BR")&&!h.prefs.getBoolean("ui-language-auto",true),"Raw importedlocale survivesappfallback");
+    check(PortText.language.equals("en"),"Unsupported bundledappcaptions fallbackEnglish");
+    check(h.prefs.getString("media-language149","").equals("ru"),"Appchoice keepsmedia independent");
+    check(GameLocales149.configured&&GameLocales149.textPreference.equals("pt-BR")&&GameLocales149.mediaPreference.equals("ru"),"Initial/options-only localizedcaption configuration");
+    h.chooseLanguage149(true);click(h,0);check(h.prefs.getBoolean("ui-language-auto",false),"Auto independentchoice restored");
+    h.prefs.edit().putString("media-language149","ru").commit();GameLocales149.media=new String[]{"en"};
+    check(h.languageValue149(GameLocales149.inspect(h.root,h.root),false).equals("Русский → English"),"Missing selectedlocale fallback visible");
+    NativeSurface live=new NativeSurface();live.allowed=false;h.game=live;String before=h.prefs.getString("media-language149","");h.applyLanguage149(false,"en");
+    check(live.checks==1&&!live.shutdown&&!GameDataOperation.busy(),"Active game blocks language reload");
+    check(h.prefs.getString("media-language149","").equals(before)&&h.notice.contains("main menu"),"Blocked choice preserves preference");
+    live.allowed=true;h.applyLanguage149(false,"en");check(live.shutdown&&GameDataOperation.busy()&&h.game==live,"Shutdown beforeworkerpreferencewrite");
+    check(h.prefs.getString("media-language149","").equals(before),"No premature settingswrite");h.io.drain();
+    check(live.awaited&&h.game==live,"Wait before nativehandle reuse");h.main.drain();check(h.game==null&&!GameDataOperation.busy()&&h.prefs.getString("media-language149","").equals("en"),"Mainmenu rebuild andoperation release");
+    h.prefs.failWrites=true;h.applyLanguage149(false,"ru");h.io.drain();h.main.drain();check(!GameDataOperation.busy()&&h.notice.contains("Could not save"),"Preferencefailure releaseslease");h.prefs.failWrites=false;
+    h.destroyed=true;picks=h.prefs.commits;h.applyLanguage149(true,"de");h.io.drain();h.main.drain();check(h.prefs.commits==picks,"Destroyedactivity cannot mutate settings");
+    // Imported menu translations are consulted even when app captions fall backtoEnglish.
+    GameLocales149.overlay.put("Start","Iniciar instalado");PortText.select("en");check(PortText.text("Start").equals("Iniciar instalado")&&PortText.known("Start").equals("Iniciar instalado"),"Installedtext overridesEnglish earlyreturn");
+    GameLocales149.overlay.clear();check(PortText.text("Start").equals("Start"),"Removing overlay cannot leave oldcachedtext");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"appLanguages\":9,\"importChoices\":2}");
+  }
+}
+class GameDataStorage {static boolean present=true;static boolean available(Object o){return present;}}
+class Hd2SpritePack {static File current(File f){return f;}}
+class GameLanguage {static boolean russianData;static String installedLanguage(File f){return "en";}static void selectDataLanguage(String c){russianData=c.equals("ru");}static void selectMapText(String c){}}
+class GameLocales149 {
+  static boolean configured;static String textPreference,mediaPreference;static String[] media={"en","ru"};static Map<String,String> overlay=new HashMap<>();
+  static String installedText(String value){return overlay.get(value);}
+  static Selection inspect(File game,File generation){return new Selection();}
+  static Selection configure(File game,File generation,String text,String audio){configured=true;textPreference=text;mediaPreference=audio;return inspect(game,generation);}
+  static String languageName(String code){return code.equals("ru")?"Русский":code.equals("pt-BR")?"Português (Brasil)":code.equals("de")?"Deutsch":"English";}
+  static class Selection {
+    String[] textCodes(){return new String[]{"en","ru","de","pt-BR"};}String[] mediaCodes(){return media;}
+    String resolveText(String c){return c.equals("auto")?"en":c;}String resolveMedia(String c){return Arrays.asList(media).contains(c)?c:"en";}
+  }
+}

@@ -1,0 +1,87 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -38,6 +38,13 @@
+     // Completed attack preparations keep their launched armies independent
+     // from the next scripted wave. Schema23; older saves start with no groups.
+     std::array<a_vector<assault158>,8> assaults158;
++    struct supply_watch161 {
++        unit_id worker; int type=0; xy position, target; int last_progress=0;
++    };
++    // Unpaid supply placements can otherwise suppress every later supply
++    // request forever. Only Original skirmishes populate these saved watches.
++    std::array<a_vector<supply_watch161>,8> supply_watches161{};
++    bool supply_recovery161=true; // Disabled only by exact legacy160 replay rules.
+     struct thread {
+         int owner = 0, pc = 0, wake = 0, file = 0, town_index = 0;
+         a_vector<int> calls;
+@@ -1503,6 +1510,61 @@
+             if(!ut_building(type)||xy_length(worker->position-worker->order_target.pos)>128
+                 ||can_place_building(worker,owner,type,worker->order_target.pos,false,false))continue;
+             cancel_build_queue(worker);issue_order(worker,false,get_order_type(Orders::Stop),{});
++        }
++    }
++    bool ai_supply_builder161(int owner,const unit_t* worker) const {
++        if(!worker||worker->owner!=owner||unit_dying(worker)||!u_completed(worker)
++            ||u_loaded(worker)||us_hidden(worker)||unit_is_disabled(worker)
++            ||u_order_not_interruptible(worker)||u_iscript_nobrk(worker)
++            ||worker->current_build_unit||worker->build_queue.empty())return false;
++        const auto type=worker->build_queue.front()->id;const auto order=worker->order_type->id;
++        return (unit_is(worker,UnitTypes::Terran_SCV)&&type==UnitTypes::Terran_Supply_Depot
++                &&order==Orders::PlaceBuilding&&worker->order_state==1)
++            ||(unit_is(worker,UnitTypes::Protoss_Probe)&&type==UnitTypes::Protoss_Pylon
++                &&order==Orders::PlaceProtossBuilding&&worker->order_state>=1&&worker->order_state<=2);
++    }
++    void ai_recover_supply161(int owner) {
++        auto& watches=supply_watches161[owner];
++        if(!supply_recovery161||!melee_ai||melee_ai_level!=3||st.players[owner].controller!=player_t::controller_computer_game
++            ||!ai_minerals_depleted160(owner)){watches.clear();return;}
++        watches.erase(std::remove_if(watches.begin(),watches.end(),[&](const supply_watch161& watch){
++            return !ai_supply_builder161(owner,get_unit(watch.worker));
++        }),watches.end());
++        for(auto* worker:ptr(st.player_units[owner]))if(ai_supply_builder161(owner,worker)) {
++            const auto id=get_unit_id(worker);const int type=int(worker->build_queue.front()->id);
++            auto found=std::find_if(watches.begin(),watches.end(),[&](const supply_watch161& watch){return watch.worker==id;});
++            if(found==watches.end()) {
++                watches.push_back({id,type,worker->position,worker->order_target.pos,ai_clock});continue;
++            }
++            auto& watch=*found;
++            if(xy_length(worker->position-watch.position)>=32||watch.target!=worker->order_target.pos||watch.type!=type) {
++                watch={id,type,worker->position,worker->order_target.pos,ai_clock};continue;
++            }
++            // Give temporary traffic 480 simulation frames to clear. A
++            // builder advancing one build tile resets the clock. Sub-tile
++            // collision oscillation is not progress toward a stalled site.
++            // No building exists yet and its cost has not been paid. Retiring
++            // only that stale reservation lets the ordinary stock supply goal
++            // pick another builder/site; it does not manufacture supply.
++            if(ai_clock-watch.last_progress<24*20)continue;
++            cancel_build_queue(worker);issue_order(worker,false,get_order_type(Orders::Stop),{});
++            watches.erase(found);
++        }
++    }
++    void ai_validate_supply_watches161() const {
++        for(const auto& watches:supply_watches161) {
++            if(watches.size()>1700||(!supply_recovery161&&!watches.empty()))throw std::runtime_error("Invalid saved AI supply watch count");
++            a_vector<uint32_t> ids;
++            for(const auto& watch:watches) {
++                if(!watch.worker.raw_value||watch.worker.raw_value>0x7fffffffu||!watch.worker.index()
++                    ||watch.worker.index()>decltype(st.units_container)::maximum_size||(watch.type!=109&&watch.type!=156)
++                    ||!is_in_map_bounds(watch.position)||!is_in_map_bounds(watch.target)
++                    ||watch.last_progress<0||watch.last_progress>ai_clock)
++                    throw std::runtime_error("Invalid saved AI supply watch");
++                ids.push_back(watch.worker.raw_value);
++            }
++            std::sort(ids.begin(),ids.end());
++            if(std::adjacent_find(ids.begin(),ids.end())!=ids.end())throw std::runtime_error("Duplicate saved AI supply watch");
+         }
+     }
+     void ai_recover_gas160(int owner) {
+@@ -2230,7 +2292,7 @@
+         return {}; // Missing/busy Lair cannot freeze the rest of the economy.
+     }
+     void ai_manage(int owner,int index=0) {
+-        if(index==0){ai_assign_workers158(owner);ai_recover_placement160(owner);ai_recover_gas160(owner);}
++        if(index==0){ai_assign_workers158(owner);ai_recover_placement160(owner);ai_recover_supply161(owner);ai_recover_gas160(owner);}
+         town_scope scope(*this,owner,index);
+         auto& a=ai_town(owner);
+         a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());

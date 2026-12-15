@@ -1,0 +1,89 @@
+// android.R
+package android;
+public class R {public static class id {public static final int undo=1,redo=2,copy=3,cut=4,paste=5,pasteAsPlainText=6,selectAll=7;}}
+// android.os.Build
+package android.os;
+public class Build {public static class VERSION {public static final int SDK_INT=35;}}
+// android.content.Context
+package android.content;
+public class Context {public static final String CLIPBOARD_SERVICE="clipboard"; public String getPackageName(){return "test";}
+public <T> T getSystemService(Class<T> cls){return null;}public Object getSystemService(String key){return null;}}
+// android.content.ClipboardManager
+package android.content;
+public class ClipboardManager {public void setPrimaryClip(ClipData d){} public ClipData getPrimaryClip(){return null;}}
+// android.content.ClipData
+package android.content;
+public class ClipData {public static ClipData newPlainText(String label,CharSequence value){return new ClipData();}
+public int getItemCount(){return 0;}public Item getItemAt(int i){return null;}public static class Item {public CharSequence coerceToText(Context c){return "";}}}
+// android.view.View
+package android.view;
+import android.content.*;
+public class View {private Context c;public View(Context c){this.c=c;}public Context getContext(){return c;}}
+// android.view.KeyEvent
+package android.view;
+public class KeyEvent {public static final int ACTION_UP=1,ACTION_MULTIPLE=2,ACTION_DOWN=0,KEYCODE_ENTER=66,KEYCODE_NUMPAD_ENTER=160,KEYCODE_DEL=67,KEYCODE_FORWARD_DEL=112,KEYCODE_DPAD_LEFT=21,KEYCODE_DPAD_RIGHT=22,KEYCODE_MOVE_HOME=122,KEYCODE_MOVE_END=123,KEYCODE_Z=54,KEYCODE_Y=53;
+public int getAction(){return 0;}public String getCharacters(){return null;}public boolean isShiftPressed(){return false;}public boolean isCtrlPressed(){return false;}public int getKeyCode(){return 0;}public int getUnicodeChar(){return 0;}}
+// android.text.Spanned
+package android.text;
+public interface Spanned {int SPAN_EXCLUSIVE_EXCLUSIVE=33;}
+// android.text.InputType
+package android.text;
+public class InputType {public static final int TYPE_CLASS_TEXT=1,TYPE_TEXT_VARIATION_PERSON_NAME=96,TYPE_TEXT_FLAG_CAP_WORDS=8192,TYPE_TEXT_FLAG_CAP_SENTENCES=16384;}
+// android.text.TextUtils
+package android.text;
+public class TextUtils {public static int getCapsMode(CharSequence t,int pos,int flags){return 0;}}
+// android.text.Editable
+package android.text;
+public interface Editable extends CharSequence {Editable delete(int a,int b);Editable replace(int a,int b,CharSequence value);int nextSpanTransition(int start,int stop,Class<?> kind);}
+// android.text.style.CharacterStyle
+package android.text.style;
+public class CharacterStyle {}
+// android.text.style.BackgroundColorSpan
+package android.text.style;
+public class BackgroundColorSpan extends CharacterStyle {public BackgroundColorSpan(int color){}}
+// android.text.Selection
+package android.text;
+public class Selection {
+public static int getSelectionStart(CharSequence t){return ((SpannableStringBuilder)t).anchor;}
+public static int getSelectionEnd(CharSequence t){return ((SpannableStringBuilder)t).caret;}
+public static void setSelection(Editable t,int a,int b){((SpannableStringBuilder)t).anchor=a;((SpannableStringBuilder)t).caret=b;}
+public static void setSelection(Editable t,int a){setSelection(t,a,a);}}
+// android.text.SpannableStringBuilder
+package android.text;
+public class SpannableStringBuilder implements Editable {
+StringBuilder data=new StringBuilder();public int anchor=-1,caret=-1,from=-1,to=-1;int styleA=-1,styleB=-1;
+public SpannableStringBuilder(){}public SpannableStringBuilder(CharSequence v){data.append(v);}
+public int length(){return data.length();}public char charAt(int i){return data.charAt(i);}public CharSequence subSequence(int a,int b){return data.substring(a,b);}public String toString(){return data.toString();}
+public Editable delete(int a,int b){return replace(a,b,"");}
+public Editable replace(int a,int b,CharSequence v){data.replace(a,b,v.toString());anchor=caret=a+v.length();styleA=styleB=-1;if(v instanceof SpannableStringBuilder){SpannableStringBuilder s=(SpannableStringBuilder)v;if(s.styleA>=0){styleA=a+s.styleA;styleB=a+s.styleB;}}return this;}
+public void setSpan(Object span,int a,int b,int flags){styleA=a;styleB=b;}
+public int nextSpanTransition(int a,int b,Class<?> k){if(styleA>a)b=Math.min(b,styleA);if(styleB>a)b=Math.min(b,styleB);return b;}}
+// android.view.inputmethod.EditorInfo
+package android.view.inputmethod;
+public class EditorInfo {public static final int IME_ACTION_DONE=6,IME_ACTION_SEND=4,IME_NULL=0,IME_FLAG_NO_EXTRACT_UI=0x10000000,IME_FLAG_NO_FULLSCREEN=0x2000000;
+public int inputType,imeOptions,fieldId,initialSelStart,initialSelEnd,initialCapsMode;public String packageName,fieldName;public void setInitialSurroundingText(CharSequence t){}}
+// android.view.inputmethod.ExtractedText
+package android.view.inputmethod;
+public class ExtractedText {public static final int FLAG_SINGLE_LINE=1;public CharSequence text;public int startOffset,partialStartOffset,partialEndOffset,selectionStart,selectionEnd,flags;}
+// android.view.inputmethod.ExtractedTextRequest
+package android.view.inputmethod;
+public class ExtractedTextRequest {public int token;}
+// android.view.inputmethod.InputMethodManager
+package android.view.inputmethod;
+import android.view.*;
+public class InputMethodManager {public void updateSelection(View v,int a,int b,int c,int d){}public void updateExtractedText(View v,int t,ExtractedText e){}}
+// android.view.inputmethod.BaseInputConnection
+package android.view.inputmethod;
+import android.view.*;import android.text.*;
+public class BaseInputConnection {
+public static final int GET_EXTRACTED_TEXT_MONITOR=1;public BaseInputConnection(View view,boolean editor){}
+public Editable getEditable(){return null;}public boolean beginBatchEdit(){return true;}public boolean endBatchEdit(){return false;}
+public boolean commitText(CharSequence v,int cursor){return replace(v,cursor,false);}public boolean setComposingText(CharSequence v,int c){return replace(v,c,true);}
+private boolean replace(CharSequence v,int cursor,boolean composing){SpannableStringBuilder e=(SpannableStringBuilder)getEditable();int a=e.from,b=e.to;if(a<0){a=Math.min(e.anchor,e.caret);b=Math.max(e.anchor,e.caret);}e.replace(a,b,v);int p=cursor>0?a+v.length()+cursor-1:a+cursor;Selection.setSelection(e,Math.max(0,Math.min(e.length(),p)));e.from=composing?a:-1;e.to=composing?a+v.length():-1;return true;}
+public static void removeComposingSpans(Editable e){((SpannableStringBuilder)e).from=((SpannableStringBuilder)e).to=-1;}
+public static int getComposingSpanStart(Editable e){return ((SpannableStringBuilder)e).from;}public static int getComposingSpanEnd(Editable e){return ((SpannableStringBuilder)e).to;}
+public boolean setComposingRegion(int a,int b){SpannableStringBuilder e=(SpannableStringBuilder)getEditable();e.from=a;e.to=b;return true;}
+public boolean finishComposingText(){removeComposingSpans(getEditable());return true;}public boolean setSelection(int a,int b){Selection.setSelection(getEditable(),a,b);return true;}
+public boolean deleteSurroundingText(int before,int after){Editable e=getEditable();int a=Math.min(Selection.getSelectionStart(e),Selection.getSelectionEnd(e)),b=Math.max(Selection.getSelectionStart(e),Selection.getSelectionEnd(e));e.delete(b,Math.min(e.length(),b+after));e.delete(Math.max(0,a-before),a);return true;}
+public boolean deleteSurroundingTextInCodePoints(int before,int after){Editable e=getEditable();int a=Selection.getSelectionStart(e),b=Selection.getSelectionEnd(e);return deleteSurroundingText(a-Character.offsetByCodePoints(e,a,-Math.min(before,Character.codePointCount(e,0,a))),Character.offsetByCodePoints(e,b,Math.min(after,Character.codePointCount(e,b,e.length())))-b);}
+public ExtractedText getExtractedText(ExtractedTextRequest r,int flags){return null;}public boolean performEditorAction(int action){return false;}public boolean sendKeyEvent(KeyEvent event){return false;}public boolean performContextMenuAction(int id){return false;}public void closeConnection(){}}

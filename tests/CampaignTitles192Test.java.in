@@ -1,0 +1,48 @@
+package org.openbw.androidtest;
+import java.io.*;import java.nio.charset.*;import java.nio.file.*;import java.util.*;import org.json.*;
+public final class CampaignTitles192Test {
+  static int checks,ownedCaptions;static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static byte[] story(String title,Charset charset){return ("</BACKGROUND glue/palta/terrana.pcx>\n</FONTCOLOR glue/palta/tfont.pcx>\n</SCREENLOWERLEFT>\n\""+title+"\"\n\nMission location\n</PAGE>\n").getBytes(charset);}
+  static File put(File root,String path,byte[] data)throws Exception{File f=new File(root,path);Files.createDirectories(f.toPath().getParent());Files.write(f.toPath(),data);return f;}
+  static class Surface{final CampaignTitles192 campaignTitles192=new CampaignTitles192();File gameFiles;Surface(File f){gameFiles=f;}
+@METHOD@
+  }
+  public static void main(String[] args)throws Exception{
+    String[][] pairs={{"ru","Бегство с Айура"},{"de","Flucht von Aiur"},{"fr","La fuite d’Aïur"},{"ko","아이어 탈출"},{"ja","アイアーからの脱出"},{"zh","逃离艾尔"},{"zh-TW","逃離艾爾"}};
+    for(String[] pair:pairs){Charset encoding=GameLanguage.charsetFor116(pair[0]);check(CampaignTitles192.storyTitle(story(pair[1],encoding),encoding).equals(pair[1]),"Legacy authored caption corrupted for "+pair[0]);check(CampaignTitles192.storyTitle(story(pair[1],StandardCharsets.UTF_8),encoding).equals(pair[1]),"UTF8 caption corrupted");}
+    check(CampaignTitles192.storyTitle(story("\u0002  Escape  from Aiur  ",StandardCharsets.UTF_8),GameLanguage.WESTERN).equals("Escape from Aiur"),"Palette/layout controls leaked");
+    for(String marks:new String[]{"“”","«»","„“","「」","『』","＂＂"}){String text=new String(story("Бегство",StandardCharsets.UTF_8),StandardCharsets.UTF_8).replace("\"Бегство\"",marks.charAt(0)+"Бегство"+marks.charAt(1));check(CampaignTitles192.storyTitle(text.getBytes(StandardCharsets.UTF_8),GameLanguage.RUSSIAN).equals("Бегство"),"Authored quotation style unsupported");}
+    String narrative="</SCREENLEFT>\n\"Narrative quotation\"\n</PAGE>\n";check(CampaignTitles192.storyTitle(narrative.getBytes(StandardCharsets.UTF_8),GameLanguage.WESTERN).isEmpty(),"Narrative quotation became a mission title");
+    String ambiguity=new String(story("First",StandardCharsets.UTF_8),StandardCharsets.UTF_8)+new String(story("Second",StandardCharsets.UTF_8),StandardCharsets.UTF_8);check(CampaignTitles192.storyTitle(ambiguity.getBytes(StandardCharsets.UTF_8),GameLanguage.WESTERN).isEmpty(),"Ambiguous titlecards guessed a caption");
+    Path dir=Files.createTempDirectory("campaign-titles192");File source=put(dir.toFile(),"story.bundle",new byte[]{1});CampaignTitles192 cache=new CampaignTitles192();int[] reads={0};byte[][] bytes={story("Бегство с Айура",GameLanguage.RUSSIAN)};CampaignTitles192.Reader reader=()->{reads[0]++;return bytes[0];};
+    check(cache.title(source,"rez/estp01x.txt","ru","Escape from Aiur",reader).equals("Бегство с Айура"),"Caption provider ignored archive title");cache.title(source,"rez/estp01x.txt","ru","Escape from Aiur",reader);check(reads[0]==1,"Repeated frame reads source");bytes[0]=story("Побег",GameLanguage.RUSSIAN);Files.write(source.toPath(),new byte[]{1,2});check(cache.title(source,"rez/estp01x.txt","ru","Escape from Aiur",reader).equals("Побег")&&reads[0]==2,"Changed import reused stale title");cache.title(source,"rez/estp01x.txt","en","Escape from Aiur",reader);check(reads[0]==3,"Locale change reused stale decode");cache.title(source,"rez/estp02x.txt","en","Dunes",reader);check(reads[0]==4,"Same bundle conflates distinct mission captions");cache.clear();cache.title(source,"rez/estp01x.txt","ru","Escape from Aiur",reader);check(reads[0]==5,"Generation invalidation retained old source");
+    check(cache.title(null,"a","ru","Escape from Aiur",reader).equals("Escape from Aiur"),"Missing source loses canonical fallback");cache.clear();check(cache.title(source,"a","ru","Escape from Aiur",()->{throw new IOException("missing");}).equals("Escape from Aiur"),"Unreadable archive loses fallback");cache.clear();check(cache.title(source,"a","ru","Escape from Aiur",()->new byte[]{1,2,3}).equals("Escape from Aiur"),"Malformed source loses fallback");
+    check(CampaignTitles192.fileLocale(dir.resolve("locales/ruru/assets/rez/a.txt").toFile(),dir.toFile(),"en").equals("ru"),"Fallback file decoded as requested rather than source locale");
+    File game=dir.resolve("game").toFile();game.mkdirs();File pack=dir.resolve("generation").toFile();JSONObject mission=new JSONObject("{\"id\":\"expprotoss01\",\"code\":301,\"opening\":\"rez/estp01x.txt\",\"title\":\"Escape from Aiur\"}");Surface surface=new Surface(game);
+    put(pack,"locales/enus/assets/rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));put(pack,"locales/ruru/assets/rez/estp01x_hd.txt",story("БЕГСТВО С АЙУРА",GameLanguage.RUSSIAN));put(pack,"locales/ruru/assets/rez/stat_txt.json","[{\"Key\":\"FIRST_UNIT_STRING\",\"Value\":\"Морпех\"}]".getBytes(StandardCharsets.UTF_8));
+    GameLocales149.configure(game,pack,"ru","en");check(surface.localizedMissionTitle192(mission).equals("БЕГСТВО С АЙУРА"),"Selected campaign language/HD titlecard loses to English speech or SD fallback");GameLocales149.configure(game,pack,"en","ru");check(surface.localizedMissionTitle192(mission).equals("Escape from Aiur"),"Voice language overrides text language");
+    Files.delete(new File(pack,"locales/enus/assets/rez/estp01x.txt").toPath());put(pack,"locales/enus/assets/rez/estt01.txt",story("WASTELAND",StandardCharsets.UTF_8));put(game,"StarDroid-Story-BroodWar.zip",new byte[]{1});NativeBridge.assets.put("8:rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));GameLocales149.inspectFresh150(game,pack);GameLocales149.configure(game,pack,"en","ru");check(surface.localizedMissionTitle192(mission).equals("Escape from Aiur"),"Unrelated installed locale displaced English original archive");put(pack,"locales/enus/assets/rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));
+    Files.delete(new File(pack,"locales/ruru/assets/rez/estp01x_hd.txt").toPath());GameLocales149.inspectFresh150(game,pack);GameLocales149.configure(game,pack,"ru","ru");check(surface.localizedMissionTitle192(mission).equals("Escape from Aiur"),"Missing translation loses canonical fallback");
+    GameLocales149.clear();put(game,"StarDroid-Story-BroodWar.zip",new byte[]{1});NativeBridge.assets.put("8:rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));check(surface.localizedMissionTitle192(mission).equals("Escape from Aiur"),"Original story archive caption unavailable");check(NativeBridge.lastSlot==8,"Campaign caption accessed wrong/native live map slot");
+    JSONObject secret=new JSONObject("{\"id\":\"expbonus\",\"code\":599,\"opening\":null,\"title\":\"Dark Origin\"}");NativeBridge.assets.put("8:rez/estz09bx.txt",story("DARK ORIGIN",StandardCharsets.UTF_8));check(surface.localizedMissionTitle192(secret).equals("Dark Origin"),"Secret's authored titlecard not found");
+    File historyPack=dir.resolve("history-only").toFile();
+    JSONArray history=new JSONArray();
+    for (int i=0;i<56;i++) history.put(new JSONObject().put("Value",""));
+    String imported="Локализованное название Айура";
+    history.put(new JSONObject().put("Value", imported));
+    put(historyPack,"locales/ruru/assets/sd/rez/gluhist.json",history.toString().getBytes(StandardCharsets.UTF_8));
+    put(historyPack,"locales/enus/assets/rez/estp01x.txt",story("ESCAPE FROM AIUR",StandardCharsets.UTF_8));
+    GameLocales149.configure(game,historyPack,"ru","en");
+    check(surface.localizedMissionTitle192(mission).equals(imported),"Localized history row lost to fallback title card");
+    File reordered=put(historyPack,"keyed-gluhist.json",new JSONArray()
+        .put(new JSONObject().put("Key","histEXPPROTOSS_7").put("Value","Мятежник"))
+        .put(new JSONObject().put("id","histPROTOSS_7").put("Value","Родина"))
+        .put(new JSONObject().put("Key","histPROTOSS_6").put("Value","Во тьму")).toString().getBytes(StandardCharsets.UTF_8));
+    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(207)).equals("Родина"),"Reordered original campaign titles lost their IDs");
+    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(307)).equals("Мятежник"),"Expansion mission matched the original campaign's ID");
+    check(cache.historyTitle(reordered,CampaignTitles192.historyRow(201)).isEmpty(),"Invented title for missing localized mission");
+    GameLocales149.clear();
+    if(args.length>0){File owned=new File(args[0]);GameLocales149.configure(game,owned,"en","en");JSONArray missions=new JSONArray(new String(Files.readAllBytes(Paths.get(args[1])),StandardCharsets.UTF_8));surface.campaignTitles192.clear();for(int i=0;i<missions.length();i++){JSONObject m=missions.getJSONObject(i);String opening=m.optString("id").equals("expbonus")?"rez/estz09bx.txt":m.optString("opening");List<File> files=GameLocales149.storyFiles151(opening,false);check(!files.isEmpty(),"Owned titlecard missing "+m.optString("id"));String extracted=CampaignTitles192.storyTitle(Files.readAllBytes(files.get(0).toPath()),GameLanguage.WESTERN);check(extracted.equalsIgnoreCase(m.optString("title")),"Owned authored title disagrees with formal mission caption: "+m.optString("id")+" = "+extracted);check(surface.localizedMissionTitle192(m).equals(m.optString("title")),"English formal caption regressed "+m.optString("id"));ownedCaptions++;}}
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"ownedCaptions\":"+ownedCaptions+"}");
+  }
+}

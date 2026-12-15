@@ -1,0 +1,90 @@
+{
+  "origin": "Synthetic security regression payloads made with official RAR6.24 and7.30beta2. No game data.",
+  "archives": [
+    {
+      "name": "stored-seed",
+      "file": "stored-seed.rar",
+      "sha256": "031341d5d784dc6381d93dd299d088bf70230dd09ac31b31b1ffe4e0c05a37c4",
+      "options": [
+        "-ma4",
+        "-m0"
+      ]
+    },
+    {
+      "name": "hierarchy-seed",
+      "file": "hierarchy-seed.rar",
+      "sha256": "12e4418966ab7a46e083f6ed71848e28cd0856d53dc671b82fcc0ae7104b3726",
+      "options": [
+        "-ma4",
+        "-m0"
+      ]
+    },
+    {
+      "name": "case-collision",
+      "file": "case-collision.rar",
+      "sha256": "70e8119a0490e526e45d74274844fda6b21644911844036ec45d39c45af840a8",
+      "options": []
+    },
+    {
+      "name": "unicode-case-collision",
+      "file": "unicode-case-collision.rar",
+      "sha256": "9f76717eb6e58f253a7e838798b359f3a63191e73ed22149b92fb60877290ee8",
+      "options": []
+    },
+    {
+      "name": "folder-case-collision",
+      "file": "folder-case-collision.rar",
+      "sha256": "ecc1ef9dc01be2e82819fa4c9aab43e730e79fc32ad015f1aa74ff5e278a4bbb",
+      "options": []
+    },
+    {
+      "name": "symlink-rar5",
+      "file": "symlink-rar5.rar",
+      "sha256": "6afa732357045c4b4c1e03d32a2e49bdb2050b1e5583e79e9167ac5ddfb97465",
+      "options": [
+        "-ol"
+      ]
+    },
+    {
+      "name": "symlink-rar4",
+      "file": "symlink-rar4.rar",
+      "sha256": "decba5abc9ef58527d6463aa0b6c9a86cc4cbcff43ea7bc932a57c4e253984e0",
+      "options": [
+        "-ol",
+        "-ma4"
+      ]
+    },
+    {
+      "name": "hardlink-rar5",
+      "file": "hardlink-rar5.rar",
+      "sha256": "eb03c874328347b1690a8f49c3d8bbf2873a66d51ea715fd559139c70aaa6c72",
+      "options": [
+        "-oh"
+      ]
+    },
+    {
+      "name": "encrypted-data",
+      "file": "encrypted-data.rar",
+      "sha256": "47a5515abaafa314d55615fce0dc898f50469862a1179a63cc3c10be7ca78790",
+      "options": [
+        "-psecret"
+      ]
+    },
+    {
+      "name": "encrypted-headers",
+      "file": "encrypted-headers.rar",
+      "sha256": "cded21882f1957e14f9e46505e36d094eab63ace2c1f92c3c90a4920259f9b47",
+      "options": [
+        "-hpsecret"
+      ]
+    },
+    {
+      "name": "large-dictionary",
+      "file": "large-dictionary.rar",
+      "sha256": "41bee54d4c130a338c831664f5030acc274a065921b19f5270e4bc766bb34f7d",
+      "options": [
+        "-md512m"
+      ]
+    }
+  ]
+}

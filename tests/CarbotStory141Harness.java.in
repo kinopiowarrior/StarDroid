@@ -1,0 +1,109 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import org.json.*;
+
+/** Execute shared HD story selection and the classic parser on installed scripts. */
+public final class CarbotStory141Harness {
+  static int checks, carbotPages, classicPages, normalMovies;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class Bitmap { final byte[] bytes; Bitmap(byte[] b){bytes=b;} }
+  static final class StoryLayout {}
+  static final class NativeArt {
+    static String normal(String n){return n.replace('\\','/').toLowerCase(Locale.ROOT);}
+    static final class PCX {
+      static PCX blackStoryBackdrop(int[] palette){byte[] b=new byte[128];b[0]=10;return new PCX(b,false,-1);}
+
+      final Bitmap image; final int[] palette=new int[256];
+      PCX(byte[] b,boolean transparent,int index){check(b!=null&&b.length>=128&&(b[0]&255)==10,"Original PCX unavailable");image=new Bitmap(b);}
+    }
+    static final class Font {
+      boolean modern;int color;
+      Font presentation(boolean extended){Font f=new Font();f.modern=RemasteredArt.enabled();return f;}
+      Font withShadedColor(int c){color=c;return this;}
+      Font withColor(int c){color=c;return this;}
+    }
+    int[] pcxPalette(String path){return new int[256];}
+    PCX pcx(String path,boolean transparent,int index){return PCX.blackStoryBackdrop(pcxPalette(path));}
+    Font font(String size,PCX tint,int[] palette,int spacing){return new Font();}
+  }
+  static final class RemasteredArt {
+    static File root;static boolean hd,carbot;static final List<String> artwork=new ArrayList<>();
+    static boolean enabled(){return hd;}static File directory(){return root;}
+    static File file(String name){File f=new File(root,NativeArt.normal(name));return f.isFile()?f:null;}
+    static void pcx(String name,NativeArt.PCX image){artwork.add("hd2/"+NativeArt.normal(name).replaceFirst("\\.pcx$",".dds"));}
+  }
+  static final class NativeData {static byte[] read(InputStream in,int max)throws IOException{ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];for(int n;(n=in.read(b))!=-1;){if(out.size()+n>max)throw new IOException();out.write(b,0,n);}return out.toByteArray();}}
+  static final class NativeBridge {
+    static Path assets;
+    static byte[] asset(int slot,String name){try{return Files.readAllBytes(assets.resolve(NativeArt.normal(name)));}catch(IOException absent){return null;}}
+  }
+  static final class GameLanguage {static String dataCode(){return "en";}static String decode(byte[] b){return new String(b,StandardCharsets.UTF_8);}}
+  static final class RemasteredStory {
+    static final int TEXT_COLOR=0xffb4ff00;
+    static final class Caption {}
+    static final class Page {String video="",background="",tint="",text="";boolean automatic,lower,textbox;int duration;}
+    final List<Page> pages;
+    RemasteredStory(List<Page> p,NativeArt a,int archive){pages=p;normalMovies++;}
+    /* STORY_METHODS */
+  }
+  static final class Surface {
+    static final class StoryPage {Bitmap background;NativeArt.Font font,sourceFont;NativeArt.PCX sourceBackground;String backgroundPath,text;int duration=5000;boolean lower;StoryLayout layout;RemasteredStory.Caption caption137;}
+    boolean expansion;final NativeArt art=new NativeArt();final ArrayList<StoryPage> story=new ArrayList<>();
+    int storyIndex;double storyTime;RemasteredStory remasteredStory;Runnable storyContinuation;String failure="";
+    void closeStory127(){story.clear();remasteredStory=null;}void showBriefing(){}
+    /* SURFACE_METHODS */
+  }
+  public static void main(String[]args)throws Exception {
+    NativeBridge.assets=Paths.get(args[0]);File normalRoot=new File(args[1]),carbotRoot=new File(args[3]);
+    JSONArray scripts=new JSONArray(new String(Files.readAllBytes(Paths.get(args[2])),StandardCharsets.UTF_8));
+    Set<String> illustrations=new TreeSet<>();int normalHD=0,carbotHD=0;
+    for(int i=0;i<scripts.length();i++) {
+      String name=scripts.getString(i);JSONObject mission=new JSONObject().put("opening",name);
+      RemasteredArt.root=carbotRoot;RemasteredArt.hd=true;RemasteredArt.carbot=true;RemasteredArt.artwork.clear();
+      Surface cartoon=new Surface();cartoon.loadStory(mission);
+      check(cartoon.failure.isEmpty(),name+": "+cartoon.failure);
+      check(cartoon.remasteredStory!=null||!cartoon.story.isEmpty(),"Carbot lost story: "+name);
+      if(cartoon.remasteredStory!=null)carbotHD++;
+      for(Surface.StoryPage page:cartoon.story) {
+        check(page.font.modern&&page.font.color==RemasteredStory.TEXT_COLOR,"Carbot caption became classic/pixel font");
+        check(page.sourceBackground!=null&&page.background==page.sourceBackground.image,"Carbot page lost original geometry source");
+        String n="hd2/"+NativeArt.normal(page.backgroundPath).replaceFirst("\\.pcx$",".dds");
+        check(RemasteredArt.artwork.contains(n),"Carbot illustration bypassed replacement registration");
+        carbotPages++;
+      }
+      RemasteredArt.hd=false;RemasteredArt.carbot=false;
+      Surface classic=new Surface();classic.loadStory(mission);
+      check(classic.failure.isEmpty()&&classic.remasteredStory==null,"Classic story became HD");
+      check(!classic.story.isEmpty(),"Classic story lost its pages");
+      for(int j=0;j<classic.story.size();j++) {
+        Surface.StoryPage a=classic.story.get(j);
+        String n="hd2/"+NativeArt.normal(a.backgroundPath).replaceFirst("\\.pcx$",".dds");
+        if(!n.endsWith("/blank.dds"))illustrations.add(n);
+        check(!a.font.modern,"Classic captions became HD");classicPages++;
+      }
+      RemasteredArt.root=normalRoot;RemasteredArt.hd=true;
+      Surface normal=new Surface();normal.loadStory(mission);
+      check(normal.failure.isEmpty(),"Normal HD story broke");
+      check((normal.remasteredStory!=null)==(cartoon.remasteredStory!=null),"Carbot changed HD story route");
+      if(normal.remasteredStory!=null) {
+        normalHD++;List<RemasteredStory.Page> a=normal.remasteredStory.pages,b=cartoon.remasteredStory.pages;
+        check(a.size()==b.size(),"Carbot changed HD page count");
+        for(int j=0;j<a.size();j++)check(a.get(j).text.equals(b.get(j).text)&&a.get(j).video.equals(b.get(j).video)&&a.get(j).background.equals(b.get(j).background)&&a.get(j).duration==b.get(j).duration,"Carbot changed shared story content/timing");
+      } else {
+        check(normal.story.size()==cartoon.story.size(),"Carbot changed static page count");
+        for(int j=0;j<normal.story.size();j++) {
+          Surface.StoryPage a=normal.story.get(j),b=cartoon.story.get(j);
+          check(a.text.equals(b.text)&&a.duration==b.duration&&a.backgroundPath.equals(b.backgroundPath),"Carbot changed static story content/timing");
+        }
+      }
+    }
+    check(illustrations.size()==18,"Unexpected Carbot illustration coverage: "+illustrations.size());
+    check(normalHD>0&&carbotHD==normalHD&&normalMovies==normalHD*2,"Shared HD interstitials no longer load");
+    check(RemasteredStory.open("rez/estt01x.txt",new NativeArt(),8,"invalid")==null,"Unknown locale accepted");
+    System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("scripts",scripts.length()).put("carbotStaticPages",carbotPages).put("classicPages",classicPages).put("illustrations",illustrations.size()).put("normalHdScripts",normalHD).put("carbotHdScripts",carbotHD));
+  }
+}

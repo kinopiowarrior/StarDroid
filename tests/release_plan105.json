@@ -1,0 +1,318 @@
+{
+  "reports": [
+    "validation/eud-movement105.json",
+    "validation/eud-mouse105.json",
+    "validation/eud-memory105.json",
+    "validation/eud-migration105.json",
+    "validation/eud-retained-memory105.json",
+    "validation/eud-retained-palette105.json",
+    "validation/eud-retained-graphics105.json",
+    "validation/eud-retained-vision105.json",
+    "validation/eud-retained-redraw105.json",
+    "validation/eud-retained-pause105.json",
+    "validation/audio-retained105.json",
+    "validation/audio-flow-retained105.json",
+    "validation/eud-chat-ui105.json",
+    "validation/eud-replay-ui105.json",
+    "validation/eud-player-ui105.json",
+    "validation/desktop-input105.json",
+    "validation/eud-replay-ui-retained105.json",
+    "validation/eud-pendingstatus105.json",
+    "validation/ctf105.json",
+    "validation/terrain105.json",
+    "validation/eud-fighter-queue105.json",
+    "validation/eud-memory-reference105.json",
+    "validation/eud-drop105.json",
+    "validation/eud-wait105.json",
+    "validation/drone105.json",
+    "validation/controls105.json",
+    "validation/eud-noop105.json",
+    "validation/cloak105.json",
+    "validation/eud-deadmovement105.json",
+    "validation/eud-image105.json",
+    "validation/keys-diagnostic105.json",
+    "validation/eud-camera105.json",
+    "validation/eud-image-reference105.json",
+    "validation/eud-camera-reference105.json",
+    "validation/eud-iscript105.json",
+    "validation/iscript-reference105.json",
+    "validation/eud-commands105.json",
+    "validation/selection105.json",
+    "validation/selection-retail105.json",
+    "validation/eud-client105.json",
+    "validation/location105.json",
+    "validation/location-retail-reference105.json",
+    "validation/eud-beacon105.json",
+    "validation/eud-placement105.json"
+  ],
+  "corpora": [
+    "validation/eud-corpus105.json",
+    "validation/eud-corpus-modern105.json"
+  ],
+  "newRegressionMaps": [
+    {
+      "path": "build-native/eud-mouse105/fixtures/eud105-mouse-inert.scx",
+      "packPath": "Regression tests/EUD mouse inert105.scx",
+      "report": "validation/eud-mouse105.json",
+      "generator": "tests/create_eud_mouse105.py"
+    },
+    {
+      "path": "build-native/eud-mouse105/fixtures/eud105-mouse-authored.scx",
+      "packPath": "Regression tests/EUD mouse authored105.scx",
+      "report": "validation/eud-mouse105.json",
+      "generator": "tests/create_eud_mouse105.py"
+    },
+    {
+      "path": "build-native/memory105/fixtures/eud-common-memory105.scx",
+      "packPath": "Regression tests/EUD common memory105.scx",
+      "report": "validation/eud-memory105.json",
+      "generator": "tests/create_eud_memory105.py"
+    },
+    {
+      "path": "build-native/eud-pendingstatus105/fixtures/eud105-pendingstatus-inert.scx",
+      "packPath": "Regression tests/EUD pending status inert105.scx",
+      "report": "validation/eud-pendingstatus105.json",
+      "generator": "tests/create_eud_pendingstatus105.py"
+    },
+    {
+      "path": "build-native/eud-pendingstatus105/fixtures/eud105-pendingstatus-authored.scx",
+      "packPath": "Regression tests/EUD pending status authored105.scx",
+      "report": "validation/eud-pendingstatus105.json",
+      "generator": "tests/create_eud_pendingstatus105.py"
+    },
+    {
+      "path": "build-native/eud-movement105/fixtures/eud105-movement-inert.scx",
+      "packPath": "Regression tests/EUD movement inert105.scx",
+      "report": "validation/eud-movement105.json",
+      "generator": "tests/create_eud_movement105.py"
+    },
+    {
+      "path": "build-native/eud-movement105/fixtures/eud105-movement-authored.scx",
+      "packPath": "Regression tests/EUD movement authored105.scx",
+      "report": "validation/eud-movement105.json",
+      "generator": "tests/create_eud_movement105.py"
+    },
+    {
+      "path": "build-native/ctf105/fixtures/ctf105-ums.scx",
+      "packPath": "Regression tests/ctf105-ums.scx",
+      "report": "validation/ctf105.json",
+      "generator": "tests/create_ctf105.py"
+    },
+    {
+      "path": "build-native/ctf105/fixtures/ctf105-eud.scx",
+      "packPath": "Regression tests/ctf105-eud.scx",
+      "report": "validation/ctf105.json",
+      "generator": "tests/create_ctf105.py"
+    },
+    {
+      "path": "build-native/fighter-queue105/fixtures/eud-fighter-queue105-interceptor.scx",
+      "packPath": "Regression tests/EUD fighter queue105 Interceptor.scx",
+      "report": "validation/eud-fighter-queue105.json",
+      "generator": "tests/create_eud_fighter_queue105.py"
+    },
+    {
+      "path": "build-native/fighter-queue105/fixtures/eud-fighter-queue105-scarab.scx",
+      "packPath": "Regression tests/EUD fighter queue105 Scarab.scx",
+      "report": "validation/eud-fighter-queue105.json",
+      "generator": "tests/create_eud_fighter_queue105.py"
+    },
+    {
+      "path": "build-native/eud-drop105/fixtures/eud105-drop-inert.scx",
+      "packPath": "Regression tests/EUD drop inert105.scx",
+      "report": "validation/eud-drop105.json",
+      "generator": "tests/create_eud_drop105.py"
+    },
+    {
+      "path": "build-native/eud-drop105/fixtures/eud105-drop-authored.scx",
+      "packPath": "Regression tests/EUD drop authored105.scx",
+      "report": "validation/eud-drop105.json",
+      "generator": "tests/create_eud_drop105.py"
+    },
+    {
+      "path": "build-native/eud-wait105/fixtures/eud105-wait-speed.scx",
+      "packPath": "Regression tests/EUD wait speed105.scx",
+      "report": "validation/eud-wait105.json",
+      "generator": "tests/create_eud_wait105.py"
+    },
+    {
+      "path": "build-native/eud-wait105/fixtures/eud105-wait-pause.scx",
+      "packPath": "Regression tests/EUD wait pause105.scx",
+      "report": "validation/eud-wait105.json",
+      "generator": "tests/create_eud_wait105.py"
+    },
+    {
+      "path": "build-native/drone105/fixtures/drone105-order-mismatch.scx",
+      "packPath": "Regression tests/drone105-order-mismatch.scx",
+      "report": "validation/drone105.json",
+      "generator": "tests/create_drone105.py"
+    },
+    {
+      "path": "build-native/eud-noop105/fixtures/eud105-noop-inert.scx",
+      "packPath": "Regression tests/EUD105/eud105-noop-inert.scx",
+      "report": "validation/eud-noop105.json",
+      "generator": "tests/create_eud_noop105.py"
+    },
+    {
+      "path": "build-native/eud-noop105/fixtures/eud105-noop-authored.scx",
+      "packPath": "Regression tests/EUD105/eud105-noop-authored.scx",
+      "report": "validation/eud-noop105.json",
+      "generator": "tests/create_eud_noop105.py"
+    },
+    {
+      "path": "build-native/eud-noop105/fixtures/eud105-noop-energy.scx",
+      "packPath": "Regression tests/EUD105/eud105-noop-energy.scx",
+      "report": "validation/eud-noop105.json",
+      "generator": "tests/create_eud_noop105.py"
+    },
+    {
+      "path": "build-native/cloak105/fixtures/cloak105-none-aura.scx",
+      "packPath": "Regression tests/cloak105-none-aura.scx",
+      "report": "validation/cloak105.json",
+      "generator": "tests/create_cloak105.py"
+    },
+    {
+      "path": "build-native/eud-deadmovement105/fixtures/eud105-deadmovement-inert.scx",
+      "packPath": "Regression tests/EUD105/eud105-deadmovement-inert.scx",
+      "report": "validation/eud-deadmovement105.json",
+      "generator": "tests/create_eud_deadmovement105.py"
+    },
+    {
+      "path": "build-native/eud-deadmovement105/fixtures/eud105-deadmovement-authored.scx",
+      "packPath": "Regression tests/EUD105/eud105-deadmovement-authored.scx",
+      "report": "validation/eud-deadmovement105.json",
+      "generator": "tests/create_eud_deadmovement105.py"
+    },
+    {
+      "path": "build-native/image105/fixtures/eud-image-frame105.scx",
+      "packPath": "Regression tests/EUD105/eud-image-frame105.scx",
+      "report": "validation/eud-image105.json",
+      "generator": "tests/create_eud_image105.py"
+    },
+    {
+      "path": "build-native/image105/fixtures/eud-image-empty105.scx",
+      "packPath": "Regression tests/EUD105/eud-image-empty105.scx",
+      "report": "validation/eud-image105.json",
+      "generator": "tests/create_eud_image105.py"
+    },
+    {
+      "path": "build-native/camera105/fixtures/eud-camera-origin105.scx",
+      "packPath": "Regression tests/EUD105/eud-camera-origin105.scx",
+      "report": "validation/eud-camera105.json",
+      "generator": "tests/create_eud_camera105.py"
+    },
+    {
+      "path": "build-native/eud-commands105/fixtures/eud105-commands-inert.scx",
+      "packPath": "Regression tests/EUD105/eud105-commands-inert.scx",
+      "report": "validation/eud-commands105.json",
+      "generator": "tests/create_eud_commands105.py"
+    },
+    {
+      "path": "build-native/eud-commands105/fixtures/eud105-commands-authored.scx",
+      "packPath": "Regression tests/EUD105/eud105-commands-authored.scx",
+      "report": "validation/eud-commands105.json",
+      "generator": "tests/create_eud_commands105.py"
+    },
+    {
+      "path": "build-native/selection105/fixtures/selection105-image-modifier.scx",
+      "packPath": "Regression tests/selection105-image-modifier.scx",
+      "report": "validation/selection105.json",
+      "generator": "tests/create_selection105.py"
+    },
+    {
+      "path": "build-native/eud-client105/fixtures/eud105-client-inert.scx",
+      "packPath": "Regression tests/EUD105/eud105-client-inert.scx",
+      "report": "validation/eud-client105.json",
+      "generator": "tests/create_eud_client105.py"
+    },
+    {
+      "path": "build-native/eud-client105/fixtures/eud105-client-authored.scx",
+      "packPath": "Regression tests/EUD105/eud105-client-authored.scx",
+      "report": "validation/eud-client105.json",
+      "generator": "tests/create_eud_client105.py"
+    },
+    {
+      "path": "build-native/eud-commands105/fixtures/eud105-commands-resume.scx",
+      "packPath": "Regression tests/EUD105/eud105-commands-resume.scx",
+      "report": "validation/eud-commands105.json",
+      "generator": "tests/create_eud_commands105.py"
+    },
+    {
+      "path": "build-native/location105/fixtures/location105-ums.scx",
+      "packPath": "Regression tests/location105-ums.scx",
+      "report": "validation/location105.json",
+      "generator": "tests/create_location105.py"
+    },
+    {
+      "path": "build-native/location105/fixtures/location105-eud.scx",
+      "packPath": "Regression tests/location105-eud.scx",
+      "report": "validation/location105.json",
+      "generator": "tests/create_location105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-194.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 194.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-195.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 195.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-196.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 196.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-197.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 197.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-198.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 198.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/beacon105/fixtures/eud-beacon-reuse105-199.scx",
+      "packPath": "Regression tests/EUD beacon reuse105 199.scx",
+      "report": "validation/eud-beacon105.json",
+      "generator": "tests/create_eud_beacon105.py"
+    },
+    {
+      "path": "build-native/eud-placement105/fixtures/eud105-placement-inert.scx",
+      "packPath": "Regression tests/EUD105/eud105-placement-inert.scx",
+      "report": "validation/eud-placement105.json",
+      "generator": "tests/create_eud_placement105.py"
+    },
+    {
+      "path": "build-native/eud-placement105/fixtures/eud105-placement-ums.scx",
+      "packPath": "Regression tests/EUD105/eud105-placement-ums.scx",
+      "report": "validation/eud-placement105.json",
+      "generator": "tests/create_eud_placement105.py"
+    },
+    {
+      "path": "build-native/eud-placement105/fixtures/eud105-placement-shrink.scx",
+      "packPath": "Regression tests/EUD105/eud105-placement-shrink.scx",
+      "report": "validation/eud-placement105.json",
+      "generator": "tests/create_eud_placement105.py"
+    },
+    {
+      "path": "build-native/eud-placement105/fixtures/eud105-placement-grow.scx",
+      "packPath": "Regression tests/EUD105/eud105-placement-grow.scx",
+      "report": "validation/eud-placement105.json",
+      "generator": "tests/create_eud_placement105.py"
+    }
+  ],
+  "limits": [
+    "Original Bounce Ball controls remain unverified. Its raw DAT dimension changes retain preplaced collision boxes and can reach classic placement nonprogress. The engine reports that condition without inventing collision geometry; failed original control attempts remain failures.",
+    "Supported authored-control acceptance is explicitly not applicable for Classic and requires the original Random Hero Defense synchronized right-button control in Modern multiplayer. All seven original companion attempts remain visible separately.",
+    "One initial human client has a coherent local context in local and LAN sessions. Replicated local-client EUD VM execution for multiple occupied human clients remains outside this target.",
+    "Keys Movement retains its original D-to-W movement failure in the diagnostic profile; diagnostic reproducibility is not map compatibility."
+  ]
+}

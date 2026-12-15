@@ -1,0 +1,48 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.nio.file.*;import java.util.*;import javax.imageio.ImageIO;
+public class Wire192Harness {
+ static int checks,wireCases;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
+ static Path out,classic,rgba;static byte[] grp(String kind)throws Exception{return Files.readAllBytes(classic.resolve(kind+".grp"));}
+ static Bitmap nativeWire(int id,int mode,int hp)throws Exception{byte[] b=Files.readAllBytes(rgba.resolve(id+"-"+mode+"-"+hp+".rgba"));int size=mode==1?32:64;check(b.length==size*size*4,"Native fixture size");int[] p=new int[size*size];for(int i=0;i<p.length;i++)p[i]=(b[i*4+3]&255)<<24|(b[i*4]&255)<<16|(b[i*4+1]&255)<<8|b[i*4+2]&255;return Bitmap.createBitmap(p,size,size,Bitmap.Config.ARGB_8888);}
+ static int[] pixels(Bitmap b){int[] p=new int[b.getWidth()*b.getHeight()];b.getPixels(p,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());return p;}
+ static Bitmap render(int id,int mode,int hp)throws Exception{Bitmap b=nativeWire(id,mode,hp);String kind=mode==0?"wirefram":mode==1?"grpwire":"tranwire";RemasteredArt.wire(b,grp(kind),id,kind);wireCases++;return b;}
+ static void save(Bitmap b,String name)throws Exception{ImageIO.write(b.image,"png",out.resolve(name+".png").toFile());}
+ static void nativeDraw(Canvas c,Bitmap b,RectF r){c.save();c.translate(r.left,r.top);c.scale(r.width()/b.getWidth(),r.height()/b.getHeight());new NativeHud().image(c,b,0,0);c.restore();}
+ static void capture(String style)throws Exception{
+  Bitmap b=Bitmap.createBitmap(1220,700,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint();p.setColor(0xff14171d);c.drawRect(0,0,1220,700,p);p.setColor(0xffeeeeee);p.setTextSize(18);c.drawText(style+" — actual native damage colors; actual imported wire masks",12,22,p);
+  for(int row=0;row<3;row++){int id=new int[]{0,37,65}[row];c.drawText(new String[]{"Marine","Zergling","Zealot"}[row],12,70+row*160,p);for(int col=0;col<5;col++){int hp=new int[]{100,70,40,15,1}[col];c.drawText(hp+"%",150+col*210,48+row*160,p);Bitmap tile=render(id,1,hp);nativeDraw(c,tile,new RectF(140+col*210,55+row*160,268+col*210,183+row*160));}}
+  c.drawText("NativeHud three-Marine group layout at 2x screen scale",12,540,p);c.save();c.translate(-200,-276);c.scale(2,2);NativeHud hud=new NativeHud();hud.largeGroupIcons=true;for(int i=0;i<3;i++)nativeDraw(c,render(0,1,new int[]{100,40,15}[i]),hud.selectionIconRect125(i,3,32));c.restore();save(b,"wire-"+style);
+ }
+ public static void main(String[]args)throws Exception{
+  Path generation=Paths.get(args[0]),carbot=Paths.get(args[1]);classic=Paths.get(args[2]);rgba=Paths.get(args[3]);out=Paths.get(args[4]);
+  byte[] small=grp("grpwire");
+  for(int style=0;style<3;style++){
+   RemasteredArt.configure(style==0?null:(style==1?generation:carbot).toFile());String label=new String[]{"Classic","HD","Carbot"}[style];
+   for(int id:new int[]{0,7,12,37,38,41,65,66,67})for(int hp:new int[]{100,70,40,15,1}){
+    Bitmap group=render(id,1,hp),single=render(id,0,hp),cargo=render(id,2,hp);Bitmap result=RemasteredArt.replacement(group);
+    if(style==0){check(result==null&&RemasteredArt.replacement(single)==null&&RemasteredArt.replacement(cargo)==null,"Classic must use native pixels");continue;}
+    check(result!=null&&result.getWidth()==128&&result.getHeight()==128,"Group must have true HD masks");
+    check(Arrays.equals(pixels(result),pixels(RemasteredArt.replacement(single))),"Group must preserve all native body/shield damage bands in full HD art");
+    check(RemasteredArt.replacement(cargo)!=null,"Cargo HD path regressed");
+    Bitmap cached=result;RemasteredArt.wire(group,small,id,"grpwire");cached=RemasteredArt.replacement(group);long hits=RemasteredArt.memoryStats136()[3];
+    for(int i=0;i<10;i++)RemasteredArt.wire(group,small,id,"grpwire");check(cached==RemasteredArt.replacement(group)&&RemasteredArt.memoryStats136()[3]==hits,"Unchanged group redoes atlas lookup");
+    RemasteredArt.dirtyWire165(group);RemasteredArt.wire(group,small,id,"grpwire");check(cached==RemasteredArt.replacement(group),"Unchanged native write should retain HD image");
+   }
+   capture(label);
+  }
+  // The same reusable slot must lose its prior replacement on every fallback.
+  RemasteredArt.configure(generation.toFile());Bitmap slot=nativeWire(0,1,100);
+  byte[] broken=small.clone();broken[6+4]=(byte)255;broken[6+5]=(byte)255;broken[6+6]=(byte)255;broken[6+7]=(byte)127;
+  byte[] badRun=small.clone();int base=(int)RemasteredArt.u32(badRun,10),row=base+RemasteredArt.u16(badRun,base);badRun[row]=0;
+  for(byte[] data:new byte[][]{null,new byte[0],broken,badRun}){RemasteredArt.wire(slot,small,0,"grpwire");check(RemasteredArt.replacement(slot)!=null,"Valid recovery missing");RemasteredArt.wire(slot,data,0,"grpwire");check(RemasteredArt.replacement(slot)==null,"Malformed GRP retained prior unit");}
+  for(int invalid:new int[]{-1,131,999}){RemasteredArt.wire(slot,small,0,"grpwire");RemasteredArt.wire(slot,small,invalid,"grpwire");check(RemasteredArt.replacement(slot)==null,"Invalid frame retained prior unit");}
+  RemasteredArt.wire(slot,small,0,"grpwire");RemasteredArt.wire(slot,small,0,"missing");check(RemasteredArt.replacement(slot)==null,"Missing atlas retained prior unit");
+  RemasteredArt.wire(slot,small,0,"grpwire");RemasteredArt.setMemoryLimit(0);RemasteredArt.wire(slot,small,0,"grpwire");check(RemasteredArt.replacement(slot)==null,"Disabled HD retained prior unit");RemasteredArt.setMemoryLimit(48L<<20);RemasteredArt.wire(slot,small,0,"grpwire");check(RemasteredArt.replacement(slot)!=null,"HD recovery missing");
+  int[] hd=pixels(RemasteredArt.replacement(slot));RemasteredArt.configure(carbot.toFile());check(RemasteredArt.replacement(slot)==null,"Style change retained old cached art");RemasteredArt.wire(slot,small,0,"grpwire");check(!Arrays.equals(hd,pixels(RemasteredArt.replacement(slot))),"Carbot group still uses standard Marine");
+  // Six-layer Carbot files are authored, valid single-unit masks too.
+  int six=0;for(int id=0;id<228;id++){Bitmap atlas=RemasteredArt.group("hd2/unit/wirefram/wirefram.dds.grp",id);if(atlas.getWidth()==768){six++;Bitmap frame=render(id,0,100);check(RemasteredArt.replacement(frame)!=null&&RemasteredArt.replacement(frame).getWidth()==128,"Six-layer Carbot conversion failed");}}check(six>0,"Missing six-layer actual Carbot coverage");
+  // Decode every real normal/Carbot wire frame with the same I/O and DDS code.
+  int decoded=0;try(BufferedReader in=Files.newBufferedReader(out.resolve("decode.tsv"))){for(String line;(line=in.readLine())!=null;){String[] f=line.split("\t");RemasteredArt.configure(f[0].equals("HD")?generation.toFile():carbot.toFile());Bitmap tex=RemasteredArt.group(f[1],Integer.parseInt(f[2]));check(tex!=null,"DDS frame did not decode");try(DataOutputStream stream=new DataOutputStream(Files.newOutputStream(out.resolve("decoded").resolve(f[3])))){stream.writeInt(tex.getWidth());stream.writeInt(tex.getHeight());for(int v:pixels(tex))stream.writeInt(v);}decoded++;}}
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"wireCases\":"+wireCases+",\"actualDdsFrames\":"+decoded+",\"carbotSixLayerFrames\":"+six+",\"physicalDeviceTested\":false}");
+ }
+}

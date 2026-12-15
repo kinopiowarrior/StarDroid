@@ -1,0 +1,14 @@
+// Host pixel carrier for RemasteredArt's Android Bitmap output.
+package android.graphics;
+public final class Bitmap {
+  public enum Config { ARGB_8888 }
+  private final int[] pixels;
+  private final int width;
+  private Bitmap(int[] pixels, int width) { this.pixels = pixels.clone(); this.width = width; }
+  public static Bitmap createBitmap(int[] pixels, int w, int h, Config config) {
+    if (w * h != pixels.length || config != Config.ARGB_8888) throw new IllegalArgumentException();
+    return new Bitmap(pixels, w);
+  }
+  public int getAllocationByteCount() { return 4 * pixels.length; }
+  public int getPixel(int x, int y) { return pixels[y * width + x]; }
+}

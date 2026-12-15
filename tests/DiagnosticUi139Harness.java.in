@@ -1,0 +1,112 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.io.*;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.*;
+import org.json.*;
+import javax.imageio.ImageIO;
+
+/** Executes the production diagnostic lifecycle and mismatch-popup methods. */
+public final class DiagnosticUi139Harness {
+  static int checks, cases, captures;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static final class Surface {
+    File gameFiles;
+    JSONObject coreDataSnapshot139;
+    boolean coreDataScanned139,activeGame;
+    volatile String coreDataReport139="",multiplayerProblem139="";
+    volatile String graphicsDiagnostics136="Graphics snapshot";
+    volatile long graphicsDiagnosticsAt136;
+    java.util.concurrent.atomic.AtomicBoolean diagnosticsQueued136=new java.util.concurrent.atomic.AtomicBoolean();
+    String diagnostics="Engine diagnostic",lastNetworkDiagnostics="Network diagnostic";
+    List<Runnable> pending=new ArrayList<>();int graphicsRefreshes;
+    void enqueue(Runnable action){pending.add(action);}
+    void drain(){List<Runnable> work=new ArrayList<>(pending);pending.clear();for(Runnable r:work)r.run();}
+    void refreshGraphicsDiagnostics136(){graphicsRefreshes++;}
+
+    NativeArt art=new NativeArt();NativeGlue glue;NativeHud hud;
+    Paint paint=new Paint();String page="nearby",modal="nearby-error",nearbyStatus="";
+    int logicalWidth=640,returned;
+    static final class Button{RectF rect;Runnable action;boolean enabled;String label;
+      Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+    List<Button> buttons=new ArrayList<>();Activity activity=new Activity();
+    static final class Activity{int diagnostics;void runOnUiThread(Runnable r){r.run();}void requestDiagnostics(){diagnostics++;}}
+    void showMain(){returned++;}
+    void queueMenuButton(RectF rect,Runnable action,boolean enabled,String label,boolean navigation,java.util.function.Consumer<String> draw){
+      Button b=new Button(rect,action,enabled);b.label=label;buttons.add(b);draw.accept(label);
+    }
+    void setupFonts()throws Exception{glue=new NativeGlue(art,"glucustm","palnl",false);}
+    Bitmap render(int width,int height){
+      Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);c.drawColor(Color.BLACK);
+      float scale=height/480f;c.translate((width-640*scale)/2,0);c.scale(scale,scale);drawNearbyError139(c);return image;
+    }
+    /* METHODS */
+  }
+
+  static void fixture(Path root)throws Exception{
+    Files.createDirectories(root.resolve("mpq"));
+    for(String name:new String[]{"STARDAT.MPQ","BROODAT.MPQ","patch_rt.mpq"}){
+      byte[] bytes=new byte[4096];new Random(name.hashCode()).nextBytes(bytes);Files.write(root.resolve("mpq").resolve(name),bytes);
+    }
+  }
+  static String hash(JSONObject snapshot,int slot)throws Exception{return snapshot.getJSONArray("files").getJSONObject(slot).getString("sha256");}
+  static boolean overlap(RectF a,RectF b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}
+  static void lifecycle(Path root)throws Exception{
+    fixture(root);Surface s=new Surface();s.gameFiles=root.toFile();
+    JSONObject first=s.multiplayerCoreData139();check(first!=null&&s.coreDataScanned139,"First connection did not fingerprint");
+    String initial=hash(first,2);first.getJSONArray("files").getJSONObject(2).put("sha256",new String(new char[64]).replace((char)0,'0'));
+    check(initial.equals(hash(s.multiplayerCoreData139(),2)),"Returned manifest can mutate cached snapshot");
+    Path patch=root.resolve("mpq/patch_rt.mpq");byte[] before=Files.readAllBytes(patch);FileTime time=Files.getLastModifiedTime(patch);
+    byte[] after=before.clone();after[200]^=1;Files.write(patch,after);Files.setLastModifiedTime(patch,time);
+    check(initial.equals(hash(s.multiplayerCoreData139(),2)),"Connection unexpectedly repeated disk hashing");cases++;
+    s.multiplayerProblem139="Old failure";s.invalidateCoreData139();
+    check(!s.coreDataScanned139&&s.coreDataSnapshot139==null&&s.multiplayerProblem139.isEmpty(),"Archive reopen did not invalidate diagnostics");
+    JSONObject changed=s.multiplayerCoreData139();check(!initial.equals(hash(changed,2)),"Same-size same-time replacement was not refreshed");cases++;
+    Files.delete(patch);check(s.multiplayerCoreData139()!=null,"Cached manifest unexpectedly opened missing file");
+    s.invalidateCoreData139();check(s.multiplayerCoreData139()==null,"Missing file should return optional null manifest");
+    check(s.coreDataScanned139&&s.coreDataReport139.contains("patch_rt.mpq"),"Scan failure did not retain named reason");
+    Files.write(patch,before);check(s.multiplayerCoreData139()==null,"Failure caused a repeated scan on each call");
+    s.invalidateCoreData139();check(s.multiplayerCoreData139()!=null,"Reopen did not recover failed fingerprint generation");cases++;
+    s.invalidateCoreData139();s.activeGame=true;
+    s.requestDiagnosticsRefresh136();s.requestDiagnosticsRefresh136();
+    check(s.pending.size()==1,"Repeated diagnostics requests were not coalesced");
+    check(!s.coreDataScanned139,"UI caller performed synchronous disk scan");s.drain();
+    check(s.graphicsRefreshes==1&&!s.coreDataScanned139&&!s.diagnosticsQueued136.get(),"In-game diagnostics scanned files or failed to reset queue");
+    s.activeGame=false;s.requestDiagnosticsRefresh136();s.drain();
+    check(s.coreDataScanned139&&s.coreDataSnapshot139!=null,"Menu diagnostics did not populate manifest");cases++;
+    s.multiplayerProblem139="Different game files: patch_rt.mpq.\nImport the same copy on both devices.";
+    String report=s.diagnostics();check(report.contains(s.multiplayerProblem139),"Diagnostic copy omitted/truncated last multiplayer issue");
+    for(int slot=0;slot<3;slot++)check(report.contains(hash(s.coreDataSnapshot139,slot)),"Copied report omitted full file fingerprint");
+    check(report.contains("Engine diagnostic")&&report.contains("Network diagnostic")&&report.contains("Graphics snapshot"),"Existing diagnostics lost");cases++;
+  }
+  public static void main(String[] args)throws Exception{
+    Path assets=Paths.get(args[0]),pack=Paths.get(args[1]),out=Paths.get(args[2]),locale=Paths.get(args[3]);
+    NativeBridge.root=assets;PortText.load(Files.newInputStream(locale));PortText.select("en");
+    lifecycle(out.resolve("core-fixture"));
+    JSONObject local=CoreDataDiagnostics139.scan(out.resolve("core-fixture/mpq").toFile());
+    JSONObject other=new JSONObject(local.toString());
+    for(int i=0;i<3;i++)other.getJSONArray("files").getJSONObject(i).put("sha256",new String(new char[64]).replace((char)0,'f'));
+    String[] messages={CoreDataDiagnostics139.mismatch(local,other),CoreDataDiagnostics139.mismatch(local,null),
+      "Game files match, but the starting game state differs. Return both devices to the menu and try again."};
+    for(boolean hd:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?pack.toFile():null);Surface s=new Surface();s.setupFonts();
+      for(String message:messages){
+        s.nearbyStatus=message;s.buttons.add(new Surface.Button(new RectF(0,0,640,480),()->{},true));
+        Bitmap rendered=s.render(1536,709);check(s.buttons.size()==2,"Underlying buttons remain active under mismatch popup");
+        for(Surface.Button b:s.buttons){check(b.enabled&&b.rect.left>=100&&b.rect.right<=540&&b.rect.top>=100&&b.rect.bottom<=380,"Popup button outside panel");
+          check(s.font().measure(b.label)<=b.rect.width()-6,"Popup button label clips");}
+        check(!overlap(s.buttons.get(0).rect,s.buttons.get(1).rect),"Popup actions overlap");
+        List<String> lines=s.glue.small.lines(message,392);
+        check((lines.size()-1)*16+s.glue.small.height<=138,"Mismatch text clipped in popup");
+        for(String line:lines)check(s.glue.small.measure(line)<=392,"Mismatch line overflows popup");
+        if(message==messages[0]){ImageIO.write(rendered.image,"png",out.resolve((hd?"hd":"classic")+"-mismatch.png").toFile());captures++;}
+        s.buttons.get(0).action.run();s.buttons.get(1).action.run();cases++;
+      }
+      check(s.activity.diagnostics==messages.length&&s.returned==messages.length,"Popup diagnostics/return callbacks failed");s.glue.close();
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cases\":"+cases+",\"captures\":"+captures+"}");
+  }
+}

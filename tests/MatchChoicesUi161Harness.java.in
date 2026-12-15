@@ -1,0 +1,101 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+public final class MatchChoicesUi161Harness {
+  static int checks;
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  static Button find(Surface s,String label){for(Button b:s.buttons)if(b.label.equals(label))return b;throw new AssertionError("Missing button: "+label);}
+  static void click(Surface s,String label){Button b=find(s,label);check(b.enabled&&b.action!=null,"Disabled callback: "+label);b.action.run();}
+  static void draw(Surface s){s.buttons.clear();s.drawCustom(new Canvas());}
+  static void color(Surface s,int slot,int color,boolean room){s.lobbyColorSlot=slot;s.lobbyColorRoom=room;s.lobbyColorSetup=room?s.nearby.setup:s.multiplayerSetup?s.nearbySetup:s.customSetup;s.modal="lobby-colors";s.selectLobbyColor(color);}
+  static void chosen(MatchSetup s,int speed,int difficulty,int color){check(s.speed==speed&&s.difficulty==difficulty&&s.colors[0]==color,"Preferences did not survive menu/match lifecycle");}
+  public static void main(String[] args)throws Exception{
+    Prefs disk=new Prefs();Surface s=new Surface(disk);s.customSetup=s.newCustomSetup113(false);draw(s);
+    click(s,"Hard");draw(s);click(s,"Speed: Fastest");color(s,0,11,false);chosen(s.customSetup,0,3,11);
+    check(s.modal.isEmpty(),"Color picker did not close");
+    Surface next=new Surface(new Prefs(disk));next.customSetup=next.newCustomSetup113(false);chosen(next.customSetup,0,3,11);
+    next.selectCustomMap(new File("second.scm"));chosen(next.customSetup,0,3,11);
+    next.cycleCustomMode();next.cycleCustomMode();next.cycleCustomMode();check(next.customSetup.useMapSettings,"Could not enter UMS");
+    int[] authored=next.customSetup.colors.clone(),owners=next.customSetup.mapOwners.clone();draw(next);
+    check(!find(next,"Map Settings").enabled,"UMS difficulty became editable");
+    next.customSetup.difficulty=1;next.rememberMatchChoices161(next.customSetup);next.cycleCustomMode();
+    // Returning from UMS uses the active dialog difficulty, but it never writes
+    // authored-map difficulty/colors into the next newly opened lobby.
+    check(!next.customSetup.useMapSettings&&next.customSetup.colors[0]==11,"UMS round trip lost selected custom colors");
+    chosen(new Surface(new Prefs(disk)).newCustomSetup113(false),0,3,11);
+    String stored=disk.getString(MatchPreferences161.KEY,"");
+    MatchSetup save=new MatchSetup(false);save.speed=1;save.difficulty=0;save.colors[0]=10;save.colors[7]=0;
+    s.customSetup=save;s.activeGame=true;s.rememberMatchChoices161(save);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Saved match overwrote user defaults");
+    s.activeGame=false;s.replayGame=true;s.rememberMatchChoices161(save);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Replay overwrote defaults");s.replayGame=false;
+    s.page="campaign";s.rememberMatchChoices161(save);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Campaign overwrote defaults");s.page="custom";
+    s.rememberMatchChoices161(new MatchSetup(false));check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Detached setup overwrote defaults");
+    // Exercise the actual in-game speed callback; saved roster data is excluded.
+    s.activeGame=true;s.missionCode=0;s.buttons.clear();s.drawSpeedOptions136(new Canvas(),0,0);click(s,"Normal");chosen(s.newCustomSetup113(false),3,3,11);
+    stored=disk.getString(MatchPreferences161.KEY,"");s.buttons.clear();s.drawSpeedOptions136(new Canvas(),0,0);click(s,"4x Fastest");check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Non-lobby speed corrupted seven-speed protocol");
+    for(int mode=0;mode<3;mode++){s.missionCode=mode==0?1:0;s.multiplayerGame=mode==1;s.replayGame=mode==2;s.rememberGameSpeed161(167);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Campaign/network/replay speed leaked");}
+    s.activeGame=s.multiplayerGame=s.replayGame=false;s.missionCode=0;s.page="nearby";s.nearby=new Room();s.nearby.host=true;s.nearby.setup=s.newCustomSetup113(true);
+    s.changeLobbySetting(1);s.changeLobbySetting(2);color(s,0,10,true);chosen(s.newCustomSetup113(true),4,0,10);
+    stored=disk.getString(MatchPreferences161.KEY,"");s.nearby.host=false;s.nearby.localSlot=0;color(s,0,9,true);s.changeLobbySetting(1);s.changeLobbySetting(2);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Remote guest snapshot replaced defaults");
+    s.nearby.host=true;s.nearby.resuming=true;s.nearby.setup.speed=0;s.rememberMatchChoices161(s.nearby.setup);s.changeLobbySetting(2);check(stored.equals(disk.getString(MatchPreferences161.KEY,"")),"Resumed room replaced defaults");
+    // Actual local race selector callbacks and row geometry, including user edits.
+    for(int starts:new int[]{2,3,4,7,8})for(boolean teams:new boolean[]{false,true}){
+      Surface roster=new Surface(new Prefs());roster.customSetup.limit(starts);roster.customSetup.teamGame=teams;roster.customSetup.controllers[2]=starts>2?2:0;roster.customRace=2;
+      roster.openLocalRace159();roster.drawLocalRace159(new Canvas());click(roster,"Observer");
+      check(roster.customSetup.localObserver159,"Race dropdown failed to observe");check(starts==2||roster.customSetup.controllers[0]==0,"Observer dropdown added an unnecessary computer");
+      roster.buttons.clear();roster.drawCustomPlayers160(new Canvas(),roster.customSetup);
+      for(Button b:roster.buttons){check(b.rect.top>=315&&b.rect.bottom<=480,"Roster exceeds visible panel");check(!b.label.contains("TAP TO OBSERVE"),"Old role button remains");}
+      click(roster,"Observer");roster.buttons.clear();roster.drawLocalRace159(new Canvas());click(roster,"Terran");check(!roster.customSetup.localObserver159&&roster.customRace==1&&roster.customSetup.controllers[0]==1,"Race dropdown failed to return player");
+      check(roster.customSetup.controllers[1]==2,"Race dropdown removed existing opponent");if(starts>2)check(roster.customSetup.controllers[2]==2,"Race dropdown removed second opponent despite spare capacity");
+    }
+    Surface error=new Surface(new Prefs());error.customSetup.setLocalObserver159(true);error.customSetup.controllers[1]=0;draw(error);click(error,"OK");
+    check(error.modal.equals("map-error")&&error.hint.equals("Choose at least two computers to observe."),"Actual start callback bypassed observer validation");
+    MatchSetup retained=error.customSetup;
+    for(int width:new int[]{640,853,1040})for(boolean art:new boolean[]{false,true}){
+      error.logicalWidth=width;error.glue=art?new NativeGlue():null;error.buttons.clear();Canvas canvas=new Canvas();check(error.drawMapError161(canvas),"Error dialog was not rendered");
+      check(error.buttons.size()==1&&find(error,"OK").enabled,"Error dialog retained generic App Options/Close actions");
+      Button ok=find(error,"OK");check(ok.rect.left>=0&&ok.rect.right<=width&&ok.rect.top==308&&ok.rect.bottom==342,"Error action bounds wrong");
+      int red=0,backdrop=0;for(Box b:canvas.boxes){check(b.x>=0&&b.right<=width&&b.y>=0&&b.bottom<=480,"Popup outside viewport");if(b.color==0xff861414)red++;if(b.color==0xa8000000)backdrop++;check(b.color!=0xff000033,"Opaque blue error background");}
+      check(red>=24&&backdrop==1,"Campaign-style double red border/transparency missing");check(canvas.labels.contains(error.hint),"Validation text was not drawn");
+      error.menuHoverX=(ok.rect.left+ok.rect.right)/2;error.menuHoverY=(ok.rect.top+ok.rect.bottom)/2;check(error.menuHot(ok.rect.left,ok.rect.top,232,34),"Red OK button cannot hover");
+      click(error,"OK");check(error.modal.isEmpty()&&error.page.equals("custom")&&error.customSetup==retained,"Dismissal discarded selected setup");error.modal="map-error";
+    }
+    error.activeGame=true;check(!error.drawMapError161(new Canvas()),"Frontend error intercepted in-game UI");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"viewportWidths\":[640,853,1040],\"popupArtworkStates\":2}");
+  }
+}
+
+final class Prefs {
+  final Map<String,Object>values=new HashMap<>();Prefs(){}Prefs(Prefs other){values.putAll(other.values);}String getString(String key,String fallback){Object v=values.get(key);return v instanceof String?(String)v:fallback;}int getInt(String key,int fallback){Object v=values.get(key);return v instanceof Integer?(Integer)v:fallback;}boolean getBoolean(String key,boolean fallback){Object v=values.get(key);return v instanceof Boolean?(Boolean)v:fallback;}Prefs edit(){return this;}Prefs putString(String key,String v){values.put(key,v);return this;}Prefs putInt(String key,int v){values.put(key,v);return this;}Prefs putBoolean(String key,boolean v){values.put(key,v);return this;}void apply(){}
+}
+final class Button {final RectF rect;final String label;final Runnable action;final boolean enabled;Button(RectF r,String l,Runnable a,boolean e){rect=r;label=l;action=a;enabled=e;}}
+final class RectF {float left,top,right,bottom;RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}}
+final class Paint {int color;void setColor(int c){color=c;}}
+final class Box {float x,y,right,bottom;int color;Box(float l,float t,float r,float b,int c){x=l;y=t;right=r;bottom=b;color=c;}}
+final class Canvas {List<Box>boxes=new ArrayList<>();List<String>labels=new ArrayList<>();void save(){}void restore(){}void clipRect(float l,float t,float r,float b){}void drawRect(float l,float t,float r,float b,Paint p){boxes.add(new Box(l,t,r,b,p.color));}}
+final class NativeArt {static class Font {int height=16;List<String>lines(String s,int width){return Arrays.asList(s);}void draw(Canvas c,String s,float x,float y,int width,int align,int color,int spacing){c.labels.add(s);}}}
+final class NativeGlue {static final int ENTER_MS=100;boolean exiting;int elapsed=100;NativeArt.Font large=new NativeArt.Font(),small=large,dialogue=large,tiny=large;void label(Canvas c,int id,String s,boolean enabled){}}
+final class NativeMapInfo {boolean meleeCompatible=true,ums;int[]owners={6,5,0,0,0,0,0,0},races={1,2,0,0,0,0,0,0},forces={0,1,-1,-1,-1,-1,-1,-1};boolean umsRecommended(){return ums;}}
+final class NativeMaps {static boolean owns113(File base,File map){return false;}}
+final class NativeMapCatalog113 {static void remember(File map,NativeMapInfo info)throws IOException{}}
+final class PortText {static String text(String value){return value;}}
+final class Hud {NativeArt.Font menuSmall=new NativeArt.Font();}
+final class Room {boolean host,resuming,closed,playing;int countdown,localSlot;MatchSetup setup=new MatchSetup(true);void changeColor(int slot,int color){if(host)setup.setColor(slot,color);}void changeDifficulty112(int difficulty){setup.difficulty=difficulty;}void settingsChanged()throws Exception{setup=MatchSetup.read(setup.json(),true);}void fail(String why){throw new AssertionError(why);}}
+final class Surface {
+  Prefs prefs;Surface(Prefs p){prefs=p;customMaps.add(customMap);}
+  String page="custom",modal="",selectedProfile="Test",hint="",customName="Map",customTileset="Space",mapImportStatus="";String pendingScreen;
+  boolean activeGame,replayGame,multiplayerGame,multiplayerSetup,nearbyExpansion,expansion,menuBehindModal;int missionCode,logicalWidth=640,customRace=1,customRaceBeforeObserver159=-1,customStarts=4,customWidth=128,customHeight=128,lobbyColorSlot=-1;boolean lobbyColorRoom;float menuHoverX=-1,menuHoverY=-1;
+  MatchSetup customSetup=new MatchSetup(false),nearbySetup=new MatchSetup(true),lobbyColorSetup;Room nearby;NativeGlue glue=new NativeGlue();Hud hud=new Hud();Paint paint=new Paint();double speed=42,accumulator;
+  File customMap=new File("first.scm"),gameFiles=new File("data");NativeMapInfo customMapInfo=new NativeMapInfo();List<File>customMaps=new ArrayList<>();List<Button>buttons=new ArrayList<>();List<String>menuCaptions=new ArrayList<>();
+  void cancelGesture(){}void saveSettings(){}void navigate(Runnable r){r.run();}void showNearby(){}void showCampaign(){}void createNearby(){}void startSkirmish(int race,File map){}void drawMenuUnavailable(Canvas c,Runnable r){}void customLabel(Canvas c,int id,String s,NativeArt.Font f,int n){}void drawMatchOptionsButton113(Canvas c,MatchSetup s,boolean room,boolean enabled){}void drawMapDetailsThumbnail(Canvas c,int x,int y,int w,int h){}void drawMapBrowser(Canvas c){}String customMapStatus140(){return "Map controls game rules.";}void drawMapPopupBackground114(Canvas c,float x,float y,int w,int h){}void drawMapTeam(Canvas c,int team,float x,float y,int w,int h){}void lobbyColorButton(Canvas c,MatchSetup s,int slot,float x,float y,int w,int h,boolean room,boolean enabled){}
+  void inspectMap(File map){customMapInfo=new NativeMapInfo();customStarts=map.getName().startsWith("eight")?8:4;}void clearMapPreview113(){}File nearbySourceMap(){return new File("first.scm");}boolean mapExpansion116(){return false;}void requireMapExpansion116(boolean b){}int preferredEudTiming(File map){return 1;}int preferredEudOptions109(File map){return 1;}
+  void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int align,int color){c.labels.add(s);}void body(Canvas c,String s,float x,float y,int w,int h){c.labels.add(s);}void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){c.labels.add(s);}
+  void redButton(Canvas c,String label,float x,float y,int w,int h,Runnable action,boolean enabled){redBorder(c,x,y,w,h,false);buttons.add(new Button(new RectF(x,y,x+w,y+h),label,action,enabled));}
+  void mapSettingButton(Canvas c,String label,float x,float y,int w,int h,Runnable action,boolean enabled){redButton(c,label,x,y,w,h,action,enabled);}
+  void queueMenuButton(RectF r,Runnable action,boolean enabled,String label,boolean navigation,Consumer<String> caption){buttons.add(new Button(r,label,action,enabled));caption.accept(label);}
+  void glueButton(Canvas c,int id,String label,Runnable action){buttons.add(new Button(new RectF(0,0,1,1),label==null?(id==12?"OK":"Cancel"):label,action,true));}
+  void radio(Canvas c,String label,boolean selected,float x,float y,int w,Runnable action){buttons.add(new Button(new RectF(x,y,x+w,y+28),label,action,true));}
+  /* PRODUCTION_METHODS */
+}

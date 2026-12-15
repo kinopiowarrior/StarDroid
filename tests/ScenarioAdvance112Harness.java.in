@@ -1,0 +1,19 @@
+package org.openbw.androidtest;
+import java.io.*;import org.json.*;
+final class ScenarioAdvance112Harness {
+  final File gameFiles;final NativeMapInfo fixture;String activeMapName112="",hint="",modal="";boolean multiplayerGame,replayGame,multiplayerSetup;
+  int lastOutcome=1,customRace,starts,mainMenu,customMenu,campaignMenu,catalogStarts;File customMap,started;
+  MatchSetup customSetup=new MatchSetup(false);NativeMapInfo customMapInfo;NativeCampaign campaign;JSONObject currentMission;JSONArray missions=new JSONArray();Prefs prefs=new Prefs();
+  ScenarioAdvance112Harness(File files,NativeMapInfo info){gameFiles=files;fixture=info;}
+  void advance(){advanceMission();}
+  void reset(){starts=mainMenu=customMenu=campaignMenu=catalogStarts=0;started=null;multiplayerGame=replayGame=false;lastOutcome=1;currentMission=null;hint=modal="";}
+  void showMain(){mainMenu++;}void showCustom(){customMenu++;}void showCampaign(){campaignMenu++;}
+  void inspectMap(File map){customMapInfo=fixture;}
+  int preferredEudTiming(File map){return 1;}int preferredEudOptions109(File map){return 0;}
+  void validateCustomSetup(MatchSetup setup,boolean multiplayer)throws Exception{setup.checkMapSettings(fixture.owners,fixture.races,fixture.forces);MatchSetup.read(setup.json(),multiplayer);}
+  void startSkirmish(int race,File map){started=map;starts++;}
+  boolean installed(JSONObject mission){return true;}void loadMission(JSONObject mission){catalogStarts++;}
+  static class Prefs {Prefs edit(){return this;}Prefs putString(String key,String value){return this;}void apply(){}}
+__PRODUCTION_ADVANCE__
+__PRODUCTION_FOLLOW__
+}

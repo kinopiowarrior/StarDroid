@@ -1,0 +1,60 @@
+// Production comparator under real-address chunk relocation, no game assets.
+#include "game_types.h"
+#include <algorithm>
+#include <iostream>
+#include <numeric>
+#include <random>
+#include <stdexcept>
+#include <vector>
+using namespace bwgame;
+using Pool=/* POOL_TYPE */;
+using Row=std::pair<uint32_t,const sprite_t*>;
+static unsigned long long checks=0;
+static void need(bool value,const char* message){++checks;if(!value)throw std::runtime_error(message);}
+static std::vector<size_t> ids(const std::vector<Row>& rows){std::vector<size_t> values;values.reserve(rows.size());for(const auto& row:rows)values.push_back(row.second->index);return values;}
+static void production_sort(std::vector<Row>& sorted_sprites){
+    struct State {Pool sprites_container;} st;
+    /* COMPARATOR */
+}
+int main(){try{
+    constexpr size_t count=Pool::maximum_size,chunk=25,chunks=(count+chunk-1)/chunk;
+    std::vector<sprite_t> contiguous(count),relocated(chunks*chunk);
+    std::vector<Row> reference;
+    std::vector<uint32_t> depths(count);
+    for(size_t offset=0;offset<count;++offset){
+        const size_t index=Pool::index_for(offset);contiguous[offset].index=index;
+        need(index<count&&Pool::offset_for(index)==offset,"Pool index mapping is not bijective");
+        // Many crossing equal-depth groups. Include the exact reported glow tie.
+        depths[offset]=index==2371||index==2287?66850u:uint32_t((index*37)%113)*17;
+        reference.emplace_back(depths[offset],&contiguous[offset]);
+    }
+    // Independent oracle: original pair sorting on one genuinely contiguous
+    // pool. No offset_for or candidate comparator participates in the oracle.
+    std::sort(reference.begin(),reference.end());const auto expected=ids(reference);
+    size_t layouts=0,old_changed=0,compared=0;
+    std::vector<size_t> placement(chunks);std::iota(placement.begin(),placement.end(),0);
+    for(unsigned layout=0;layout<10;++layout){
+        std::iota(placement.begin(),placement.end(),0);
+        if(layout==1)std::reverse(placement.begin(),placement.end());
+        else if(layout==2)std::rotate(placement.begin(),placement.begin()+113,placement.end());
+        else if(layout>=3){std::mt19937 random(0x130cafeu+layout);std::shuffle(placement.begin(),placement.end(),random);}
+        std::vector<Row> rows;rows.reserve(count);
+        for(size_t offset=0;offset<count;++offset){
+            auto* sprite=&relocated[placement[offset/chunk]*chunk+offset%chunk];
+            sprite->index=Pool::index_for(offset);rows.emplace_back(depths[offset],sprite);
+        }
+        // Deliberately vary incoming tile-line traversal order too.
+        std::mt19937 random(0x16400u+layout);std::shuffle(rows.begin(),rows.end(),random);
+        auto old=rows;std::sort(old.begin(),old.end());old_changed+=ids(old)!=expected;
+        production_sort(rows);auto actual=ids(rows);need(actual==expected,"Depth ties changed under chunk relocation/input permutation");
+        for(size_t i=1;i<rows.size();++i)need(rows[i-1].first<=rows[i].first,"Primary depth order changed");
+        compared+=rows.size();++layouts;
+        // Re-sorting an already ordered list must not change visible order.
+        production_sort(rows);need(ids(rows)==actual,"Repeated sort changed order");
+    }
+    need(layouts==10&&old_changed==9,"Relocation did not expose the original pointer tie dependency");
+    auto a=std::find(expected.begin(),expected.end(),size_t(2371)),b=std::find(expected.begin(),expected.end(),size_t(2287));
+    need(a<b,"Reported classic reversed-index tie differs from contiguous-pool order");
+    need(contiguous[0].index==0&&contiguous[1].index==2499&&contiguous[2499].index==1&&contiguous[2500].index==4999&&contiguous[4999].index==2500&&contiguous[5000].index==5000&&contiguous.back().index==70535,"Classic, legacy or EUD segment boundaries changed");
+    std::cout<<"RESULT {\"passed\":true,\"checks\":"<<checks<<",\"poolEntries\":"<<count<<",\"chunkEntries\":"<<chunk<<",\"relocatedLayouts\":"<<layouts<<",\"oldPointerOrderChanges\":"<<old_changed<<",\"comparedSprites\":"<<compared<<"}\n";
+}catch(const std::exception& error){std::cerr<<"FAIL "<<error.what()<<'\n';return 1;}}

@@ -1,6 +1,6 @@
 package org.openbw.androidtest;
 
-/** Help kept together on the mouse and keyboard settings sheet. */
+/** Mouse and keyboard help shown in Controls guides. */
 final class DesktopGuide {
   static final String MOUSE_GUIDE =
       "Left click selects; drag a selection box.\n"

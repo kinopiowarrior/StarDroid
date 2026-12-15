@@ -1,0 +1,45 @@
+StarDroid 1.9.45 (build 226)
+Android 8.0 and later, ARM64 and x86-64
+
+Run the following commands from the extracted source directory on Linux with Python 3.12+, GNU make, patch, and a C/C++ build environment.
+
+1. Install the pinned Android SDK, NDK, and JDK
+   python3 scripts/setup_toolchain161.py
+
+2. Build the native engine for both ABIs
+   python3 scripts/build_test226.py --build-native
+
+3. Package and sign the APK using the external owner configuration
+   python3 scripts/build_test226.py --config /external/signing.json --output /external/StarDroid-1.9.45.apk
+
+The source ZIP also includes the verified native libraries. Step 3 can use those libraries directly after step 1. Android requires the existing signing identity to install an update over a previous release. Game assets are imported separately from the player's installation.
+
+Regenerate the source archive after building and verifying the signed APK
+   python3 scripts/seal_normal1945.py --base /external/StarDroid-1.9.44-source.zip --apk /external/StarDroid-1.9.45.apk --output /external/StarDroid-1.9.45-source.zip
+
+For host checks, run python3 scripts/prepare_native.py first. The full suite also uses an org.json JAR, Python unicorn 2.1.4 and Mesa EGL/GLES with development headers.
+
+Run the parity suites with the original game data, both campaign CDs and a prepared 1.9.44 source tree. Use --only to run one named suite. The full command and optional comparison inputs are described by --help.
+
+   python3 tests/run_retail226.py --core /external/classic-data --original-cd /external/StarCraft.mpq --brood-war-cd /external/BroodWar.mpq --previous /external/prepared-1.9.44 --java-home .tools/jdk-17.0.21+9 --work /tmp/stardroid-226-tests --pc-exe /external/StarCraft.exe --json-jar /external/json.jar --egl
+
+Run the menu and music checks with the pinned JDK and a host C++17 compiler.
+
+   python3 tests/run_menu224.py --java-home .tools/jdk-17.0.21+9
+   c++ -std=c++17 -O1 tests/menu_mixer224.cpp -o /tmp/stardroid-menu-mixer
+   /tmp/stardroid-menu-mixer
+
+To check all 64 stock campaign starts, provide the three core MPQs and both CD archives.
+
+   python3 tests/run_retail226.py --only startups --core /external/classic-data --work /tmp/stardroid-226-campaign --original-cd /external/StarCraft.mpq --brood-war-cd /external/BroodWar.mpq
+
+Compare the original PC menu/score/music routines with a caller-owned 1.16.1 executable and Python package unicorn 2.1.4.
+
+   python3 tests/retail_menu_reference224.py /external/StarCraft.exe
+
+The cursor and x86 scenario comparison harness is in tests/compare226.
+
+To replay the extended save and reload checks, compile tests/soak226.cpp as a host test with the flags in tests/compare226/compile.sh and optimization level -O1. Use an archive directory containing StarDat.mpq, BrooDat.mpq, patch_rt.mpq, StarCraft.mpq, and BroodWar.mpq.
+
+   ./soak226 /external/classic-data 21000 5000 0 2
+   ./soak226 /external/classic-data 21000 5000 1 2

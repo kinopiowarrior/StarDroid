@@ -1,0 +1,36 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1521,9 +1521,32 @@
+             && hd2::current_lighting && hd2::current_lighting->enabled;
+         const auto sprite = pack ? pack->get_for_render159(id, image->frame_index, want_material) : nullptr;
+         if (!sprite || sprite->poses.empty()) return false;
+-        const auto& pose = sprite->poses[0];
++        auto pose = sprite->poses[0];
+         // A legal empty HD frame intentionally draws nothing.
+         if (pose.empty()) return true;
++        // These shipped shadow ranges mix Classic offsets with HD-sized pixels.
++        // A late burrow frame is still visible briefly before iscript hides it;
++        // centering that frame against its shared HD canvas makes it jump away.
++        // Validate against the current GRP instead of assigning undocumented
++        // frame flags a global meaning or changing other skins/effects.
++        const bool legacy_shadow_range198 =
++            (id==9 && image->frame_index>=136 && image->frame_index<=237) ||
++            (id==14 && image->frame_index>=272 && image->frame_index<=288) ||
++            (id==18 && image->frame_index>=374 && image->frame_index<=390) ||
++            (id==30 && image->frame_index>=280 && image->frame_index<=296) ||
++            (id==922 && image->frame_index>=408 && image->frame_index<=424);
++        if(shadow && legacy_shadow_range198) {
++            const auto& raw=sprite->source_frame198;
++            const auto& classic=image->grp->frame_at105(image->frame_index);
++            if(raw.flags==8 && raw.x_off==int(classic.offset.x) && raw.y_off==int(classic.offset.y)
++                && raw.width==unsigned(classic.size.x)*4 && raw.height==unsigned(classic.size.y)*4
++                && pose.width==int(classic.size.x)*2 && pose.height==int(classic.size.y)*2) {
++                // draw() mirrors this local rectangle. The center's frozen-Y
++                // adjustment above already uses the same Classic frame offset.
++                pose.left=(int(classic.offset.x)-int(image->grp->width/2))*2;
++                pose.top=(int(classic.offset.y)-int(image->grp->height/2))*2;
++            }
++        }
+ 
+         unsigned owner = image->sprite->owner;
+         if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12) {

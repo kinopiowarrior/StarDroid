@@ -1,0 +1,286 @@
+--- a/app/src/main/java/org/openbw/androidtest/MainActivity.java
++++ b/app/src/main/java/org/openbw/androidtest/MainActivity.java
+@@ -267,9 +267,6 @@
+     LinearLayout language = section(panel, "Interface language");
+     button(language, languageName(), this::chooseLanguage).setEnabled(!busy());
+     text(language, "Game voices and campaign text use the language of the imported files.", 13, 0xff8da4cf);
+-    LinearLayout mapText = section(panel, "Custom map text language");
+-    button(mapText, mapTextLanguageName(), this::chooseMapTextLanguage).setEnabled(!busy());
+-    text(mapText, "Choose Korean if a custom map's briefing or messages show garbled characters. UTF-8 text is read automatically.", 13, 0xff8da4cf);
+     noticeView = notice.isEmpty() ? null : text(panel, notice, 14, 0xffc5cfeb);
+     LinearLayout storage = section(panel, "Game data storage");
+     text(storage, GameDataStorage.internal(this)?"Internal storage":"SD card", 15, 0xffc5cfeb);
+@@ -412,29 +409,6 @@
+     }
+   }
+ 
+-  private String mapTextLanguageName() {
+-    switch (GameLanguage.mapTextCode()) {
+-      case "ko": return "한국어 (Korean)";
+-      case "western": return PortText.text("Western European");
+-      case "ru": return "Русский";
+-      default: return PortText.text("Automatic (game files)");
+-    }
+-  }
+-
+-  private void chooseMapTextLanguage() {
+-    if (busy()) return;
+-    String[] codes = {"auto", "ko", "western", "ru"};
+-    String[] labels = {PortText.text("Automatic (game files)"), "한국어 (Korean)", PortText.text("Western European"), "Русский"};
+-    int selected = java.util.Arrays.asList(codes).indexOf(GameLanguage.mapTextCode());
+-    new AlertDialog.Builder(this).setTitle(PortText.text("Custom map text language"))
+-        .setSingleChoiceItems(labels, Math.max(0, selected), (dialog, which) -> {
+-          getSharedPreferences("native-settings", 0).edit()
+-              .putString("custom-map-text-language", codes[which]).apply();
+-          GameLanguage.selectMapText(codes[which]);
+-          dialog.dismiss(); showHome();
+-        }).setNegativeButton(PortText.text("Cancel"), null).show();
+-  }
+-
+   private void chooseLanguage() {
+     String[] codes = new String[]{"auto", "en", "ru", "de", "es", "fr"};
+     String[] labels = new String[]{PortText.text("Automatic (game files)"), "English", "Русский", "Deutsch", "Español", "Français"};
+--- a/app/src/main/java/org/openbw/androidtest/NativeSurface.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeSurface.java
+@@ -132,6 +132,11 @@
+   private String customName = "Weave", customDescription = "", customTileset = "Desert";
+   private int customWidth = 64, customHeight = 64, customStarts = 4;
+   private NativeMapInfo customMapInfo;
++  private byte[] customMapScenario107;
++  private File inspectedMap107;
++  private MatchSetup eudOptionsSetup107;
++  private boolean eudOptionsRoom107;
++  private String eudOptionsReturn107="";
+   private int customRace = 1, customBotSlot = 1;
+   private int resourcePercent = 100, commandPercent = 100, groupPercent = 100, descriptionPercent = 100, touchPercent = 100;
+   private boolean smoothGraphics;
+@@ -1879,7 +1884,7 @@
+     NativeMapInfo info=NativeMapInfo.parse(chk,GameLanguage.mapCharset());
+     Map<String,byte[]> chunks=info.sections;
+     int w=info.width,h=info.height;
+-    customMapInfo=info;
++    customMapInfo=info;customMapScenario107=chk;inspectedMap107=map;
+     customName=NativeArt.clean(info.title);if(customName.isEmpty())customName=NativeMaps.label(map);
+     customDescription=NativeArt.clean(info.description);
+     mapDetailsOffset=0;mapDetailsText=null;listVelocity=0;
+@@ -2079,7 +2084,9 @@
+         lobbyColorButton(c,setup,slot,setup.teamGame?330:322,y,setup.teamGame?26:34,24,true,editable&&!nearby.resuming&&setup.controllers[i]!=0&&(host||i==nearby.localSlot));
+       }
+     }
+-    if(setup.useMapSettings)mapSettingButton(c,setup.eudTimingLabel(),410,57,190,20,this::changeLobbyEudTiming,editable&&host&&!nearby.resuming);
++    if(setup.useMapSettings) {
++      if(showEudOptionsButton107(setup))redNavigationButton(c,"EUD options",410,57,190,20,()->openEudOptions107(true),editable);
++    }
+     else mapSettingButton(c,"Hero Mode: "+(setup.heroMode?"On":"Off"),410,57,190,20,()->changeLobbySetting(3),editable&&host&&!nearby.resuming);
+     uiLine(c,customName.replace('\n',' '),glue.dialogue,410,80,190,24,1,2);
+     drawMapDetailsThumbnail(c,441,108,128,128);
+@@ -2213,6 +2220,133 @@
+     if(!setup.useMapSettings)return;
+     setup.eudTiming99=setup.eudTiming99==2?1:2;rememberEudTiming(setup);
+   }
++
++  private MatchSetup eudOptionsSetup107() {
++    return eudOptionsRoom107?(nearby==null?null:nearby.setup):(multiplayerSetup?nearbySetup:customSetup);
++  }
++
++  private boolean showEudOptionsButton107(MatchSetup setup) {
++    return setup!=null&&setup.useMapSettings&&customMapInfo!=null&&customMapInfo.showEudOptions107();
++  }
++
++  private boolean mapTextLanguageAvailable107() {
++    return customMapInfo!=null&&(page.equals("custom")||page.equals("nearby")&&nearbyStage.equals("lobby")
++        &&nearby!=null&&!nearby.closed&&!nearby.playing&&nearby.countdown==0);
++  }
++
++  private boolean eudOptionsAvailable107() {
++    MatchSetup current=eudOptionsSetup107();
++    if(customMapInfo==null||current==null||current!=eudOptionsSetup107)return false;
++    if(!modal.equals("map-text-language")&&!current.useMapSettings)return false;
++    return eudOptionsRoom107?page.equals("nearby")&&nearbyStage.equals("lobby")&&!nearby.closed&&!nearby.playing&&nearby.countdown==0:page.equals("custom");
++  }
++
++  private boolean eudProfileEditable107() {
++    return eudOptionsAvailable107()&&eudOptionsSetup107.useMapSettings
++        &&(!eudOptionsRoom107||nearby.host&&!nearby.resuming);
++  }
++
++  private void openEudOptions107(boolean room) {
++    openEudOptions107(room,false);
++  }
++
++  private void openMapTextLanguage107() {
++    openEudOptions107(page.equals("nearby"),true);
++  }
++
++  private void openEudOptions107(boolean room,boolean languageOnly) {
++    eudOptionsRoom107=room;eudOptionsSetup107=eudOptionsSetup107();
++    String previous=modal;modal=languageOnly?"map-text-language":"eud-options";
++    if(glue==null||!eudOptionsAvailable107()) {modal=previous;eudOptionsSetup107=null;return;}
++    eudOptionsReturn107=languageOnly&&previous.equals("map-details")?"map-details":"";
++    if(chatEditing)closeChat();
++    cancelGesture();buttons.clear();menuCaptions.clear();
++  }
++
++  private void closeEudOptions107() {
++    boolean returnToDetails=eudOptionsReturn107.equals("map-details")&&eudOptionsAvailable107();
++    cancelGesture();buttons.clear();menuCaptions.clear();
++    modal=returnToDetails?"map-details":"";eudOptionsSetup107=null;eudOptionsReturn107="";
++  }
++
++  private void setEudProfile107(int value) {
++    if((value!=1&&value!=2)||!eudProfileEditable107())return;
++    MatchSetup setup=eudOptionsSetup107;
++    if(setup.eudTiming99==value)return;
++    try {
++      if(eudOptionsRoom107)nearby.changeEudTiming(value);
++      else setup.eudTiming99=value;
++      rememberEudTiming(setup);
++    } catch(Exception e) {if(nearby!=null)nearby.fail(e.getMessage());}
++  }
++
++  private void refreshMapText107() throws IOException {
++    if(customMapScenario107==null)return;
++    // Re-decode only presentation. Never reset the selected roster or reopen
++    // the archive while a lobby owns a prepared native match.
++    NativeMapInfo info=NativeMapInfo.parse(customMapScenario107,GameLanguage.mapCharset());
++    customMapInfo=info;
++    customName=NativeArt.clean(info.title);
++    if(customName.isEmpty())customName=NativeMaps.label(inspectedMap107);
++    customDescription=NativeArt.clean(info.description);
++    mapDetailsText=null;mapDetailsOffset=0;listVelocity=0;
++  }
++
++  private void setMapTextLanguage107(String code) {
++    if(!eudOptionsAvailable107()||!(code.equals("auto")||code.equals("ko")||code.equals("western")||code.equals("ru")))return;
++    String previous=GameLanguage.mapTextCode();
++    if(previous.equals(code))return;
++    try {
++      GameLanguage.selectMapText(code);refreshMapText107();
++      // A prepared lobby already has its presenter even while peers are still
++      // transferring map/save data and the room-wide ready flag is false.
++      // Recreate that unopened presenter so its captured charset matches the
++      // local choice. This changes no synchronized state or lobby settings.
++      if(eudOptionsRoom107&&campaign!=null&&nearby.localSlot>=0&&nearby.localSlot<12)
++        campaign=new NativeCampaign(NativeBridge.chk(),nearby.localSlot,true);
++      prefs.edit().putString("custom-map-text-language",code).apply();
++    } catch(Exception e) {
++      GameLanguage.selectMapText(previous);
++      try {refreshMapText107();}catch(IOException ignored) {}
++      hint=e.getMessage();hintUntil=clock+4000;
++    }
++  }
++
++  private void drawEudOption107(Canvas c,String label,float x,float y,int width,int height,Runnable action,boolean enabled,boolean selected) {
++    paint.setColor(selected?0xf0201714:0xc0080b10);c.drawRect(x+1,y+1,x+width-1,y+height-1,paint);
++    redBorder(c,x,y,width,height,selected);
++    queueMenuButton(new RectF(x,y,x+width,y+height),action,enabled,label,true,
++        shown->uiLine(c,(selected?"* ":"")+shown,glue.small,x+8,y,width-16,height,1,enabled?(selected?4:menuColor(x,y,width,height,true)):5));
++  }
++
++  private boolean drawEudOptions107(Canvas c) {
++    if(!modal.equals("eud-options")&&!modal.equals("map-text-language"))return false;
++    if(glue==null||!eudOptionsAvailable107()){closeEudOptions107();return true;}
++    boolean languageOnly=modal.equals("map-text-language"),editable=eudProfileEditable107();
++    float x=(logicalWidth-500)/2f,y=languageOnly?100:50;int height=languageOnly?280:380;
++    paint.setColor(0x60000000);c.drawRect(0,0,logicalWidth,480,paint);
++    paint.setColor(0xed080b10);c.drawRect(x,y,x+500,y+height,paint);
++    redBorder(c,x,y,500,height,false);redBorder(c,x+3,y+3,494,height-6,false);
++    uiLine(c,PortText.text(languageOnly?"Map text language":"EUD options"),glue.large,x+20,y+16,460,28,1,2);
++    if(!languageOnly) {
++      uiLine(c,PortText.text("Compatibility profile"),glue.small,x+20,y+50,460,20,0,2);
++      drawEudOption107(c,"Classic 1.16.1",x+20,y+76,224,30,()->setEudProfile107(1),editable,eudOptionsSetup107.eudTiming99==1);
++      drawEudOption107(c,"Modern",x+256,y+76,224,30,()->setEudProfile107(2),editable,eudOptionsSetup107.eudTiming99==2);
++      String help=editable?"Choose the timing expected by the map.":nearby.resuming?(eudOptionsSetup107.eudTiming99==0?"Saved profile: Legacy StarDroid":"This profile is saved with the match."):"Only the host can change the profile.";
++      body(c,PortText.text(help),x+20,y+112,460,32);
++    }
++    float languagesY=y+(languageOnly?76:176);
++    if(!languageOnly)uiLine(c,PortText.text("Map text language"),glue.small,x+20,y+150,460,20,0,2);
++    String[] codes={"auto","ko","western","ru"};
++    String[] labels={"Automatic (game files)","한국어 (Korean)","Western European","Русский"};
++    for(int i=0;i<codes.length;i++) {
++      final String code=codes[i];
++      drawEudOption107(c,labels[i],x+20+(i%2)*236,languagesY+(i/2)*38,224,30,()->setMapTextLanguage107(code),true,GameLanguage.mapTextCode().equals(code));
++    }
++    body(c,PortText.text("Text language applies to custom maps on this device.")+"\n"+PortText.text("UTF-8 text is detected automatically."),x+20,y+(languageOnly?156:256),460,48);
++    redNavigationButton(c,"Close",x+170,y+height-44,160,28,this::closeEudOptions107,true);
++    return true;
++  }
+   private String mapTeamName(int force) {
+     if(force<0||force>=4)return "";
+     String fallback="Team "+(force+1);
+@@ -2270,7 +2404,7 @@
+   private void uiLine(Canvas c,String label,NativeArt.Font font,float x,float y,int width,int height,int align,int color){
+     c.save();c.clipRect(x,y,x+width,y+height);font.draw(c,MenuHotkeys.paintCaption(font,MenuHotkeys.fit(font,label,width),color),x,y+Math.max(0,(height-font.height)/2f),width,align,color,0);c.restore();
+   }
+-  private boolean menuHot(float x,float y,float w,float h){return pendingScreen==null && (modal.isEmpty()||modal.startsWith("profile-")||(modal.equals("map-details")||modal.equals("map-import")||modal.equals("lobby-colors"))&&!menuBehindModal) && menuHoverX>=x && menuHoverX<x+w && menuHoverY>=y && menuHoverY<y+h;}
++  private boolean menuHot(float x,float y,float w,float h){return pendingScreen==null && (modal.isEmpty()||modal.startsWith("profile-")||(modal.equals("map-details")||modal.equals("map-import")||modal.equals("lobby-colors")||modal.equals("eud-options")||modal.equals("map-text-language"))&&!menuBehindModal) && menuHoverX>=x && menuHoverX<x+w && menuHoverY>=y && menuHoverY<y+h;}
+   private int menuColor(float x,float y,float w,float h,boolean enabled){return !enabled?5:menuHot(x,y,w,h)?4:3;}
+   private void redBorder(Canvas c,float x,float y,float w,float h,boolean selected){
+     paint.setColor(selected?0xffd92b24:0xff861414);
+@@ -2451,7 +2585,11 @@
+     drawMapDetailsScrollbar(c,layout);
+     if(mapDetailsMaxOffset()>0)uiLine(c,mapDetailsOffset>=mapDetailsMaxOffset()?"End of description":"Scroll to read more",glue.tiny,description.left,390,(int)description.width(),14,1,2);
+     MapDetailsLayout.Bounds close=layout.close;
+-    redButton(c,"Close",close.left,close.top,(int)close.width(),(int)close.height(),this::closeMapDetails,true);
++    MatchSetup setup=page.equals("nearby")?(nearby==null?nearbySetup:nearby.setup):(multiplayerSetup?nearbySetup:customSetup);
++    if(!showEudOptionsButton107(setup)) {
++      redNavigationButton(c,"Text language",frame.left+32,close.top,264,(int)close.height(),this::openMapTextLanguage107,mapTextLanguageAvailable107());
++      redNavigationButton(c,"Close",frame.left+324,close.top,244,(int)close.height(),this::closeMapDetails,true);
++    } else redNavigationButton(c,"Close",close.left,close.top,(int)close.width(),(int)close.height(),this::closeMapDetails,true);
+     return true;
+   }
+ 
+@@ -2508,7 +2646,9 @@
+     glue.label(c,65535,bw?"Brood War":"StarCraft",true);
+ 
+     customLabel(c,6,"Maps",glue.large,0);
+-    if(setup.useMapSettings)mapSettingButton(c,setup.eudTimingLabel(),410,57,190,20,this::cycleCustomEudTiming,true);
++    if(setup.useMapSettings) {
++      if(showEudOptionsButton107(setup))redNavigationButton(c,"EUD options",410,57,190,20,()->openEudOptions107(false),true);
++    }
+     else mapSettingButton(c,"Hero Mode: "+(setup.heroMode?"On":"Off"),410,57,190,20,()->setup.heroMode=!setup.heroMode,true);
+     uiLine(c,customName.replace('\n',' '),glue.dialogue,410,80,190,24,1,2);
+     drawMapDetailsThumbnail(c,441,108,128,128);
+@@ -2626,6 +2766,7 @@
+     if (modal.equals("missions") && drawHistory(c)) return;
+     if (drawEudKeys95(c)) return;
+     if (drawLobbyColorPicker(c)) return;
++    if (drawEudOptions107(c)) return;
+     if (drawMapDetails(c)) return;
+     if (drawMapImport(c)) return;
+     if (drawGamepadSettings(c)) return;
+@@ -3292,6 +3433,7 @@
+   }
+ 
+   private void modalBack() {
++    if(modal.equals("eud-options")||modal.equals("map-text-language")){closeEudOptions107();return;}
+     if(modal.equals("lobby-colors")){closeLobbyColors();return;}
+     if(modal.equals("map-import")){closeMapImport();return;}
+     if(modal.equals("eud-keys")){modal="";return;}
+@@ -4919,7 +5061,7 @@
+     if(modifier||DesktopControls.cameraKey(key))return;
+     if(key==KeyEvent.KEYCODE_F10){if(down&&activeGame&&page.equals("game")){resetDesktop(false);if(modal.isEmpty())openMenu();else modalBack();}return;}
+     if(key==KeyEvent.KEYCODE_ESCAPE&&(!activeGame||!page.equals("game")||!modal.isEmpty())){if(down){resetDesktop(false);back();}return;}
+-    if(symbol==13){if(down&&modal.equals("map-import")){resetDesktop(false);closeMapImport();}else if(down&&modal.equals("map-details")){resetDesktop(false);closeMapDetails();}else if(down&&activeGame&&page.equals("game")&&modal.isEmpty()){resetDesktop(false);openChat();}return;}
++    if(symbol==13){if(down&&(modal.equals("eud-options")||modal.equals("map-text-language"))){resetDesktop(false);closeEudOptions107();}else if(down&&modal.equals("map-import")){resetDesktop(false);closeMapImport();}else if(down&&modal.equals("map-details")){resetDesktop(false);closeMapDetails();}else if(down&&activeGame&&page.equals("game")&&modal.isEmpty()){resetDesktop(false);openChat();}return;}
+     if(!activeGame||!page.equals("game")||!modal.isEmpty()){
+       if(down&&!ctrl&&!desktop.ctrl())desktopMenuCommand(symbol);
+       return;
+--- a/app/src/main/assets/native/ui-languages.tsv
++++ b/app/src/main/assets/native/ui-languages.tsv
+@@ -818,3 +818,15 @@
+ Invalid EUD timing setting.	Неверная настройка времени EUD.	Ungültige EUD-Zeiteinstellung.	Ajuste de tiempo EUD no válido.	Réglage de temps EUD invalide.
+ EUD timing requires Use Map Settings.	Настройка времени EUD доступна только в режиме «По настройкам карты».	EUD-Zeiteinstellungen erfordern die Karteneinstellungen.	El tiempo EUD requiere usar los ajustes del mapa.	Le temps EUD nécessite les paramètres de la carte.
+ Choose an EUD timing setting for the new game.	Выберите настройку времени EUD для новой игры.	Wähle eine EUD-Zeiteinstellung für die neue Partie.	Elige un ajuste de tiempo EUD para la nueva partida.	Choisissez un réglage de temps EUD pour la nouvelle partie.
++EUD options	Параметры EUD	EUD-Optionen	Opciones de EUD	Options EUD
++Map text language	Язык текста карты	Textsprache der Karte	Idioma del texto del mapa	Langue du texte de la carte
++Text language	Язык текста	Textsprache	Idioma del texto	Langue du texte
++Compatibility profile	Профиль совместимости	Kompatibilitätsprofil	Perfil de compatibilidad	Profil de compatibilité
++Classic 1.16.1	Классический 1.16.1	Klassisch 1.16.1	Clásico 1.16.1	Classique 1.16.1
++Modern	Современный	Modern	Moderno	Moderne
++Choose the timing expected by the map.	Выберите режим времени, необходимый карте.	Wähle den von der Karte erwarteten Zeitablauf.	Elige el ritmo de ejecución que espera el mapa.	Choisissez le rythme attendu par la carte.
++This profile is saved with the match.	Этот профиль сохранён вместе с матчем.	Dieses Profil ist im Spielstand gespeichert.	Este perfil está guardado con la partida.	Ce profil est enregistré avec la partie.
++Only the host can change the profile.	Только создатель игры может изменить профиль.	Nur der Gastgeber kann das Profil ändern.	Solo el anfitrión puede cambiar el perfil.	Seul l’hôte peut changer le profil.
++Text language applies to custom maps on this device.	Язык текста применяется к пользовательским картам на этом устройстве.	Die Textsprache gilt für eigene Karten auf diesem Gerät.	El idioma del texto se aplica a mapas personalizados en este dispositivo.	La langue du texte s’applique aux cartes personnalisées sur cet appareil.
++UTF-8 text is detected automatically.	Текст UTF-8 определяется автоматически.	UTF-8-Text wird automatisch erkannt.	El texto UTF-8 se detecta automáticamente.	Le texte UTF-8 est détecté automatiquement.
++Saved profile: Legacy StarDroid	Сохранённый профиль: прежний StarDroid	Gespeichertes Profil: früheres StarDroid	Perfil guardado: StarDroid antiguo	Profil enregistré : ancien StarDroid

@@ -1,0 +1,353 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -17633,7 +17633,10 @@
+ 		}
+ 		finish_building_unit(u);
+ 		if (!place_completed_unit(u)) {
+-			error("place_completed_unit failed");
++			// Retail discards an unplaceable editor unit; one decoration on a
++			// wall or water tile must not prevent the entire scenario starting.
++			kill_unit(u);
++			return nullptr;
+ 		}
+ 
+ 		complete_unit(u);
+@@ -21774,25 +21777,46 @@
+ 			return a_string(tag.data.data(), 4);
+ 		};
+ 
++		int version = 0;
+ 		using tag_list_t = a_vector<std::pair<tag_t, bool>>;
+ 		auto read_chunks = [&](const tag_list_t&tags) {
+-			data_reader_le r(data, data + data_size);
+ 			a_unordered_map<tag_t, a_vector<data_reader_le>, tag_t> chunks;
+-			while (r.left()) {
+-				tag_t tag = r.get<std::array<char, 4>>();
+-				uint32_t len = r.get<uint32_t>();
+-				if (len > r.left()) break;
+-				const uint8_t* chunk_data = r.ptr;
+-				r.skip(len);
+-				chunks[tag].emplace_back(chunk_data, r.ptr);
++			// Some classic protected CHKs deliberately jump backwards into an earlier
++			// section. Follow signed lengths, but never leave the file or revisit a
++			// header (a cyclic protection must not hang the loader).
++			a_unordered_set<size_t> visited;
++			size_t referenced_bytes = 0;
++			for (size_t pos = 0; pos <= data_size && data_size - pos >= 8;) {
++				if (!visited.insert(pos).second) break;
++				if (visited.size() > 262144) error("CHK section limit exceeded");
++				data_reader_le header(data + pos, data + data_size);
++				tag_t tag = header.get<std::array<char, 4>>();
++				int32_t length = header.get<int32_t>();
++				int64_t next = int64_t(pos) + 8 + int64_t(length);
++				if (next < 0 || uint64_t(next) > data_size) break;
++				if (length >= 0) {
++					// Overlapping protected sections must not amplify a small file into
++					// unbounded trigger/unit/string allocations.
++					if (tag_funcs.find(tag) != tag_funcs.end()) {
++						if (size_t(length) > 134217728 - referenced_bytes) error("CHK section payload limit exceeded");
++						referenced_bytes += size_t(length);
++					}
++					chunks[tag].emplace_back(data + pos + 8, data + size_t(next));
++				}
++				pos = size_t(next);
+ 			}
+ 			for (auto& v : tags) {
+ 				tag_t tag = std::get<0>(v);
+ 				auto i = chunks.find(tag);
+-				// Remastered maps carry strings in "STRx" (32-bit) instead of "STR ".
+-				if (i == chunks.end() && tag == tag_t("STR ")) {
+-					i = chunks.find(tag_t("STRx"));
+-					if (i != chunks.end()) tag = tag_t("STRx");
++				// Remastered STRx replaces legacy STR independently of file order.
++				// A short STRx copy is ignored rather than replacing valid text.
++				if (tag == tag_t("STR ") && (version == 64 || version == 206 || i == chunks.end())) {
++					auto extended = chunks.find(tag_t("STRx"));
++					if (extended != chunks.end()) {
++						bool usable = false;
++						for (const auto& chunk : extended->second) if (chunk.left() >= 4) usable = true;
++						if (usable) { i = extended; tag = tag_t("STRx"); }
++					}
+ 				}
+ 				if (i == chunks.end()) {
+ 					if (std::get<1>(v)) error("map is missing required chunk '%s'", tagstr(tag));
+@@ -21805,7 +21829,6 @@
+ 			}
+ 		};
+ 
+-		int version = 0;
+ 		tag_funcs["VER "] = [&](data_reader_le r) {
+ 			version = r.get<uint16_t>();
+ 		};
+@@ -21830,68 +21853,50 @@
+ 				st.players[i].race = (race_t)r.get<int8_t>();
+ 			}
+ 		};
+-		tag_funcs["STR "] = [&](data_reader_le r) {
+-			if (r.left() < 2) return;
++		auto read_map_strings = [&](data_reader_le r, bool wide) {
++			size_t stride = wide ? 4 : 2;
++			if (r.left() < stride) return;
+ 			auto start = r;
+-			size_t num = r.get<uint16_t>();
++			size_t count = wide ? r.get<uint32_t>() : r.get<uint16_t>();
++			// Truncated protected tables cannot allocate from an unchecked count.
++			count = std::min(count, r.left() / stride);
++			if (count > 1048576) error("CHK string count limit exceeded");
+ 			game_st.map_strings.clear();
+-			game_st.map_strings.resize(num);
+-			for (size_t i = 0; i != num; ++i) {
+-				size_t offset = r.get<uint16_t>();
+-				auto t = start;
+-				if (offset < t.left()) {
+-					t.skip(offset);
+-					char* b = (char*)t.ptr;
+-					while (t.get<char>());
+-					game_st.map_strings[i] = a_string(b, (char*)t.ptr - b - 1);
+-				} else {
+-					game_st.map_strings[i] = "<invalid string offset>";
+-				}
++			game_st.map_strings.resize(count);
++			size_t decoded = 0;
++			for (size_t i = 0; i != count; ++i) {
++				size_t offset = wide ? r.get<uint32_t>() : r.get<uint16_t>();
++				if (offset >= start.left()) { game_st.map_strings[i] = "<invalid string offset>"; continue; }
++				const uint8_t* begin = start.ptr + offset;
++				const uint8_t* end = start.ptr + start.left();
++				const uint8_t* zero = std::find(begin, end, uint8_t(0));
++				size_t length = size_t(zero - begin);
++				if (length > 67108864 - decoded) error("CHK decoded string limit exceeded");
++				decoded += length;
++				game_st.map_strings[i] = a_string((const char*)begin, length);
+ 			}
+ 		};
+-		// Remastered-format string table: identical to "STR " but with 32-bit count and
+-		// offsets (read_chunks falls back to this when a map has no legacy "STR ").
+-		tag_funcs["STRx"] = [&](data_reader_le r) {
+-			if (r.left() < 4) return;
+-			auto start = r;
+-			size_t num = r.get<uint32_t>();
+-			game_st.map_strings.clear();
+-			game_st.map_strings.resize(num);
+-			for (size_t i = 0; i != num; ++i) {
+-				size_t offset = r.get<uint32_t>();
+-				auto t = start;
+-				if (offset < t.left()) {
+-					t.skip(offset);
+-					char* b = (char*)t.ptr;
+-					while (t.get<char>());
+-					game_st.map_strings[i] = a_string(b, (char*)t.ptr - b - 1);
+-				} else {
+-					game_st.map_strings[i] = "<invalid string offset>";
+-				}
+-			}
+-		};
++		tag_funcs["STR "] = [&](data_reader_le r) { read_map_strings(r, false); };
++		tag_funcs["STRx"] = [&](data_reader_le r) { read_map_strings(r, true); };
+ 		tag_funcs["SPRP"] = [&](data_reader_le r) {
+ 			game_st.scenario_name = get_map_string(r.get<uint16_t>());
+ 			game_st.scenario_description = get_map_string(r.get<uint16_t>());
+ 		};
+ 		tag_funcs["FORC"] = [&](data_reader_le r) {
++			if (r.left() > 20) error("Invalid FORC section size");
++			std::array<uint8_t, 20> bytes{};
++			for (size_t i = 0; r.left(); ++i) bytes[i] = r.get<uint8_t>();
++			data_reader_le padded(bytes.data(), bytes.data() + bytes.size());
+ 			for (size_t i = 0; i != 12; ++i) st.players[i].force = 0;
++			for (size_t i = 0; i != 8; ++i) {
++				int force = padded.get<uint8_t>();
++				st.players[i].force = force < 4 ? force + 1 : 0;
++			}
+ 			for (size_t i = 0; i != 4; ++i) {
+-				game_st.forces[i].name = "";
+-				game_st.forces[i].flags = 0;
+-			}
+-			if (r.left()) {
+-				for (size_t i = 0; i != 8; ++i) {
+-					// CHK stores Force 1..4 as 0..3; runtime trigger groups are 1..4.
+-					st.players[i].force = int(r.get<uint8_t>()) + 1;
+-				}
+-				for (size_t i = 0; i != 4; ++i) {
+-					game_st.forces[i].name = get_map_string(r.get<uint16_t>());
+-				}
+-				for (size_t i = 0; i != 4; ++i) {
+-					game_st.forces[i].flags = r.get<uint8_t>();
+-				}
+-			}
++				size_t name = padded.get<uint16_t>();
++				game_st.forces[i].name = name ? get_map_string(name) : format("Force %d", i + 1);
++			}
++			for (size_t i = 0; i != 4; ++i) game_st.forces[i].flags = padded.get<uint8_t>();
+ 		};
+ 		tag_funcs["VCOD"] = [&](data_reader_le r) {
+ 			(void)r;
+@@ -21901,7 +21906,7 @@
+ 
+ 		tag_funcs["MTXM"] = [&](data_reader_le r) {
+ 			game_st.gfx_tiles.resize(game_st.map_tile_width * game_st.map_tile_height);
+-			for (size_t i = 0; r.left(); ++i) {
++			for (size_t i = 0; r.left() && i < game_st.gfx_tiles.size(); ++i) {
+ 				if (r.left() == 1) {
+ 					game_st.gfx_tiles.at(i).raw_value &= 0xff00;
+ 					game_st.gfx_tiles.at(i).raw_value |= r.get<uint8_t>();
+@@ -21923,10 +21928,13 @@
+ 				}
+ 			}
+ 
+-			tiles_flags_and(0, game_st.map_tile_height - 2, 5, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
+-			tiles_flags_or(0, game_st.map_tile_height - 2, 5, 1, tile_t::flag_unbuildable);
+-			tiles_flags_and(game_st.map_tile_width - 5, game_st.map_tile_height - 2, 5, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
+-			tiles_flags_or(game_st.map_tile_width - 5, game_st.map_tile_height - 2, 5, 1, tile_t::flag_unbuildable);
++			if (game_st.map_tile_height >= 2) {
++				size_t edge = std::min<size_t>(5, game_st.map_tile_width);
++				tiles_flags_and(0, game_st.map_tile_height - 2, edge, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
++				tiles_flags_or(0, game_st.map_tile_height - 2, edge, 1, tile_t::flag_unbuildable);
++				tiles_flags_and(game_st.map_tile_width - edge, game_st.map_tile_height - 2, edge, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
++				tiles_flags_or(game_st.map_tile_width - edge, game_st.map_tile_height - 2, edge, 1, tile_t::flag_unbuildable);
++			}
+ 
+ 			tiles_flags_and(0, game_st.map_tile_height - 1, game_st.map_tile_width, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
+ 			tiles_flags_or(0, game_st.map_tile_height - 1, game_st.map_tile_width, 1, tile_t::flag_unbuildable);
+@@ -21934,9 +21942,10 @@
+ 			regions_create();
+ 		};
+ 
+-		bool use_map_settings = false;
++		bool use_map_settings = setup_info.victory_condition == 0 && setup_info.tournament_mode == 0 && setup_info.starting_units == 0;
+ 
+ 		tag_funcs["THG2"] = [&](data_reader_le r) {
++			if (r.left() % 10) error("Invalid THG2 record size");
+ 			while (r.left()) {
+ 				int id = r.get<uint16_t>();
+ 				int x = r.get<uint16_t>();
+@@ -21945,6 +21954,8 @@
+ 				r.get<uint8_t>();
+ 				r.get<uint8_t>();
+ 				int flags = r.get<uint8_t>();
++				if (owner >= 12) error("THG2: invalid owner %d", owner);
++				if (!is_in_map_bounds(xy(x, y))) continue;
+ 				if (flags & 0x10) {
+ 					if (id == 0xffff) continue;
+ 					const sprite_type_t* sprite_type = get_sprite_type((SpriteTypes)id);
+@@ -22126,6 +22137,10 @@
+ 
+ 		unsigned starting_players = 0;
+ 		tag_funcs["UNIT"] = [&](data_reader_le r) {
++			if (r.left() % 36) error("Invalid UNIT record size");
++			// Placed units append, but only the last UNIT copy supplies starts.
++			game_st.start_locations = {};
++			starting_players = 0;
+             a_unordered_map<int, unit_t*> initial_units;
+             a_vector<std::pair<int, int>> initial_links;
+             a_vector<std::pair<int, int>> initial_nydus_links;
+@@ -22162,8 +22177,10 @@
+ 				const unit_type_t* unit_type = get_unit_type(unit_type_id);
+ 
+ 				if (unit_type->id == UnitTypes::Special_Start_Location) {
+-					game_st.start_locations[owner] = { x, y };
+-					starting_players |= 1u << owner;
++					if (owner < 8) {
++						game_st.start_locations[owner] = { x, y };
++						starting_players |= 1u << owner;
++					}
+ 					// todo: some callback to set initial screen position?
+ 					continue;
+ 				}
+@@ -22213,7 +22230,8 @@
+ 				}
+ 				if (valid_properties & 0x4) set_unit_shield_points(u, fp8::integer(u->unit_type->shield_points * shield_percent / 100));
+ 				if (valid_properties & 0x8) set_unit_energy(u, unit_max_energy(u) * energy_percent / 100);
+-				if (valid_properties & 0x10) set_unit_resources(u, resources);
++				if (valid_properties & 0x10) set_unit_resources(u, uint16_t(resources));
++                if (valid_properties & 0x20) trigger_add_unit_hangar(u, uint8_t(units_in_hangar));
+                 apply_map_unit_flags(u,valid_flags,flags);
+ 
+ 				if (valid_flags & 8 && flags & 8) {
+@@ -22304,6 +22322,8 @@
+ 		};
+ 
+ 		tag_funcs["MRGN"] = [&](data_reader_le r) {
++			if (r.left() % 20 || r.left() / 20 > 256) error("Invalid MRGN record count");
++			st.locations.clear();
+ 			// 64 or 256 entries
+ 			while (r.left()) {
+ 				int left = r.get<int32_t>();
+@@ -22321,6 +22341,7 @@
+ 		};
+ 
+ 		tag_funcs["TRIG"] = [&](data_reader_le r) {
++			if (r.left() % 2400) error("Invalid TRIG record size");
+ 			while (r.left()) {
+ 				game_st.triggers.emplace_back();
+ 				auto& t = game_st.triggers.back();
+@@ -22354,22 +22375,15 @@
+ 				t.execution_flags = r.get<uint32_t>();
+ 
+ 				bool enabled_for_any = false;
+-				for (size_t i = 0; i != 28; ++i) {
++				for (size_t i = 0; i != 27; ++i) {
+ 					t.enabled[i] = r.get<uint8_t>() != 0;
+ 					if (!enabled_for_any && t.enabled[i]) enabled_for_any = true;
+ 				}
++				r.get<uint8_t>(); // saved current-action byte, not a 28th owner
++				t.enabled[27] = false;
+ 				if (!enabled_for_any) game_st.triggers.pop_back();
+ 			}
+-			for (auto& t : game_st.triggers) {
+-				for (int i = 0; i != 8; ++i) {
+-					if (!player_slot_active(i)) continue;
+-					if (!t.enabled[i] && !t.enabled.at(17 + st.players[i].force) && !t.enabled[17]) continue;
+-					st.running_triggers[i].emplace_back();
+-					auto& rt = st.running_triggers[i].back();
+-					rt.t = &t;
+-					rt.flags = t.execution_flags;
+-				}
+-			}
++
+ 		};
+ 
+ 		tag_funcs["COLR"] = [&](data_reader_le r) {
+@@ -22393,6 +22407,9 @@
+ 			{"VCOD", true}
+ 		});
+ 
++		// Protected maps may contain discarded zero-sized DIM copies before the
++		// actual last dimensions. Validate the selected dimensions, before allocation.
++		if (!game_st.map_tile_width || !game_st.map_tile_height || game_st.map_tile_width > 256 || game_st.map_tile_height > 256) error("Unsupported CHK map dimensions");
+ 		reset();
+ 
+ 		for (size_t i = 0; i != 12; ++i) {
+@@ -22423,7 +22440,7 @@
+ 		use_map_settings = setup_info.victory_condition == 0 && setup_info.tournament_mode == 0 && setup_info.starting_units == 0;
+         if (use_map_settings) apply_force_settings();
+ 
+-		if (version == 59 || version == 63) {
++		if (version == 59 || version == 63 || version == 64) {
+ 			if (use_map_settings) {
+ 				read_chunks({
+ 					{"STR ", true},
+@@ -22488,6 +22505,24 @@
+ 			if (setup_info.victory_condition == 1) {
+ 				data_reader_le r(global_st.melee_trg.data(), global_st.melee_trg.data() + global_st.melee_trg.size());
+ 				tag_funcs["TRIG"](r);
++			}
++		}
++
++		// Link runtime records once, after all TRIG copies have appended. Vector
++		// growth must finish before storing pointers into game_st.triggers.
++		for (auto& t : game_st.triggers) {
++			for (int i = 0; i != 8; ++i) {
++				if (!player_slot_active(i)) continue;
++				int force = st.players[i].force;
++				bool for_force = force >= 1 && force <= 4 && t.enabled[17 + force];
++				// Each checked owner hands out its own independent trigger copy.
++				int copies = int(t.enabled[i]) + int(for_force) + int(t.enabled[17]);
++				for (int copy = 0; copy != copies; ++copy) {
++					st.running_triggers[i].emplace_back();
++					auto& rt = st.running_triggers[i].back();
++					rt.t = &t;
++					rt.flags = t.execution_flags;
++				}
+ 			}
+ 		}
+ 

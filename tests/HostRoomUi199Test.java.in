@@ -1,0 +1,101 @@
+package org.openbw.androidtest;
+import java.util.*;
+public final class HostRoomUi199Test {
+  static int checks;static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  static final class Canvas {void drawRect(float l,float t,float r,float b,Paint p){}}
+  static final class Paint {void setColor(int argb){}}
+  static final class NativeNearby {
+    static final int BLUETOOTH199=0,DIRECT199=1,LAN199=2;String ip="";
+    void query198(String value){ip=value;}
+  }
+  static final class Activity {
+    void runOnUiThread(Runnable r){r.run();}boolean isFinishing(){return false;}boolean isDestroyed(){return false;}
+  }
+  static final class EditText {
+    String value="",error="";
+    EditText(Activity a){}void setSingleLine(boolean b){}void setSaveEnabled(boolean b){}
+    void setInputType(int type){}void setFilters(InputFilter[] f){}void setText(String s){value=s;}
+    void setError(String text){error=text;}void setSelection(int i){}int length(){return value.length();}String getText(){return value;}
+  }
+  static class InputFilter {static final class LengthFilter extends InputFilter{LengthFilter(int i){}}}
+  static final class PortText{
+    static boolean localize;
+    static String text(String key){if(!localize)return key;return key.equals("Enter the password for %s.")?"密碼 · %s":key.equals("Join")?"參加":key;}
+  }
+  static final class InputType{static final int TYPE_CLASS_PHONE=1,TYPE_CLASS_TEXT=2,TYPE_TEXT_VARIATION_PASSWORD=4;}
+  interface Click{void clicked(Object dialog,int which);}
+  interface Event{void run(Object arg);}
+  static final class AlertDialog {
+    static final int BUTTON_POSITIVE=1;
+    static Builder active;
+    final Builder source;Event show,dismiss;final Button button=new Button();
+    static final class Button{Event clicked;void setOnClickListener(Event e){clicked=e;}}
+    AlertDialog(Builder b){source=b;}
+    static final class Builder{
+      EditText input;Click ok,negative;Event cancel;AlertDialog created;String message="";Builder(Activity a){}
+      Builder setTitle(String s){return this;}Builder setMessage(String s){message=s;return this;}Builder setView(EditText field){input=field;return this;}
+      Builder setPositiveButton(String text,Click c){ok=c;return this;}Builder setNegativeButton(String text,Click c){negative=c;return this;}
+      Builder setOnCancelListener(Event e){cancel=e;return this;}
+      AlertDialog create(){return created=new AlertDialog(this);}
+      void show(){active=this;}
+    }
+    Button getButton(int id){return button;}void show(){active=source;if(show!=null)show.run(this);}
+    void dismiss(){if(active==source)active=null;if(dismiss!=null)dismiss.run(this);}
+    void setOnDismissListener(Event e){dismiss=e;}void setOnShowListener(Event e){show=e;}
+    static void save(String text){
+      Builder b=active;b.input.setText(text);
+      if(b.created!=null){b.created.button.clicked.run(null);return;}
+      active=null;b.ok.clicked(null,0);
+    }
+    static void cancel(){
+      Builder b=active;if(b.created!=null){if(b.cancel!=null)b.cancel.run(null);b.created.dismiss();}else active=null;
+    }
+  }
+  final Map<String,Runnable> controls=new HashMap<>();
+  final Activity activity=new Activity();final Paint paint=new Paint();NativeNearby nearbyRadio=new NativeNearby();
+  boolean multiplayerSetup;String roomPassword198="",page="custom",nearbyStage="";int nearbyGeneration;
+  void enqueue(Runnable r){r.run();}
+  void roomButton199(Canvas c,String label,int x,int y,int w,int h,Runnable click,boolean enabled){if(enabled)controls.put(label,click);}
+  boolean live=true,hosting;String joinedId="",entered="",feedback="";AlertDialog passwordDialog199;
+  boolean live(){return live;}void status(String s){feedback=s;}void join199(String id,String pw){joinedId=id;entered=pw;}
+  static final class Build{static final class VERSION{static int SDK_INT=35;}}
+  Object lan198;boolean internetMode204,connecting,started,granted;
+  boolean allowed(String s){return granted;}void fail(String reason,Exception ex){feedback=reason;}
+  /* guestJoinReady199 */
+  /* requestPassword199 */
+  /* hostPasswordScreen199 */
+  /* roomField198 */
+  /* drawHostPassword199 */
+  void run(){
+    check(!guestJoinReady199()&&feedback.contains("discovery"),"pending permission/discovery cannot join");
+    started=true;check(!guestJoinReady199()&&feedback.contains("permission"),"revoked Bluetooth permissions stop before touching the radio");
+    lan198=new Object();check(guestJoinReady199(),"ordinary LAN needs no Bluetooth permission");lan198=null;
+    internetMode204=true;check(guestJoinReady199(),"Internet needs no Bluetooth permission");internetMode204=false;
+    granted=true;check(guestJoinReady199(),"granted Nearby permission continues");connecting=true;check(!guestJoinReady199(),"duplicate attempt suppressed");connecting=false;
+    requestPassword199("known","Room",false);check(AlertDialog.active!=null,"selected protected room opens prompt");
+    AlertDialog.save("");check(AlertDialog.active!=null&&!AlertDialog.active.input.error.isEmpty()&&joinedId.isEmpty(),"empty submission stays in prompt");
+    AlertDialog.cancel();check(passwordDialog199==null&&joinedId.isEmpty()&&feedback.contains("cancelled"),"cancel closes without reconnecting");
+    requestPassword199("known","Room",true);check(AlertDialog.active.message.contains("Incorrect"),"wrong password feedback");
+    AlertDialog.save("valid");check(joinedId.equals("known")&&entered.equals("valid"),"submit reconnects to originally selected host");
+    live=false;requestPassword199("old","Room",false);check(AlertDialog.active==null,"stale transport suppresses prompt");
+    live=true;PortText.localize=true;requestPassword199("target","Join%s",false);
+    check(AlertDialog.active.message.equals("密碼 · Join%s"),"translate prompt before inserting unmodified room title");
+    AlertDialog.cancel();PortText.localize=false;
+    Canvas canvas=new Canvas();multiplayerSetup=true;drawHostPassword199(canvas,40,430,312);
+    controls.get("Room password: Off").run();AlertDialog.cancel();check(roomPassword198.isEmpty(),"cancel leaves open");
+    controls.get("Room password: Off").run();AlertDialog.save("new 密碼");check(roomPassword198.equals("new 密碼"),"enable password");
+    controls.clear();drawHostPassword199(canvas,40,430,312);controls.get("Change password").run();
+    check(AlertDialog.active.input.getText().equals(roomPassword198),"edit current password");AlertDialog.cancel();
+    check(roomPassword198.equals("new 密碼"),"cancel preserves previous");
+    controls.get("Change password").run();AlertDialog.save("");check(roomPassword198.isEmpty(),"empty edit disables protection");
+    controls.clear();drawHostPassword199(canvas,40,430,312);controls.get("Room password: Off").run();AlertDialog.save("protected");
+    controls.clear();drawHostPassword199(canvas,40,430,312);controls.get("Room password: On").run();check(roomPassword198.isEmpty(),"toggle off clears the secret");
+    controls.clear();drawHostPassword199(canvas,40,430,312);controls.get("Room password: Off").run();nearbyGeneration++;AlertDialog.save("late");
+    check(roomPassword198.isEmpty(),"stale dialog ignored");
+    page="nearby";nearbyStage="join";roomField198(false);AlertDialog.save("guest");check(roomPassword198.isEmpty(),"guest cannot mutate host secret");
+    roomField198(true);AlertDialog.save(" 127.0.0.1 ");check(nearbyRadio.ip.equals("127.0.0.1"),"direct-IP lookup preserved");
+    nearbyStage="resume-host";roomField198(false);AlertDialog.save("resumed");check(roomPassword198.equals("resumed"),"resumed host setup");
+
+  }
+  public static void main(String[]args){new HostRoomUi199Test().run();System.out.println("PASS "+checks+" host controls, guest password prompts and admission guards");}
+}

@@ -12,8 +12,8 @@ final class MusicData {
     static List<String> names() {
         ArrayList<String> names = new ArrayList<String>();
         for (String race : new String[]{"terran", "protoss", "zerg"})
-            for (int n=1;n<=3;n++) names.add("music\\" + race + n + ".wav");
-        for (String n : new String[]{"trdyroom","prdyroom","zrdyroom","tvict","pvict","zvict","tdefeat","pdefeat","zdefeat","title"})
+            for (int n=1;n<=4;n++) names.add("music\\" + race + n + ".wav");
+        for (String n : new String[]{"trdyroom","prdyroom","zrdyroom","tvict","pvict","zvict","tdefeat","pdefeat","zdefeat","title","radiofreezerg"})
             names.add("music\\" + n + ".wav");
         return names;
     }
@@ -38,7 +38,7 @@ final class MusicData {
                 if (e == null || e.getSize() < 1 || e.getSize() > 8*1024*1024 || (n.equals("header.bin") && e.getSize()!=32)) throw new IOException("Missing MPQ metadata.");
             }
             JSONArray entries = m.getJSONArray("entries");
-            if (entries.length() < 1 || entries.length() > 19) throw new IOException("Invalid music entries.");
+            if (entries.length() < 1 || entries.length() > names().size()) throw new IOException("Invalid music entries.");
             Set<String> allowed = new HashSet<String>(names()); Set<Integer> blocks = new HashSet<Integer>(); long total = 0;
             for (int i=0;i<entries.length();i++) {
                 JSONObject e = entries.getJSONObject(i);int block = e.getInt("block");

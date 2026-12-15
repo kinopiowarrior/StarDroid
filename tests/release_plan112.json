@@ -1,0 +1,39 @@
+{
+  "build": 112,
+  "reports": [
+    "validation/difficulty112.json",
+    "validation/scenario-chain112.json",
+    "validation/scenario-chain-reference112.json",
+    "validation/ai-difficulty112.json",
+    "validation/ums-requests112.json",
+    "validation/original-requests112.json",
+    "validation/ums-regions112.json",
+    "validation/original-regions112.json",
+    "validation/stock-ai-audit112.json",
+    "validation/ums-presentation112.json",
+    "validation/ums-presentation-reference112.json",
+    "validation/eud-camera112.json",
+    "validation/ums-accounting112.json",
+    "validation/ums-accounting-reference112.json",
+    "validation/ums-persistence112.json",
+    "validation/ums-regression112.json",
+    "validation/eud-migration112.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current four-difficulty setup and original scripts, AI town/request/spending/region/scout/order behaviors, live EUD camera/cinematic handling, ordinary spell accounting/eligibility, imported solo scenario chaining, policy-aware save state and genuine111 migration. Retained authored UMS victory/defeat, replay and cooperative lockstep regressions. Historical community corpus evidence is not promoted to current full playthrough coverage."
+  },
+  "limits": [
+    "Original runs imported original custom-level scripts with restored native AI rules. Native region geometry, pathfinding, grouped spending goals, equal-priority producer ordering and manager timing remain adaptations; exact retail AI equivalence is not claimed.",
+    "All113 instruction values are handled and293 inspected stock script entries decode. This static inventory is not behavioral-equivalence coverage or a full campaign playthrough.",
+    "Center View uses deterministic simulation timing; multiplayer camera projection remains immediate. Paused/computer-owned actions and the original built-in expansion-campaign skip restriction retain their contracts.",
+    "Set Next Scenario resolves maps already imported locally after a solo UMS victory. It does not download successors or provide multiplayer custom-campaign transitions; missing or ambiguous successors require the user to import/select the intended map.",
+    "Five genuine111/schema20 save contexts are revalidated under112/schema21. Earlier schemas retain their readers and historical migration evidence, not a newly rerun exhaustive legacy matrix. Older saves cannot opt into the newly introduced Original policy.",
+    "The32-map community ZIP remains byte-identical to delivered111 with prior bounded per-map evidence. No fresh full-corpus, every-map win, physical Android or two-phone radio claim is made.",
+    "64-bit wireframes, Korean decoding and Modern timing remain selectable profiles because global forcing can change map-visible memory, text decoding or timing.",
+    "Keys Movement and Bounce Ball remain skipped. Windows code/DLL execution, arbitrary native callbacks/client layouts, unrestricted allocator changes and the bounded EUD API gaps documented in test110 remain outside this UMS implementation cycle."
+  ]
+}

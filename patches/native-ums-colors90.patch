@@ -1,0 +1,45 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1079,6 +1079,14 @@
+ 		}
+ 	}
+ 
++    // Classic maps sometimes store out-of-range COLR values to exploit the
++    // original executable's adjacent palette memory. Native palettes have only
++    // sixteen rows. Use the owner's normal color for that unsupported effect,
++    // including old saves, instead of indexing outside the palette.
++    size_t display_player_color(size_t color, size_t owner) const {
++        return color < img.player_unit_colors.size() ? color : std::min(owner, st.players.size() - 1);
++    }
++
+ 	a_vector<uint8_t> temporary_warp_texture_buffer;
+ 	a_vector<uint8_t> temporary_cloak_background;
+ 
+@@ -1155,7 +1163,8 @@
+         // Flag overlays retain their original player's palette while carried
+         // by another owner's sprite (images.dat OverrideColor / draw function14).
+         if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12)
+-            color_index = st.players[image->modifier_data1].color;
++            color_index = display_player_color(st.players[image->modifier_data1].color, image->modifier_data1);
++        color_index = display_player_color(color_index, image->sprite->owner);
+ 		if (image->modifier == 0 || image->modifier == 1 || image->modifier == 14) {
+ 			uint8_t* ptr = img.player_unit_colors.at(color_index).data();
+ 			auto player_color = [ptr](uint8_t new_value, uint8_t) {
+@@ -1277,7 +1286,7 @@
+ 
+ 		// Original tselect ramps: friendly green, neutral/allied yellow, hostile red.
+ 		int offset = selection_color_offset(u);
+-		size_t color_index = st.players[u->owner].color;
++		size_t color_index = display_player_color(st.players[u->owner].color, u->owner);
+ 		uint8_t color = img.player_unit_colors.at(color_index)[0];
+ 		if (unit_is_mineral_field(u) || unit_is(u, UnitTypes::Resource_Vespene_Geyser)) {
+ 			color = tileset_img.resource_minimap_color;
+@@ -1740,7 +1749,7 @@
+ 			for (unit_t* u : ptr(st.player_units[i])) {
+ 				if (!unit_visble_on_minimap(u)) continue;
+ 				if (unit_hidden_by_fog(u)) continue;
+-				int color = img.player_minimap_colors.at(st.players[u->owner].color);
++				int color = img.player_minimap_colors.at(display_player_color(st.players[u->owner].color, u->owner));
+ 				if (u->owner == fog_player) color = tileset_img.own_minimap_color;
+ 				size_t w = u->unit_type->placement_size.x / 32u;
+ 				size_t h = u->unit_type->placement_size.y / 32u;

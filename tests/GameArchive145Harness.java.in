@@ -1,0 +1,145 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Production importContent + real archive staging/JNI/transactions; CASC boundary is authored. */
+public final class GameArchive145Harness {
+  static int checks;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  interface Action { void run() throws Exception; }
+  static IOException reject(Action a,String text)throws Exception{
+    try{a.run();throw new AssertionError("Expected failure: "+text);}catch(IOException e){check(e.getMessage().contains(text),e.getMessage());return e;}
+  }
+  File root,cache,gameFiles,graphics,missions;
+  int cascCalls,companionCommits;
+  boolean failCompanion;
+  GameArchive145Harness(File root,File missions)throws IOException{
+    this.root=root;this.missions=missions;cache=new File(root,"cache");gameFiles=new File(root,"game");graphics=new File(root,"graphics");
+    for(File f:new File[]{root,cache,gameFiles,graphics})Files.createDirectories(f.toPath());
+  }
+  File getCacheDir(){return cache;} File gameDataDir(){return gameFiles;}
+  Assets getAssets(){return new Assets();}
+  class Assets {InputStream open(String path)throws IOException{return new FileInputStream(new File(missions,path.substring("missions/".length())));}}
+  RemasteredPack.Result installRemastered145(RemasteredPack.Source source,RemasteredPack.Progress progress)throws IOException{
+    return RemasteredPack.install(graphics,source,(input,output,p)->{
+      cascCalls++;
+      check(new File(input,".build.info").isFile(),"CASC metadata staged");
+      check(new File(input,"Data").isDirectory(),"CASC Data staged");
+      Files.write(new File(output,"main_000.anim").toPath(),new byte[]{1,2,3});return 1;
+    },output->new File(output,"main_000.anim").isFile()?1:0,progress,(generation,p)->new RemasteredPack.Prepared(){
+      public String summary(){return "Classic content routed";}
+      public void commit()throws IOException{if(failCompanion)throw new IOException("companion failure");companionCommits++;}
+      public void close(){}
+    });
+  }
+  /* METHODS */
+  static final ArchiveImports.Progress GO=(m,d,t)->true;
+  static final class Input implements ArchiveImports.Source {
+    final String label;final byte[] bytes;int opens;
+    Input(String label,byte[] bytes){this.label=label;this.bytes=bytes;}
+    public String name(){return label;}
+    public InputStream open(){opens++;return new FilterInputStream(new ByteArrayInputStream(bytes)){
+      public int available(){return 0;} // Content providers need not report a size.
+      public int read(byte[] b,int off,int len)throws IOException{return super.read(b,off,Math.min(len,31));}
+    };}
+  }
+  static Input file(File root,String name)throws IOException{return new Input(name,Files.readAllBytes(new File(root,name).toPath()));}
+  static ArchiveImports.Group group(Input... sources)throws IOException{return ArchiveImports.groups(Arrays.asList(sources)).get(0);}
+  static Input zip(String label,String...names)throws IOException{
+    ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(ZipOutputStream z=new ZipOutputStream(bytes)){
+      for(String name:names){z.putNextEntry(new ZipEntry(name));z.write(new byte[]{1,2,3});z.closeEntry();}
+    }return new Input(label,bytes.toByteArray());
+  }
+  static Map<String,String> snapshot(File root)throws Exception{
+    Map<String,String> result=new TreeMap<>();try(java.util.stream.Stream<Path> paths=Files.walk(root.toPath())){
+      paths.filter(Files::isRegularFile).forEach(p->{try{result.put(root.toPath().relativize(p).toString(),Base64.getEncoder().encodeToString(Files.readAllBytes(p)));}catch(IOException e){throw new UncheckedIOException(e);}});
+    }return result;
+  }
+  void clean()throws Exception{check(cache.list().length==0,"Temporary archive files removed");}
+  public static void main(String[] args)throws Exception{
+    File fixtures=new File(args[0]),mutated=new File(args[1]),work=new File(args[2]),missions=new File(args[3]);
+    long gib=1L<<30,limit=GameArchiveImport145.LIMITS.maxCompressed;
+    check(limit==32*gib&&GameArchiveImport145.LIMITS.maxExpanded==32*gib&&GameArchiveImport145.LIMITS.maxFile==4*gib&&GameArchiveImport145.LIMITS.maxEntries==100000,"Bounded installation profile");
+    check(GameArchiveImport145.limits("StarDat.mpq")==GameContentImport.LIMITS,"Raw MPQ profile retained");
+    check(GameArchiveImport145.limits("Install (2).exe")==GameContentImport.LIMITS,"Installer profile retained");
+    check(GameArchiveImport145.limits("HD DATA.RAR")==GameArchiveImport145.LIMITS,"RAR uses installation bounds");
+    check(GameArchiveImport145.limits("Selected file")==GameArchiveImport145.LIMITS,"Unknown display name can still contain an archive");
+    reject(()->ArchiveImports.compressedSize(4*gib,1,GameContentImport.LIMITS.maxCompressed),"size limit");
+    for(long base:new long[]{0,Integer.MAX_VALUE,4*gib-1,4*gib,5*gib,16*gib,limit-65536})
+      for(int amount:new int[]{0,1,31,65536})check(ArchiveImports.compressedSize(base,amount,limit)==base+amount,"64-bit compressed byte accounting");
+    reject(()->ArchiveImports.compressedSize(limit,1,limit),"size limit");
+    reject(()->ArchiveImports.compressedSize(Long.MAX_VALUE,65536,limit),"size limit");
+    reject(()->ArchiveImports.compressedSize(-1,1,limit),"size limit");
+    reject(()->ArchiveImports.compressedSize(0,-1,limit),"size limit");
+    check(GameArchiveImport145.accept("Outer/Data/data/data.000",4*gib),"CASC file reaches4GiB policy");
+    reject(()->GameArchiveImport145.accept("patch_rt.mpq",(512L<<20)+1),"oversized");
+    reject(()->GameArchiveImport145.accept("Outer/.build.info",(1L<<20)+1),"Invalid .build.info");
+    System.out.println("PASS 64-bit boundaries and original payload limits");
+
+    GameArchive145Harness a=new GameArchive145Harness(new File(work,"zip"),missions);
+    Input install=zip("hd data.zip","Nested/StarCraft/.build.info","Nested/StarCraft/DATA/data/data.000","Nested/StarCraft/DATA/config/ab/cd/hash");
+    check(a.importContent(group(install),GO).equals("Classic content routed"),"Normal ZIP import routed to Classic companion");
+    check(install.opens==1&&a.cascCalls==1&&a.companionCommits==1,"Single read/extraction/CASC conversion");a.clean();
+    File old=Hd2SpritePack.current(a.graphics);byte[] pointer=Files.readAllBytes(new File(a.graphics,"current").toPath());
+    Map<String,String> original=snapshot(a.gameFiles);
+    reject(()->a.importContent(group(zip("Data.zip","Data/data/data.000")),GO),".build.info is missing");
+    check(Hd2SpritePack.current(a.graphics).equals(old)&&Arrays.equals(pointer,Files.readAllBytes(new File(a.graphics,"current").toPath())),"Missingmetadata preserves oldpack");
+    check(snapshot(a.gameFiles).equals(original),"Missingmetadata preserves originaldata");a.clean();
+    reject(()->a.importContent(group(zip("bad.zip",".build.info","Data/data/data.000","../escape")),GO),"unsafe");a.clean();
+    reject(()->a.importContent(group(zip("two.zip","One/.build.info","One/Data/data/data.000","Two/.build.info","Two/Data/data/data.000")),GO),"one StarCraft installation");a.clean();
+    a.failCompanion=true;
+    reject(()->a.importContent(group(zip("fail.zip",".build.info","Data/data/data.000")),GO),"companion failure");
+    check(Hd2SpritePack.current(a.graphics).equals(old),"Companion failure rolls back selectedpack");a.clean();a.failCompanion=false;
+    reject(()->a.importContent(group(zip("cancel.zip",".build.info","Data/data/data.000")),(m,d,t)->false),"cancelled");a.clean();
+    System.out.println("PASS wrappedZIP routing, rollback, cancellation, path safety and single extraction");
+
+    // A >4GiB installation total uses sparsefiles: no giant payload or gameasset is needed.
+    File sparse=new File(work,"sparse");Files.createDirectories(sparse.toPath());List<ArchiveImports.Entry> entries=new ArrayList<>();
+    for(String name:new String[]{".build.info","Data/data/data.000","Data/data/data.001"}){
+      File f=new File(sparse,name);Files.createDirectories(f.getParentFile().toPath());long size=name.equals(".build.info")?3:3*gib;
+      try(RandomAccessFile out=new RandomAccessFile(f,"rw")){out.setLength(size);}entries.add(new ArchiveImports.Entry("Outer/"+name,f,size));
+    }
+    Object inode=Files.getAttribute(entries.get(1).file.toPath(),"unix:ino");
+    try(ArchiveImports.Prepared p=new ArchiveImports.Prepared(sparse,entries,true)){
+      check(GameArchiveImport145.remastered(p),"Sparseinstallation recognized");File target=new File(work,"sparse-target");Files.createDirectories(target.toPath());
+      final long[] done={0};GameArchiveImport145.source(p).copyTo(target,(m,d,t)->{done[0]=d;return true;});
+      File moved=new File(target,"Data/data/data.000");
+      check(moved.length()==3*gib&&done[0]==6*gib+3,"Expandedtotal >4GiB remains64-bit");
+      check(inode.equals(Files.getAttribute(moved.toPath(),"unix:ino"))&&!entries.get(1).file.exists(),"Validated files moved without second expandedcopy");
+      Files.delete(moved.toPath());Files.delete(new File(target,"Data/data/data.001").toPath());
+    }
+    System.out.println("PASS sparse6GiB installation normalization with inode-preserving handoff");
+
+    for(String kind:new String[]{"rar4","rar5","rar4-solid","rar5-solid","rar4-volume","rar5-volume","rar4-solid-volume","rar5-solid-volume"}){
+      GameArchive145Harness b=new GameArchive145Harness(new File(work,kind),missions);
+      List<Input> sources=new ArrayList<>();File[] parts=new File(mutated,kind).listFiles();Arrays.sort(parts,Comparator.comparing(File::getName).reversed());
+      for(File part:parts)sources.add(new Input(part.getName(),Files.readAllBytes(part.toPath())));
+      if(kind.startsWith("rar5")){
+        // Unmodified RAR5 QuickOpen cache still owns the original metadata filename;
+        // exercise the supported separate-.build.info route rather than forge thatcache.
+        sources.add(new Input(".build.info",new byte[]{1,2,3}));
+        check(b.installRemastered145(RemasteredPack.archiveSource(new ArrayList<ArchiveImports.Source>(sources),b.cache),b.installationProgress145(GO)).contentSummary.equals("Classic content routed"),"Separate metadata route:"+kind);
+      }else check(b.importContent(group(sources.toArray(new Input[0])),GO).equals("Classic content routed"),"Auto installation route:"+kind);
+      for(Input input:sources)check(input.opens==1,"RAR volume read exactlyonce");
+      check(b.cascCalls==1&&b.companionCommits==1,"RAR conversion exactlyonce");b.clean();
+    }
+    System.out.println("PASS actual nativeRAR4 auto-routing andRAR5 companion-metadata routes, including solid/multipart");
+
+    GameArchive145Harness c=new GameArchive145Harness(new File(work,"original"),missions);
+    Input raw=file(fixtures,"patch_rt.mpq");c.importContent(group(raw),GO);
+    byte[] patch=Files.readAllBytes(new File(c.gameFiles,"mpq/patch_rt.mpq").toPath());
+    check(Arrays.equals(patch,raw.bytes)&&c.cascCalls==0,"Original patch copied throughvalidatedtransaction");
+    for(String name:new String[]{"base.zip","base-rar4.rar","base-rar5.rar"}){
+      Input archive=file(fixtures,name);c.importContent(group(archive),GO);check(archive.opens==1,"Originalarchive readonce");
+      check(Arrays.equals(Files.readAllBytes(new File(c.gameFiles,"mpq/patch_rt.mpq").toPath()),patch),"Originalpatcharchive support retained");c.clean();
+    }
+    Map<String,String> before=snapshot(c.gameFiles);
+    reject(()->c.importContent(group(file(fixtures,"bad-base.zip")),GO),"not a valid MPQ");
+    check(before.equals(snapshot(c.gameFiles)),"Badoriginalarchive transactionrollback");c.clean();
+    check(c.cascCalls==0,"Originalarchives neverinvokeCASC");
+    System.out.println("PASS originalMPQ/ZIP/RAR patch routing androllback");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

@@ -1,0 +1,43 @@
+package org.openbw.androidtest;
+import android.content.Context;
+import android.media.AudioTrack;
+import java.util.function.BooleanSupplier;
+
+class OutputChecks {
+  static void until(BooleanSupplier predicate) throws InterruptedException {
+    long end = System.nanoTime() + 5_000_000_000L;
+    while (!predicate.getAsBoolean() && System.nanoTime() < end) Thread.sleep(5);
+    if (!predicate.getAsBoolean()) throw new AssertionError("Audio device timeout");
+  }
+  static void run() throws Exception {
+    AudioTrack.deadThrough = AudioTrack.opened.get() + 1;
+    int start = AudioTrack.opened.get(), good = AudioTrack.writes.get();
+    try (NativeAudio live = new NativeAudio(new Context(), () -> {})) {
+      live.foreground(true);
+      until(() -> AudioTrack.writes.get() >= good + 8);
+      if (!live.canPlay() || AudioTrack.opened.get() != start + 2) throw new AssertionError("Device reopen");
+      live.focus(-2);
+      if (live.canPlay() || AudioTrack.lastVolume != 0) throw new AssertionError("Focus loss");
+      live.focus(1);
+      if (!live.canPlay() || AudioTrack.lastVolume != 1) throw new AssertionError("Focus regain");
+    }
+    start = AudioTrack.opened.get();
+    final int failing = start + 5;
+    AudioTrack.deadThrough = Integer.MAX_VALUE;
+    try (NativeAudio dead = new NativeAudio(new Context(), () -> {})) {
+      dead.foreground(true);
+      until(() -> AudioTrack.released.get() == failing);
+      int initial = NativeBridge.mixes.get();
+      until(() -> NativeBridge.mixes.get() >= initial + 6);
+      if (AudioTrack.opened.get() != failing) throw new AssertionError("Retry ignored backoff");
+      AudioTrack.deadThrough = failing;
+      int initialWrites = AudioTrack.writes.get();
+      until(() -> AudioTrack.writes.get() >= initialWrites + 8);
+      if (AudioTrack.opened.get() != failing + 1) throw new AssertionError("Device did not recover");
+    }
+    int finalMix = NativeBridge.mixes.get();
+    Thread.sleep(50);
+    if (NativeBridge.mixes.get() != finalMix) throw new AssertionError("Mixer thread outlived owner");
+    System.out.println("PASS transient failure, bounded persistent failure, silent mixer progression, focus and close");
+  }
+}

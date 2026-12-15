@@ -1,0 +1,344 @@
+--- a/actions.h
++++ b/actions.h
+@@ -482,7 +482,7 @@
+     bool smart_cast_spell113(const order_type_t* order) const {
+         // Instant targeted abilities only. Group stims, cloaking, transformations,
+         // attack-move and the medic's continuous healing retain their usual rules.
+-        switch(order->tech_type) {
++        switch(order_tech168(order)) {
+         case TechTypes::Lockdown:case TechTypes::EMP_Shockwave:case TechTypes::Scanner_Sweep:
+         case TechTypes::Defensive_Matrix:case TechTypes::Irradiate:case TechTypes::Yamato_Gun:
+         case TechTypes::Psionic_Storm:case TechTypes::Hallucination:case TechTypes::Recall:
+@@ -496,19 +496,19 @@
+     }
+     bool smart_cast_target113(const unit_t* u,const order_type_t* order,const unit_t* target) const {
+         if(order_uses_weapon_targeting101(order))return target&&!unit_dying(target)&&!u_invincible(target)&&!target->stasis_timer
+-            &&order->weapon!=WeaponTypes::None&&weapon_can_target_unit(get_weapon_type(order->weapon),target,u);
+-        switch(order->tech_type) {
++            &&order_weapon168(order)!=WeaponTypes::None&&weapon_can_target_unit(get_weapon_type(order_weapon168(order)),target,u);
++        switch(order_tech168(order)) {
+         case TechTypes::EMP_Shockwave:case TechTypes::Scanner_Sweep:case TechTypes::Dark_Swarm:
+         case TechTypes::Plague:case TechTypes::Ensnare:case TechTypes::Psionic_Storm:
+         case TechTypes::Recall:case TechTypes::Stasis_Field:case TechTypes::Disruption_Web:
+         case TechTypes::Maelstrom:return true;
+         default:return target&&!unit_dying(target)&&!u_invincible(target)&&!target->stasis_timer
+-            &&unit_tech_target_valid(u,get_tech_type(order->tech_type),target);
++            &&unit_tech_target_valid(u,get_tech_type(order_tech168(order)),target);
+         }
+     }
+     unit_t* smart_cast_unit113(int owner,const order_type_t* order,xy pos,unit_t* target,bool queue) {
+         unit_t* best=nullptr;unsigned bestPending=std::numeric_limits<unsigned>::max();
+-        int bestDistance=std::numeric_limits<int>::max();auto* tech=get_tech_type(order->tech_type);
++        int bestDistance=std::numeric_limits<int>::max();auto* tech=get_tech_type(order_tech168(order));
+         queue=queue&&order_can_be_queued101(order);
+         for(auto* u:selected_units(owner)) {
+             if(!unit_can_use_tech(u,tech,owner)||unit_dying(u)||u->order_type->id==Orders::NukeLaunch
+@@ -519,11 +519,11 @@
+                 ++pending;
+                 // Generic spell state2 and Recall state1 have already paid.
+                 bool paid=(u->order_type->id==Orders::CastRecall?u->order_state>=1:
+-                    u->order_type->weapon!=WeaponTypes::None&&u->order_state==2);
+-                if(!paid)reserved+=get_tech_type(u->order_type->tech_type)->energy_cost;
++                    order_weapon168(u->order_type)!=WeaponTypes::None&&u->order_state==2);
++                if(!paid)reserved+=get_tech_type(order_tech168(u->order_type))->energy_cost;
+             }
+             for(auto& next:u->order_queue)if(smart_cast_spell113(next.order_type)) {
+-                ++pending;reserved+=get_tech_type(next.order_type->tech_type)->energy_cost;
++                ++pending;reserved+=get_tech_type(order_tech168(next.order_type))->energy_cost;
+             }
+             // Repeated nonqueued presses select another caster instead of
+             // restarting a cast or silently cancelling existing queued casts.
+@@ -579,10 +579,10 @@
+ 		for (unit_t* u : selected_units(owner)) {
+             if(smart&&u!=caster)continue;
+ 			const order_type_t* order = input_order;
+-			if (order->tech_type == TechTypes::None) {
++			if (order_tech168(order) == TechTypes::None) {
+ 				if (!unit_can_receive_order(u, order, owner)) continue;
+ 			} else {
+-				if (!unit_can_use_tech(u, get_tech_type(order->tech_type), owner)) continue;
++				if (!unit_can_use_tech(u, get_tech_type(order_tech168(order)), owner)) continue;
+ 			}
+ 			if (u == target) {
+ 				if (!unit_order_can_target_self(u, order)) continue;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -232,6 +232,9 @@
+ 	eud_unit_info_table96 unit_info96=eud_unit_info_defaults96;
+ 	// Mutable orders.dat columns are map-local; order pointers stay immutable.
+ 	std::array<uint8_t,189> order_weapon_targeting101{};
++	std::array<uint8_t,189> order_weapon168{};
++	std::array<uint8_t,189> order_tech168{};
++	std::array<uint8_t,189> order_animation168{};
+ 	std::array<uint8_t,189> order_can_be_queued101{};
+ 
+ 	std::array<type_indexed_array<bool, UnitTypes>, 12> unit_type_allowed;
+@@ -254,6 +257,9 @@
+ };
+ 
+ struct state_base_copyable {
++	// Save/replay capability. Old continuations retain their original EUD ABI.
++	// Encoded in snapshot metadata, outside the historical world byte layout.
++	bool eud_fields168 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -730,6 +736,15 @@
+ 
+ 	bool order_uses_weapon_targeting101(const order_type_t* order) const {
+ 		return game_st.order_weapon_targeting101.at(size_t(order->id)) != 0;
++	}
++	WeaponTypes order_weapon168(const order_type_t* order) const {
++		return WeaponTypes(game_st.order_weapon168.at(size_t(order->id)));
++	}
++	TechTypes order_tech168(const order_type_t* order) const {
++		return TechTypes(game_st.order_tech168.at(size_t(order->id)));
++	}
++	int order_animation168(const order_type_t* order) const {
++		return game_st.order_animation168.at(size_t(order->id));
+ 	}
+ 	bool order_can_be_queued101(const order_type_t* order) const {
+ 		return game_st.order_can_be_queued101.at(size_t(order->id)) != 0;
+@@ -6284,13 +6299,13 @@
+ 			order_done(u);
+ 			return;
+ 		}
+-		auto* tech = u->order_type->tech_type == TechTypes::None ? nullptr : get_tech_type(u->order_type->tech_type);
++		auto* tech = order_tech168(u->order_type) == TechTypes::None ? nullptr : get_tech_type(order_tech168(u->order_type));
+ 		if (tech && u->energy < fp8::integer(tech->energy_cost)) {
+ 			// todo: callback for error
+ 			order_done(u);
+ 			return;
+ 		}
+-		auto* weapon = get_weapon_type(u->order_type->weapon);
++		auto* weapon = get_weapon_type(order_weapon168(u->order_type));
+ 		if (target) u->order_target.pos = target->sprite->position;
+ 		set_next_target_waypoint(u, u->order_target.pos);
+ 		auto is_in_range = [&]() {
+@@ -6312,7 +6327,7 @@
+ 				u->spell_cooldown = get_modified_weapon_cooldown(u, weapon) + (lcg_rand(49) & 3) - 1;
+ 				u_set_movement_flag(u, 8);
+ 				u->order_signal &= ~2;
+-				sprite_run_anim(u->sprite, u->order_type->animation);
++				sprite_run_anim(u->sprite, order_animation168(u->order_type));
+ 				u->order_state = 2;
+ 			}
+ 		} else {
+@@ -15295,10 +15310,10 @@
+ 
+ 	bool spell_order_valid(const unit_t* u) const {
+ 		if (order_uses_weapon_targeting101(u->order_type)) {
+-			if (iscript_unit->order_type->weapon == WeaponTypes::None) return false;
+-			return weapon_can_target_unit(get_weapon_type(iscript_unit->order_type->weapon), u->order_target.unit, u);
+-		}
+-		switch (u->order_type->tech_type) {
++			if (order_weapon168(iscript_unit->order_type) == WeaponTypes::None) return false;
++			return weapon_can_target_unit(get_weapon_type(order_weapon168(iscript_unit->order_type)), u->order_target.unit, u);
++		}
++		switch (order_tech168(u->order_type)) {
+ 		case TechTypes::None:
+ 			return true;
+ 		case TechTypes::Spider_Mines:
+@@ -15316,7 +15331,7 @@
+ 			return true;
+ 		default:
+ 			if (!u->order_target.unit || u_invincible(u->order_target.unit)) return false;
+-			return unit_tech_target_valid(u, get_tech_type(u->order_type->tech_type), u->order_target.unit);
++			return unit_tech_target_valid(u, get_tech_type(order_tech168(u->order_type)), u->order_target.unit);
+ 		}
+ 	}
+ 
+@@ -15681,9 +15696,9 @@
+ 				break;
+ 			case opc_castspell:
+ 				if (noop) break;
+-				if (iscript_unit && iscript_unit->order_type->weapon != WeaponTypes::None) {
++				if (iscript_unit && order_weapon168(iscript_unit->order_type) != WeaponTypes::None) {
+ 					if (spell_order_valid(iscript_unit)) {
+-						attack_with_weapon(get_weapon_type(iscript_unit->order_type->weapon));
++						attack_with_weapon(get_weapon_type(order_weapon168(iscript_unit->order_type)));
+ 					}
+ 				}
+ 				break;
+@@ -21025,6 +21040,7 @@
+ 	}
+ 
+ 	void reset() {
++		st.eud_fields168 = true;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);
+@@ -21036,6 +21052,9 @@
+ 		game_st.unit_info96=eud_unit_info_defaults96;
+ 		for (size_t i=0;i<189;++i) {
+ 			game_st.order_weapon_targeting101[i]=global_st.order_types.vec[i].targets_enemies;
++			game_st.order_weapon168[i]=uint8_t(global_st.order_types.vec[i].weapon);
++			game_st.order_tech168[i]=uint8_t(global_st.order_types.vec[i].tech_type);
++			game_st.order_animation168[i]=uint8_t(global_st.order_types.vec[i].animation);
+ 			game_st.order_can_be_queued101[i]=global_st.order_types.vec[i].can_be_queued;
+ 		}
+ 		for (auto& v : game_st.sprite_types.vec)
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -140,6 +140,15 @@
+     // all native consumers use the retail zero/nonzero interpretation.
+     EUD95_FIELD(0x664B00u, 189, 1, g.order_weapon_targeting101[i], true, g.order_weapon_targeting101[i] = uint8_t(next));
+     EUD95_FIELD(0x665700u, 189, 1, g.order_can_be_queued101[i], true, g.order_can_be_queued101[i] = uint8_t(next));
++    if (st.eud_fields168) {
++    // orders.dat Targeting is a weapon ID, consumed by spell range/targeting
++    // and the iscript castspell opcode. Keep it isolated per map.
++    EUD95_FIELD(0x665880u, 188, 1, g.order_weapon168[i], next <= unsigned(WeaponTypes::None), g.order_weapon168[i] = uint8_t(next));
++    // The final entry is deliberately not exposed until its adjacent padding
++    // is verified; a partial DWORD must never mutate before readback fails.
++    EUD95_FIELD(0x664E00u, 188, 1, g.order_tech168[i], next <= unsigned(TechTypes::None), g.order_tech168[i] = uint8_t(next));
++    EUD95_FIELD(0x664D40u, 188, 1, g.order_animation168[i], next <= 28, g.order_animation168[i] = uint8_t(next));
++    }
+     // These three-byte aligned tails are outside each189-entry DAT column.
+     // The pinned1.16.1 image has zero-filled padding, not additional orders.
+     EUD95_READ(0x664BBDu, 3, 1, 0u);
+@@ -434,6 +443,9 @@
+         ||(address>=0x655700u&&address<0x664A40u)
+         ||(address>=0x664B00u&&address<0x664BC0u)
+         ||(address>=0x665700u&&address<0x6657C0u)
++        ||(address>=0x665880u&&address<0x66593Cu)
++        ||(address>=0x664E00u&&address<0x664EBCu)
++        ||(address>=0x664D40u&&address<0x664DFCu)
+         ||(address>=0x5193a0u&&address<0x5193a0u+228*12u)
+         ||(address>=0x665AC0u&&address<0x66FBE4u)
+         ||(address>=0x6C9858u&&address<0x6CA4BCu)
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -300,7 +300,17 @@
+     auto* u = eud95_unit_from_pointer(address - offset);
+     if (!u) {
+         auto* retained = eud105_retained_dead_unit105(address - offset);
+-        if (!retained) return false;
++        if (!retained) {
++            // A map may repeat RemoveUnit's order-byte clear after the native
++            // record has already returned to the free list. Its exposed order
++            // byte is zero (Die), so this exact clear is an idempotent no-op.
++            // Never allocate a virgin slot, edit ownership or revive a unit.
++            if (st.eud_fields168 && offset==0x04c && mask && !(mask&~0xff00u) && old==value) {
++                auto* record=st.units_container.try_get((address-eud95_unit_base)/eud95_unit_stride);
++                if(record&&record->unit_id_generation)for(const auto& free:st.units_container.free_list)if(&free==record)return true;
++            }
++            return false;
++        }
+         if (old == value) return true;
+         // Retained records no longer execute the movement FSM. Keep only its
+         // known state byte mutable, without touching card or cloak bytes.
+@@ -349,8 +359,16 @@
+     auto position = [&](uint32_t v) { xy p = eud95_unit_unpack_xy(v); return p.x >= 0 && p.y >= 0 && size_t(p.x) < game_st.map_width && size_t(p.y) < game_st.map_height; };
+     switch (offset) {
+     case 0x008:
+-        if (value > 0x7fffffffu) return false;
+-        u->hp = fp8::from_raw(value); return true;
++        if (value > 0x7fffffffu) {
++            // CUnit HP is signed24.8. Some maps use a modest negative value
++            // on a live control unit; preserve that value, without admitting
++            // extreme negative counters that overflow native HP arithmetic.
++            const int32_t hp=eud95_signed(value);
++            if (!st.eud_fields168 || hp < -0x01000000 ||
++                u->unit_type->hitpoints.raw_value < 0 ||
++                int64_t(u->unit_type->hitpoints.raw_value)-hp > 0x7fffffff) return false;
++        }
++        u->hp = fp8::from_raw(eud95_signed(value)); return true;
+     case 0x010: if (!position(value)) return false; u->move_target.pos = eud95_unit_unpack_xy(value); return true;
+     case 0x014: { unit_t* target; if (!pointer(value, target)) return false; u->move_target.unit = target; return true; }
+     case 0x018: if (!position(value)) return false; u->next_movement_waypoint = eud95_unit_unpack_xy(value); return true;
+@@ -384,7 +402,14 @@
+         u->main_order_timer = uint8_t(value); u->ground_weapon_cooldown = uint8_t(value >> 8); u->air_weapon_cooldown = uint8_t(value >> 16); u->spell_cooldown = uint8_t(value >> 24); return true;
+     case 0x058: if (!position(value)) return false; u->order_target.pos = eud95_unit_unpack_xy(value); return true;
+     case 0x05c: { unit_t* target; if (!pointer(value, target)) return false; u->order_target.unit = target; return true; }
+-    case 0x060: if (value > 0x7fffffffu) return false; u->shield_points = fp8::from_raw(value); return true;
++    case 0x060:
++        if (value > 0x7fffffffu) {
++            const int32_t shields=eud95_signed(value);
++            if (!st.eud_fields168 || shields < -0x01000000 ||
++                u->unit_type->shield_points < 0 ||
++                int64_t(u->unit_type->shield_points)*256-shields > 0x7fffffff) return false;
++        }
++        u->shield_points = fp8::from_raw(eud95_signed(value)); return true;
+     case 0x07c: { unit_t* target; if (!pointer(value, target)) return false; u->auto_target_unit = target; return true; }
+     case 0x084:
+         if ((old ^ value) & 0xffu) return false;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1893,7 +1893,7 @@
+         if(gas)ai_request(req,157,1,94);
+     }
+     bool ai_casting(const unit_t* u) const {
+-        return u->order_type->tech_type != TechTypes::None
++        return order_tech168(u->order_type) != TechTypes::None
+             || u->order_type->id == Orders::MoveToFireYamatoGun
+             || u->order_type->id == Orders::NukePaint || u->order_type->id == Orders::NukeUnit;
+     }
+@@ -1904,8 +1904,8 @@
+     }
+     bool ai_spell_ready(unit_t* caster,Orders order) {
+         auto* o=get_order_type(order);
+-        return o->tech_type!=TechTypes::None && unit_can_use_tech(caster,get_tech_type(o->tech_type))
+-            && caster->energy>=fp8::integer(get_tech_type(o->tech_type)->energy_cost);
++        return order_tech168(o)!=TechTypes::None && unit_can_use_tech(caster,get_tech_type(order_tech168(o)))
++            && caster->energy>=fp8::integer(get_tech_type(order_tech168(o))->energy_cost);
+     }
+     bool ai_spell_reserved(unit_t* caster,Orders order,unit_t* target,xy pos,int radius=64) {
+         // Pending orders are already serialized. Avoid a separate cooldown table
+@@ -1953,9 +1953,9 @@
+         auto* o=get_order_type(order);unit_t* target=nullptr;int best=0;
+         for(auto* other:find_units(square_at(caster->position,320))) {
+             if(!ai_spell_enemy(caster,other)||ai_spell_reserved(caster,order,other,other->position))continue;
+-            bool valid=order_uses_weapon_targeting101(o) && o->weapon!=WeaponTypes::None
+-                ?weapon_can_target_unit(get_weapon_type(o->weapon),other,caster)
+-                :unit_tech_target_valid(caster,get_tech_type(o->tech_type),other);
++            bool valid=order_uses_weapon_targeting101(o) && order_weapon168(o)!=WeaponTypes::None
++                ?weapon_can_target_unit(get_weapon_type(order_weapon168(o)),other,caster)
++                :unit_tech_target_valid(caster,get_tech_type(order_tech168(o)),other);
+             if(!valid)continue;
+             int value=other->unit_type->mineral_cost+2*other->unit_type->gas_cost;
+             switch(order) {
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -12,6 +12,9 @@
+     eud_unit_info_table96 unit_info{};
+     decltype(game_state::order_weapon_targeting101) order_targeting{};
+     decltype(game_state::order_can_be_queued101) order_queue{};
++    decltype(game_state::order_weapon168) order_weapon{};
++    decltype(game_state::order_tech168) order_tech{};
++    decltype(game_state::order_animation168) order_animation{};
+     decltype(game_state::unit_type_allowed) allowed{};
+     decltype(game_state::max_upgrade_levels) maxima{};
+     decltype(game_state::tech_available) available{};
+@@ -49,6 +52,9 @@
+     b.sprites=game_st.sprite_types.vec;b.images=game_st.image_types.vec;
+     b.unit_info=game_st.unit_info96;
+     b.order_targeting=game_st.order_weapon_targeting101;b.order_queue=game_st.order_can_be_queued101;
++    b.order_weapon=game_st.order_weapon168;
++    b.order_tech=game_st.order_tech168;
++    b.order_animation=game_st.order_animation168;
+     b.allowed=game_st.unit_type_allowed;b.maxima=game_st.max_upgrade_levels;
+     b.available=game_st.tech_available;
+     b.max_width=game_st.max_unit_width;b.max_height=game_st.max_unit_height;
+@@ -151,6 +157,9 @@
+     std::copy(b.images.begin(),b.images.end(),g.image_types.vec.begin());
+     g.unit_info96=b.unit_info;
+     g.order_weapon_targeting101=b.order_targeting;g.order_can_be_queued101=b.order_queue;
++    g.order_weapon168=b.order_weapon;
++    g.order_tech168=b.order_tech;
++    g.order_animation168=b.order_animation;
+     g.unit_type_allowed=b.allowed;g.max_upgrade_levels=b.maxima;g.tech_available=b.available;
+     g.max_unit_width=b.max_width;g.max_unit_height=b.max_height;
+     if(st.eud95.legacy_tech_flags97) {
+--- a/web/eud_session97.h
++++ b/web/eud_session97.h
+@@ -2,6 +2,10 @@
+ // and canonical replay metadata, never device-specific process state.
+ bool eud97_readonly_session97(uint32_t address,uint32_t& value) const {
+     if(address&3u)return false;
++    // GameData::StatstringData::save_hash follows the 24-byte room title.
++    // The portable replay header writes zero: native saves do not participate
++    // in a retail saved-game lobby or its save-hash negotiation.
++    if(st.eud_fields168&&address==0x6d0f60u){value=0;return true;}
+     if(address>=0x6d0f48u&&address<0x6d0f60u) {
+         const size_t offset=address-0x6d0f48u;value=0;
+         for(unsigned i=0;i<4;++i)if(offset+i<rep.game_name.size())

@@ -1,0 +1,46 @@
+{
+  "project": "GSM06.10 libgsm",
+  "version": "1.0.24",
+  "url": "https://www.quut.com/gsm/gsm-1.0.24.tar.gz",
+  "archiveSha256": "a3c40c6471928383f4abfcb2e8f24012a1f562be2f17b8d672145d5986681a92",
+  "license": "COPYRIGHT; permissive use/copy/modify/distribute with notice retained",
+  "files": {
+    "COPYRIGHT": "81c68a3374937ed9b5e4929c709e81a2c4b35b5d1f450ecf8c473e2daea46ff6",
+    "README": "31856eee76c7e2d0a8d93d43e3debd1b5380f04c9f713551917cb9ad432d6daa",
+    "ChangeLog": "c094e20a43feea5c36bb69e6b1331673e1fcc746b2621b9c120639b8333d6894",
+    "inc/private.h": "3428291439aff20b59f0cf074cd9412ac98f6be155274532d891b3cf099a42de",
+    "inc/gsm.h": "c560c84b6acd3eb8d19d3b5aa6fdd49bc6184c24471a0edf7b9673d6f1919a7e",
+    "inc/proto.h": "814df12203bbbc866b4b2dacb63bbdc9c8a07f58c87899b67e1dcc4a3a3e3670",
+    "inc/unproto.h": "3680d9465c40620be873b09718d3ab2490c203d8da06d7e35817c09c02cf4c83",
+    "src/add.c": "2b7b5e8eb280707a228cf53ca45c3e1b6610835b9a9e681d671b309468ea9317",
+    "src/decode.c": "ed2fe9a89d286c3d5e36c6f67f994a47b40db2dde7021798b7b46ef5dccc47ca",
+    "src/gsm_decode.c": "749332c3f238a5ff0a2d160703b3f81c55ff51b0d3c67e3f5f94c075c15e8bd6",
+    "src/long_term.c": "9e5f27bf67328ca5ba0e14819b4e9013608b765173544875aa5cc81a32fe5d84",
+    "src/rpe.c": "06baf2f5983626af99a967b6fc908da1aee055fd7d89e48fd3f0d1a2719b3e04",
+    "src/short_term.c": "251c935353b0daeab5e513525f5310c83221706a476a954d8d36eb599594423b",
+    "src/table.c": "1d7417eb7dad238f66dfb6d3d0864248bf8e30ba45fd9d336f7f3081d21f58e0"
+  },
+  "layout": "Selected headers and decoder sources flattened; seven .c files unchanged. Two header linkage adaptations are listed; original headers retained. No downloaded build script or binary executed.",
+  "localChanges": {
+    "private.h": "Only C linkage guards gain !defined(STARDROID_GSM_LOCAL); original retained in upstream/private.h.",
+    "gsm.h": "Only C linkage guards gain !defined(STARDROID_GSM_LOCAL); original retained in upstream/gsm.h."
+  },
+  "localSha256": {
+    "unproto.h": "3680d9465c40620be873b09718d3ab2490c203d8da06d7e35817c09c02cf4c83",
+    "short_term.c": "251c935353b0daeab5e513525f5310c83221706a476a954d8d36eb599594423b",
+    "gsm.h": "9cdc6a8bc2c1138008614cf8107a5d7a1c42c03abeb6690a7fa9403560d51485",
+    "COPYRIGHT": "81c68a3374937ed9b5e4929c709e81a2c4b35b5d1f450ecf8c473e2daea46ff6",
+    "decode.c": "ed2fe9a89d286c3d5e36c6f67f994a47b40db2dde7021798b7b46ef5dccc47ca",
+    "add.c": "2b7b5e8eb280707a228cf53ca45c3e1b6610835b9a9e681d671b309468ea9317",
+    "proto.h": "814df12203bbbc866b4b2dacb63bbdc9c8a07f58c87899b67e1dcc4a3a3e3670",
+    "README": "31856eee76c7e2d0a8d93d43e3debd1b5380f04c9f713551917cb9ad432d6daa",
+    "ChangeLog": "c094e20a43feea5c36bb69e6b1331673e1fcc746b2621b9c120639b8333d6894",
+    "long_term.c": "9e5f27bf67328ca5ba0e14819b4e9013608b765173544875aa5cc81a32fe5d84",
+    "rpe.c": "06baf2f5983626af99a967b6fc908da1aee055fd7d89e48fd3f0d1a2719b3e04",
+    "gsm_decode.c": "749332c3f238a5ff0a2d160703b3f81c55ff51b0d3c67e3f5f94c075c15e8bd6",
+    "private.h": "7501a45b7a2051dfc897a06d43aa513a95f0d94eda145d5516330053295c3b1b",
+    "table.c": "1d7417eb7dad238f66dfb6d3d0864248bf8e30ba45fd9d336f7f3081d21f58e0",
+    "upstream/gsm.h": "c560c84b6acd3eb8d19d3b5aa6fdd49bc6184c24471a0edf7b9673d6f1919a7e",
+    "upstream/private.h": "3428291439aff20b59f0cf074cd9412ac98f6be155274532d891b3cf099a42de"
+  }
+}

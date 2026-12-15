@@ -1,0 +1,99 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19617,7 +19617,7 @@
+ 		case 12: return false; // no players
+ 		case 13: return n == owner; // current player
+ 		case 14: return owner != n && st.alliances[owner][n] == 0; // enemy
+-		case 15: return owner != n && st.alliances[owner][n] != 0; // ally, with or without shared victory
++		case 15: return owner != n && st.alliances[owner][n] == 2; // allied victory (outgoing)
+ 		case 16: return owner != n && st.alliances[owner][n] == 1; // neutral
+ 		case 17: return true; // all players
+ 		case 18: return n < 8 && st.players[n].force == 1;
+@@ -19920,6 +19920,8 @@
+ 			return true;
+ 		case 44: // create unit
+ 			for (int p : trigger_players(owner, a.group_n)) {
++                // Validate the requested player before neutral resource ownership.
++                if (p >= 8) continue;
+ 				const unit_type_t* ut = get_unit_type((UnitTypes)a.extra_n);
+ 				if (unit_is_mineral_field(ut) || unit_is(ut, UnitTypes::Resource_Vespene_Geyser)) p = 11;
+ 				auto& loc = st.locations.at(a.location - 1);
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -80,6 +80,7 @@
+         uint32_t goal=0;
+         bool computers=true;
+     };
++    // The board is global; all slots mirror it to preserve the existing save layout.
+     std::array<scenario_leaderboard,8> scenario_boards{};
+     std::array<int,8> scenario_objectives{};
+     std::array<bool,8> scenario_speech_muted{};
+@@ -252,6 +253,7 @@
+         const xy pos = (loc.area.from + loc.area.to) / 2;
+         const auto* type = get_unit_type(UnitTypes(a.extra_n));
+         for (int p : trigger_players(owner, a.group_n)) {
++            if (p >= 8) continue;
+             if (unit_is_mineral_field(type) || unit_is(type, UnitTypes::Resource_Vespene_Geyser)) p = 11;
+             // Original campaign records also encode a single creation as zero.
+             for (int i = 0; i < std::max(1, a.num_n); ++i)
+@@ -295,7 +297,9 @@
+     a_string scenario_leaderboard_text(int viewer=-1) const {
+         if(viewer<0)viewer=my_player;
+         if(viewer<0||viewer>=8)return {};
+-        const auto& b=scenario_boards[viewer];if(!b.type)return {};
++        // Pre-91 schema-5 saves can have different per-owner boards. Their
++        // execution order is unavailable, so slot 0 is the deterministic fallback.
++        const auto& b=scenario_boards[0];if(!b.type)return {};
+         a_vector<std::pair<uint64_t,int>> rows;
+         for(int p=0;p<8;p++) {
+             if(!score_player_visible(p))continue;
+@@ -370,7 +374,15 @@
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+             a_vector<unit_t*> targets;
+             for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+-            if(a.type==42){for(auto* u:targets)set_doodad_state(u,a.num_n==4||(a.num_n==6&&u_disabled(u)));return 0;}
++            if(a.type==42){
++                // Retail selects a single matching doodad, including when the
++                // location contains multiple doors or traps of the same type.
++                if(!targets.empty()) {
++                    auto* u=targets.front();
++                    set_doodad_state(u,a.num_n==4||(a.num_n==6&&u_disabled(u)));
++                }
++                return 0;
++            }
+             if(a.group2_n<1||size_t(a.group2_n)>st.locations.size())return 0;
+             auto& loc=st.locations[a.group2_n-1];xy dest=(loc.area.from+loc.area.to)/2;int moved=0;
+             for(auto* u:targets){if(a.num_n&&moved>=a.num_n)break;if(us_hidden(u))continue;
+@@ -447,7 +459,13 @@
+         }
+         if(a.type==57){
+             auto alliances=st.alliances[owner];
+-            for(int p:trigger_players(owner,a.group_n))alliances[p]=std::max(0,std::min(2,a.extra_n));
++            a_vector<int> targets;
++            for(int p:trigger_players(owner,a.group_n))targets.push_back(p);
++            const int status=a.extra_n==1||a.extra_n==2?a.extra_n:0;
++            // Allied Victory is one mode for all of this player's alliances.
++            // Resolve the target group before changing it (Allies/Neutral/Foes).
++            if(status&&!targets.empty())for(auto& value:alliances)if(value)value=status;
++            for(int p:targets)alliances[p]=status;
+             // Use the ordinary alliance action so existing enemy attack orders
+             // drop their target when the mission makes that player an ally.
+             action_functions(st,ai_actions).action_set_alliances(owner,alliances);
+@@ -472,13 +490,15 @@
+ 
+         if(owner<0||owner>=8)return 0;
+         if(a.type==32) {
+-            auto& enabled=scenario_boards[owner].computers;
++            bool enabled=scenario_boards[0].computers;
+             if(a.num_n==4)enabled=true;else if(a.num_n==5)enabled=false;else if(a.num_n==6)enabled=!enabled;
++            for(auto& b:scenario_boards)b.computers=enabled;
+             return 0;
+         }
+         if((a.type>=17&&a.type<=21)||(a.type>=33&&a.type<=37)||a.type==40) {
+-            auto& b=scenario_boards[owner];b.type=a.type;b.text=a.string_index;b.location=a.location;b.unit=a.extra_n;
++            auto b=scenario_boards[0];b.type=a.type;b.text=a.string_index;b.location=a.location;b.unit=a.extra_n;
+             b.goal=(a.type>=33&&a.type<=37)||a.type==40?uint32_t(a.group2_n):0;
++            scenario_boards.fill(b); // one board for everyone; last action wins
+             return 0;
+         }
+         if(a.type==12)scenario_objectives[owner]=a.string_index;

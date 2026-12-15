@@ -1,0 +1,53 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -16200,17 +16200,30 @@
+ 		return false;
+ 	}
+ 
+-	void set_unit_tiles_occupied(unit_type_autocast ut, xy position) {
+-		xy size(ut->placement_size.x / 32u, ut->placement_size.y / 32u);
+-		xy pos(position.x / 32u, position.y / 32u);
+-		tiles_flags_or(pos.x - size.x / 2, pos.y - size.y / 2, size.x, size.y, tile_t::flag_occupied);
+-	}
+-
+-	void set_unit_tiles_unoccupied(unit_type_autocast ut, xy position) {
+-		xy size(ut->placement_size.x / 32u, ut->placement_size.y / 32u);
+-		xy pos(position.x / 32u, position.y / 32u);
+-		tiles_flags_and(pos.x - size.x / 2, pos.y - size.y / 2, size.x, size.y, ~tile_t::flag_occupied);
+-	}
++    // Editor-placed structures may extend beyond the terrain rectangle.
++    // Their occupancy is the intersection with real tiles; never pass a
++    // negative origin through the size_t tile-mask interface.
++    rect unit_occupied_tile_rect(unit_type_autocast ut, xy position) const {
++        xy size(ut->placement_size.x / 32, ut->placement_size.y / 32);
++        xy origin(position.x / 32 - size.x / 2, position.y / 32 - size.y / 2);
++        return {{std::max(0, origin.x), std::max(0, origin.y)},
++                {std::min(int(game_st.map_tile_width), origin.x + size.x),
++                 std::min(int(game_st.map_tile_height), origin.y + size.y)}};
++    }
++
++    void set_unit_tiles_occupied(unit_type_autocast ut, xy position) {
++        auto bounds = unit_occupied_tile_rect(ut, position);
++        if (bounds.from.x >= bounds.to.x || bounds.from.y >= bounds.to.y) return;
++        tiles_flags_or(bounds.from.x, bounds.from.y, bounds.to.x - bounds.from.x,
++                       bounds.to.y - bounds.from.y, tile_t::flag_occupied);
++    }
++
++    void set_unit_tiles_unoccupied(unit_type_autocast ut, xy position) {
++        auto bounds = unit_occupied_tile_rect(ut, position);
++        if (bounds.from.x >= bounds.to.x || bounds.from.y >= bounds.to.y) return;
++        tiles_flags_and(bounds.from.x, bounds.from.y, bounds.to.x - bounds.from.x,
++                        bounds.to.y - bounds.from.y, ~tile_t::flag_occupied);
++    }
+ 
+ 	bool initialize_unit_type(unit_t* u, const unit_type_t* unit_type, xy pos, int owner) {
+ 
+@@ -22299,7 +22312,7 @@
+ 				(void)id; (void)link; (void)valid_flags; (void)units_in_hangar; (void)flags; (void)related_unit_id;
+ 
+ 				if ((size_t)unit_type_id >= 228) error("UNIT: invalid unit type %d", (int)unit_type_id);
+-				if ((size_t)owner >= 12) error("UNIT: invalid owner %d", owner);
++				if ((size_t)owner >= 12) error("This map uses extended unit owner %d. Extended-player map compatibility is not available.", owner);
+ 
+ 				const unit_type_t* unit_type = get_unit_type(unit_type_id);
+ 

@@ -4,6 +4,8 @@ For the current Android app, use the [latest release](https://github.com/kinopio
 
 ## Historical records
 
+[1.9.78 build notes](BUILD-1.9.78.txt) · [1.9.77 build notes](BUILD-1.9.77.txt) · [Earlier standalone patches](patches/)
+
 - [Release history](../RELEASE-HISTORY.md) and [early development history](HISTORY.md)
 - [Test results and limitations](VALIDATION.md)
 - [Implementation references](REFERENCES.md)

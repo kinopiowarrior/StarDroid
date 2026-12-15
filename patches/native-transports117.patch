@@ -1,0 +1,66 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2155,2 +2155,3 @@
+     #include "campaign_defence97.h"
++    #include "campaign_transports117.h"
+     // Editor burrow flags describe waiting ambushers. Ordinary Zerg do not
+@@ -2232,3 +2233,3 @@
+             if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);
+-        if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);}
++        if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
+     }
+--- /dev/null
++++ b/web/campaign_transports117.h
+@@ -0,0 +1,52 @@
++// Included inside campaign_ai. An ordinary Move is already saved and hashed:
++// recovery needs no separate transport phase, timer or runtime-only ownership.
++    bool ai_transport_available_home117(int owner,unit_t* ship) {
++        if(!unit_is(ship,UnitTypes::Terran_Dropship)
++            &&!unit_is(ship,UnitTypes::Protoss_Shuttle)
++            &&!unit_is(ship,UnitTypes::Zerg_Overlord))return false;
++        // Supply Overlords need recovery even before Ventral Sacs is researched.
++        if(unit_dying(ship)||!u_completed(ship)||!u_flying(ship)||unit_is_disabled(ship)
++            ||us_hidden(ship)||u_loaded(ship)||u_hallucination(ship)
++            ||!loaded_units(ship).empty()||!ship->order_queue.empty()
++            ||u_order_not_interruptible(ship)||u_iscript_nobrk(ship)
++            ||ai_lifting(owner,ship)||ai_defence_reserved97(owner,ship))return false;
++        const auto order=ship->order_type->id;
++        // Native hit evasion, detector responses, escorting and current transport
++        // jobs keep their orders. Only reclaim the idle ship once that work ends.
++        if(!ai_idle(ship)&&!(order==Orders::PickupIdle&&!ship->order_target.unit))return false;
++        for(auto* passenger:ptr(st.player_units[owner]))
++            if(!unit_dying(passenger)&&passenger->order_type->id==Orders::EnterTransport
++                &&passenger->order_target.unit==ship)return false;
++        return true;
++    }
++    bool ai_transport_home_safe117(unit_t* ship,unit_t* depot) {
++        // Use the owner's actual vision, never hidden enemy positions. Prefer
++        // another owned base when visible anti-air is already at this one.
++        for(auto* enemy:find_units(square_at(depot->position,640))) {
++            if(unit_dying(enemy)||!enemy->sprite||us_hidden(enemy)||u_loaded(enemy)
++                ||unit_is_disabled(enemy)||!unit_target_is_enemy(ship,enemy)
++                ||!unit_can_see_target(ship,enemy)||!unit_can_attack_target(enemy,ship))continue;
++            if(units_distance(enemy,depot)<=512)return false;
++        }
++        return true;
++    }
++    void ai_transport_return_tick117(int owner) {
++        if(!custom_melee_ai112()||owner<0||owner>=8||owner==my_player
++            ||transports_off95[owner]
++            ||scenario_units_paused()||campaign_control_lock
++            ||st.players[owner].controller!=player_t::controller_computer_game)return;
++        const auto depots=ai_depots(owner);
++        for(auto* ship:ptr(st.player_units[owner])) {
++            if(!ai_transport_available_home117(owner,ship))continue;
++            unit_t* home=nullptr;int distance=0x7fffffff;
++            for(auto* depot:depots) {
++                const int d=xy_length(depot->position-ship->position);
++                if((d<distance||(d==distance&&home&&depot->index<home->index))
++                    &&ai_transport_home_safe117(ship,depot)){home=depot;distance=d;}
++            }
++            // No surviving safe depot means no invented destination. A small
++            // home radius prevents idle ships repeatedly circling the depot.
++            if(home&&distance>256)
++                issue_order(ship,false,get_order_type(Orders::Move),{home->position,nullptr});
++        }
++    }

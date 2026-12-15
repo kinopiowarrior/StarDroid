@@ -1,0 +1,70 @@
+package org.openbw.androidtest;
+import android.view.*;import android.view.inputmethod.*;import android.text.*;import java.util.*;
+public final class Keyboard192Harness {
+ static int checks;static void need(boolean ok,String message){checks++;if(!ok)throw new AssertionError(message);}
+ static class Activity extends android.content.Context{void runOnUiThread(Runnable r){r.run();}}
+ static class RoomProtocol{static String chat(String s){return s.trim();}}
+ static class NativeBridge{static void command(int a,int b,int c,int d,int e){}static void eudChat(byte[] text){}}
+ static class Room{boolean closed;String sent;void say(String s){sent=s;}}
+ static class Surface extends SurfaceView {
+  final Activity activity;boolean running=true,chatEditing,profileEditing;String page="lobby",profileDraft="",chatDraft="",confirmed="";int canceled,submitted;
+  final SpannableStringBuilder profileInput=new SpannableStringBuilder(),chatInput=new SpannableStringBuilder();
+  private NativeTextInput192 textInput192;private volatile int textInputEpoch192,textSession192;private int keyboardRequestEpoch192;private boolean keyboardWanted192;private Runnable keyboardShow192;
+  final ArrayDeque<Runnable> worker=new ArrayDeque<>();Room nearby=new Room();
+  Surface(){this(new Activity());}Surface(Activity a){super(a);activity=a;}
+  void enqueue(Runnable r){worker.add(r);}void drain(){while(!worker.isEmpty())worker.remove().run();}
+  void confirmProfileDialog(){confirmed=profileDraft;submitted++;profileEditing=false;hideTextKeyboard192();}
+  void cancelProfileDialog(){canceled++;profileEditing=false;hideTextKeyboard192();}
+  boolean eudChatGame101(){return false;}void back(){}boolean handleDesktopKey(KeyEvent e){return false;}
+  /* METHODS */
+ }
+ static KeyEvent key(int k){return new KeyEvent(KeyEvent.ACTION_DOWN,k,0,false,null);}
+ public static void main(String[]args){
+  Surface s=new Surface();s.profileEditing=true;s.windowFocused=false;s.showTextKeyboard(s.profileInput);
+  need(s.activity.ime.shows==0,"Show must be posted, not synchronous");s.runPosts();need(s.activity.ime.shows==0,"No IME request without window focus");
+  s.onWindowFocusChanged(true);s.runPosts();need(s.activity.ime.shows==1&&s.activity.ime.restarts==1,"Window focus restarts editor before requesting installed IME");
+  need(s.activity.ime.lastFlags==0,"Explicit user keyboard request is not forced or implicit");
+  NativeTextInput192 input=s.textInput192;EditorInfo info=s.activity.ime.info;
+  need(input!=null&&input.getEditable()==s.profileInput,"Real profile editable exposed");
+  need(info.packageName.equals("org.openbw.androidtest")&&info.fieldId==19201&&info.fieldName.equals("player-name"),"Stable editor metadata");
+  need((info.imeOptions&EditorInfo.IME_FLAG_NO_FULLSCREEN)!=0&&(info.imeOptions&EditorInfo.IME_FLAG_NO_EXTRACT_UI)!=0,"Keyboard remains overlay");
+  need(info.initialSelStart==0&&info.initialSelEnd==0&&info.surrounding!=null,"Initial selection and surrounding text");
+  ExtractedTextRequest request=new ExtractedTextRequest();request.token=42;ExtractedText initial=input.getExtractedText(request,InputConnection.GET_EXTRACTED_TEXT_MONITOR);
+  need(initial!=null&&initial.text.length()==0&&initial.selectionStart==0,"Third-party IME receives extracted text");
+  need(input.setComposingText("Прив",1),"Cyrillic composing");s.drain();need(s.profileDraft.equals("Прив"),"Composing text appears in game");
+  need(input.commitText("Привет",1),"Composition commits");s.drain();need(s.profileDraft.equals("Привет"),"Commit replaces composing range");
+  need(s.activity.ime.selectionStart==6&&s.activity.ime.composingStart==-1,"Cursor and composition update sent to IME");
+  need(s.activity.ime.extractedToken==42&&s.activity.ime.extracted.text.toString().equals("Привет"),"Extracted text monitoring updates");
+  int updates=s.activity.ime.updates;input.setComposingRegion(0,2);need(s.activity.ime.updates==updates,"Composing-region-only change does not call updateSelection");input.finishComposingText();
+  need(input.setSelection(0,6),"Selection accepted");input.commitText("A😀B",1);s.drain();need(s.profileDraft.equals("A😀B"),"Selection replaced with supplementary Unicode");
+  input.setSelection(3,3);input.deleteSurroundingTextInCodePoints(1,0);s.drain();need(s.profileDraft.equals("AB"),"Code point delete removes whole emoji");
+  input.setSelection(0,2);input.sendKeyEvent(key(KeyEvent.KEYCODE_DEL));s.drain();need(s.profileDraft.isEmpty(),"Delete selected text");
+  input.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,0,0x1f642,false,null));s.drain();need(s.profileDraft.equals("🙂"),"Supplementary physical character preserved");
+  input.sendKeyEvent(key(KeyEvent.KEYCODE_DPAD_LEFT));need(Selection.getSelectionStart(s.profileInput)==0,"Left skips complete code point");
+  input.sendKeyEvent(key(KeyEvent.KEYCODE_DPAD_RIGHT));need(Selection.getSelectionStart(s.profileInput)==2,"Right skips complete code point");
+  input.sendKeyEvent(key(KeyEvent.KEYCODE_DEL));s.drain();need(s.profileDraft.isEmpty(),"Backspace removes full supplementary code point");
+  input.commitText("abc",1);input.setSelection(1,1);input.sendKeyEvent(key(KeyEvent.KEYCODE_FORWARD_DEL));s.drain();need(s.profileDraft.equals("ac"),"Forward delete uses caret");
+  need(!input.setSelection(-1,0)&&!input.deleteSurroundingTextInCodePoints(-1,0),"Malformed ranges rejected");
+  input.performContextMenuAction(android.R.id.selectAll);input.performContextMenuAction(android.R.id.copy);input.performContextMenuAction(android.R.id.cut);s.drain();need(s.profileDraft.isEmpty(),"Context cut updates game");
+  input.performContextMenuAction(android.R.id.paste);s.drain();need(s.profileDraft.equals("ac"),"Clipboard paste uses current selection");
+  input.setSelection(0,s.profileInput.length());input.commitText("abcdefghijklmnopqrstuvw😀",1);s.drain();need(s.profileInput.length()==23&&!Character.isSurrogate(s.profileInput.charAt(22)),"Length boundary never splits emoji");
+  input.setSelection(0,s.profileInput.length());input.commitText("",1);s.drain();updates=s.activity.ime.updates;
+  need(input.beginBatchEdit()&&input.beginBatchEdit(),"Nested batch opens");input.commitText("Ж",1);input.commitText("а",1);need(s.activity.ime.updates==updates,"Batch edits coalesce IME notifications");
+  need(input.endBatchEdit(),"Inner batch leaves nesting");need(!input.endBatchEdit(),"Outermost batch reports no remaining nesting");s.drain();need(s.profileDraft.equals("Жа")&&s.activity.ime.updates==updates+1,"Batch publishes final value once");
+  input.beginBatchEdit();input.commitText("н",1);input.performEditorAction(EditorInfo.IME_ACTION_DONE);s.drain();need(s.confirmed.equals("Жан")&&s.submitted==1,"Done flushes pending batch before game accepts name");
+  need(!input.commitText("stale",1)&&input.getExtractedText(request,0)==null,"Closed connection cannot edit a later field");
+  Surface recreated=new Surface();recreated.profileEditing=true;recreated.showTextKeyboard(recreated.profileInput);recreated.runPosts();NativeTextInput192 first=recreated.textInput192;
+  first.commitText("new name",1);recreated.onCreateInputConnection(new EditorInfo());recreated.drain();need(recreated.profileDraft.equals("new name"),"IME reconnect before worker drain preserves pending text");need(!first.commitText("obsolete",1),"Old connection invalid after reconnect");
+  recreated.textInput192.performEditorAction(EditorInfo.IME_ACTION_DONE);recreated.onCreateInputConnection(new EditorInfo());recreated.drain();need(recreated.confirmed.equals("new name"),"Editor action already submitted survives same-session reconnect");
+  Surface retry=new Surface();retry.profileEditing=true;retry.activity.ime.failShows=2;retry.showTextKeyboard(retry.profileInput);retry.runPosts();need(retry.activity.ime.shows==3,"Rejected show retries are bounded and succeed");
+  Surface cancel=new Surface();cancel.profileEditing=true;cancel.showTextKeyboard(cancel.profileInput);cancel.cancelProfileDialog();cancel.runPosts();need(cancel.activity.ime.shows==0,"Cancel invalidates posted show");
+  Surface switched=new Surface();switched.profileEditing=true;switched.showTextKeyboard(switched.profileInput);switched.runPosts();NativeTextInput192 old=switched.textInput192;
+  switched.profileEditing=false;switched.chatEditing=true;switched.showTextKeyboard(switched.chatInput);switched.runPosts();need(!old.commitText("old",1),"Old profile connection cannot change chat");
+  need(switched.activity.ime.info.fieldId==19202&&(switched.activity.ime.info.imeOptions&255)==EditorInfo.IME_ACTION_SEND,"Chat advertises Send");
+  switched.textInput192.commitText("Привет!",1);switched.textInput192.performEditorAction(EditorInfo.IME_ACTION_SEND);switched.drain();need(switched.nearby.sent.equals("Привет!"),"Send uses latest composed message");
+  Surface backs=new Surface();backs.profileEditing=true;backs.showTextKeyboard(backs.profileInput);backs.runPosts();backs.onKeyPreIme(KeyEvent.KEYCODE_BACK,new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK,0,false,null));backs.drain();need(backs.canceled==1&&!backs.profileEditing,"IME Back cancels profile through worker queue");
+  Surface shut=new Surface();shut.profileEditing=true;shut.showTextKeyboard(shut.profileInput);shut.running=false;shut.runPosts();need(shut.activity.ime.shows==0,"Shutdown cannot open a delayed keyboard");
+  android.os.Build.VERSION.SDK_INT=26;Surface legacy=new Surface();legacy.profileEditing=true;legacy.onCreateInputConnection(new EditorInfo());need(legacy.textInput192!=null,"Android8 custom IME path needs no Android30 API");
+  System.out.println("PASS "+checks+" keyboard/editor/focus checks");
+ }
+}

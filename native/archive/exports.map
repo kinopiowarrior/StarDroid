@@ -1,0 +1,6 @@
+{
+  global:
+    Java_org_openbw_androidtest_NativeArchive_extract;
+  local:
+    *;
+};

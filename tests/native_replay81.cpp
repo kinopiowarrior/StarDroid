@@ -4,6 +4,7 @@
 #include <iostream>
 #include <functional>
 #include <fstream>
+#include "classic_commands93.h"
 using namespace bwgame;
 static int checks=0,scenarios=0;static std::string capturePath;
 static void check(bool okay,const char* why){++checks;if(!okay)throw std::runtime_error(why);}
@@ -34,17 +35,18 @@ static std::vector<std::pair<std::string,uint64_t>> fields(){
 }
 static unit_t* unit(UnitTypes type,int owner=0){for(auto* u:ptr(g_ui->st.player_units[owner]))if(g_ui->unit_is(u,type)&&!g_ui->unit_dying(u))return u;return nullptr;}
 static int workers(int owner){int n=0;for(auto* u:ptr(g_ui->st.player_units[owner]))if(g_ui->ut_worker(u)&&g_ui->u_completed(u)&&!g_ui->unit_dying(u))++n;return n;}
-static void select(unit_t* u){check(u!=nullptr,"Expected starting unit absent");uint16_t id=g_ui->get_unit_id(u).raw_value;g_ui->cmds.select(&id,1);}
+static bool classic_inputs93=false;
+static void select(unit_t* u){check(u!=nullptr,"Expected starting unit absent");if(classic_inputs93){classic_select93(g_ui->cmds,u);return;}uint32_t id=g_ui->get_unit_id(u).raw_value;g_ui->cmds.select(&id,1);}
 static const UnitTypes workerTypes[]={UnitTypes::Zerg_Drone,UnitTypes::Terran_SCV,UnitTypes::Protoss_Probe};
 static const UnitTypes producerTypes[]={UnitTypes::Zerg_Larva,UnitTypes::Terran_Command_Center,UnitTypes::Protoss_Nexus};
 static void inputs(int frame,int race,unit_id worker,xy initial){
  auto* u=g_ui->get_unit(worker);check(u&&!g_ui->unit_dying(u),"Starting worker unexpectedly died");
- if(frame==0){select(u);g_ui->cmds.order(Orders::Move,initial+xy(96,0),0,false);}
+ if(frame==0){select(u);if(classic_inputs93)classic_order93(g_ui->cmds,Orders::Move,initial+xy(96,0));else g_ui->cmds.order(Orders::Move,initial+xy(96,0),0,false);}
  if(frame==64){check(u->position!=initial,"Recorded move command did not move worker");select(u);g_ui->cmds.queued(26,false);}
  if(frame==96){
   unit_t* mineral=nullptr;int distance=1000000;
   for(auto* v:ptr(g_ui->st.visible_units))if(g_ui->unit_is_mineral_field(v)){int d=g_ui->xy_length(v->position-u->position);if(d<distance){mineral=v;distance=d;}}
-  check(mineral!=nullptr,"Map has no mineral field");select(u);g_ui->cmds.default_order(mineral->position,g_ui->get_unit_id(mineral).raw_value,false);
+  check(mineral!=nullptr,"Map has no mineral field");select(u);if(classic_inputs93)classic_default93(g_ui->cmds,mineral->position,mineral);else g_ui->cmds.default_order(mineral->position,g_ui->get_unit_id(mineral).raw_value,false);
  }
  if(frame==144){select(unit(producerTypes[race]));g_ui->cmds.type(race==0?35:31,workerTypes[race]);}
 }
@@ -137,7 +139,12 @@ static void malformed(const std::vector<uint8_t>& original){
  mapChunk("DIM ",{0,0,64,0},"Zero-width replay map accepted");
  mapChunk("DIM ",{1,1,64,0},"Oversized replay map accepted");
  mapChunk("DIM ",{64,0},"Truncated map dimensions accepted");
- mapChunk("MTXM",{0,0},"Truncated map terrain accepted");
+ // MTXM sections overlay a dimension-bounded tile array. A complete short
+ // prefix is valid; a declared payload extending past the CHK remains invalid.
+ changed=p;const uint8_t overlay[]={'M','T','X','M',2,0,0,0,0,0};changed.map.insert(changed.map.end(),overlay,overlay+sizeof(overlay));
+ auto overlayBytes=repack(changed);auto overlayParsed=native_replay::parse(overlayBytes.data(),overlayBytes.size());
+ check(overlayParsed.map==changed.map,"Valid short terrain overlay was altered or rejected");
+ changed.map.pop_back();reject(repack(changed),"Declared terrain payload beyond map boundary accepted");
  mapChunk("STRx",{255,255,255,255},"Unbounded extended string table accepted");
  mapChunk("STRx",{1,0,0,0},"Truncated extended string offsets accepted");
  mapChunk("STR ",{1,0},"Truncated classic string offsets accepted");
@@ -152,8 +159,13 @@ static void malformed(const std::vector<uint8_t>& original){
  for(int i=0;i<4096;i++)put32(duplicated,4+i*4,4+4096*4);duplicated.back()=0;
  changed.map.insert(changed.map.end(),{'S','T','R','x'});for(int i=0;i<4;i++)changed.map.push_back(uint8_t(duplicated.size()>>(i*8)));changed.map.insert(changed.map.end(),duplicated.begin(),duplicated.end());reject(repack(changed),"Duplicate offsets bypassed decoded string budget");
 
- changed=p;changed.map.push_back(0);reject(repack(changed),"Truncated chunk header accepted");
- changed=p;changed.map.insert(changed.map.end(),{'T','E','S','T',255,255,255,255});reject(repack(changed),"Chunk size outside embedded map accepted");
+ // The map loader deliberately ignores opaque editor/audio trailers. Keep
+ // that acceptance separate from bounds checks on gameplay-bearing chunks.
+ changed=p;changed.map.push_back(0);auto trailer=repack(changed);
+ check(native_replay::parse(trailer.data(),trailer.size()).map==changed.map,"Opaque trailing byte was lost or rejected");
+ changed=p;changed.map.insert(changed.map.end(),{'W','A','V',' ',255,255,255,127});trailer=repack(changed);
+ check(native_replay::parse(trailer.data(),trailer.size()).map==changed.map,"Opaque truncated WAV trailer was lost or rejected");
+ changed=p;changed.map.insert(changed.map.end(),{'T','R','I','G',255,255,255,127});reject(repack(changed),"Truncated gameplay section outside embedded map accepted");
  reject(std::vector<uint8_t>(original.begin(),original.begin()+p.classicSize),"AI replay without AI settings accepted");
  auto action=[&](std::initializer_list<uint8_t> bytes,const char* why){auto modified=p;modified.actions={0,0,0,0,uint8_t(bytes.size())};modified.actions.insert(modified.actions.end(),bytes.begin(),bytes.end());reject(repack(modified),why);};
  action({0,210,0,0,0,0,0,0,0,0},"Extended cheat command accepted");
@@ -190,7 +202,7 @@ static void map_boundaries(){
 static void classic_human(){
  int races[]={1,2,0,1,1,1,1,1},controllers[]={1,0,0,0,0,0,0,0};
  configured_init(640,480,0,races,controllers,2,true,false,false);auto* worker=unit(workerTypes[1]);auto id=g_ui->get_unit_id(worker);auto position=worker->position;
- for(int frame=0;frame<2200;frame++){inputs(frame,1,id,position);native_step();}
+ classic_inputs93=true;for(int frame=0;frame<2200;frame++){inputs(frame,1,id,position);native_step();}classic_inputs93=false;
  auto expected=world_hash();auto bytes=native_replay::save();auto p=native_replay::parse(bytes.data(),bytes.size());bytes.resize(p.classicSize);
  check(!native_replay::parse(bytes.data(),bytes.size()).rules.present,"Classic human replay incorrectly needs extension");
  native_replay::open(bytes.data(),bytes.size());for(int frame=0;frame<2200;frame++)native_step();check(world_hash()==expected,"Classic human-only replay diverged");++scenarios;
@@ -202,7 +214,7 @@ static void nearby(){
  std::array<unit_id,2> workers;for(int owner=0;owner<2;owner++){auto* w=unit(workerTypes[races[owner]],owner);check(w!=nullptr,"Nearby human worker absent");workers[owner]=g_ui->get_unit_id(w);}
  for(int frame=0;frame<2200;frame+=4){
   std::array<std::vector<uint8_t>,8> batches;
-  if(frame==0||frame==64)for(int owner=0;owner<2;owner++){a_vector<uint8_t> bytes;bw_cmd cmd(bytes);uint16_t id=workers[owner].raw_value;cmd.select(&id,1);if(frame==0)cmd.order(Orders::Move,g_ui->get_unit(workers[owner])->position+xy(96,0),0,false);else cmd.queued(26,false);batches[owner].assign(bytes.begin(),bytes.end());}
+  if(frame==0||frame==64)for(int owner=0;owner<2;owner++){a_vector<uint8_t> bytes;bw_cmd cmd(bytes);uint32_t id=workers[owner].raw_value;cmd.select(&id,1);if(frame==0)cmd.order(Orders::Move,g_ui->get_unit(workers[owner])->position+xy(96,0),0,false);else cmd.queued(26,false);batches[owner].assign(bytes.begin(),bytes.end());}
   net_apply_all(batches);for(int i=0;i<4;i++)net_step();
  }
  auto expected=world_hash();auto bytes=native_replay::save();auto p=native_replay::parse(bytes.data(),bytes.size());check(p.rules.player==1&&p.rules.ai==4&&p.rules.teams,"Nearby player/AI/team metadata changed");

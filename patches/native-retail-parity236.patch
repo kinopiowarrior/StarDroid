@@ -1,0 +1,112 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -215,6 +215,7 @@
+ 	bool retail_parity233 = true;
+ 	bool retail_parity234 = true;
+ 	bool retail_parity235 = true;
++	bool retail_parity236 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -149,7 +149,12 @@
+             || !ut_building(get_unit_type(id))) return portrait;
+         // Exact built-in Brood War catalog, including alternate routes and
+         // the bonus mission. Unknown mission codes never inherit this rule.
+-        if (!expansion_campaign_portraits()) return portrait;
++        if (!expansion_campaign_portraits()) {
++            // The original Protoss campaign changes advisors at mapdata row 28.
++            if (game_st.retail_parity236 && portrait==60 && presentation_mission>=207 && presentation_mission<=210)
++                return get_unit_type(UnitTypes::Hero_Fenix_Dragoon)->portrait;
++            return portrait;
++        }
+         // Resolve replacement entries from the current imported unit table.
+         // No owner/race filter: selecting any building follows its portrait.
+         if (portrait == 38) return get_unit_type(UnitTypes(152))->portrait;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -885,16 +885,21 @@
+         if (id == previous_ack_sound && first != last) id = id == last ? first : id + 1;
+         return id;
+     }
+-    bool play_unit_ack(unit_t* u, int first, int last, bool ordinary=true) {
++    bool play_unit_ack(unit_t* u, int first, int last, bool ordinary=true, bool audible=true) {
+         if (spectator || unit_speech_muted() || !u || first <= 0 || last <= 0) return false;
+         const int id = voice_candidate229(first,last);
++        // Muting the response category suppresses playback after the local draw.
++        // It must not replace the last audible cue or advance the annoyed count.
++        if (!audible) return false;
+         auto before = sound_play_serial;
+         play_sound_impl151(id,u->sprite->position,u,false,-1,nullptr,true,99);
+         if (sound_play_serial == before) return false;
+         // Scripted annoyed lines and damage/disable sounds bypass the
+         // random picker, so they must not displace the previous response.
+         if (ordinary || !game_st.retail_parity229) previous_ack_sound = id;
+-        if((get_sound_type(Sounds(id))->flags & 2) || (id==15 && unit_is_disabled(u))){
++        const bool talk = game_st.retail_parity236 && !game_st.eud_enabled95
++            ? !ut_building(u) : ((get_sound_type(Sounds(id))->flags & 2) || (id==15 && unit_is_disabled(u)));
++        if(talk){
+             selection_speaker223=get_unit_id(u);
+             selection_talking_until223=std::chrono::steady_clock::now()+std::chrono::milliseconds(portrait_duration223(id));
+         }
+@@ -906,8 +911,10 @@
+         if (unit_speech_muted() || (!game_st.retail_parity224 && !(sound_flags223 & 2))) return;
+         ack_unit = {};
+         ack_count = 0;
+-        if (!(sound_flags223 & 2) || !u || u->owner != my_player || unit_is_disabled(u)) return;
+-        play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
++        if (!u || u->owner != my_player || unit_is_disabled(u)) return;
++        const bool responses = sound_flags223 & 2;
++        if (!responses && (!game_st.retail_parity236 || game_st.eud_enabled95)) return;
++        play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound,true,responses);
+     }
+ 
+     // Retail selection feedback checks completed buildings' hulls before power
+@@ -1040,7 +1047,13 @@
+             last_selection_ack = now;
+             last_selection_tick223 = event_tick;
+         }
+-        if (!responses) { refresh_card(); return; }
++        if (!responses) {
++            if (game_st.retail_parity236 && !game_st.eud_enabled95 && selection_status_sound(u)<0 &&
++                (!annoyed || ack_count<4 || ack_count>=4+annoyed))
++                play_unit_ack(u,ut->first_what_sound,ut->last_what_sound,true,false);
++            refresh_card();
++            return;
++        }
+         bool played;
+         const int status_sound = selection_status_sound(u);
+         // Once the final annoyed line has played, the next ordinary response
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2732,6 +2732,7 @@
+         }
+         return false;
+     }
++    #include "../spell_selection236.h"
+     int ai_area_value(unit_t* u,Orders order) {
+         if(unit_dying(u)||ut_turret(u)||us_hidden(u)||u_invincible(u)||u_hallucination(u)||u->stasis_timer)return 0;
+         switch(order) {
+@@ -2809,8 +2810,8 @@
+         action_functions af(st,ai_actions);af.action_select(caster->owner,caster);
+         return af.action_order(caster->owner,o,target->position,target,nullptr,false);
+     }
+-    bool ai_support_spell(unit_t* caster) {
+-        for(Orders order:{Orders::CastRestoration,Orders::CastDefensiveMatrix,Orders::CastDarkSwarm}) {
++    bool ai_support_spell(unit_t* caster, bool consume_only=false) {
++        if (!consume_only) for(Orders order:{Orders::CastRestoration,Orders::CastDefensiveMatrix,Orders::CastDarkSwarm}) {
+             if(!ai_spell_ready(caster,order))continue;
+             for(auto* ally:find_units(square_at(caster->position,256))) {
+                 if(unit_dying(ally)||ut_building(ally)||ut_turret(ally)||u_invincible(ally)||us_hidden(ally)
+@@ -2901,7 +2902,9 @@
+                     ||(u->order_target.unit&&u->order_target.unit->owner==owner&&ai_attacking(towns[owner],u->order_target.unit)))))continue;
+             if(mine_layer){ai_vulture_mine217(u);continue;}
+             if(ai_hard_tactics()&&unit_is_ghost(u)&&ai_hard_nuclear_strike(u))continue;
+-            if(ut_has_energy(u)) {
++            if(ut_has_energy(u) && game_st.retail_parity236 && !game_st.eud_enabled95) {
++                if (choose_spell236(u)) continue;
++            } else if(ut_has_energy(u)) {
+                 if(ai_support_spell(u))continue;
+                 bool cast=false;
+                 for(Orders spell:{Orders::CastPsionicStorm,Orders::CastEMPShockwave,Orders::CastPlague,

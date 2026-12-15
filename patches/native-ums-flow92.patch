@@ -1,0 +1,126 @@
+--- a/game_types.h
++++ b/game_types.h
+@@ -180,6 +180,7 @@
+ 	std::array<condition, 16> conditions;
+ 	std::array<action, 64> actions;
+ 	int execution_flags;
++    size_t initial_action_index = 0; // immutable CHK byte2399; runtime cursor is saved separately
+ 	std::array<bool, 28> enabled;
+ };
+ 
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -369,6 +369,7 @@
+ 	virtual int on_scenario_action(int owner, const trigger::action& a) { return a.time_n; }
+     virtual bool scenario_transmission_applicable(int owner, const trigger::action& a) const { return true; }
+ 	virtual bool scenario_units_paused() const { return false; }
++    virtual bool scenario_pause_applicable(int) const { return false; }
+     virtual int scenario_elapsed_seconds() const { return st.current_frame / 16; }
+ 	virtual int on_scenario_condition(int owner, const trigger::condition& c) const { return -1; }
+     virtual void apply_scenario_unit_properties(unit_t*, int) {}
+@@ -19708,6 +19709,13 @@
+     }
+ 
+ 	bool execute_trigger_action(execute_trigger_struct& ets, int owner, running_trigger& rt, running_trigger::action& ra, const trigger::action& a) {
++        // Encoded cinematic skipping suppresses presentation/wait actions only;
++        // gameplay actions continue. Do this before inspecting the shared Wait
++        // slot, otherwise a skipped Wait can still block on another trigger.
++        if (rt.flags & 0x10) switch (a.type) {
++            case 4: case 5: case 7: case 8: case 9: case 10:
++            case 28: case 29: case 30: return true;
++        }
+         if (a.type == 22 || a.type == 23 || a.type == 24 || a.type == 25 || a.type == 38 || a.type == 39) invalidate_trigger_counts();
+         // Locations and concrete unit IDs are untrusted map data. Guard the
+         // core handlers before indexing; unsupported extensions remain inert.
+@@ -19736,6 +19744,18 @@
+ 		case 3: // preserve trigger
+ 			rt.flags |= 4;
+ 			return true;
++        case 5: // pause belongs to this trigger until explicit unpause or completion
++            if (!(rt.flags & 0x20) && scenario_pause_applicable(owner)) {
++                rt.flags |= 0x20;
++                on_scenario_action(owner, a);
++            }
++            return true;
++        case 6:
++            rt.flags &= ~0x20;
++            on_scenario_action(owner, a);
++            return true;
++        case 58: rt.flags |= 0x40; return true; // Disable Debug Mode / wait skip
++        case 59: rt.flags &= ~0x40; return true; // Enable Debug Mode / wait skip
+ 		case 4: // wait
+ 			if (st.trigger_waiting[owner]) return false;
+ 			if (ra.flags & 1) {
+@@ -19761,7 +19781,7 @@
+ 			if (!st.trigger_waiting[owner]) return true;
+ 			ra.flags |= 1;
+ 			return false;
+-		case 5: case 6: case 8: case 9: case 10: case 12: case 17:
++		case 8: case 9: case 10: case 12: case 17:
+ 		case 11: case 13: case 14: case 23: case 28: case 43:
+ 		case 18: case 19: case 20: case 21: case 29:
+         case 33: case 34: case 35: case 36: case 37: case 40:
+@@ -19993,8 +20013,8 @@
+ 
+ 	void execute_trigger(execute_trigger_struct& ets, int owner, running_trigger& rt, const trigger& t) {
+ 		rt.flags |= 1;
+-		size_t index = rt.current_action_index;
+-		for (;index != 64; ++index) {
++		size_t index = std::min<size_t>(rt.current_action_index, 64);
++		for (;index < 64; ++index) {
+ 			auto& a = t.actions[index];
+ 			if (a.flags & 2) continue;
+ 			if (a.type == 0) index = 63;
+@@ -20002,6 +20022,13 @@
+ 		}
+ 		rt.current_action_index = index;
+ 		if (index == 64) {
++            // The original engine automatically releases a pause owned by a
++            // completed trigger, including after a resumed Wait/Transmission.
++            if (rt.flags & 0x20) {
++                rt.flags &= ~0x20;
++                trigger::action unpause{}; unpause.type = 6;
++                on_scenario_action(owner, unpause);
++            }
+ 			if (rt.flags & 4) {
+ 				rt.current_action_index = 0;
+ 				rt.flags &= ~0x51;
+@@ -22506,7 +22533,7 @@
+ 					t.enabled[i] = r.get<uint8_t>() != 0;
+ 					if (!enabled_for_any && t.enabled[i]) enabled_for_any = true;
+ 				}
+-				r.get<uint8_t>(); // saved current-action byte, not a 28th owner
++				t.initial_action_index = std::min<size_t>(r.get<uint8_t>(), 64); // not a 28th owner
+ 				t.enabled[27] = false;
+ 				if (!enabled_for_any) game_st.triggers.pop_back();
+ 			}
+@@ -22649,6 +22676,7 @@
+ 					auto& rt = st.running_triggers[i].back();
+ 					rt.t = &t;
+ 					rt.flags = t.execution_flags;
++                    if (rt.flags & 1) rt.current_action_index = t.initial_action_index;
+ 				}
+ 			}
+ 		}
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -94,6 +94,10 @@
+ 	a_string events;
+ 	std::function<const a_vector<uint8_t>&(int)> sound_file;
+ 	bool scenario_units_paused() const override { return units_paused; }
++    bool scenario_pause_applicable(int owner) const override {
++        return !network_scenario && owner >= 0 && owner < 8
++            && st.players[owner].controller == player_t::controller_occupied;
++    }
+     int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+ 	static unsigned u32(const uint8_t* p) { return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24; }
+ 	void campaign_tick() {
+@@ -506,7 +510,7 @@
+         if(a.type==31)scenario_speech_muted[owner]=false;
+         // Pause Game is single-player only. Its simulation state must not
+         // depend on which participant's view this device is rendering.
+-        if(!network_scenario&&st.players[owner].controller==player_t::controller_occupied) {
++        if(scenario_pause_applicable(owner)) {
+             if(a.type==5)units_paused=true;
+             if(a.type==6)units_paused=false;
+         }

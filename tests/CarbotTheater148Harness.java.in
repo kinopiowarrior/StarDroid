@@ -1,0 +1,114 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.lang.reflect.*;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Owned retail data, production story/font/DDS code, deterministic host movie stills. */
+public final class RemasteredUiHarness {
+  static void wire(Bitmap unused,int unit){throw new AssertionError("Story requested a wireframe");}
+  static int checks,pages,videos,transitions,draws,renders,languages,scrollCases;
+  static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+  static void near(float a,float b,String why){check(Math.abs(a-b)<.03f,why+": "+a+" != "+b);}
+  static Object field(Object o,String n)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);return f.get(o);}
+  static void set(Object o,String n,Object v)throws Exception{Field f=o.getClass().getDeclaredField(n);f.setAccessible(true);f.set(o,v);}
+  static float viewport(int w,int h){return Math.max(640,w/Math.min(w/640f,h/480f));}
+  static Canvas canvas(Bitmap image){Canvas c=new Canvas(image);c.drawColor(Color.BLACK);float scale=Math.min(image.getWidth()/640f,image.getHeight()/480f);c.translate((image.getWidth()-640*scale)/2,(image.getHeight()-480*scale)/2);c.scale(scale,scale);float left=(640-viewport(image.getWidth(),image.getHeight()))/2;c.clipRect(left,0,640-left,480);return c;}
+  static Bitmap render(RemasteredStory s,int w,int h)throws Exception {
+    Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);float view=viewport(w,h);s.draw(canvas(image),view);draws++;
+    CarbotTheater148 t=(CarbotTheater148)field(s,"theater148");
+    if(t!=null){
+      RectF stage=t.frame(view),screen=t.screen(view),art=t.artwork(view,16,9);
+      check(stage.left>=(640-view)/2-.01f&&stage.right<=(640+view)/2+.01f&&stage.top>=-.01f&&stage.bottom<=480.01f,"Theater cropped");
+      near(stage.width()/stage.height(),1706f/960,"Theater distorted");near(art.width()/art.height(),16f/9,"Movie distorted");
+      near(art.left,screen.left,"Movie left edge");near(art.top,screen.top,"Movie top edge");near(art.right,screen.right,"Movie right edge");near(art.bottom,screen.bottom,"Movie bottom edge");
+      if(!s.pages.get((Integer)field(s,"index")).video.isEmpty()){
+        near(Hd2Movie.lastX,art.left,"Production movie x");near(Hd2Movie.lastY,art.top,"Production movie y");near(Hd2Movie.lastW,art.width(),"Production movie width");near(Hd2Movie.lastH,art.height(),"Production movie height");
+      }
+      RemasteredStory.Caption caption=(RemasteredStory.Caption)field(s,"caption");
+      if(caption!=null){RectF safe=t.caption(view);near(caption.left,safe.left,"Caption left");near(caption.right,safe.right,"Caption right");near(caption.top,safe.top,"Caption top");near(caption.bottom,safe.bottom,"Caption bottom");check(caption.lineHeight>=22,"Caption font reduced");near(caption.scroll(caption.readingDuration()),caption.maxScroll,"Last line hidden");}
+    }
+    return image;
+  }
+  static void save(Bitmap image,Path out,String name)throws Exception{ImageIO.write(image.image,"png",out.resolve("theater148-"+name+".png").toFile());renders++;}
+  static void borderStable(Bitmap a,Bitmap b,CarbotTheater148 t)throws Exception {
+    Bitmap border=(Bitmap)field(t,"border");RectF stage=t.frame(viewport(a.getWidth(),a.getHeight()));float scale=Math.min(a.getWidth()/640f,a.getHeight()/480f),offset=(a.getWidth()-640*scale)/2;
+    int checked=0;
+    for(int y=0;y<border.getHeight();y+=13)for(int x=0;x<border.getWidth();x+=13)if((border.getPixel(x,y)>>>24)==255){
+      int px=(int)(offset+(stage.left+(x+.5f)*stage.width()/border.getWidth())*scale),py=(int)((a.getHeight()-480*scale)/2+(stage.top+(y+.5f)*stage.height()/border.getHeight())*scale);
+      if(px>=0&&py>=0&&px<a.getWidth()&&py<a.getHeight()){check(a.getPixel(px,py)==b.getPixel(px,py),"Frame flickered during content transition at "+x+","+y);checked++;}
+    }check(checked>500,"Theater comparison too small");
+  }
+  static void safeCaption(CarbotTheater148 t)throws Exception {
+    Bitmap b=(Bitmap)field(t,"border");check(b.getWidth()==1706&&b.getHeight()==960,"Unexpected original theater size");
+    RectF stage=t.frame(853),safe=t.caption(853);float factor=b.getWidth()/stage.width();int count=0;
+    for(int y=(int)Math.floor((safe.top-stage.top)*factor);y<Math.ceil((safe.bottom-stage.top)*factor);y++)for(int x=(int)Math.floor((safe.left-stage.left)*factor);x<Math.ceil((safe.right-stage.left)*factor);x++){
+      check((b.getPixel(x,y)>>>24)==0,"Audience obscures caption "+x+","+y);count++;
+    }check(count>140000,"Caption alpha safety area too small");
+    near((safe.left-stage.left)*factor,511,"Authored caption left");near((safe.right-stage.left)*factor,1171,"Authored caption right");near((safe.bottom-stage.top)*factor,774,"Authored caption bottom");
+  }
+  static void wholeArtwork(CarbotTheater148 t){
+    int[] p=new int[32*24];Arrays.fill(p,0xff888888);int[]colors={0xffff0000,0xff00ff00,0xff0000ff,0xffffff00};
+    for(int n=0;n<4;n++)for(int y=0;y<8;y++)for(int x=0;x<8;x++)p[((n/2)*16+y)*32+(n%2)*24+x]=colors[n];
+    Bitmap source=Bitmap.createBitmap(p,32,24,Bitmap.Config.ARGB_8888);
+    for(int w:new int[]{640,853,1040,1138}){
+      Bitmap image=Bitmap.createBitmap(w,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);c.drawColor(Color.BLACK);c.translate((w-640)/2f,0);RemasteredStory.drawArtwork(c,source,w,t);RectF art=t.artwork(w,32,24);
+      for(int n=0;n<4;n++){int x=(int)((w-640)/2f+art.left+(n%2==0?3:29)*art.width()/32),y=(int)(art.top+(n/2==0?3:21)*art.height()/24);check(image.getPixel(x,y)==colors[n],"Artwork corner cropped "+n);}
+    }
+  }
+  private static final class StoryPage {Bitmap background;NativeArt.Font font;NativeArt.PCX sourceBackground;NativeArt.Font sourceFont;String backgroundPath,text;int duration=5000;boolean lower;StoryLayout layout;RemasteredStory.Caption caption137;CarbotTheater148 theater148;}
+  RemasteredStory remasteredStory;List<StoryPage>story=new ArrayList<>();int storyIndex;double storyTime;float frontendWidth131;NativeArt art=new NativeArt();
+  void add(RectF r,Runnable action,boolean enabled){}void nextStory(){}
+  RectF frontendBounds131(){float left=(640-frontendWidth131)/2;return new RectF(left,0,640-left,480);}
+  /* FALLBACK_STORY_METHODS */
+  Bitmap fallback(int w,int h){frontendWidth131=viewport(w,h);Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);drawStory(canvas(image));return image;}
+  public static void main(String[]args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);Path generation=Paths.get(args[1]),view=Paths.get(args[2]),out=Paths.get(args[3]);PortText.load(Files.newInputStream(Paths.get(args[4])));
+    Hd2Movie.root=view;Hd2Movie.frames=out.resolve("movies");RemasteredArt.setMemoryLimit(48L<<20);
+    check(CarbotPack141.isRenderDirectory(view.toFile()),"Actual ready admission rejected projection");Method projection=CarbotPack141.class.getDeclaredMethod("overridePath",String.class);projection.setAccessible(true);check(CarbotTheater148.PATH.equals(projection.invoke(null,"hd2/carbot/glue/intbckgrnd/carbot_theatre.dds")),"Existing importer omits theater");
+    RemasteredArt.configure(view.toFile());check(RemasteredArt.carbot141(),"Test is not in actual Carbot mode");CarbotTheater148 theater=CarbotTheater148.open();check(theater!=null,"Installed theater did not decode");safeCaption(theater);wholeArtwork(theater);
+    org.json.JSONArray controls=new org.json.JSONObject(new String(Files.readAllBytes(view.resolve("locales/enus/assets/rez/carbot_interstitials.ui.json")),java.nio.charset.StandardCharsets.UTF_8).replace("\ufeff","")).getJSONArray("children");boolean authoredCaption=false;
+    for(int n=0;n<controls.length();n++){org.json.JSONObject control=controls.getJSONObject(n);if(control.getInt("id")==8){org.json.JSONArray rect=control.getJSONArray("rect");authoredCaption=rect.getInt(0)==149&&rect.getInt(1)==330&&rect.getInt(2)==330&&rect.getInt(3)==57;}}check(authoredCaption,"Caption geometry no longer matches installed authored metadata");
+    List<Path> scripts=new ArrayList<>();try(java.util.stream.Stream<Path> f=Files.list(generation.resolve("locales/enus/assets/rez"))){f.filter(p->p.toString().endsWith("_hd.txt")).sorted().forEach(scripts::add);}check(scripts.size()==16,"Story corpus incomplete");
+    for(Path script:scripts){
+      String opening="rez/"+script.getFileName().toString().replace("_hd.txt",".txt");RemasteredStory s=RemasteredStory.open(opening,new NativeArt(),0,"en");check(s!=null,"Story failed: "+opening);
+      for(int n=0;n<s.pages.size();n++){
+        RemasteredStory.Page p=s.pages.get(n);pages++;if(!p.video.isEmpty())videos++;if(p.automatic)transitions++;
+        set(s,"readyElapsed",1000d);Bitmap first=render(s,640,480);check(field(s,"theater148")!=null,"Theater disappeared on "+opening+" page "+n);
+        if(p.automatic&&opening.equals("rez/estt01x.txt"))save(render(s,1536,709),out,"transition-"+n);
+        if(n+1<s.pages.size())check(!s.next(),"Story ended early");
+      }check(s.next(),"Story did not finish");check(field(s,"theater148")==null,"Closed story retained theater");s.close();
+    }check(videos==61&&transitions==16,"Original/Brood War/epilogue coverage changed");
+    int[][]sizes={{640,480},{1280,720},{1536,709},{2560,1080}};
+    RemasteredStory s=RemasteredStory.open("rez/estt01x.txt",new NativeArt(),0,"en");RemasteredStory.Page page=s.pages.get(0);String original=page.text;
+    String[]texts={"A short caption.",original,original+"\n\n"+original+"\n\n"+original,"作戦目標\n残された人々を集め、故郷の未来を守ってください。\n"+original,"ЦЕЛИ МИССИИ\nСоберите оставшиеся силы и защитите союзников.\n"+original};
+    for(int n=0;n<texts.length;n++)for(int[]size:sizes){
+      page.text=texts[n];set(s,"caption",null);set(s,"readyElapsed",1000d);Bitmap first=render(s,size[0],size[1]);RemasteredStory.Caption c=(RemasteredStory.Caption)field(s,"caption");set(s,"readyElapsed",c.readingDuration()/2);Bitmap mid=render(s,size[0],size[1]);set(s,"readyElapsed",c.readingDuration());Bitmap end=render(s,size[0],size[1]);borderStable(first,mid,theater);borderStable(first,end,theater);scrollCases++;
+      if(n==2&&(size[0]==640||size[0]==1536)){save(first,out,(size[0]==640?"4x3":"wide")+"-long-start");save(mid,out,(size[0]==640?"4x3":"wide")+"-long-middle");save(end,out,(size[0]==640?"4x3":"wide")+"-long-end");}
+      if(n==0&&size[0]==1536)save(first,out,"wide-short");
+    }
+    page.text=original+original+original+original;set(s,"caption",null);set(s,"readyElapsed",0d);render(s,640,480);RemasteredStory.Caption slow=(RemasteredStory.Caption)field(s,"caption");check(slow.maxScroll>100,"No long text fixture");near(slow.scroll(2999),0,"Initial hold changed");near(slow.scroll(6000),21,"Scroll rate changed");near(slow.scroll(slow.readingDuration()-2999),slow.maxScroll,"Final hold changed");
+    page.duration=0;set(s,"readyElapsed",60000d);int index=(Integer)field(s,"index");for(int i=0;i<20;i++)check(!s.tick(250),"Reader page auto advanced");check((Integer)field(s,"index")==index,"Reader page changed");
+    page.duration=1000;set(s,"readyElapsed",slow.readingDuration()-251);s.tick(250);check((Integer)field(s,"index")==index,"Timed page advanced before final hold");s.tick(10);check((Integer)field(s,"index")==index+1,"Timed page failed to advance");s.close();
+    // Actual installed translations all use the same Carbot composition, including epilogues.
+    for(String lang:new String[]{"de","fr","es","es-MX","it","pt","pl","ru","ko","ja","zh","zh-TW"}){
+      s=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),0,lang);boolean installed=Files.isRegularFile(view.resolve("locales/"+RemasteredStory.locale(lang)+"/assets/rez/estp01x_hd.txt"));check((s!=null)==installed,"Installed language availability mismatch: "+lang);if(s==null)continue;languages++;set(s,"readyElapsed",1000d);render(s,640,480);check(field(s,"theater148")!=null,"Translation lost theater");s.close();
+    }
+    // Production fallback story routing keeps the frame outside both fade layers.
+    RemasteredUiHarness fallback=new RemasteredUiHarness();StoryPage fp=new StoryPage();fp.sourceBackground=fallback.art.pcx("glue/palta/terrana.pcx",false,-1);fp.backgroundPath="glue/palta/terrana.pcx";NativeArt.PCX colors=fallback.art.pcx("glue/palta/tfont.pcx",false,-1);fp.sourceFont=fallback.art.font("16",colors,fp.sourceBackground.palette,1);fp.text=original+original;fallback.story.add(fp);fallback.refreshStoryArtwork141(fp);check(fp.theater148!=null,"Fallback omitted theater");
+    fallback.storyTime=1000;Bitmap shown=fallback.fallback(1536,709);save(shown,out,"static-fallback");fallback.storyTime=0;Bitmap faded=fallback.fallback(1536,709);borderStable(shown,faded,theater);check(fp.caption137.top<360,"Fallback caption outside screen");
+    // Off/on refresh retains reading position and drops strong optional bitmap references.
+    s=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),0,"en");set(s,"readyElapsed",4321d);render(s,1280,720);index=(Integer)field(s,"index");
+    RemasteredArt.configure(generation.toFile());Hd2Movie.root=generation;s.refreshGraphics141(new NativeArt());render(s,1280,720);check(field(s,"theater148")==null,"Normal Remastered kept theater");near(((Double)field(s,"readyElapsed")).floatValue(),4321,"Refresh lost reading position");check((Integer)field(s,"index")==index,"Refresh changed page");near(((RemasteredStory.Caption)field(s,"caption")).top,360,"Normal HD caption changed");fallback.refreshStoryArtwork141(fp);check(fp.theater148==null,"Fallback kept theater in normal HD");
+    RemasteredArt.configure(view.toFile());Hd2Movie.root=view;s.refreshGraphics141(new NativeArt());render(s,1280,720);check(field(s,"theater148")!=null,"Carbot refresh failed");fallback.refreshStoryArtwork141(fp);check(fp.theater148!=null,"Fallback did not regain theater");
+    RemasteredArt.configure(null);render(s,1280,720);check(field(s,"theater148")==null,"Classic retained strong theater bitmap");fallback.refreshStoryArtwork141(fp);check(fp.theater148==null,"Classic fallback retained theater");check(CarbotTheater148.open()==null,"Classic loaded theater");s.close();
+    // A missing optional border must leave the whole story usable.
+    Path border=view.resolve(CarbotTheater148.PATH),park=out.resolve("temporarily-absent-theater.dds");Files.move(border,park);
+    try{RemasteredArt.configure(view.toFile());s=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),0,"en");check(s!=null,"Missing optional border blocked campaign");check(field(s,"theater148")==null,"Missing border not handled");set(s,"readyElapsed",1000d);save(render(s,1280,720),out,"optional-missing");s.close();}finally{RemasteredArt.configure(null);Files.move(park,border);}
+    RemasteredArt.configure(view.toFile());s=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),0,"en");check(field(s,"theater148")!=null,"Restored frame did not refresh");s.close();check(field(s,"theater148")==null,"Close retained frame");check(Hd2Movie.opened==Hd2Movie.closed,"Movie resource leak "+Hd2Movie.opened+" / "+Hd2Movie.closed);
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scripts\":"+scripts.size()+",\"pages\":"+pages+",\"videos\":"+videos+",\"automaticTransitions\":"+transitions+",\"additionalLanguages\":"+languages+",\"scrollCases\":"+scrollCases+",\"draws\":"+draws+",\"renders\":"+renders+",\"movieOpens\":"+Hd2Movie.opened+",\"movieCloses\":"+Hd2Movie.closed+"}");
+  }
+}

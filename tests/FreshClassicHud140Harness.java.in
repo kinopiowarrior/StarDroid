@@ -1,0 +1,102 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Fresh CASC-only core initialization, authored HUD geometry, cursor and cargo coverage. */
+public class RemasteredUiHarness {
+  static int checks,renders,cursors,cargoCases,constructors;static String raceTag="";static NativeArt wireArt;static int wireType;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static void near(float a,float b,String why){check(Math.abs(a-b)<.02f,why);}
+  static void wire(Bitmap bitmap,int slot){
+    byte[] data=wireArt.read("unit/wirefram/"+(bitmap.getWidth()==64?"wirefram":"grpwire")+".grp");int id=wireType,at=6+id*8,ox=data[at]&255,oy=data[at+1]&255,w=data[at+2]&255,h=data[at+3]&255,base=NativeArt.u32(data,at+4),side=bitmap.getWidth();int[]pix=new int[side*side];
+    for(int y=0;y<h;y++){int p=base+NativeArt.u16(data,base+y*2),x=0;while(x<w){int control=data[p++]&255,n=(control&128)!=0?control&127:(control&64)!=0?control&63:control;if((control&128)!=0){x+=n;continue;}int repeat=(control&64)!=0?data[p++]&255:-1;for(int i=0;i<n;i++,x++){int index=repeat<0?data[p++]&255:repeat;if(ox+x<side&&oy+y<side)pix[(oy+y)*side+ox+x]=0xff30ff40;}}}bitmap.setPixels(pix,0,side,0,0,side,side);
+  }
+  static void png(Bitmap b,java.nio.file.Path p)throws Exception{ImageIO.write(b.image,"png",p.toFile());renders++;}
+  static Object field(NativeHud hud,String name)throws Exception{java.lang.reflect.Field f=NativeHud.class.getDeclaredField(name);f.setAccessible(true);return f.get(hud);}
+  static void cursor(NativeHud hud,boolean hd,java.nio.file.Path out)throws Exception {
+    for(boolean armed:new boolean[]{false,true})for(int size:new int[]{44,66,100}){
+      RectF box=new RectF(10,10,10+size,10+size);
+      Bitmap b=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);
+      hud.selectionButton(new Canvas(b),box,armed);
+      Bitmap sprite=(Bitmap)field(hud,"selectionCursor140");Rect crop=(Rect)field(hud,"selectionCursorCrop140");
+      check(sprite!=null&&crop!=null,"Installed retail cursor was not loaded");
+      boolean owned=(Boolean)field(hud,"selectionCursorOwned140");
+      check(owned!=hd,"HD cursor must use the imported DDS instead of the classic/generated arrow");
+      if(hd)check(sprite==RemasteredArt.group("hd2/cursor/arrow.dds.grp",0),"Wrong Remastered cursor");
+      else{
+        byte[] bytes=hud.art.read("cursor/arrow.grp"),wpe=hud.art.read("tileset/badlands.wpe");int[]pal=new int[256];
+        for(int i=0;i<256;i++)pal[i]=Color.rgb(wpe[i*4]&255,wpe[i*4+1]&255,wpe[i*4+2]&255);
+        Bitmap original=NativeArt.grp(bytes,0,pal,false,false);
+        check(sprite.getWidth()==original.getWidth()&&sprite.getHeight()==original.getHeight(),"Classic arrow dimensions differ from imported GRP");
+        for(int y=0;y<sprite.getHeight();y++)for(int x=0;x<sprite.getWidth();x++)check(sprite.getPixel(x,y)==original.getPixel(x,y),"Classic cursor was changed from original art");
+      }
+      RectF target=NativeHud.selectionCursorRect140(box,crop);
+      near((target.left+target.right)/2,box.left+box.width()/2,"Cursor X not centered");near((target.top+target.bottom)/2,box.top+box.height()/2,"Cursor Y not centered");
+      near(target.width()/target.height(),crop.width()/(float)crop.height(),"Cursor aspect ratio stretched");
+      check(target.left>=box.left+5&&target.right<=box.right-5&&target.top>=box.top+5&&target.bottom<=box.bottom-5,"Cursor clips its border");
+      if(!hd){
+        Bitmap smooth=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888),pixel=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);
+        NativeArt.PIXELS.setFilterBitmap(true);hud.selectionButton(new Canvas(smooth),box,armed);
+        NativeArt.PIXELS.setFilterBitmap(false);hud.selectionButton(new Canvas(pixel),box,armed);
+        Bitmap isolated=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);Paint nearest=new Paint();nearest.setFilterBitmap(false);new Canvas(isolated).drawBitmap(sprite,crop,target,nearest);
+        for(int y=0;y<isolated.getHeight();y++)for(int x=0;x<isolated.getWidth();x++)if((isolated.getPixel(x,y)>>>24)==255)check(smooth.getPixel(x,y)==isolated.getPixel(x,y)&&pixel.getPixel(x,y)==isolated.getPixel(x,y),"Classic cursor is affected by smooth graphics preference");
+      }
+      if(size==100)png(b,out.resolve(raceTag+(hd?"hd":"classic")+"-cursor-"+armed+".png"));cursors++;
+    }
+  }
+  static void cargo(NativeHud h,boolean hd,java.nio.file.Path out)throws Exception {
+    for(boolean large:new boolean[]{false,true})for(int capacity:new int[]{6,8})for(int[] spaces:new int[][]{{1,1,1,1,1,1},{2,2,2},{4,2},{4,2,1,1}}){
+      int used=0;for(int s:spaces)used+=s;if(used>capacity)continue;
+      h.hits.clear();h.largeGroupIcons=large;h.extra=400;h.compactConsole137=!large;
+      Bitmap b=Bitmap.createBitmap(1040,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);
+      h.drawUnitStatus(c,"",true,240+h.infoOffset136(.6f));
+      NativeHud.Hit status=h.hits.get(0);StringBuilder data=new StringBuilder();
+      for(int i=0;i<spaces.length;i++){if(i>0)data.append('\n');data.append(300+i).append("\t38\t0\t0\t").append(spaces[i]).append("\t13\t").append(capacity);}
+      h.drawCargo(c,data.toString(),400);int overlaps=0;
+      for(NativeHud.Hit hit:h.hits)if(hit.unload>=0){
+        float[] xs={hit.rect.left+.25f,(hit.rect.left+hit.rect.right)/2,hit.rect.right-.25f};float[] ys={hit.rect.top+.25f,(hit.rect.top+hit.rect.bottom)/2,hit.rect.bottom-.25f};
+        for(float x:xs)for(float y:ys)check(h.hit(x,y)==hit,"Visible passenger tap opens Detector/status instead of unload");
+        float x=Math.max(hit.rect.left,status.rect.left)+.25f,y=Math.max(hit.rect.top,status.rect.top)+.25f;
+        if(hit.rect.contains(x,y)&&status.rect.contains(x,y)){check(h.hit(x,y)==hit,"Overlapping Detector tooltip wins over cargo");overlaps++;}
+      }
+      check(h.hit(0,0)==null,"Cargo steals world input");
+      if(capacity==8&&spaces.length==4)png(Bitmap.createBitmap(b,330,388,270,90),out.resolve(raceTag+(hd?"hd":"classic")+"-cargo-large"+large+".png"));
+      // Explicit same-position ordering is independent of the particular retail layout.
+      NativeHud.Hit overlap=new NativeHud.Hit();overlap.rect=new RectF(status.rect.left,status.rect.top,status.rect.right,status.rect.bottom);overlap.unload=901;
+      h.hits.add(overlap);check(h.hit(status.rect.right-1,status.rect.bottom-1).unload>=0,"Passenger underneath status hit order");cargoCases++;
+    }
+  }
+  static void assertAssets(NativeArt art,int race){
+    String letter="ztp".substring(race,race+1),name=new String[]{"zerg","terran","protoss"}[race];
+    ArrayList<String> required=new ArrayList<>(Arrays.asList("unit/cmdbtns/ticon.pcx","game/tfontgam.pcx","unit/cmdbtns/cmdicons.grp","arr/portdata.dat","arr/portdata.tbl","game/icons.grp","rez/stat_txt.tbl","rez/statdata.bin","rez/statres.bin","tileset/badlands.wpe","cursor/arrow.grp","unit/cmdbtns/"+letter+"cmdbtns.grp","dlgs/"+name+".grp","rez/statbtn"+letter+".bin"));
+    for(String suffix:new String[]{"console","conover","pbrempt","pbrfull"})required.add("game/"+letter+suffix+".pcx");
+    for(String wire:new String[]{"wirefram","grpwire","tranwire"})required.add("unit/wirefram/"+wire+".grp");
+    for(String file:required){byte[] data=art.read(file);check(data!=null&&data.length>0,"Fresh CASC core missing HUD asset "+file);}
+    for(String file:new String[]{"rez/statdata.bin","rez/statres.bin","rez/statbtn"+letter+".bin"})check(new NativeArt.Dialog(art.read(file)).widgets.size()>0,"Fresh CASC layout empty "+file);
+  }
+  static void fullHud(NativeHud h,boolean hd,int race,java.nio.file.Path out)throws Exception{
+    NativeBridge.values.put(11,-1);NativeBridge.values.put(30,-1);NativeBridge.values.put(1,wireType);NativeBridge.values.put(5,race);NativeBridge.values.put(6,64);NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);
+    NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");NativeBridge.texts.put(3,"100\t0\t0\t0\t0\t"+wireType+"\t13");NativeBridge.texts.put(4,"");NativeBridge.texts.put(14,"");NativeBridge.texts.put(2,"");
+    StringBuilder card=new StringBuilder(new String[]{"Zerg Hydralisk","Terran Marine","Protoss Dragoon"}[race]+"\t100/100");
+    int[] icons={228,229,230,5,0,38,65,85,66};for(int i=0;i<9;i++){String[] f=new String[19];Arrays.fill(f,"");f[0]="QWEASDZXC".substring(i,i+1);f[1]="Order "+i;f[2]="1";f[3]=Integer.toString(icons[i]);f[9]="0";f[10]=f[3];f[18]=Integer.toString(i);card.append("\n").append(String.join("\t",f));}NativeBridge.texts.put(0,card.toString());
+    for(int width:new int[]{640,1040})for(boolean large:new boolean[]{false,true}){
+      h.largeGroupIcons=large;new Canvas(h.minimapBitmap).drawColor(0xff000000);Bitmap b=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff455562);h.draw(c,null,width,1,1000);h.selectionButton(c,new RectF(8,218,52,262),false);
+      check(h.console.image.getWidth()==640&&h.console.image.getHeight()==480,"Fresh core console does not match authored dimensions");
+      check((h.console.image.getPixel(300,450)>>>24)==255,"Opaque unit panel became a transparent hole");check(h.console.image.getPixel(300,100)==0,"Padded console obscures world viewport");
+      check((field(h,"consoleBitmap137")!=null)==hd,"HUD silently fell back from requested graphics mode");check(h.hits.size()>=10,"Fresh core command/layout hits absent");png(b,out.resolve(raceTag+(hd?"hd":"classic")+"-fullhud-width"+width+"-large"+large+".png"));
+    }
+  }
+  public static void main(String[]args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path pack=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+    Hd2Movie.root=pack;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");
+    for(boolean hd:new boolean[]{false,true})for(int race=0;race<3;race++){
+      RemasteredArt.configure(hd?pack.toFile():null);raceTag="race"+race+"-";
+      NativeArt art=new NativeArt();wireArt=art;wireType=new int[]{38,0,66}[race];assertAssets(art,race);NativeBridge.values.put(13,0);NativeBridge.values.put(45,new int[]{38,17,60}[race]);
+      NativeHud hud=new NativeHud(art,race,new org.json.JSONObject());constructors++;check(!hud.small.fallback&&!hud.tiny.fallback&&!hud.large.fallback,"Fresh CASC HUD fell back to generated fonts");cursor(hud,hd,out);cargo(hud,hd,out);fullHud(hud,hd,race,out);
+      Bitmap sprite=(Bitmap)field(hud,"selectionCursor140");hud.close();check(sprite.recycleCount137==(hd?0:1),"Cursor ownership/release incorrect");
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"hudConstructors\":"+constructors+",\"cursorCases\":"+cursors+",\"cargoCases\":"+cargoCases+"}");
+  }
+}

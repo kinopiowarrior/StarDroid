@@ -9,6 +9,7 @@
 
 #include "sandbox.h"
 #include "campaign.h"
+#include "ai_difficulty112.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -73,20 +74,133 @@ loader_t* g_loader = nullptr;
 play_ui* g_ui = nullptr;
 campaign_ui* g_campaign = nullptr;
 data_loading::mpq_file<data_loading::js_file_reader<>>* g_mission = nullptr;
+// During playback this reader borrows the replay's owned original archive.
+// Its bytes never come from a possibly unrelated mounted host map slot.
+std::unique_ptr<data_loading::mpq_data> g_replay_map_reader101;
 #include "campaign_catalog.h"
 bool g_campaign_expansion = false;
 bool g_skirmish_expansion = true; // Legacy callers/saves used Brood War melee rules.
 a_unordered_map<int, a_vector<uint8_t>> g_mission_sounds;
+a_unordered_map<int, a_string> g_mission_sound_paths102;
+size_t g_mission_sound_bytes102 = 0;
+uint64_t g_mission_sound_revision102 = 0;
+struct sound_resource_context102_t {
+    bool initialized = false;
+    const void* mission = nullptr;
+    const void* replay = nullptr;
+    const void* loader = nullptr;
+    a_string prefix;
+    eud_archive_list101::order order{};
+} g_sound_resource_context102;
+#ifdef STARDROID_CONTENT_LOCALES149
+int g_campaign_audio_binding193 = 0; // -1 edited, 0 no binding, 1 verified projection or base
+int g_stock_scenario_audio193 = -1;
+#endif
 a_vector<uint8_t> g_empty_sound;
 a_string g_campaign_prefix = "campaign/terran/terran01/";
-const a_vector<uint8_t>& mission_sound(int index) {
-	if (!g_campaign || !g_mission || index < 1 || size_t(index) > g_ui->game_st.map_strings.size()) return g_empty_sound;
+void invalidate_scenario_audio102() {
+#ifdef STARDROID_CONTENT_LOCALES149
+    g_stock_scenario_audio193 = -1;
+#endif
+    g_mission_sounds.clear();g_mission_sound_paths102.clear();g_mission_sound_bytes102=0;
+    ++g_mission_sound_revision102;g_sound_resource_context102.initialized=false;
+    if(g_ui)g_ui->invalidate_unit_sounds102();
+}
+void refresh_scenario_audio102() {
+    auto order=eud_archive_list101::search_order(eud_archive_list101::default_links());
+    if(g_campaign)g_campaign->eud101_resource_order101(order);
+    auto& context=g_sound_resource_context102;
+    if(!context.initialized||context.mission!=g_mission||context.replay!=g_replay_map_reader101.get()||context.loader!=g_loader||context.prefix!=g_campaign_prefix||context.order!=order) {
+        invalidate_scenario_audio102();
+        context.initialized=true;context.mission=g_mission;context.replay=g_replay_map_reader101.get();context.loader=g_loader;context.prefix=g_campaign_prefix;context.order=order;
+    }
+}
+template<class Archive> bool try_archive_resource101(Archive& archive,a_vector<uint8_t>& out,const a_string& filename) {
+    const auto* entry=archive.mpq.find_hash_table_entry(filename);if(!entry)return false;
+    if(entry->block_index>=archive.mpq.block_table.size()||archive.mpq.block_table[entry->block_index].size>128u*1024u*1024u)
+        throw std::runtime_error("Map resource exceeds its archive bounds or size limit.");
+    archive(out,filename);return true;
+}
+bool try_map_resource101(a_vector<uint8_t>& out,const a_string& filename) {
+    if(g_replay_map_reader101)return try_archive_resource101(*g_replay_map_reader101,out,filename);
+    if(g_mission)return try_archive_resource101(*g_mission,out,filename);
+    if(g_ui&&eud_archive95::has_file101(g_ui->game_st.eud_archive95,filename.c_str()))
+        throw std::runtime_error("The replay is missing its original map resource archive.");
+    return false;
+}
+bool try_scenario_resource102(a_vector<uint8_t>& out,const a_string& filename) {
+    if(!g_loader)return false;
+    eud_archive_list101::order order{};
+    if(!g_campaign||!g_campaign->eud101_resource_order101(order)){
+#ifdef STARDROID_CONTENT_LOCALES149
+        // Localized voice files are presentation overlays, never core data.
+        // Authored map audio wins; explicit EUD archive ordering below remains
+        // authoritative and does not receive an extra virtual archive.
+        if (!content_languages149::audio_path(filename.c_str()).empty() &&
+            (try_map_resource101(out, filename) || content_languages149::read_audio(filename.c_str(), out)))
+            return true;
+#endif
+        for(auto& archive:g_loader->mpqs)if(try_archive_resource101(archive,out,filename))return true;
+        return false;
+    }
+    for(unsigned id:order){
+        if(id==eud_archive_list101::map_id){if(try_map_resource101(out,filename))return true;}
+        else {
+            auto it=g_loader->mpqs.begin();for(unsigned index=1;index<id&&it!=g_loader->mpqs.end();++index)++it;
+            if(it==g_loader->mpqs.end())throw std::runtime_error("Virtual archive is unavailable in the resource loader.");
+            if(try_archive_resource101(*it,out,filename))return true;
+        }
+    }
+    return false;
+}
+void load_scenario_resource101(a_vector<uint8_t>& out,a_string filename) {
+    if(try_scenario_resource102(out,filename))return;
+    error("data_files_loader: %s: file not found",filename);
+}
+const a_vector<uint8_t>& mission_sound_path197(int index, const a_string& authored) {
+	if (!g_campaign || (!g_mission&&!g_replay_map_reader101)) return g_empty_sound;
+	if (!g_campaign->game_st.eud_wide_strings95) index = int(uint32_t(index) & 0xffffu);
+	if (index < 1) return g_empty_sound;
+	refresh_scenario_audio102();
 	auto found = g_mission_sounds.find(index);
-	if (found != g_mission_sounds.end()) return found->second;
-	a_string filename = g_campaign_prefix + g_ui->game_st.map_strings[index - 1];
-	a_vector<uint8_t>& out = g_mission_sounds[index];
-	if (g_mission->mpq.file_exists(filename)) (*g_mission)(out, filename);
-	return out;
+	if (found != g_mission_sounds.end()&&g_mission_sound_paths102[index]==authored) return found->second;
+	if(found!=g_mission_sounds.end()) {g_mission_sound_bytes102-=found->second.size();g_mission_sounds.erase(found);g_mission_sound_paths102.erase(index);}
+	a_vector<uint8_t> out;
+	try {
+		// Authored map recordings override stock files. A trigger may also refer
+		// directly to a game WAV that was never imported into the map archive.
+		bool loaded = false;
+#ifdef STARDROID_CONTENT_LOCALES149
+        // Only catalog campaigns have a prefix. Read the selected dub even
+        // when an earlier import embedded another voice in the mission bundle.
+        eud_archive_list101::order explicit_order{};
+        if (!g_campaign_prefix.empty() && !authored.empty() && !g_replay_map_reader101 &&
+            !g_campaign->eud101_resource_order101(explicit_order)) {
+            if (g_stock_scenario_audio193 < 0)
+                g_stock_scenario_audio193 = g_campaign_audio_binding193 ? g_campaign_audio_binding193 > 0 :
+                    content_languages149::stock_scenario(g_campaign_prefix.c_str(), g_ui->rep_map);
+            if (g_stock_scenario_audio193) {
+                auto logical = content_languages149::audio_path(authored.c_str());
+                if (logical.empty()) logical = content_languages149::audio_path((g_campaign_prefix + authored).c_str());
+                loaded = content_languages149::read_audio(logical.c_str(), out);
+            }
+        }
+#endif
+        if (!loaded && !authored.empty()) loaded=try_map_resource101(out,g_campaign_prefix+authored);
+		if(!loaded&&!g_campaign_prefix.empty()&&!authored.empty())loaded=try_map_resource101(out,authored);
+		if(!loaded&&!authored.empty())loaded=try_scenario_resource102(out,authored);
+		if(!loaded||out.empty())g_ui->note_audio_warning102(authored,"Missing or empty sound resource");
+	} catch(const std::exception& ex) {out.clear();g_ui->note_audio_warning102(authored,ex.what());}
+	// Cache failures too, but bound compressed bytes and the number of STR ids.
+	if(g_mission_sounds.size()>=128||out.size()>128u*1024u*1024u-g_mission_sound_bytes102) {
+		g_mission_sounds.clear();g_mission_sound_paths102.clear();g_mission_sound_bytes102=0;
+	}
+	g_mission_sound_bytes102+=out.size();g_mission_sound_paths102[index]=authored;
+	return g_mission_sounds.emplace(index,std::move(out)).first->second;
+}
+const a_vector<uint8_t>& mission_sound(int index) {
+	if (!g_campaign || (!g_mission && !g_replay_map_reader101)) return g_empty_sound;
+	return mission_sound_path197(index, g_campaign->eud96_live_text96(index));
 }
 }
 
@@ -94,7 +208,7 @@ const a_vector<uint8_t>& mission_sound(int index) {
 
 // Build the game with `n` occupied slots. Every peer must pass an identical slot list (and
 // the same map) or their initial states differ and lockstep is broken from frame 0.
-static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false) {
+static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr, bool observer159 = false, const uint32_t* retail_seed200 = nullptr) {
     if(original_ai_slot>=0)ai_mask|=1u<<original_ai_slot;
 	g_loader = new loader_t(data_loading::data_files_directory<loader_t>(""));
 
@@ -102,49 +216,88 @@ static void init_game(int width, int height, int my_slot, const mp_slot* slots, 
 	for (size_t k = 0; k != n; ++k) if (slots[k].slot == my_slot) my_race = slots[k].race;
 
 	game_player player(*g_loader);
-	if (campaign || ai_mask) {
+	if (campaign || use_map_settings || ai_mask) {
 		g_campaign = new campaign_ui(std::move(player), my_slot, my_race);
 		g_ui = g_campaign;
 		g_campaign->sound_file = mission_sound;
+        g_campaign->use_map_settings = use_map_settings;
 	} else g_ui = new play_ui(std::move(player), my_slot, my_race);
 	g_ui->exit_on_close = false;
-	g_ui->competitive = campaign || n > 1;   // victory/defeat only matters with an opponent
-	g_ui->load_data_file = [](a_vector<uint8_t>& data, a_string filename) {
-		(*g_loader)(data, std::move(filename));
-	};
+    g_ui->observer159=observer159;g_ui->spectator=observer159;
+    if(observer159)g_ui->fog_player=-1;
+	g_ui->competitive = campaign || use_map_settings || n > 1;   // victory/defeat only matters with an opponent
+	g_ui->load_data_file = load_scenario_resource101;
+	g_ui->refresh_sound_resources102 = refresh_scenario_audio102;
 	g_ui->init();
+	// Preplaced heroes receive their innate upgrades during map loading.
+	g_ui->st.game->eud_expansion95 = campaign ? g_campaign_expansion : g_skirmish_expansion;
 
 	uint32_t rep_seed0 = 0;   // filled in at the map's setup point (see setup_melee_slots)
+    std::array<bool,12> ums_melee_units{};
 	data_loading::mpq_file<data_loading::js_file_reader<>> map_loader("openbw.map");
 	// Tee the map's CHK out of the loader: a .rep embeds it verbatim, and it's the only
 	// part of the replay we can't reconstruct from the sim afterwards.
-	if (campaign) {
+	if (campaign || use_map_settings) {
+        if(use_map_settings) g_campaign_prefix = "";
 		g_mission = new data_loading::mpq_file<data_loading::js_file_reader<>>("openbw.map");
 		(*g_mission)(g_ui->rep_map, g_campaign_prefix + "staredit/scenario.chk");
 		game_load_functions load(g_ui->player.st());
+        load.eud95_initial_kill = [](unit_t* u) { g_campaign->on_kill_unit(u); };
 		// Preserve every original owner and race, before the melee loader's
 		// default random-race setup. Mission 1's human is player 2 (slot 1).
 		std::array<int, 12> owners{}, races{};
 		auto& data = g_ui->rep_map;
+		a_unordered_set<size_t> headers;
 		for (size_t p = 0; p + 8 <= data.size();) {
-			unsigned len = campaign_ui::u32(&data[p + 4]);
-			if (len > data.size() - p - 8) error("Invalid campaign CHK");
-			if (!memcmp(&data[p], "UPRP", 4)) g_campaign->properties.assign(data.begin()+p+8,data.begin()+p+8+len);
+			if (headers.size() >= 262144 || !headers.insert(p).second) break;
+			int32_t len = int32_t(campaign_ui::u32(&data[p + 4]));
+			int64_t next = int64_t(p) + 8 + len;
+			if (next < 0 || uint64_t(next) > data.size()) break;
+			if (len >= 0 && !memcmp(&data[p], "UPRP", 4)) g_campaign->properties.assign(data.begin()+p+8,data.begin()+p+8+len);
 			if (len >= 12) for (size_t i = 0; i < 12; ++i) {
 				if (!memcmp(&data[p], "OWNR", 4)) owners[i] = data[p + 8 + i];
 				if (!memcmp(&data[p], "SIDE", 4)) races[i] = data[p + 8 + i];
 			}
-			p += 8 + len;
+			p = size_t(next);
 		}
 		load.load_map_data(data.data(), data.size(), [&]() {
-			load.setup_info.victory_condition = 0;
-			load.setup_info.resource_type = 0;
+			rep_seed0 = g_ui->st.lcg_rand_state;
+            load.setup_info.victory_condition = 0;
+            load.setup_info.tournament_mode = 0;
+            load.setup_info.starting_units = 0;
+            load.setup_info.extended_unit_limits = use_map_settings;
+            load.setup_info.campaign_resource_areas208 = campaign;
+            load.setup_info.resource_type = 0;
+            load.setup_info.starting_minerals = 0;
+            load.setup_info.create_melee_units_for_player.fill(false);
 			for (size_t i = 0; i < 12; ++i) {
 				auto& p = g_ui->st.players[i];
 				p.controller = (decltype(p.controller))owners[i];
 				p.race = (race_t)races[i];
+                // Non-playable UMS slots sometimes contain editor-only SIDE
+                // bytes. Keep those bytes in the CHK, never in live race indexes.
+                if (use_map_settings && i >= 8 && races[i] >= 3) p.race = race_t::none;
 				if (p.controller == player_t::controller_open) p.controller = player_t::controller_occupied;
 				if (p.controller == player_t::controller_computer) p.controller = player_t::controller_computer_game;
+                if(use_map_settings && i<8) {
+                    if(!configured_controllers) error("Missing scenario player settings");
+                    const int controller=configured_controllers[i];
+                    const bool human=owners[i]==player_t::controller_open||owners[i]==player_t::controller_occupied;
+                    const bool computer=owners[i]==player_t::controller_computer||owners[i]==player_t::controller_computer_game;
+                    if((human && controller!=0 && controller!=1)||(computer && controller!=2)||(!human&&!computer&&controller!=0))
+                        error("Scenario player slots differ from the map");
+                    if(human)p.controller=controller==1?player_t::controller_occupied:player_t::controller_inactive;
+                    // Fixed races come from SIDE. User-select/random races were
+                    // resolved once in the lobby and are identical on every peer.
+                    if((human||computer) && (races[i]==5||races[i]==6)) {
+                        bool found=false;
+                        for(size_t k=0;k<n;++k)if(slots[k].slot==int(i)){p.race=slots[k].race;found=true;break;}
+                        if(!found && controller)p.race=race_t::terran;
+                    }
+                    else if(races[i]>=3)p.race=race_t::none;
+                    ums_melee_units[i]=races[i]==5 && (controller==1||controller==2);
+                    load.setup_info.create_melee_units_for_player[i]=ums_melee_units[i];
+                }
 			}
 		});
 
@@ -154,8 +307,18 @@ static void init_game(int width, int height, int my_slot, const mp_slot* slots, 
 		a_string low;
 		for (char c : fn) low += (char)std::tolower((unsigned char)c);
 		if (low.find("scenario.chk") != a_string::npos) g_ui->rep_map = out;
-	}, slots, n, &rep_seed0);
+	}, slots, n, &rep_seed0, retail_seed200);
 	}
+
+    if (g_campaign && g_ui->game_st.retail_parity223) g_campaign->ai_random = rep_seed0;
+
+    // Freeze-protected EUD payloads derive their key from the original MPQ
+    // header and tables. Capture that portable read-only view before frame zero;
+    // replay loading instead restores its recorded context before VM execution.
+    if (g_ui->game_st.eud_enabled95) {
+        g_ui->st.game->eud_archive95 = eud_archive95::build_reader(map_loader.file, map_loader.mpq.archive_offset);
+        g_ui->st.game->eud_archive_content_hash101=eud_archive95::content_hash_reader101(map_loader.file);
+    }
 
     // Classic restrictions apply to every owner, including the AI and practice
     // games, regardless of whether the terrain was imported from an SCM or SCX.
@@ -178,34 +341,41 @@ static void init_game(int width, int height, int my_slot, const mp_slot* slots, 
 		for(int i=0;i<2;++i) for(auto& archive:g_loader->mpqs) if(archive.mpq.file_exists(names[i])) { archive(g_campaign->scripts[i],names[i]); break; }
 	}
 
+    // Select policy before any computer script is started. Scenario scripts
+    // always use original behavior; a UI preference cannot override the map.
+    if(g_campaign) {
+        g_campaign->melee_ai=!campaign&&!use_map_settings;
+        g_campaign->melee_ai_level=clamp_ai_difficulty112(g_terran_ai_level);
+    }
     for(int original_ai_slot=0;original_ai_slot<8;++original_ai_slot) if(ai_mask & (1u<<original_ai_slot)) {
-        g_campaign->melee_ai=true;
-        g_campaign->melee_ai_level=std::max(0,std::min(2,g_terran_ai_level));
         g_ui->st.players[original_ai_slot].controller=player_t::controller_computer_game;
-        const uint32_t terran[]={0x784f4c54u,0x78454d54u,0x78494854u}; // TLOx / TMEx / THIx
-        const uint32_t protoss[]={0x784f4c50u,0x78454d50u,0x78494850u}; // PLOx / PMEx / PHIx
-        const uint32_t zerg[]={0x784f4c5au,0x78454d5au,0x7849485au}; // ZLOx / ZMEx / ZHIx
         const auto race=g_ui->st.players[original_ai_slot].race;
-        const auto* scripts=race==race_t::zerg?zerg:race==race_t::protoss?protoss:terran;
-        uint32_t script=scripts[std::max(0,std::min(2,g_terran_ai_level))];
-        // The original archives contain separate Classic and expansion scripts.
-        if(!g_skirmish_expansion) script=(script&0x00ffffffu)|((g_terran_ai_level==1?uint32_t('D'):uint32_t('f'))<<24);
-        g_campaign->ai_start(original_ai_slot,script,0);
+        const int ai_race=race==race_t::zerg?0:race==race_t::protoss?2:1; // Preserve legacy unassigned-slot Terran fallback.
+        g_campaign->ai_start(original_ai_slot,ai_script112(ai_race,g_campaign->melee_ai_level,g_skirmish_expansion),0,false);
         if(!g_campaign->ai_error.empty())error("Skirmish AI: %s",g_campaign->ai_error.c_str());
     }
 
-    if(!campaign) {
+    if(!campaign && !use_map_settings) {
         // Melee computers form a team; FFA gives every occupied slot its own side.
         for(int i=0;i<8;++i) for(int j=0;j<8;++j)
-            g_ui->st.alliances[i][j] = i==j || (!free_for_all && (ai_mask&(1u<<i)) && (ai_mask&(1u<<j))) ? 1 : 0;
+            g_ui->st.alliances[i][j] = i==j || (!free_for_all && !observer159 && (ai_mask&(1u<<i)) && (ai_mask&(1u<<j))) ? 1 : 0;
     }
 
 	g_ui->wnd.create("OpenBW Web", 0, 0, width, height);
 	g_ui->resize(width, height);
 	g_ui->set_image_data();
-	if (campaign) g_ui->seed_explored_structures();
+	if (campaign || use_map_settings) g_ui->seed_explored_structures();
+    if(use_map_settings) {
+        g_ui->my_race=g_ui->st.players[my_slot].race;
+        if(int(g_ui->my_race)<0||int(g_ui->my_race)>2)g_ui->my_race=race_t::terran;
+        g_ui->kit=kit_for(g_ui->my_race);
+    }
 	xy start = g_ui->game_st.start_locations[my_slot];
 	g_ui->screen_pos = start - xy(width / 2, height / 2);
+    if(use_map_settings && start==xy()) {
+        for(auto* u:ptr(g_ui->st.player_units[my_slot]))if(u->sprite){g_ui->screen_pos=u->sprite->position-xy(width/2,height/2);break;}
+    }
+    g_ui->clamp_viewport();
 
 	// Seed the replay header from the loaded game. Everything here is fixed at start, so
 	// the recording only has to accumulate actions from now on.
@@ -220,23 +390,36 @@ static void init_game(int width, int height, int my_slot, const mp_slot* slots, 
 		r.active_player_count = (int)n;
 		r.slot_count = (int)n;
 		r.game_speed = 6;                 // "fastest", matching our default step rate
-		r.game_type = free_for_all ? 3 : 2;                  // melee
+		r.game_type = use_map_settings ? 10 : free_for_all ? 3 : 2;                  // melee
 		r.random_seed = rep_seed0;
 		r.game_name = "OpenBW Web";
 		r.map_name = g_ui->game_st.scenario_name;
 		r.player_name = "Player";
 		// Must mirror setup_melee_slots, or a replayer rebuilds a different game.
-		r.setup_info.victory_condition = 1;
+		r.setup_info.victory_condition = use_map_settings ? 0 : 1;
 		r.setup_info.tournament_mode = 0;
-		r.setup_info.starting_units = 0;
-		r.setup_info.resource_type = 1;
-		r.setup_info.starting_minerals = 50;
+		r.setup_info.starting_units = use_map_settings ? 0 : 2;
+		r.setup_info.resource_type = use_map_settings ? 0 : 1;
+		r.setup_info.starting_minerals = use_map_settings ? 0 : 50;
 		for (size_t i = 0; i != 12; ++i) {
 			r.players[i] = st.players[i];
-			r.setup_info.create_melee_units_for_player[i] = st.players[i].controller == player_t::controller_occupied || st.players[i].controller == player_t::controller_computer_game;
+			r.setup_info.create_melee_units_for_player[i] = use_map_settings ? ums_melee_units[i] : (st.players[i].controller == player_t::controller_occupied || st.players[i].controller == player_t::controller_computer_game);
 		}
-		for (size_t k = 0; k != n; ++k)
-			r.player_names[slots[k].slot] = (int)k == my_slot ? "You" : "Opponent";
+		// EUD programs see one canonical roster on every device. Local UI labels
+		// such as "You" must never become simulation input.
+		for (size_t i = 0; i != 12; ++i) {
+			const int controller = st.players[i].controller;
+			const std::string roster_name = controller == player_t::controller_occupied ? "Player " + std::to_string(i + 1)
+				: controller == player_t::controller_computer_game ? "Computer " + std::to_string(i + 1) : "";
+			r.player_names[i].assign(roster_name.begin(), roster_name.end());
+			g_ui->current_action_state.player_id[i] = int(i);
+			st.eud95.player_names96[i].fill(0);
+			std::copy(r.player_names[i].begin(), r.player_names[i].end(), st.eud95.player_names96[i].begin());
+		}
+		// Legacy entry points have no lobby: the lowest occupied human is their
+		// documented host. configured_init supplies the actual lobby host instead.
+		int host = my_slot;for(int i=0;i<8;++i)if(st.players[i].controller==player_t::controller_occupied){host=i;break;}
+		r.host_name98.fill(0);std::copy_n(r.player_names[host].begin(),std::min(size_t(24),r.player_names[host].size()),r.host_name98.begin());
 		g_ui->rep_on = !campaign && g_ui->rep_map.size() != 0;
 	}
 
@@ -287,7 +470,13 @@ OPENBW_EXPORT(openbw_campaign_status) const char* openbw_campaign_status() {
 	out = buf; return out.c_str();
 }
 
-OPENBW_EXPORT(openbw_campaign_timer) const char* openbw_campaign_timer() { static char out[24];int sec=g_campaign?(g_campaign->countdown_ms+999)/1000:0;snprintf(out,sizeof(out),"%d:%02d",sec/60,sec%60);return out; }
+OPENBW_EXPORT(openbw_campaign_timer) const char* openbw_campaign_timer() {
+    static char out[24];
+    const int sec = g_campaign ? (g_campaign->countdown_ms + 999) / 1000 : 0;
+    if (sec >= 3600) snprintf(out, sizeof(out), "%d:%02d:%02d", sec / 3600, sec / 60 % 60, sec % 60);
+    else snprintf(out, sizeof(out), "%d:%02d", sec / 60, sec % 60);
+    return out;
+}
 OPENBW_EXPORT(openbw_campaign_ai) const char* openbw_campaign_ai() { static a_string out; out=g_campaign?g_campaign->ai_status():"";return out.c_str(); }
 OPENBW_EXPORT(openbw_campaign_ai_error) const char* openbw_campaign_ai_error() { return g_campaign?g_campaign->ai_error.c_str():""; }
 OPENBW_EXPORT(openbw_campaign_ai_trace) const char* openbw_campaign_ai_trace() { return g_campaign?g_campaign->ai_trace.c_str():""; }
@@ -304,6 +493,7 @@ OPENBW_EXPORT(openbw_resize) void openbw_resize(int width, int height) {
 
 	g_ui->wnd.create("OpenBW Web", 0, 0, width, height);
 	g_ui->resize(width, height);
+	if(g_campaign&&(g_ui->game_st.eud_enabled95||g_campaign->scenario_camera_recording111())&&g_campaign->eud95_camera_baseline_valid)g_campaign->eud95_note_camera95();
 }
 
 // Nudge the camera by (dx, dy) map pixels (e.g. from a trackpad/wheel scroll).
@@ -316,7 +506,13 @@ OPENBW_EXPORT(openbw_pan) void openbw_pan(int dx, int dy) {
 // ticking (throttled) while the tab is backgrounded and never fast-forwards a
 // backlog on return — unlike advancing by elapsed wall-clock time.
 OPENBW_EXPORT(openbw_step) void openbw_step() {
-	if (g_ui) { g_ui->apply_testing_cheats(); if(g_campaign) g_campaign->campaign_tick(); g_ui->state_functions::next_frame(); }
+	if (g_ui) {
+        // Drain pending pointer motion before simulation/trigger dispatch. This
+        // is input-pump work, so shared Pause does not retain a stale motion bit.
+        if(g_ui->game_st.eud_enabled95)for(auto& pointer:g_ui->st.eud_pointer105)eud_mouse105::pump(pointer);
+        if(g_ui->game_st.eud_enabled95&&g_ui->st.eud95.game_paused104)return;
+        g_ui->apply_testing_cheats(); if(g_campaign){g_campaign->eud105_dispatch_command_buffers105();g_campaign->campaign_tick();} g_ui->state_functions::next_frame();
+    }
 }
 
 // Render the current state into the framebuffer and process input. JS drives
@@ -337,30 +533,32 @@ OPENBW_EXPORT(openbw_status) const char* openbw_status() {
 	return g_ui ? g_ui->build_status() : "";
 }
 OPENBW_EXPORT(openbw_production_icon) int openbw_production_icon() {
-    auto* u = g_ui ? g_ui->primary_selected() : nullptr;
+    auto* u = g_ui ? g_ui->status_selection225() : nullptr;
     if (!u) return -1;
     if (!u->build_queue.empty()) return (int)u->build_queue.front()->id;
+    if (auto* addon = g_ui->status_addon198(u)) return int(addon->unit_type->id);
     if (g_ui->unit_is_researching(u)) return u->building.researching_type->icon;
     if (g_ui->unit_is_upgrading(u)) return u->building.upgrading_type->icon;
     return -1;
 }
 OPENBW_EXPORT(openbw_production_kind) int openbw_production_kind() {
-    auto* u = g_ui ? g_ui->primary_selected() : nullptr;
+    auto* u = g_ui ? g_ui->status_selection225() : nullptr;
     if (!u || g_ui->current_selection.size() != 1) return 0;
     if (g_ui->ut_worker(u)) return 0;
     if (g_ui->archon_merging(u)) return 5;
     if (!g_ui->u_completed(u)) return 4;
     if (!u->build_queue.empty()) return 1;
+    if (g_ui->status_addon198(u)) return 6;
     if (g_ui->unit_is_researching(u)) return 2;
     if (g_ui->unit_is_upgrading(u)) return 3;
     return 0;
 }
 OPENBW_EXPORT(openbw_production_queue_type) int openbw_production_queue_type(int slot) {
-    auto* u = g_ui ? g_ui->primary_selected() : nullptr;
+    auto* u = g_ui ? g_ui->status_selection225() : nullptr;
     return u && slot >= 0 && size_t(slot) < u->build_queue.size() ? int(u->build_queue[slot]->id) : -1;
 }
 OPENBW_EXPORT(openbw_selected_race) int openbw_selected_race() {
-    auto* u = g_ui ? g_ui->primary_selected() : nullptr;
+    auto* u = g_ui ? g_ui->status_selection225() : nullptr;
     return u ? int(g_ui->unit_race(u)) : -1;
 }
 
@@ -439,7 +637,11 @@ OPENBW_EXPORT(openbw_touch_action) int openbw_touch_action(int x, int y) {
     g_ui->refresh_card();
     bool mobile = false;
     for (const auto& c : g_ui->card) if (c.act == play_ui::C_MOVE) mobile = true;
+    if (target && g_ui->touch_recharge_target(target)) return 1;
     if (target && !mobile) return 0;
+    // Owned buildings/units normally select on tap. An available SCV instead
+    // resumes their construction or repairs them through the ordinary stream.
+    if (target && g_ui->touch_worker_context113(target)) return 1;
     if (target && target->owner == g_ui->my_player) {
         for(auto id:g_ui->current_selection)if(auto* passenger=g_ui->get_unit(id))
             if(passenger!=target && passenger->owner==g_ui->my_player && !g_ui->ut_building(passenger)
@@ -457,7 +659,8 @@ OPENBW_EXPORT(openbw_touch_action) int openbw_touch_action(int x, int y) {
         if (u->owner != g_ui->my_player) continue;
         owned = true;
         if (g_ui->u_completed(u) && !g_ui->ut_building(u) && !g_ui->ut_worker(u) &&
-            !g_ui->unit_is(u, UnitTypes::Zerg_Larva) && !g_ui->unit_is_egg(u) && g_ui->command_can_attack(u)) return 3;
+            !g_ui->unit_is(u, UnitTypes::Zerg_Larva) && !g_ui->unit_is_egg(u) && g_ui->command_can_attack(u)
+            && (!target || g_ui->unit_target_is_enemy(u,target))) return 3;
     }
     return owned ? 1 : 0;
 }
@@ -479,12 +682,8 @@ OPENBW_EXPORT(openbw_portrait_for_type) int openbw_portrait_for_type(int type) {
 OPENBW_EXPORT(openbw_portrait_talking) int openbw_portrait_talking() {
     if (!g_ui) return 0;
     auto* u = g_ui->primary_selected();
-    if (!u) return 0;
-    for (size_t i = 0; i < g_ui->sound_channels.size(); ++i) {
-        auto& c = g_ui->sound_channels[i];
-        if (c.playing && (c.flags & 2) && c.unit_type == u->unit_type && native_sound::is_playing(i)) return 1;
-    }
-    return 0;
+    return u && g_ui->get_unit_id(u)==g_ui->selection_speaker223 &&
+        std::chrono::steady_clock::now()<g_ui->selection_talking_until223;
 }
 // Local test controls. Never grant resources or production bonuses to enemy players.
 OPENBW_EXPORT(openbw_test_instant) void openbw_test_instant(int enabled) {
@@ -511,12 +710,12 @@ OPENBW_EXPORT(openbw_debug_units) const char* openbw_debug_units() { return g_ui
 OPENBW_EXPORT(openbw_debug_select) void openbw_debug_select(int id, int add) { if (g_ui) g_ui->debug_select(id, add); }
 // Diagnostic fault injection: exercise campaign replacement requests without
 // modifying the mission or its original AI bytecode. Never called by game UI.
-OPENBW_EXPORT(openbw_debug_kill) void openbw_debug_kill(int raw_id) { if(g_ui) { auto* u=g_ui->get_unit(unit_id(uint16_t(raw_id))); if(u&&!g_ui->unit_dying(u))g_ui->kill_unit(u); } }
+OPENBW_EXPORT(openbw_debug_kill) void openbw_debug_kill(int raw_id) { if(g_ui) { auto* u=g_ui->get_unit(unit_id(uint32_t(raw_id))); if(u&&!g_ui->unit_dying(u))g_ui->kill_unit(u); } }
 OPENBW_EXPORT(openbw_debug_set_life) void openbw_debug_set_life(int id, int hp, int shields) { if (g_ui) g_ui->debug_set_life(id, hp, shields); }
 
 // Deterministic scenario diagnostics, not exposed as player controls.
 OPENBW_EXPORT(openbw_debug_warp) void openbw_debug_warp(int raw_id,int x,int y) {
-    if(!g_ui)return;auto* u=g_ui->get_unit(unit_id(uint16_t(raw_id)));if(!u||g_ui->unit_dying(u))return;
+    if(!g_ui)return;auto* u=g_ui->get_unit(unit_id(uint32_t(raw_id)));if(!u||g_ui->unit_dying(u))return;
     auto pos=g_ui->find_unit_placement(u,{x,y},true,false);if(!pos.first)return;
     g_ui->reset_movement_state(u);g_ui->move_unit(u,pos.second);g_ui->refresh_unit_vision(u);if(u->subunit)g_ui->move_unit(u->subunit,pos.second);
     g_ui->set_unit_order(u,u->unit_type->return_to_idle);

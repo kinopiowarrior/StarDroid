@@ -1,0 +1,22 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1605,11 +1605,15 @@
+ 	static int order_active_act(Orders id) {
+ 		using O = Orders;
+ 		switch (id) {
+-		case O::Stop: case O::Guard: case O::PlayerGuard:                      return C_STOP;
+-		case O::Move: case O::Follow:                                          return C_MOVE;
++		case O::Stop: case O::Guard: case O::PlayerGuard:
++		case O::Carrier: case O::CarrierStop: case O::Reaver: case O::ReaverStop: return C_STOP;
++		case O::Move: case O::Follow: case O::ReaverCarrierMove:                 return C_MOVE;
+ 		case O::AttackDefault: case O::MoveToAttack: case O::AttackUnit:
+-		case O::AttackFixedRange: case O::AttackTile: case O::AttackMove:      return C_ATTACK;
+-		case O::HoldPosition: case O::QueenHoldPosition:                       return C_HOLD;
++		case O::AttackFixedRange: case O::AttackTile: case O::AttackMove:
++		case O::CarrierAttack: case O::CarrierMoveToAttack: case O::CarrierFight:
++		case O::ReaverAttack: case O::ReaverMoveToAttack: case O::ReaverFight:   return C_ATTACK;
++		case O::HoldPosition: case O::QueenHoldPosition:
++		case O::CarrierHoldPosition: case O::ReaverHoldPosition:                return C_HOLD;
+ 		case O::Patrol:                                                        return C_PATROL;
+ 		case O::Harvest1: case O::Harvest2: case O::MoveToGas: case O::WaitForGas:
+ 		case O::HarvestGas: case O::MoveToMinerals: case O::WaitForMinerals:

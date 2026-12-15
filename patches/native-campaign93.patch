@@ -1,0 +1,142 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -392,6 +392,7 @@
+ 	flingy_t* iscript_flingy = nullptr;
+ 	bullet_t* iscript_bullet = nullptr;
+ 	unit_t* iscript_unit = nullptr;
++    bool iscript_silent = false; // Scoped initial-state animation; never part of saved simulation state.
+ 	mutable size_t unit_finder_search_index = 0;
+ 
+ 	const order_type_t* get_order_type(Orders id) const {
+@@ -6929,7 +6930,7 @@
+ 			u->sprite->elevation_level = u->unit_type->elevation_level;
+ 			u_unset_status_flag(u, unit_t::status_flag_no_collide);
+ 			check_unit_collision(u);
+-			u->sprite->flags &= sprite_t::flag_hidden;
++			u->sprite->flags &= ~sprite_t::flag_burrowed;
+ 			set_secondary_order(u, get_order_type(Orders::Nothing));
+ 			sprite_run_anim(u->sprite, iscript_anims::UnBurrow);
+ 			play_sound(17, u);
+@@ -15050,7 +15051,7 @@
+ 			int n = *p++;
+ 			if (!noop) {
+ 				int index = lcg_rand(4) % n;
+-				play_sound(p[index], image->sprite->position);
++				if (!iscript_silent) play_sound(p[index], image->sprite->position);
+ 			}
+ 			p += n;
+ 		};
+@@ -15205,7 +15206,7 @@
+ 				break;
+ 			case opc_playsnd:
+ 				a = *p++;
+-				if (noop) break;
++				if (noop || iscript_silent) break;
+ 				play_sound(a, image->sprite->position);
+ 				break;
+ 			case opc_playsndrand:
+@@ -15215,7 +15216,8 @@
+ 				a = *p++;
+ 				b = *p++;
+ 				if (noop) break;
+-				play_sound(a + lcg_rand(5) % (b - a + 1), image->sprite->position);
++				c = a + lcg_rand(5) % (b - a + 1);
++				if (!iscript_silent) play_sound(c, image->sprite->position);
+ 				break;
+ 			case opc_domissiledmg:
+ 			case opc_dogrddamage:
+@@ -17652,6 +17654,21 @@
+             stop_unit(u);
+             int dir=unit_is_defiler(u)?11:unit_is(u,UnitTypes::Zerg_Drone)?13:12;
+             set_unit_heading(u,8_dir*dir);
++            // Finish the sprite's initial burrow off-screen too. Merely setting
++            // unit flags leaves the standing Init frame visible to its owner or
++            // a detector. Use the original animation's final pose, with neither
++            // a played Burrow order nor lingering transition dust.
++            {
++                auto unit_context=make_thingy_setter(iscript_unit,u);
++                auto flingy_context=make_thingy_setter(iscript_flingy,u);
++                auto silent_context=make_thingy_setter(iscript_silent,true);
++                u->order_signal&=~4;
++                sprite_run_anim(u->sprite,iscript_anims::Burrow);
++                for(int frame=0;frame<128&&!(u->order_signal&4);++frame)
++                    iscript_execute_sprite(u->sprite);
++                while(auto* dust=find_image(u,ImageTypes::IMAGEID_Burrowing_Dust,ImageTypes::IMAGEID_Burrowing_Dust))
++                    destroy_image(dust);
++            }
+             u_set_status_flag(u,unit_t::status_flag_no_collide);
+             set_unit_burrowed(u);
+             cloak_unit(u);
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -388,8 +388,10 @@
+             if (!u->unit_type->ground_weapon && !u->unit_type->air_weapon && !unit_is_carrier(u) && !unit_is_reaver(u) && !ut_has_energy(u)) continue;
+             if(!all && need[type]<=0)continue;
+             if(all&&melee_ai&&ai_count(owner,type,true,true)<=a.defence[type])continue;
+-            if(u_order_not_interruptible(u) || u->status_flags&unit_t::status_flag_iscript_nobrk || ai_casting(u))continue;
+-            issue_order(u,false,get_order_type(is_reachable(u,target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop),{target,nullptr});
++            if((u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed) || u_iscript_nobrk(u) || (ai_casting(u)&&u->order_type->id!=Orders::Burrowed))continue;
++            auto* order=get_order_type(is_reachable(u,target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
++            if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
++            else issue_order(u,false,order,{target,nullptr});
+             a.attackers.push_back(get_unit_id(u)); --need[type]; ++sent;
+         }
+         if(sent){++a.attacks;ai_trace=format("P%d wave %d: %d units at frame %d",owner+1,a.attacks,sent,st.current_frame);}
+@@ -402,7 +404,7 @@
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(unit_dying(u)||!u_completed(u)||!u->sprite||ut_building(u)||ut_turret(u)
+                 ||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||unit_is_disabled(u)
+-                ||u_order_not_interruptible(u)||u_iscript_nobrk(u)||ai_casting(u))continue;
++                ||(u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed)||u_iscript_nobrk(u)||(ai_casting(u)&&u->order_type->id!=Orders::Burrowed))continue;
+             unit_t* target=nullptr;int distance=0x7fffffff;
+             for(int p=0;p<8;++p)if(p!=owner&&!st.alliances[owner][p])
+                 for(auto* other:ptr(st.player_units[p])) {
+@@ -417,7 +419,8 @@
+             // Preserve an attack already in progress instead of restarting its
+             // animation every time a preserved scenario trigger runs SuiR.
+             if(u->order_target.unit==target&&u->order_type==u->unit_type->attack_unit)continue;
+-            issue_order(u,false,u->unit_type->attack_unit,{target->sprite->position,target});
++            if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,u->unit_type->attack_unit,{target->sprite->position,target});}
++            else issue_order(u,false,u->unit_type->attack_unit,{target->sprite->position,target});
+             ++towns[owner].orders;
+         }
+     }
+@@ -1693,6 +1696,29 @@
+         }
+         if(sent)ai_trace=format("P%d base defence: %d units at frame %d",owner+1,sent,st.current_frame);
+     }
++    // Editor burrow flags describe waiting ambushers. Ordinary Zerg do not
++    // have the Lurker's independent attack-while-burrowed order; computer guards
++    // must emerge before attacking a nearby visible enemy.
++    void ai_burrowed_ambush(int owner) {
++        for(auto* u:ptr(st.player_units[owner])) {
++            if(!u_burrowed(u)||u->order_type->id!=Orders::Burrowed
++                ||unit_is(u,UnitTypes::Zerg_Lurker)||ut_worker(u)||unit_dying(u)
++                ||!u_completed(u)||us_hidden(u)||unit_is_disabled(u)||u_iscript_nobrk(u)
++                ||!u->order_queue.empty())continue;
++            unit_t* target=nullptr;
++            const int range=unit_target_acquisition_range(u)*32;
++            for(auto* other:find_units(square_at(u->position,range+64))) {
++                if(other==u||unit_dying(other)||ut_turret(other)||!unit_target_is_enemy(u,other)
++                    ||!unit_can_attack_target(u,other)||!unit_can_see_target(u,other)
++                    ||units_distance(u,other)>range||(!u_flying(other)&&!is_reachable(u,other)
++                        &&!unit_target_in_weapon_movement_range(u,other)))continue;
++                if(!target||units_distance(u,other)<units_distance(u,target))target=other;
++            }
++            if(!target)continue;
++            unburrow_unit(u);
++            set_queued_order(u,false,u->unit_type->attack_unit,{target->position,target});
++        }
++    }
+     void ai_lurkers(int owner) {
+         for (auto* u:ptr(st.player_units[owner])) {
+             if (!unit_is(u,UnitTypes::Zerg_Lurker) || unit_dying(u) || !u_completed(u)
+@@ -1740,7 +1766,7 @@
+         for(auto& t:threads)if(!t.done&&t.wake<=ai_clock)ai_run(t);
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+-            if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
++            if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
+         if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);}
+     }
+     a_string ai_status() {

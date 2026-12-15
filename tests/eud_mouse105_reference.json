@@ -1,0 +1,45 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "witnesses": [
+    {
+      "name": "up-exclusive-and-store",
+      "address": "0x4d1946",
+      "bytes": "8b15c0dd6c00f7d023c2a82a756266a3c0dd6c00"
+    },
+    {
+      "name": "down-exclusive",
+      "address": "0x4d19c9",
+      "bytes": "8a1dc0dd6c00f6d122cbf6c12a7567"
+    },
+    {
+      "name": "down-capture",
+      "address": "0x4d19de",
+      "bytes": "660905c0dd6c00"
+    },
+    {
+      "name": "x-upper-bound",
+      "address": "0x4d19ec",
+      "bytes": "6681fe8002668b4508668945f866b87f027303668bc6"
+    },
+    {
+      "name": "y-upper-bound",
+      "address": "0x4d1a0e",
+      "bytes": "663de001890dc4dd6c00720466b8df01"
+    },
+    {
+      "name": "motion-consumption",
+      "address": "0x4d1af9",
+      "bytes": "8025c0dd6c00fe"
+    },
+    {
+      "name": "pump-pending-motion",
+      "address": "0x4d1c90",
+      "bytes": "f605c0dd6c00017405e842feffff"
+    },
+    {
+      "name": "capture-loss",
+      "address": "0x4d1d40",
+      "bytes": "f605c0dd6c002a741b8025c0dd6c00d5"
+    }
+  ]
+}

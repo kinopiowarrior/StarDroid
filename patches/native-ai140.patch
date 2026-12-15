@@ -1,0 +1,137 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -452,12 +452,16 @@
+         }
+         return found;
+     }
+-    void ai_transport_requests(int owner,int spaces,a_vector<request>& req) {
++    void ai_transport_requests(int owner,int spaces,a_vector<request>& req,bool assault140=false) {
+         if(transports_off95[owner]||spaces<=0)return;
+         auto race=st.players[owner].race;int type=race==race_t::terran?11:race==race_t::protoss?69:42;
+         if(!game_st.unit_type_allowed[owner][UnitTypes(type)])return;
+         a_vector<request> transport;
+-        ai_request(transport,type,std::min(4,(spaces+7)/8),110);
++        int ships=std::min(4,(spaces+7)/8);
++        // Normal assault waves retain a second carrier; one-worker expansion
++        // ferries and authored campaign transport requests keep their own size.
++        if(assault140&&custom_melee_ai112()&&melee_ai_level==1)ships=std::max(2,ships);
++        ai_request(transport,type,ships,110);
+         if(race==race_t::terran)ai_melee_prerequisites(transport);
+         else if(race==race_t::protoss)ai_protoss_prerequisites(transport);
+         else {
+@@ -596,7 +600,7 @@
+             }
+             if(!lift.passengers.empty())a.lifts.push_back(lift);
+         }
+-        ai_transport_requests(owner,spaces,req);
++        ai_transport_requests(owner,spaces,req,true);
+     }
+     void ai_attack(int owner,bool all=false) {
+         if(original_ai112()){ai_attack112(owner,all);return;}
+@@ -1303,8 +1307,12 @@
+                 cancel_build_queue(u);issue_order(u,false,get_order_type(Orders::Stop),{});
+             }
+         for(auto* b:ptr(st.player_units[owner]))if(ut_building(b)&&!ut_addon(b)&&!unit_dying(b)&&!u_completed(b)) {
+-            bool staffed=false;
+-            for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)&&u->current_build_unit==b)staffed=true;
++            // SCVs keep construction in their order target, not the producer's
++            // current_build_unit field. Count the active builder and a relief
++            // SCV already approaching, so busy sites cannot monopolize rescue.
++            bool staffed=has_active_builder113(b);
++            for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)
++                &&u->order_type->id==Orders::ConstructingBuilding&&u->order_target.unit==b)staffed=true;
+             if(staffed)continue;
+             unit_t* worker=nullptr;int distance=0x7fffffff;
+             for(auto* u:ptr(st.player_units[owner]))if(!ai_busy_worker(u)&&is_reachable(u,b->position)) {
+@@ -1880,6 +1888,44 @@
+             &&u_grounded_building(u)&&!unit_is_disabled(u)&&!unit_is_constructing(u)&&!unit_is_upgrading(u)&&!unit_is_researching(u))return u;
+         return nullptr;
+     }
++    void ai_terran_support_request140(int owner,a_vector<request>& req,int type,int amount,int priority) {
++        // A deployed support unit is still alive. Only a real player-wide
++        // deficit earns supplement priority; script wave requests keep their
++        // normal priority once the support quota is met.
++        if(ai_count(owner,type)<amount)ai_request(req,type,amount,priority);
++    }
++    void ai_terran_normal_requests140(int owner,a_vector<request>& req) {
++        if(!custom_melee_ai112()||melee_ai_level!=1||st.players[owner].race!=race_t::terran)return;
++        if(ai_clock>3600){ai_request(req,0,12,76);ai_request(req,32,4,75);}
++        if(ai_clock>6000){
++            ai_request(req,111,2,81);
++            ai_request(req,5,2,78);ai_request(req,3,4,77);ai_request(req,2,4,74);
++            ai_request(towns[owner].techs,int(TechTypes::Tank_Siege_Mode),1,85);
++        }
++        if(ai_clock>9000)ai_request(req,113,2,81);
++        if(ai_clock>14000){ai_request(req,5,4,78);ai_request(req,3,6,77);}
++    }
++    std::pair<int,int> ai_transport_upgrade_budget140(int owner) {
++        if(!custom_melee_ai112()||st.players[owner].race!=race_t::zerg||transports_off95[owner]
++            ||player_has_upgrade(owner,UpgradeTypes::Ventral_Sacs)
++            ||st.upgrade_upgrading[owner][UpgradeTypes::Ventral_Sacs])return {};
++        bool needed=false;
++        for(const auto& r:towns[owner].upgrades)
++            if(r.type==int(UpgradeTypes::Ventral_Sacs)&&r.priority>=110)needed=true;
++        if(!needed)return {};
++        const auto* upgrade=get_upgrade_type(UpgradeTypes::Ventral_Sacs);
++        for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_upgrade(u,upgrade,owner)) {
++            const int minerals=upgrade_mineral_cost(owner,upgrade),gas=upgrade_gas_cost(owner,upgrade);
++            // Without a reservation, repeat army morphs and cheaper upgrades
++            // can spend every gas delivery before Ventral Sacs can start.
++            if(st.current_minerals[owner]>=minerals&&st.current_gas[owner]>=gas) {
++                action_functions af(st,ai_actions);af.action_select(owner,u);
++                if(af.action_upgrade(owner,upgrade))return {};
++            }
++            return {minerals,gas};
++        }
++        return {}; // Missing/busy Lair cannot freeze the rest of the economy.
++    }
+     void ai_manage(int owner,int index=0) {
+         town_scope scope(*this,owner,index);
+         auto& a=ai_town(owner);
+@@ -1919,13 +1965,14 @@
+             ai_request(req,7,std::min(48,20*bases),80);
+             // The imported campaign scripts assume a prebuilt base and omit
+             // some Brood War support. Grow a melee roster at real tech/cost gates.
+-            if(ai_clock>2400)ai_request(req,34,2,86);
++            if(ai_clock>2400)ai_terran_support_request140(owner,req,34,2,86);
+             if(ai_clock>3000)ai_request(req,107,1,96);
+             if(ai_clock>2400){ai_request(req,125,bases,88);ai_defence_floor96(a,0,4*bases);}
+             if(ai_clock>3600)ai_request(req,124,bases,87);
+             int techTime=5500+(2-melee_ai_level)*3500;
+-            if(ai_clock>techTime){ai_request(req,9,1,88);ai_request(req,1,2,87);}
+-            if(ai_clock>techTime+4500)ai_request(req,12,melee_ai_level==2?2:1,89);
++            if(ai_clock>techTime){ai_terran_support_request140(owner,req,9,1,88);ai_terran_support_request140(owner,req,1,2,87);}
++            if(ai_clock>techTime+4500)ai_terran_support_request140(owner,req,12,melee_ai_level==2?2:1,89);
++            ai_terran_normal_requests140(owner,req);
+             allowed_requests(); ai_melee_prerequisites(req);
+             if(bases>1)ai_request(req,110,bases,94);
+             reserveExpansion=ai_expand(owner);ai_support(owner);ai_resume_construction(owner);ai_repair_structures(owner);
+@@ -2002,14 +2049,15 @@
+         if(original_ai112()&&a.supply)ai_supply_requests112(owner,req);
+         int expansionBudget=reserveExpansion?get_unit_type(UnitTypes(race==0?131:race==1?106:154))->mineral_cost:0;
+         auto constructionBudget=ai_hero_construction_budget(owner);
+-        auto heroBudget=ai_train_heroes(owner,expansionBudget+constructionBudget.first,constructionBudget.second,req);
++        auto transportBudget=ai_transport_upgrade_budget140(owner);
++        auto heroBudget=ai_train_heroes(owner,expansionBudget+constructionBudget.first+transportBudget.first,constructionBudget.second+transportBudget.second,req);
+         allowed_requests();
+         std::stable_sort(req.begin(),req.end(),[](const request& l,const request& r){return l.priority>r.priority;});
+         action_functions af(st,ai_actions);
+         // Reserve the base price, not the entire economy. A slow scout must
+         // not freeze army/tech spending when there is money above that reserve.
+-        auto spendable=[&](int minerals,int gas=0){return st.current_minerals[owner]-minerals>=expansionBudget+constructionBudget.first+heroBudget.first
+-            &&(gas==0||st.current_gas[owner]-gas>=constructionBudget.second+heroBudget.second);};
++        auto spendable=[&](int minerals,int gas=0){return st.current_minerals[owner]-minerals>=expansionBudget+constructionBudget.first+heroBudget.first+transportBudget.first
++            &&(gas==0||st.current_gas[owner]-gas>=constructionBudget.second+heroBudget.second+transportBudget.second);};
+         unit_t* heroProducer=ai_reserved_hero_producer(owner);
+         if(original_ai112()){if(index==0)ai_spend_requests112(owner,req);return;}
+         bool reserveUpgrade=false;
+@@ -2027,7 +2075,8 @@
+             &&!(custom_melee_ai112()&&st.players[owner].race!=race_t::terran&&r.priority>=80))<r.amount) {
+             const auto* target=get_unit_type(UnitTypes(r.type));
+             if(reserveUpgrade&&r.priority<100&&!(game_st.hero_mode&&hero_definition(target->id)))continue;
+-            if(((reserveExpansion&&r.priority<100)||constructionBudget.first||constructionBudget.second||heroBudget.first||heroBudget.second)
++            if(((reserveExpansion&&r.priority<100)||constructionBudget.first||constructionBudget.second||heroBudget.first||heroBudget.second
++                ||(r.priority<110&&(transportBudget.first||transportBudget.second)))
+                 &&!spendable(target->mineral_cost,target->gas_cost))continue;
+             bool reserve=false;
+             if(custom_melee_ai112()&&r.priority>=86&&!ut_building(target)&&!ut_worker(target))

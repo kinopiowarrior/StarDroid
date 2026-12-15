@@ -1,0 +1,124 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -214,6 +214,8 @@
+ 
+ 	bool hero_mode = false;
+     bool team_game = false;
++    // Immutable custom/multiplayer setup. Campaigns retain zero/classic rules.
++    unsigned match_options113 = 0;
+ 	unit_types_t unit_types;
+ 	weapon_types_t weapon_types;
+ 	upgrade_types_t upgrade_types;
+--- a/actions.h
++++ b/actions.h
+@@ -475,6 +475,65 @@
+ 		return retval;
+ 	}
+ 
++    bool smart_cast_spell113(const order_type_t* order) const {
++        // Instant targeted abilities only. Group stims, cloaking, transformations,
++        // attack-move and the medic's continuous healing retain their usual rules.
++        switch(order->tech_type) {
++        case TechTypes::Lockdown:case TechTypes::EMP_Shockwave:case TechTypes::Scanner_Sweep:
++        case TechTypes::Defensive_Matrix:case TechTypes::Irradiate:case TechTypes::Yamato_Gun:
++        case TechTypes::Psionic_Storm:case TechTypes::Hallucination:case TechTypes::Recall:
++        case TechTypes::Stasis_Field:case TechTypes::Plague:case TechTypes::Ensnare:
++        case TechTypes::Dark_Swarm:case TechTypes::Parasite:case TechTypes::Spawn_Broodlings:
++        case TechTypes::Restoration:case TechTypes::Disruption_Web:case TechTypes::Mind_Control:
++        case TechTypes::Feedback:case TechTypes::Optical_Flare:case TechTypes::Maelstrom:
++        case TechTypes::Consume:return true;
++        default:return false;
++        }
++    }
++    bool smart_cast_target113(const unit_t* u,const order_type_t* order,const unit_t* target) const {
++        if(order_uses_weapon_targeting101(order))return target&&!unit_dying(target)&&!u_invincible(target)&&!target->stasis_timer
++            &&order->weapon!=WeaponTypes::None&&weapon_can_target_unit(get_weapon_type(order->weapon),target,u);
++        switch(order->tech_type) {
++        case TechTypes::EMP_Shockwave:case TechTypes::Scanner_Sweep:case TechTypes::Dark_Swarm:
++        case TechTypes::Plague:case TechTypes::Ensnare:case TechTypes::Psionic_Storm:
++        case TechTypes::Recall:case TechTypes::Stasis_Field:case TechTypes::Disruption_Web:
++        case TechTypes::Maelstrom:return true;
++        default:return target&&!unit_dying(target)&&!u_invincible(target)&&!target->stasis_timer
++            &&unit_tech_target_valid(u,get_tech_type(order->tech_type),target);
++        }
++    }
++    unit_t* smart_cast_unit113(int owner,const order_type_t* order,xy pos,unit_t* target,bool queue) {
++        unit_t* best=nullptr;unsigned bestPending=std::numeric_limits<unsigned>::max();
++        int bestDistance=std::numeric_limits<int>::max();auto* tech=get_tech_type(order->tech_type);
++        queue=queue&&order_can_be_queued101(order);
++        for(auto* u:selected_units(owner)) {
++            if(!unit_can_use_tech(u,tech,owner)||unit_dying(u)||u->order_type->id==Orders::NukeLaunch
++                ||(!default_action(u)&&order->id!=Orders::CastScannerSweep)||(u==target&&!unit_order_can_target_self(u,order))
++                ||!smart_cast_target113(u,order,target))continue;
++            unsigned pending=0;int reserved=0;
++            if(smart_cast_spell113(u->order_type)) {
++                ++pending;
++                // Generic spell state2 and Recall state1 have already paid.
++                bool paid=(u->order_type->id==Orders::CastRecall?u->order_state>=1:
++                    u->order_type->weapon!=WeaponTypes::None&&u->order_state==2);
++                if(!paid)reserved+=get_tech_type(u->order_type->tech_type)->energy_cost;
++            }
++            for(auto& next:u->order_queue)if(smart_cast_spell113(next.order_type)) {
++                ++pending;reserved+=get_tech_type(next.order_type->tech_type)->energy_cost;
++            }
++            // Repeated nonqueued presses select another caster instead of
++            // restarting a cast or silently cancelling existing queued casts.
++            if((pending&&!queue)||(queue&&(u->order_queue_count>=8||st.active_orders_size>=1800))
++                ||u->energy<fp8::integer(tech->energy_cost+reserved))continue;
++            int distance=xy_length((target?target->sprite->position:pos)-u->sprite->position);
++            if(!best||pending<bestPending||(pending==bestPending&&(distance<bestDistance
++                ||(distance==bestDistance&&u->index<best->index)))) {
++                best=u;bestPending=pending;bestDistance=distance;
++            }
++        }
++        return best;
++    }
++
+ 	bool action_order(int owner, const order_type_t* input_order, xy pos, unit_t* target, const unit_type_t* target_unit_type, bool queue) {
+ 		if (!is_in_map_bounds(pos)) return false;
+ 		switch (input_order->id) {
+@@ -506,11 +565,15 @@
+ 		default:
+ 			break;
+ 		}
++        const bool smart=(game_st.match_options113&8u)&&smart_cast_spell113(input_order);
++        unit_t* caster=smart?smart_cast_unit113(owner,input_order,pos,target,queue):nullptr;
++        if(smart&&!caster)return false;
+ 		bool can_be_obstructed = input_order->can_be_obstructed;
+ 		group_move_t g;
+ 		bool has_calculated_group_move = false;
+ 		bool retval = false;
+ 		for (unit_t* u : selected_units(owner)) {
++            if(smart&&u!=caster)continue;
+ 			const order_type_t* order = input_order;
+ 			if (order->tech_type == TechTypes::None) {
+ 				if (!unit_can_receive_order(u, order, owner)) continue;
+@@ -523,7 +586,7 @@
+ 			if (u->order_type->id == Orders::NukeLaunch) continue;
+ 			if (default_action(u) == 0) {
+ 				auto oid = order->id;
+-				if (oid != Orders::RallyPointUnit && oid != Orders::RallyPointTile && oid != Orders::RechargeShieldsBattery && oid != Orders::PickupBunker) continue;
++				if (oid != Orders::RallyPointUnit && oid != Orders::RallyPointTile && oid != Orders::RechargeShieldsBattery && oid != Orders::PickupBunker && oid != Orders::CastScannerSweep) continue;
+ 			}
+ 			if (unit_is(u, UnitTypes::Terran_Medic)) {
+ 				if (order->id == Orders::AttackMove || order->id == Orders::AttackDefault) {
+@@ -566,7 +629,7 @@
+ 					order_target_t order_target;
+ 					order_target.position = pos;
+ 					order_target.unit_type = target_unit_type;
+-					if (!target_unit_type) {
++					if (!target_unit_type && !smart) {
+ 						if (!has_calculated_group_move) {
+ 							has_calculated_group_move = true;
+ 							calc_group_move(g, owner, pos, can_be_obstructed);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2845,7 +2845,7 @@
+ 		case T_GATHER: cmd_default_order(pos, target, q); break;
+ 		case T_REPAIR: cmd_order(Orders::Repair, pos, target, q); break;
+ 		case T_RALLY:  cmd_order(target ? Orders::RallyPointUnit : Orders::RallyPointTile, pos, target, false); break;
+-		case T_SPELL:  cmd_order(pending_spell_order, pos, pending_spell_unit ? target : nullptr, false); break;
++		case T_SPELL:  cmd_order(pending_spell_order, pos, pending_spell_unit ? target : nullptr, (game_st.match_options113&8u)&&q); break;
+         case T_UNLOAD: cmd_order(Orders::MoveUnload,pos,nullptr,q); break;
+         case T_LOAD:
+             if (auto* transport=primary_selected(); transport && target && target!=transport

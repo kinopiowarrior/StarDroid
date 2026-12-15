@@ -1,0 +1,62 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -37,6 +37,7 @@
+ 	pcx_image dark_pcx;
+ 	pcx_image shift_pcx103;
+ 	std::array<pcx_image, 7> light_pcx;
++	a_vector<uint8_t> nexus_blue_fire;
+ 	grp_t creep_grp;
+ 	int resource_minimap_color;
+ 	int minimap_border_color;
+@@ -309,6 +310,17 @@
+ 	std::array<const char*, 7> light_names = {"ofire", "gfire", "bfire", "bexpl", "trans50", "red", "green"};
+ 	for (size_t i = 0; i != 7; ++i) {
+ 		img.light_pcx[i] = load_pcx_file(format("Tileset/%s/%s.pcx", tileset_name, light_names[i]));
++	}
++
++	// pneGlow.grp uses value 40 for the unlit area around the Nexus crystals.
++	// The final blue-fire row still tints terrain on some tilesets.
++	const auto& blue_fire = img.light_pcx[2];
++	img.nexus_blue_fire.clear();
++	if (blue_fire.width == 256 && blue_fire.height == 40) {
++		img.nexus_blue_fire = blue_fire.data;
++		for (size_t color = 0; color != 256; ++color) {
++			img.nexus_blue_fire[39 * 256 + color] = uint8_t(color);
++		}
+ 	}
+ 
+ 	if (img.wpe.size() != 256 * 4) error("wpe size invalid (%d)", img.wpe.size());
+@@ -1810,9 +1822,17 @@
+ 			return;
+ 		}
+ 
++		auto blend_table = [&](size_t index) -> const a_vector<uint8_t>& {
++			constexpr auto nexus = ImageTypes::IMAGEID_Nexus_Overlay;
++			if (index == 2 && image->image_type->id == nexus &&
++				image->grp == global_st.image_grp[size_t(nexus)] && !tileset_img.nexus_blue_fire.empty()) {
++				return tileset_img.nexus_blue_fire;
++			}
++			return tileset_img.light_pcx.at(index).data;
++		};
+ 		auto draw_alpha = [&](size_t index, auto remap_f) {
+-			auto& data = tileset_img.light_pcx.at(index).data;
+-			uint8_t* ptr = data.data();
++			const auto& data = blend_table(index);
++			const uint8_t* ptr = data.data();
+ 			size_t size = data.size() / 256;
+ 			auto glow = [ptr, size, remap_f](uint8_t new_value, uint8_t old_value) {
+ 				new_value = remap_f(new_value, old_value);
+@@ -1846,7 +1866,12 @@
+             }else if(mod==10){o.effect=1;o.table=tileset_img.dark_pcx.data.data()+256*18;o.table_size=256;}
+             else if(mod==9){for(unsigned i=0;i<256;++i)o.remap[i]=i;
+                 unsigned remap=image->remap_palette104;if(remap>7)error("Unsupported image remap selector %u",remap);
+-                if(remap){o.effect=2;o.table=tileset_img.light_pcx.at(remap-1).data.data();o.table_size=tileset_img.light_pcx.at(remap-1).data.size();}
++                if (remap) {
++                    const auto& data = blend_table(remap - 1);
++                    o.effect = 2;
++                    o.table = data.data();
++                    o.table_size = data.size();
++                }
+             }else if(mod==13){unsigned selector=uint8_t(image->modifier_data1);
+                 if(selector>=img.selection_colors.size()/8)error("Unsupported selection-circle palette selector %u",selector);
+                 for(unsigned i=1;i<=8;++i)o.remap[i]=img.selection_colors[selector*8+i-1];o.flipped=false;

@@ -42,8 +42,9 @@ final class CommandHover {
     if (!enabled) return null;
     if (hovering) return hit(hits, hoverX, hoverY);
     if (!touching) return null;
-    inspecting |= enabled && time - downAt >= holdMs;
-    return inspecting ? hit(hits, x, y) : null;
+    // A late frame can run before a queued UP with an earlier event time.
+    // Draw the tooltip now, but decide tap versus hold from the input timestamps.
+    return inspecting || time - downAt >= holdMs ? hit(hits, x, y) : null;
   }
 
   NativeHud.Hit release(List<NativeHud.Hit> hits, float x, float y, long time) {
@@ -70,8 +71,9 @@ final class CommandHover {
 
   private static boolean sameAction(NativeHud.Hit a, NativeHud.Hit b) {
     if (a == null || b == null) return false;
-    if (a.cancel != b.cancel || a.selectUnit != b.selectUnit || a.more != b.more
-        || a.terrainToggle != b.terrainToggle) return false;
+    if (a.cancel != b.cancel || a.selectUnit != b.selectUnit || a.centerUnit != b.centerUnit || a.more != b.more
+        || a.terrainToggle != b.terrainToggle || a.diplomacy151 != b.diplomacy151
+        || a.localCancel191 != b.localCancel191) return false;
     if (a.fields == null || b.fields == null)
       return a.fields == b.fields && java.util.Objects.equals(a.help, b.help);
     for (int index : new int[] {0, 1, 3, 11, 12}) {

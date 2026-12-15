@@ -1,0 +1,105 @@
+{
+  "passed": true,
+  "generatedUtc": "2026-10-29T12:37:26.125775+00:00",
+  "engine": 88,
+  "scope": "Native Windows host using caller-owned original game archives, generated CC0 scenarios, and unchanged CC-BY-4.0 Weave melee map. Not an Android UI test or original-executable replay comparison.",
+  "checks": 156246,
+  "umsPlaybackCases": 14,
+  "umsFramesByPlaybackCase": [
+    1800,
+    1800,
+    1800,
+    1441,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800,
+    1800
+  ],
+  "commands": [
+    "python tests/create_ums_fixtures89.py --output-dir FIXTURE_DIR",
+    "python tests/build_native_host.py ums_replay89 --skip-prepare",
+    "build-native/host/native-ums_replay89 CORE_DIR FIXTURE_DIR app/src/main/assets/native/weave.scx"
+  ],
+  "sourceSha256": {
+    "native/replay.h": "a4d347671151fec99bdd74ff75df6175d82f7c3f233b105aebd40b487681f452",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native/save_state.h": "eee75d59ec6588c68b89a81c62ebf7d64ffe77af369c655f63ed2fc0abdc921c",
+    "native/multiplayer.h": "c17500e9601a9df90602479d019686d5b50bea1e295ff0b2afa23bc32b3791f2",
+    "native/runtime.cpp": "ace2a6a572bf657d90b2d7cb1243ac242e287ef38207890943d89101d5916e56",
+    "native/generated/wasm_main.cpp": "042a5de08fb85a9863d1f292be26ade601de317f5d5222c72805dc0ad494d19e",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native-engine/bwgame.h": "4759d82755c26795055220707a8f346e048487e16c9a5ae058bf29f3e93a960c",
+    "native-engine/web/campaign.h": "78a20ff740e33acc3a5372fe7265968ff829ef5e5f99e8fa44cb8338e7eda3eb",
+    "native-engine/replay_saver.h": "a82c4f9ca57c6cb76241637c70aaaf5f17f773f2611d41ec81c934f08d2cdf89",
+    "native-engine/replay.h": "ebd6f000f942dd4e945ffa1baf6ebee87892d1c88c165db96ea8982cb0fc62b1",
+    "patches/native-ums-replay89.patch": "076eab0c5fc944195fe6e0cdf0f60db76f1d63a058467a642370b695fb13da60",
+    "tests/native_ums_replay89.cpp": "52b4fb553d72fdd81fb2f91928e6ca8c7f09594f395a3cf4d294d6868c34af1f",
+    "tests/native_replay81.cpp": "a75da61db7eb4f83b22f1cfb55747a62c69a519237a981f64b5af399776c8bd1",
+    "tests/create_ums_fixtures89.py": "c61c71fc8a1be0bb617ffbceffa9cc9813287816c48cb4b1301368baa10c1c93"
+  },
+  "sourceUnchangedDuringExecution": true,
+  "fixtureSha256": {
+    "ums89-defense.scx": "a60dfae85e633213b01dbf80b301481737dff2a253b846c250136017baa1c11d",
+    "ums89-settings-human-only.scx": "36a5991f2f81671bd8863e1e8faecd2d36f4e17cce0b0aeba5ddc95238ee899f",
+    "ums89-settings-neutral-computer.scx": "2ea97f04d9df471bfff2b2936b61da6f285d338aa9b6faa0ec4b20fafbfb30bf",
+    "ums89-settings-neutral-human.scx": "f2f62b7215ccc4090e22dc8a9727a6baa6f73e0cba4914edaffd2297dad9034a",
+    "ums89-settings-user-select.scx": "2f91b1bec5466d7988391a0178f2b08d7b3bb652137eac6c96ee320e00db0168",
+    "ums89-settings.scx": "2d5dcb2b45a4f405ea092d85193da3ee4c60e3b087a09b7cc05f9787154902c9"
+  },
+  "originalData": {
+    "BrooDat.mpq": {
+      "bytes": 25494976,
+      "sha256": "5315b4f166bd4cbb125e5009883e52975cac9a669860abc92ab718341c569a35"
+    },
+    "patch_rt.mpq": {
+      "bytes": 1085206,
+      "sha256": "58bd856aac2328b42af4b9538c248367150c876e57ec596a9f30e3e81d8ddf11"
+    },
+    "StarDat.mpq": {
+      "bytes": 66938872,
+      "sha256": "dede48dd9b313817b118a4c117101c9a70cf19264756e9db4e9be1af7f852e9a"
+    }
+  },
+  "binarySha256": "be26f91855bbedc5c7f91810b724e8909ecdaa9f3ca382f9b510799fe63c5a9a",
+  "regressions": [
+    "PASS raw UMS EUD admission: standard groups, extended selectors, masks, disabled/unowned records and bounded protected-CHK jumps",
+    "PASS UMS replay settings footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay admission: network flag, victory mode, starting units and computer race",
+    "PASS UMS replay protected-chunk-layout footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay defense-waves footerless=0 frames=1441 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay two-human-network footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay two-human-network footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-human-only footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-human-only footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-neutral-computer footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-neutral-computer footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-neutral-human footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-neutral-human footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-user-select footerless=0 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS UMS replay settings-user-select footerless=1 frames=1800 linear+seek parity, action cursor, per-owner waits, UPRP and reload fallback",
+    "PASS roundtrip race=1 difficulty=1 expansion=1 ffa=0 teams=0 heroes=0 defenders=1 frames=2200 actionBytes=70 worldHash=361647479904442692 syncHash=6658090677540512797",
+    "PASS corruption: classic CRC, truncation, total size, version, settings, frame/map/string bounds, command validation, footer integrity and asset mismatch",
+    "PASS classic human-only replay without StarDroid footer; real commands and 2200-frame world parity",
+    "PASS 156246 UMS replay checks"
+  ],
+  "additionalAssertions": [
+    "Selected-viewpoint and All Players event routing, objectives and mute projection preserve all per-owner state.",
+    "Seek pumps/completion discard stale event queues; checkpoints omit queued UI events.",
+    "Mode/owner metadata agrees with replay opening, including footer owner1.",
+    "Engine87 footer rejection reports different app version."
+  ],
+  "limitations": [
+    "No StarCraft original-executable replay fixture or frame-by-frame original-engine comparison.",
+    "UMS traces cover finite fixture gameplay; full playthroughs of external corpus maps are tracked separately.",
+    "Footerless UMS replays infer network semantics from more than one occupied human slot; StarDroid footer preserves exact mode.",
+    "Classic .rep embeds scenario.chk, not external/custom WAV assets; map-specified transmission timing remains deterministic.",
+    "EUD memory triggers remain unsupported and detected active memory-trigger records are rejected."
+  ]
+}

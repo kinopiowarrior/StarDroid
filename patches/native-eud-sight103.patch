@@ -1,0 +1,33 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -190,7 +190,11 @@
+ 	};
+ 	std::array<force_t, 4> forces;
+ 
+-	std::array<sight_values_t, 12> sight_values;
++	// Portable extended-sight tables. Keep the original mask generator and
++	// propagation rules; bound the extension to avoid byte-valued DAT edits
++	// allocating hundreds of megabytes of masks. Ordinary 0..11 are unchanged.
++	static constexpr size_t max_sight_range103 = 32;
++	std::array<sight_values_t, max_sight_range103 + 1> sight_values;
+ 
+ 	size_t tileset_index;
+ 
+@@ -12695,7 +12699,7 @@
+ 		// table. Do not truncate high player bits into a different reveal mask.
+ 		if (uint32_t(reveal_to) > 0xffu) return;
+ 		if (range < 0 || size_t(range) >= game_st.sight_values.size())
+-			error("Unsupported sight range %d used by vision (supported range 0-11)", range);
++			error("Unsupported sight range %d used by vision (supported range 0-%d)", range, game_state::max_sight_range103);
+ 		int visibility_mask = ~reveal_to;
+ 		int height_mask = 0;
+ 		if (!in_air) {
+@@ -12704,7 +12708,7 @@
+ 			else if (height == 1) height_mask = tile_t::flag_very_high | tile_t::flag_high;
+ 			else height_mask = tile_t::flag_very_high | tile_t::flag_high | tile_t::flag_middle;
+ 		}
+-		const size_t max_width = 11 * 2 + 3;
++		constexpr size_t max_width = game_state::max_sight_range103 * 2 + 3;
+ 		std::array<uint32_t, max_width * max_width> vision_propagation;
+ 		uint32_t required_tile_mask = (uint32_t)height_mask << 16 | (uint32_t)(uint8_t)~visibility_mask << 8 | (uint32_t)(uint8_t)~visibility_mask;
+ 		const auto& sight_vals = game_st.sight_values.at(range);

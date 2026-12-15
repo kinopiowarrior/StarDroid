@@ -1,0 +1,169 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -220,6 +220,7 @@
+ 	bool retail_parity238 = true;
+ 	bool retail_parity239 = true;
+ 	bool retail_parity240 = true;
++	bool retail_parity241 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -6947,6 +6948,10 @@
+ 			order_done(u);
+ 		}
+ 	}
++
++    bool stock_rules241() const {
++        return game_st.retail_parity241 && stock_spell_rules240();
++    }
+ 
+     bool stock_spell_rules240() const {
+         return game_st.retail_parity240 && game_st.retail_parity239 && !game_st.eud_enabled95;
+@@ -21185,8 +21190,16 @@
+         }
+     }
+ 
++    // Several PC location callbacks operate on the unit index before the
++    // first Die update removes a unit. They do not include later death states.
++    bool pending_indexed_death241(const unit_t* u) const {
++        return stock_rules241() && u && u->sprite && u->order_type && u->order_type->id==Orders::Die &&
++            u->order_state==0 && u->unit_finder_bounding_box.to.x!=-1 && !us_hidden(u);
++    }
++
+     void trigger_add_unit_hangar(unit_t* parent, uint32_t amount, bool require_production = false) {
+-        if (!parent || unit_dying(parent) || u_hallucination(parent)) return;
++        if (!parent || u_hallucination(parent)) return;
++        if (unit_dying(parent) && !(require_production && pending_indexed_death241(parent))) return;
+         const bool carrier = unit_is_carrier(parent);
+         if (!carrier && !unit_is_reaver(parent)) return;
+         const size_t capacity = carrier ? unit_max_interceptor_count(parent) : unit_max_scarab_count(parent);
+@@ -21707,7 +21720,7 @@
+ 		case 52: { // modify resource sources, with the encoded unit-count limit
+             int changed = 0;
+ 			for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) {
+-                if (unit_dying(u) || !ut_resource(u)) continue;
++                if (!ut_resource(u) || (unit_dying(u) && !pending_indexed_death241(u))) continue;
+                 if (a.num_n && changed >= a.num_n) break;
+ 				if (u->map_owner || !trigger_players_pred(owner, a.group_n, u->owner)) continue;
+ 				if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) continue;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -626,25 +626,30 @@
+         if (a.type == 23 || a.type == 43) {
+             if (a.location < 1 || size_t(a.location) > st.locations.size()) return 0;
+             if (a.type == 43 && a.num_n != 4 && a.num_n != 5 && a.num_n != 6) return 0;
++            // Set Invincibility (004C6B00) visits the pending unit and its
++            // passengers. Kill At explicitly skips Die orders.
++            auto skip=[&](unit_t* u) {
++                return ut_turret(u) || (unit_dying(u) && !(a.type==43 && pending_indexed_death241(u)));
++            };
+             const auto& loc = st.locations[a.location - 1];
+             a_vector<unit_t*> targets;
+             if (loc.area.from.x <= loc.area.to.x && loc.area.from.y <= loc.area.to.y)
+                 for (auto* u : find_units(loc.area))
+-                    if (!unit_dying(u) && !ut_turret(u) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
++                    if (!skip(u) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
+             // Height is checked on the visible container, not its hidden cargo.
+             // Retail KillAt applies the count to each player; passengers do not
+             // consume it. Snapshot cargo before killing can unlink the child.
+             for (int p : trigger_players(owner, a.group_n)) {
+                 int count = 0;
+                 std::function<void(unit_t*, bool)> apply = [&](unit_t* u, bool additional) {
+-                    if (unit_dying(u) || ut_turret(u)) return;
++                    if (skip(u)) return;
+                     if (a.type == 43 && (u->owner != p || (!game_st.retail_parity224 && u_hallucination(u)))) return;
+                     a_vector<unit_t*> children;
+                     if (unit_provides_space(u) && (a.type != 43 || !u_hallucination(u)))
+                         for (auto* child : loaded_units(u)) children.push_back(child);
+                     if (a.type == 23 && ut_worker(u) && u->worker.powerup) children.push_back(u->worker.powerup);
+                     for (auto* child : children) apply(child, true);
+-                    if (!trigger_unit_self_pred(owner, u, p, a.extra_n)) return;
++                    if (!trigger_unit_self_pred(owner,u,p,a.extra_n,a.type==43 && stock_rules241())) return;
+                     if (a.type == 23) {
+                         trigger_kill_unit(u);
+                         if (!additional) ++count;
+@@ -676,9 +681,10 @@
+             }
+             a_vector<unit_t*> targets;
+             for (auto* u : find_units(st.locations[source-1].area)) {
+-                if (unit_dying(u) || ut_turret(u) || !unit_is_at_elevation_flags(u,st.locations[source-1].elevation_flags)) continue;
++                const bool pending=a.type==42 && pending_indexed_death241(u);
++                if ((unit_dying(u) && !pending) || ut_turret(u) || !unit_is_at_elevation_flags(u,st.locations[source-1].elevation_flags)) continue;
+                 const bool matches = a.type == 42 && game_st.retail_parity224
+-                    ? trigger_unit_pred(owner,u,a.group_n,a.extra_n,true) : trigger_unit_self_pred(owner,u,a.group_n,a.extra_n);
++                    ? trigger_unit_pred(owner,u,a.group_n,a.extra_n,true,pending) : trigger_unit_self_pred(owner,u,a.group_n,a.extra_n);
+                 if (matches) targets.push_back(u);
+             }
+             if(a.type==42){
+@@ -688,7 +694,12 @@
+                     auto* u=targets.front();
+                     if (game_st.retail_parity224 && a.num_n != 0 && a.num_n != 4 && a.num_n != 5 && a.num_n != 6) return 0;
+                     const bool toggle = a.num_n == 6 || (game_st.retail_parity224 && a.num_n == 0);
+-                    set_doodad_state(u,a.num_n==4 || (toggle && (game_st.retail_parity224 ? unit_is_disabled(u) : u_disabled(u))));
++                    const bool enable=a.num_n==4 || (toggle && (game_st.retail_parity224 ? unit_is_disabled(u) : u_disabled(u)));
++                    // 004C7380 picks one object. Its Die order cannot accept a
++                    // new animation or sound. Enabling still clears Disabled.
++                    if (pending_indexed_death241(u)) {
++                        if (enable) u_unset_status_flag(u,unit_t::status_flag_disabled);
++                    } else set_doodad_state(u,enable);
+                 }
+                 return 0;
+             }
+@@ -784,8 +795,9 @@
+             const auto& loc = st.locations[a.location - 1];
+             a_vector<unit_t*> targets;
+             for (auto* u : find_units(loc.area)) {
+-                if (unit_dying(u) || ut_turret(u) || (!unit_is_carrier(u) && !unit_is_reaver(u))) continue;
+-                if (trigger_unit_self_pred(owner, u, a.group_n, a.extra_n) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
++                if (ut_turret(u) || (!unit_is_carrier(u) && !unit_is_reaver(u))) continue;
++                if (trigger_unit_self_pred(owner,u,a.group_n,a.extra_n,pending_indexed_death241(u)) &&
++                    unit_is_at_elevation_flags(u,loc.elevation_flags)) targets.push_back(u);
+             }
+             int count = 0;
+             for (auto* u : targets) {
+@@ -816,7 +828,7 @@
+         if(a.type==48||a.type==49||a.type==50||a.type==51){
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[a.location-1].area))if(!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n,game_st.retail_parity225 && a.type!=48)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
++            for(auto* u:find_units(st.locations[a.location-1].area))if(!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n,a.type==48 ? pending_indexed_death241(u) : game_st.retail_parity225)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+             int count=0,dest=a.group2_n==13?owner:a.group2_n,pct=std::max(0,std::min(100,a.group2_n));
+             for(auto* u:targets){
+                 if(a.type==50 && (!ut_has_energy(u) || u_hallucination(u)))continue;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -3111,8 +3111,11 @@
+         const auto id=get_unit_id(u).raw_value;
+         if (alert_cooldown>0 || regional_warning_until223.count(id)) return;
+         alert_cooldown=100;
++        // 0048E9F0 starts 100 local countdown steps. All units share the
++        // same 200 ms clock, independent of the 100 ms global warning.
++        const int until=event_tick+200-(stock_rules241() ? event_tick&1 : 0);
+         for (auto* nearby:find_units({pos-xy(352,352),pos+xy(352,352)}))
+-            regional_warning_until223[get_unit_id(nearby).raw_value]=event_tick+200;
++            regional_warning_until223[get_unit_id(nearby).raw_value]=until;
+         const int sound=attack_sound_for(u);
+         if (sound>=0 && (sound_flags223 & 1)) play_sound(sound,global_sound_position(),nullptr,false);
+         if(transmission_focus224())return;
+@@ -3407,8 +3410,20 @@
+         advance_dots226(ticks);
+         event_tick+=ticks;
+         alert_cooldown=std::max(0,alert_cooldown-ticks);
+-        for(auto it=regional_warning_until223.begin();it!=regional_warning_until223.end();)
++        const int regional_ticks=event_tick/2-(event_tick-ticks)/2;
++        for(auto it=regional_warning_until223.begin();it!=regional_warning_until223.end();) {
++            // 0048E9D1 walks the active list. Embarked units and workers
++            // inside a refinery keep their counter. Fog alone never pauses it.
++            if (stock_rules241()) {
++                auto* u=get_unit(unit_id(it->first));
++                if (!u || !u->sprite || unit_dying(u)) {
++                    it=regional_warning_until223.erase(it);
++                    continue;
++                }
++                if (us_hidden(u)) it->second+=regional_ticks*2;
++            }
+             if(it->second<=event_tick)it=regional_warning_until223.erase(it);else ++it;
++        }
+         for(size_t i=0;i<alerts.size();)
+             if((alerts[i].ttl-=ticks)<=0){alerts[i]=alerts.back();alerts.pop_back();}else ++i;
+     }

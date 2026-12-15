@@ -1,0 +1,187 @@
+--- a/app/src/main/java/org/openbw/androidtest/NativeMapInfo.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeMapInfo.java
+@@ -28,6 +28,9 @@
+   }
+   static final class Scan {
+     final LinkedHashMap<String, Section> last = new LinkedHashMap<String, Section>();
++    // String loaders ignore copies shorter than their count header. Retain
++    // the last admitted copy independently of the raw section inventory.
++    Section strings, wideStrings;
+     final ArrayList<Section> triggers = new ArrayList<Section>();
+     final ArrayList<Section> briefings = new ArrayList<Section>();
+     final ArrayList<Section> units = new ArrayList<Section>();
+@@ -63,6 +66,8 @@
+       if (length >= 0) {
+         Section section = new Section(body, length);
+         result.last.put(tag, section);
++        if (tag.equals("STR ") && length >= 2) result.strings = section;
++        if (tag.equals("STRx") && length >= 4) result.wideStrings = section;
+         if (tag.equals("TRIG")) result.triggers.add(section);
+         if (tag.equals("MBRF")) result.briefings.add(section);
+         if (tag.equals("UNIT")) result.units.add(section);
+@@ -79,6 +84,10 @@
+     // The game ignores an incomplete trailing section header. Required DIM validation
+     // below still rejects empty files and random short data.
+     return result;
++  }
++  static boolean useWideStrings(Scan scan, int version) {
++    return scan.wideStrings != null
++        && (!scan.last.containsKey("STR ") || version == 64 || version == 206);
+   }
+   static NativeMapInfo parse(byte[] data) throws IOException {
+     return parse(data, Charset.forName("windows-1252"));
+@@ -114,9 +123,8 @@
+     starts = countStarts; meleeCompatible = starts > 0;
+     if (!last.containsKey("OWNR")) for (int i = 0; i < 8; i++) if (startLocationPlayers[i]) owners[i] = 6;
+ 
+-    Section strings = last.get("STR "), strx = last.get("STRx");
+-    boolean wide = strx != null && (strings == null || version == 64 || version == 206);
+-    if (wide) strings = strx;
++    boolean wide = useWideStrings(scan, version);
++    Section strings = wide ? scan.wideStrings : scan.strings;
+     Section properties = last.get("SPRP");
+     title = properties != null && properties.length >= 4 ? string(data, strings, wide, u16(data, properties.offset), charset, 256) : "";
+     // The scrollable map dialog can display a full classic STR description.
+--- a/app/src/main/java/org/openbw/androidtest/NativeScenarioText.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeScenarioText.java
+@@ -14,16 +14,19 @@
+   };
+ 
+   NativeScenarioText(byte[] chk,NativeMapInfo.Scan scan,Charset charset) {
+-    NativeMapInfo.Section section=scan.last.get("STR "),wide=scan.last.get("STRx"),version=scan.last.get("VER ");
++    NativeMapInfo.Section version=scan.last.get("VER ");
+     int ver=version!=null&&version.length>=2?NativeMapInfo.u16(chk,version.offset):0;
+-    boolean extended=wide!=null&&(section==null||ver==64||ver==206);
+-    if(extended)section=wide;
++    boolean extended=NativeMapInfo.useWideStrings(scan,ver);
++    NativeMapInfo.Section section=extended?scan.wideStrings:scan.strings;
+     word=extended?4:2;this.charset=charset;
+     data=section==null?new byte[0]:Arrays.copyOfRange(chk,section.offset,section.offset+section.length);
+     count=data.length<word?0:(int)Math.min(extended?NativeMapInfo.u32(data,0):NativeMapInfo.u16(data,0),(data.length-word)/word);
+   }
+ 
+   String text(int id) {
++    // Classic consumers use the low WORD even when protected triggers keep
++    // padding in the action's upper bits. STRx indices remain full-width.
++    if(word==2)id&=0xffff;
+     if(id<=0||id>count)return "";
+     String found=cache.get(id);if(found!=null)return found;
+     int at=id*word;
+--- a/app/src/main/java/org/openbw/androidtest/NativeCampaign.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeCampaign.java
+@@ -1,6 +1,7 @@
+ package org.openbw.androidtest;
+ 
+ import java.util.*;
++import java.nio.charset.Charset;
+ import org.json.*;
+ 
+ /** The original CHK owns briefing text, portrait assignments, and voice timing. */
+@@ -11,6 +12,7 @@
+ 
+   final List<Action> actions = new ArrayList<Action>();
+   final NativeScenarioText strings;
++  final Charset textCharset;
+   String objectives = "", message = "", next = "";
+   int index = 0, talking = -1;
+   int[] portraits = {-1, -1, -1, -1};
+@@ -30,10 +32,15 @@
+   final ArrayDeque<Action> pendingSpeech = new ArrayDeque<Action>();
+ 
+   NativeCampaign(byte[] chk, int player) {
++    this(chk,player,false);
++  }
++
++  NativeCampaign(byte[] chk, int player, boolean customMap) {
+     if(player<0||player>=12)throw new IllegalArgumentException("Invalid scenario player");
++    textCharset=customMap?GameLanguage.mapCharset():GameLanguage.charset();
+     NativeMapInfo.Scan scan;
+     try{scan=NativeMapInfo.scan(chk);}catch(java.io.IOException invalid){throw new IllegalArgumentException(invalid.getMessage(),invalid);}
+-    strings=new NativeScenarioText(chk,scan,GameLanguage.charset());
++    strings=new NativeScenarioText(chk,scan,textCharset);
+     byte[] b=chk;NativeMapInfo.Section forces=scan.last.get("FORC");
+     int force=forces!=null&&player<8&&player<forces.length?b[forces.offset+player]&255:-1;
+     for(NativeMapInfo.Section briefing:scan.briefings)
+@@ -201,7 +208,7 @@
+     }
+     message=String.join("\n",messages);
+     missionVoice=j.optInt("voice");missionText=j.optInt("voiceText");int position=j.optInt("voicePosition",-1);
+-    if(missionVoice>0&&position>=0){NativeBridge.campaignSound(missionVoice);NativeBridge.seekSound(62,position);}
++    if(missionVoice!=0&&position>=0){NativeBridge.campaignSound(missionVoice);NativeBridge.seekSound(62,position);}
+     JSONArray pending=j.optJSONArray("pendingSpeech");
+     if(pending!=null) {
+       if(pending.length()>128)throw new JSONException("Too many queued transmissions");
+@@ -241,7 +248,7 @@
+   private void present(Action a, int frame) {
+     portraitSpeaking=false;
+     int length=0;
+-    if(a.sound>0){missionVoice=a.sound;missionText=a.text;length=NativeBridge.campaignSound(a.sound);}
++    if(a.sound!=0){missionVoice=a.sound;missionText=a.text;length=NativeBridge.campaignSound(a.sound);}
+     portraits[0]=a.unit;talking=0;
+     int duration=Math.max(length,Math.max(0,a.duration));
+     String value=text(a.text);
+@@ -260,7 +267,9 @@
+       if (a.length < 5) continue;
+       int type,id,wav,duration,unit;
+       try {
+-        type=Integer.parseInt(a[0]);id=Integer.parseInt(a[1]);wav=Integer.parseInt(a[2]);
++        // Native events export string operands with %u. Keep their raw bits;
++        // classic WORD narrowing belongs to the eventual string consumer.
++        type=Integer.parseInt(a[0]);id=Integer.parseUnsignedInt(a[1]);wav=Integer.parseUnsignedInt(a[2]);
+         duration=(int)Math.max(0,Math.min(Integer.MAX_VALUE,Long.parseLong(a[3])));unit=Integer.parseInt(a[4]);
+       }catch(NumberFormatException invalid){continue;}
+       if (type == 41) next = NativeArt.normal(text(id));
+@@ -270,7 +279,7 @@
+         Action speech=new Action();speech.text=id;speech.sound=wav;speech.duration=duration;speech.unit=unit;
+         // Trigger timing follows simulation speed, while audio follows real time.
+         // Queue the next line until the current recording finishes.
+-        if(wav>0&&(NativeBridge.playing(62)||!pendingSpeech.isEmpty())) {
++        if(wav!=0&&(NativeBridge.playing(62)||!pendingSpeech.isEmpty())) {
+           if(pendingSpeech.size()<128)pendingSpeech.add(speech);
+         } else present(speech,frame);
+       }
+@@ -291,7 +300,7 @@
+       messages.remove(i); messageEnds.remove(i);
+     }
+     if(runtimeText96){
+-      String[] rows=runtimeRows96(NativeBridge.text(16));
++      String[] rows=runtimeRows96(NativeBridge.text(16),textCharset);
+       message=runtimeOrdinary96(rows);runtimeHint96=rows[11];runtimeStatus96=rows[12];
+     }else{message=String.join("\n",messages);runtimeHint96=runtimeStatus96="";}
+     if (frame >= messageUntil && (portraitSpeaking||!NativeBridge.playing(62))) {
+@@ -299,12 +308,15 @@
+     }
+     String[] status = NativeBridge.text(6).split("\t");
+     if (status.length > 0) {
+-      try{int i=Integer.parseInt(status[0]);if(i>0)objectives=text(i);}catch(NumberFormatException ignored){}
++      try{int i=Integer.parseInt(status[0]);if(i!=0)objectives=text(i);}catch(NumberFormatException ignored){}
+     }
+   }
+ 
+   static String runtimeMessage96(String wire) {
+     return runtimeOrdinary96(runtimeRows96(wire));
++  }
++  static String runtimeMessage96(String wire,Charset charset) {
++    return runtimeOrdinary96(runtimeRows96(wire,charset));
+   }
+   private static String runtimeOrdinary96(String[] rows) {
+     boolean visible=false;for(int i=0;i<11;++i)visible|=!rows[i].isEmpty();
+@@ -312,6 +324,9 @@
+   }
+   private static String[] emptyRuntimeRows96(){String[] rows=new String[13];Arrays.fill(rows,"");return rows;}
+   private static String[] runtimeRows96(String wire) {
++    return runtimeRows96(wire,GameLanguage.charset());
++  }
++  private static String[] runtimeRows96(String wire,Charset charset) {
+     // Eleven fixed rows in native ring order, including blank/expired rows.
+     // Two special rows follow: upper-right text and command/status feedback.
+     // Do not route these through the immutable CHK cache or append duplicates.
+@@ -323,7 +338,7 @@
+       byte[] bytes=new byte[hex.length()/2];
+       for(int i=0;i<bytes.length;++i){int high=Character.digit(hex.charAt(i*2),16),low=Character.digit(hex.charAt(i*2+1),16);
+         if(high<0||low<0||(high|low)==0)return emptyRuntimeRows96();bytes[i]=(byte)((high<<4)|low);}
+-      decoded[row]=messageLines(NativeScenarioText.decode(bytes,0,bytes.length,GameLanguage.charset()));
++      decoded[row]=messageLines(NativeScenarioText.decode(bytes,0,bytes.length,charset));
+     }
+     return decoded;
+   }

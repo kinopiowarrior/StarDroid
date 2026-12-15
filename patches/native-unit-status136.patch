@@ -1,0 +1,90 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -848,6 +848,46 @@
+             }
+         }
+         return stat_name((int)id);
++    }
++    // Retail ranks use units.dat's sublabel and the explicit rank-increase byte;
++    // kill count is a separate display field, not a promotion rule in StarCraft I.
++    // Special hero captions follow the original getUnitRankString (0x0042F370).
++    const char* unit_rank_label136(const unit_t* u) {
++        if (!u || ut_building(u) || ut_powerup(u) || unit_is(u, UnitTypes::Terran_Civilian) ||
++            unit_is(u, UnitTypes::Terran_Vulture_Spider_Mine)) return "";
++        if (unit_is(u, UnitTypes::Hero_Gantrithor))
++            return u->unit_type->unit_map_string_index ? "" : stat_name(0x23b);
++        if ((unit_is(u, UnitTypes::Terran_Battlecruiser) || unit_is(u, UnitTypes::Hero_Norad_II) ||
++             unit_is(u, UnitTypes::Hero_Hyperion)) && ut_hero(u) && u->unit_type->unit_map_string_index)
++            return stat_name(0x23a);
++        if (unit_race(u) != race_t::terran) return "";
++        const int index = 0x515 + uint8_t(u->unit_type->sublabel) + uint8_t(u->rank_increase);
++        const char* label = stat_name(index);
++        return label[0] == '?' && !label[1] ? "" : label;
++    }
++    a_string unit_status_label136(const unit_t* u) {
++        // Retail status priority: owned hallucination, disabled building, acid
++        // spores, blind, parasite, detector, rank. Extra effects remain in the
++        // inspection tooltip rather than crowding this single console row.
++        if (u_hallucination(u) && (spectator || playback100.active || u->owner == my_player))
++            return stat_name(0x33f);
++        if (ut_building(u) && u_completed(u) && unit_is_disabled(u) &&
++            !u->current_build_unit && !unit_is_morphing_building(u) &&
++            !unit_is_researching(u) && !unit_is_upgrading(u))
++            return stat_name(0x33b + int(unit_race(u)));
++        if (u_completed(u) && u->acid_spore_count)
++            return format("%s (%d)", stat_name(0x513), u->acid_spore_count);
++        if (u_completed(u) && u->blinded_by) return stat_name(0x512);
++        if (u_completed(u) && u->parasite_flags) {
++            a_string label = "\x07";
++            // Keep imported language text, but enforce the requested green and
++            // avoid duplicate or conflicting table color-control bytes.
++            for (const unsigned char* p = (const unsigned char*)stat_name(0x33a); *p; ++p)
++                if (*p >= 32) label += char(*p);
++            return label;
++        }
++        if (unit_can_detect(u) && !u_hallucination(u)) return stat_name(0x33e);
++        return unit_rank_label136(u);
+     }
+ 	// upgrade/tech .label is a 1-based stat_txt index (0 = none), unlike the unit id.
+ 	const char* upgrade_name(const upgrade_type_t* up) { return stat_name(up->label - 1); }
+@@ -1943,10 +1983,13 @@
+ 		fx_add(sel->stasis_timer,                 "Stasis");
+ 		fx_add(sel->maelstrom_timer,              "Maelstrom");
+ 		fx_add(sel->blinded_by,                   "Blind");
+-		fx_add(sel->parasite_flags,               "Parasited");
+-        if (u_completed(sel) && unit_unpowered(sel)) fx = stat_name(829); // original red Unpowered
++        if (sel->parasite_flags) fx_add(true, stat_name(0x33a));
++        a_string status = name_only97 ? a_string() : unit_status_label136(sel);
++        // Retain this port's extra effect readout when no retail status/rank exists.
++        if (!name_only97 && status.empty()) status = fx;
+         if(name_only97)fx.clear();
+-		card_text += '\t'; card_text += fx.c_str();
++        card_text += '\t'; card_text += status;
++        card_text += '\t'; card_text += fx; // full effect list for the status tooltip
+ 		for (auto& c : card) {
+ 			// Icon frame for build/train buttons is the unit id; -1 for plain orders.
+ 			int icon = (c.ut != UnitTypes::None) ? (int)c.ut : -1;
+@@ -2028,7 +2071,7 @@
+ 			u->unit_type->has_shield ? u->shield_points.integer_part() : -1,
+ 			u->unit_type->shield_points,
+             unit_status_energy(u),unit_status_max_energy(u),panel96?int(panel96==2):(ut_building(u)?1:0),
+-			ut_detector(u) && !u_hallucination(u) && !unit_unpowered(u) ? 1 : 0, supplied,
++			unit_can_detect(u) && !u_hallucination(u) ? 1 : 0, supplied,
+ 			st.supply_used[u->owner][ri].raw_value / 2,
+ 			std::min<int>(max_supply95(u->owner,ri).raw_value / 2,available_supply(u->owner,ri).raw_value / 2),ri,cargo ? 1 : 0);
+ 		auto weapon = [&](const weapon_type_t* w, int hits) {
+@@ -3423,8 +3466,12 @@
+ 		unit_t* t = get_unit(flash_unit);
+ 		if (!t) return (uint8_t)line_move_color;
+ 		const int owner = observed_owner < 0 ? t->owner : observed_owner;
+-        return (uint8_t)(owner == my_player ? line_move_color
+-                      : owner < 8 ? line_atk_color : ring_neutral_color);
++        // Neutral/rescue controllers can occupy slots 0..7 in campaigns and UMS.
++        // Use the same relationship rule as persistent selection rings, including
++        // live alliance changes and the observed owner of a remembered building.
++        const int relation = selection_owner_offset(owner, ut_resource(t));
++        return (uint8_t)(relation == 0 ? line_move_color
++                      : relation == 16 ? line_atk_color : ring_neutral_color);
+ 	}
+ 	// Both live and remembered structures draw the target ring before their body.
+ 	// Fog snapshots bypass draw_sprite, so they need the same feedback hook.

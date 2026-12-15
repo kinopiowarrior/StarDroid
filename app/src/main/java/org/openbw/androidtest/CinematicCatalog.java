@@ -24,7 +24,7 @@ final class CinematicCatalog {
     new Entry(205, "protoss2", "The Ambush"),
     new Entry(207, "protoss3", "The Return to Aiur"),
     new Entry(210, "protoss4", "The Death of the Overmind"),
-    new Entry(308, "xprotoss", "The Destruction of Shakuras"),
+    new Entry(308, "xprotoss", "Fury of the Xel'Naga"),
     new Entry(408, "xterran", "UED Victory Report"),
     new Entry(510, "xzerg", "The Ascension")
   };

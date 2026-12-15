@@ -1,0 +1,207 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -318,7 +318,8 @@
+ 	int menu = 0;                                 // command card: 0 = root, 1 = build submenu
+ 	int place_ok_color = -1, place_bad_color = -1;
+ 	a_vector<uint8_t> ghost_ok, ghost_bad;   // src palette index -> tinted+dimmed index
+-	a_vector<uint8_t> ghost_buf;             // scratch for the rendered ghost frame
++	a_vector<uint8_t> ghost_alpha210;
++    std::array<uint8_t,1024> ghost_palette210{};
+     std::array<uint8_t, 1024> placement_palette158{};
+     std::array<std::array<uint8_t, 256>, 2> placement_original158{}, placement_lut158{};
+     std::array<bool, 2> placement_has_original158{};
+@@ -3391,12 +3392,62 @@
+                 int c = nearest_palette_color((4 * r + tr + 2) / 5,
+                                               (4 * g + tg + 2) / 5,
+                                               (4 * b + tb + 2) / 5);
+-				return (uint8_t)(c ? c : 1);   // keep 0 reserved as "empty" in the scratch buffer
++				return uint8_t(c);
+ 			};
+ 			ghost_ok[i]  = wash(20, 235, 60);
+ 			ghost_bad[i] = wash(235, 40, 40);
+ 		}
+ 	}
++
++    // Both renderers index the same foreground/background mixture. The GPU
++    // alpha-table convention places source index 1 in the first row.
++    void prepare_ghost_alpha210() {
++        const auto& wpe = tileset_img.wpe;
++        if (!ghost_alpha210.empty() && std::equal(ghost_palette210.begin(), ghost_palette210.end(), wpe.begin())) return;
++        std::copy_n(wpe.begin(), ghost_palette210.size(), ghost_palette210.begin());
++        build_ghost_luts();
++        ghost_alpha210.resize(256 * 256);
++        // HD draws the silhouette at 144/255 and adds a 64/255 wash.
++        constexpr int opacity = 172;
++        for (int front = 0; front < 256; ++front) {
++            const int row = uint8_t(front - 1) * 256;
++            for (int back = 0; back < 256; ++back) {
++                auto component = [&](int k) {
++                    return (wpe[front*4+k] * opacity + wpe[back*4+k] * (255-opacity) + 127) / 255;
++                };
++                ghost_alpha210[row + back] = uint8_t(nearest_palette_color(component(0), component(1), component(2)));
++            }
++        }
++    }
++
++    void draw_classic_ghost210(const grp_t& grp, xy center, bool ok, uint8_t* data, size_t pitch) {
++        const auto& frame = grp.frames.at(0);
++        const int x = center.x + int(frame.offset.x) - int(grp.width / 2) - screen_pos.x;
++        const int y = center.y + int(frame.offset.y) - int(grp.height / 2) - screen_pos.y;
++        const int left = std::max(0, x), top = std::max(0, y);
++        const int right = std::min(int(screen_width), x + int(frame.size.x));
++        const int bottom = std::min(int(screen_height), y + int(frame.size.y));
++        if (left >= right || top >= bottom) return;
++
++        prepare_ghost_alpha210();
++        const uint8_t* tint = (ok ? ghost_ok : ghost_bad).data();
++        uint8_t* origin = data + ptrdiff_t(y) * ptrdiff_t(pitch) + x;
++#ifdef STARDROID_HD2_RUNTIME
++        if (auto* scene = stardroid::remastered::live::current_scene; scene && scene->classic_active169()) {
++            stardroid::remastered::live::ClassicDraw169 options;
++            std::copy_n(tint, 256, options.remap.begin());
++            options.effect = 2;
++            options.table = ghost_alpha210.data();
++            options.table_size = ghost_alpha210.size();
++            if (classic_frame169(frame, origin, pitch, left-x, top-y, right-x, bottom-y, options)) return;
++        }
++        hd2_details.sync_indexed(left, top, right, bottom, hd2_palette);
++#endif
++        draw_frame(frame, false, origin, pitch, left-x, top-y, right-x, bottom-y,
++            [&](uint8_t foreground, uint8_t background) {
++                return ghost_alpha210[size_t(uint8_t(tint[foreground] - 1)) * 256 + background];
++            });
++    }
+ 
+ 	// Rasterize GRP frame `fi` into an RGBA icon: palette-expanded and nearest-neighbour
+ 	// downscaled to fit ICON_MAX. `pc` (or null) is the player-colour ramp for indices
+@@ -4369,7 +4420,6 @@
+ 			place_ok_color = nearest_palette_color(40, 240, 40);
+ 			place_bad_color = nearest_palette_color(240, 40, 40);
+ 		}
+-		if (ghost_ok.empty()) build_ghost_luts();
+ 
+ 		int tx, ty;
+ 		placement_tile(screen_to_map(mouse_x, mouse_y), tx, ty);   // ordinary tile rounding only
+@@ -4438,30 +4488,8 @@
+         }
+ #endif
+         if (!hd_ghost) {
+-		// Render the frame into a scratch buffer with the tint table applied, then
+-		// dithered-blit it (checkerboard = translucency).
+-		const grp_t* grp = global_st.image_grp[(size_t)type->flingy->sprite->image->id];
+-		const auto& frame = grp->frames.at(0);
+-		int fw = frame.size.x, fh = frame.size.y;
+-		const uint8_t* lut = (ok ? ghost_ok : ghost_bad).data();
+-		ghost_buf.assign((size_t)fw * fh, 0);
+-		draw_frame(frame, false, ghost_buf.data(), fw, 0, 0, fw, fh,
+-		           [lut](uint8_t c, uint8_t) { return lut[c]; });
+-
+-		int gx = center.x + (int)frame.offset.x - (int)grp->width / 2 - screen_pos.x;
+-		int gy = center.y + (int)frame.offset.y - (int)grp->height / 2 - screen_pos.y;
+-		for (int y = 0; y != fh; ++y) {
+-			int py = gy + y;
+-			if (py < 0 || py >= (int)screen_height) continue;
+-			const uint8_t* src = ghost_buf.data() + (size_t)y * fw;
+-			uint8_t* row = data + (size_t)py * data_pitch;
+-			for (int x = 0; x != fw; ++x) {
+-				if (!src[x] || ((x ^ y) & 1)) continue;   // 0 = empty, checkerboard = faded
+-				int px = gx + x;
+-				if (px >= 0 && px < (int)screen_width) put_indexed(row + px, src[x]);
+-			}
+-		}
+-
++            const auto* grp = global_st.image_grp[size_t(type->flingy->sprite->image->id)];
++            draw_classic_ghost210(*grp, center, ok, data, data_pitch);
+         }
+         if (anchor_guide) {
+             const int ox = tx * 32 - screen_pos.x, oy = ty * 32 - screen_pos.y;
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -48,6 +48,8 @@
+ struct image_data {
+ 	std::array<std::array<uint8_t, 8>, 16> player_unit_colors;
+ 	std::array<uint8_t, 16> player_minimap_colors;
++    struct custom_tint { std::array<uint8_t, 3> rgb{}; bool assigned = false; };
++    std::array<custom_tint, 16> remastered_player_tints{};
+ 	std::array<uint8_t, 152> blink_colors;
+ 	std::array<uint8_t, 24> selection_colors;
+ 	std::array<uint8_t, 24> hp_bar_colors;
+@@ -176,6 +178,7 @@
+ 			img.player_unit_colors[i][i2] = tunit_pcx.data[i * 8 + i2];
+ 		}
+ 	}
++	img.remastered_player_tints = {};
+ 	auto tminimap_pcx = load_pcx_file("game/tminimap.pcx");
+ 	if (tminimap_pcx.width != 16 || tminimap_pcx.height != 1) error("tminimap.pcx dimensions are %dx%d (16x1 required)", tminimap_pcx.width, tminimap_pcx.height);
+ 	for (size_t i = 0; i != 16; ++i) {
+@@ -1553,6 +1556,28 @@
+         }
+     }
+ 
++    // Twilight's 7/13 tower is painted into the terrain under its animated
++    // upper section. A Classic fallback over that HD base has a different
++    // palette and lights. Only use the baked frame if this is an actual CV5
++    // attachment; a standalone THG2 sprite still needs its normal fallback.
++    bool hd2_baked_doodad210(const image_t* image) const {
++        if (image->image_type->id != ImageTypes::IMAGEID_7_13_Twilight ||
++            image != image->sprite->main_image || game_st.tileset_index != 7 ||
++            !hd2_details.active() || !hd2_terrain.tile_count()) return false;
++        const xy position = image->sprite->position;
++        if (position.x < 0 || position.y < 0) return false;
++        const size_t x = unsigned(position.x) / 32, y = unsigned(position.y) / 32;
++        if (x >= game_st.map_tile_width || y >= game_st.map_tile_height) return false;
++        const size_t at = y * game_st.map_tile_width + x;
++        if (at >= game_st.gfx_tiles.size()) return false;
++        const size_t group = game_st.gfx_tiles[at].group_index();
++        const auto& cv5 = global_st.tileset_cv5[7];
++        if (group < 1024 || group >= cv5.size() / 52) return false;
++        const uint8_t* record = cv5.data() + group * 52;
++        const unsigned overlay = unsigned(record[4]) | (unsigned(record[5]) << 8);
++        return (record[3] & 0x10) && overlay == unsigned(image->sprite->sprite_type->id);
++    }
++
+     bool draw_hd2_image(const image_t* image, uint8_t* data, size_t pitch, size_t player_color,
+                         const fog_appearance* observed, bool cloak_shimmer = false) {
+         namespace hd2 = stardroid::remastered::live;
+@@ -1585,7 +1610,7 @@
+         const bool want_material = !shadow && !unlit_web180 && image->modifier!=12 && image->modifier!=17
+             && hd2::current_lighting && hd2::current_lighting->enabled;
+         const auto sprite = pack ? pack->get_for_render159(id, image->frame_index, want_material) : nullptr;
+-        if (!sprite || sprite->poses.empty()) return false;
++        if (!sprite || sprite->poses.empty()) return hd2_baked_doodad210(image);
+         auto pose = sprite->poses[0];
+         // A legal empty HD frame intentionally draws nothing.
+         if (pose.empty()) return true;
+@@ -1596,8 +1621,8 @@
+             owner = unsigned(image->modifier_data1);
+             player_color = st.players[owner].color;
+         }
+-        const auto ramp = observed && image->modifier != 14 ? observed->ramp :
+-            unit_player_colors101(owner, display_player_color(player_color, owner));
++        const size_t color_row = observed && image->modifier != 14 ? observed->color :
++            display_player_color(player_color, owner);
+         hd2::DrawOptions options;
+         options.unlit180=unlit_web180;
+         std::shared_ptr<const hd2::Sprite> warp_texture179;
+@@ -1648,13 +1673,19 @@
+             options.solid={{color[0],color[1],color[2]}};
+         }
+         if (hd2_details.gpu_active() && hd2::current_scene && hd2::async_render159.load(std::memory_order_relaxed) &&
+-            !hd2::current_scene->admit_sprite_upload198(pose, options.warp_texture179)) return false;
++            !hd2::current_scene->admit_sprite_upload198(pose, options.warp_texture179)) return hd2_baked_doodad210(image);
+         const auto* colors = tileset_img.wpe.data();
+         const bool flipped = i_flag(image, image_t::flag_horizontally_flipped);
+         const uint8_t white[] = {255, 255, 255};
+         const bool diffuse_only = want_material && (sprite->source_frame198.flags & stardroid::remastered::Frame::unlit);
+         options.flat_terrain_lighting = diffuse_only;
+-        const uint8_t* tint = diffuse_only ? white : colors + size_t(ramp[4]) * 4;
++        // Remastered's mask multiplies the authored diffuse or bright texel.
++        // Its team RGB comes from tminimap.pcx. The Classic GRP ramp already
++        // includes material shading and would darken these texels a second time.
++        const auto& custom = img.remastered_player_tints.at(color_row);
++        const uint8_t* team = custom.assigned ? custom.rgb.data()
++            : colors + size_t(img.player_minimap_colors.at(color_row)) * 4;
++        const uint8_t* tint = diffuse_only ? white : team;
+         if (!hd2_details.draw(pose, center.x, center.y, flipped, tint, hd2_palette, colors, data, shadow, options)) {
+             if (shadow || options.effect != hd2::SpriteEffect::Normal || options.opacity != 255) return false; // low-memory / 1x: use the original shadow lookup once
+             hd2::blit_reduced(pose, center.x, center.y, flipped, tint, hd2_palette, colors,

@@ -1,0 +1,89 @@
+package org.openbw.androidtest;
+import java.util.*;import android.graphics.*;
+public final class ObserverPanel159Harness {
+ static int checks;
+ static void check(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
+ static String snapshot(int frame){String s=frame+"\t-1\n";for(int p=0;p<8;p++){s+="R\t"+p+"\t"+(p%3)+"\t"+p+"\t1000\t200\t20\t40\t10\t5\tComputer "+(p+1)+"\n";for(int i=0;i<(p==0?11:1);i++)s+="P\t"+p+"\t1\t"+i+"\t50\t100\t2\t1\t"+i+"\t0\n";}return s;}
+ static void render(Surface159 s){s.buttons.clear();s.labels.clear();s.productionIcons=0;s.drawObserverStatistics159(new Canvas());}
+ static Button find(Surface159 s,String label){for(Button b:s.buttons)if(b.label.equals(label))return b;throw new AssertionError("Missing button "+label);}
+ public static void main(String[] args){
+  Surface159 s=new Surface159();s.page="custom";s.customRace=2;s.openLocalRace159();s.drawLocalRace159(new Canvas());
+  check(s.buttons.size()==6,"Local race chooser lost a choice");find(s,"Observer").action.run();check(s.customSetup.localObserver159&&s.customSetup.controllers[0]==2,"Observer race did not create a viewer");
+  s.setObserverRole159(s.customSetup,false);check(s.customRace==2&&s.customSetup.controllers[0]==1,"Leaving observer failed to restore original race");
+  s.openLocalRace159();s.drawLocalRace159(new Canvas());find(s,"Random").action.run();check(s.customRace==-1&&!s.customSetup.localObserver159,"Random became inaccessible after Observer");
+  s.multiplayerSetup=true;s.openLocalRace159();check(s.modal.isEmpty(),"Multiplayer exposed local Observer");s.multiplayerSetup=false;s.customSetup.useMapSettings=true;s.openLocalRace159();check(s.modal.isEmpty(),"UMS exposed local Observer");s.customSetup.useMapSettings=false;s.page="game";
+  for(int starts:new int[]{2,4,8})for(boolean teams:new boolean[]{false,true}){
+   s.page="custom";s.customSetup=new MatchSetup(false);s.customSetup.limit(starts);s.customSetup.teamGame=teams;for(int i=1;i<starts;i++)s.customSetup.controllers[i]=2;s.customRace=2;s.setObserverRole159(s.customSetup,true);s.buttons.clear();s.drawCustomPlayers160(new Canvas(),s.customSetup);
+   Button observer=find(s,"Observer");check(observer.rect.top==315,"Observer row is not first");int computerRows=0;for(Button b:s.buttons){check(!b.label.contains("tap to observe")&&!b.label.contains("tap to play"),"Old role toggle retained");check(b.rect.bottom<=480&&b.rect.top>=315,"Roster outside original slots panel");if(b.label.equals("Computer"))computerRows++;}
+   check(computerRows==Math.min(7,starts),"Combat row count wrong");observer.action.run();check(s.modal.equals("local-race159"),"Observer row cannot return to race selection");s.buttons.clear();s.drawLocalRace159(new Canvas());find(s,"Protoss").action.run();check(!s.customSetup.localObserver159&&s.customSetup.controllers[0]==1,"Observer dropdown cannot return to play");
+  }
+  s.buttons.clear();s.multiplayerSetup=true;s.drawCustomPlayers160(new Canvas(),s.customSetup);check(s.buttons.isEmpty(),"Multiplayer exposed local observer roster");s.multiplayerSetup=false;s.customSetup=new MatchSetup(false);s.page="game";
+  s.activeGame=true;NativeBridge.active=1;NativeBridge.frame=100;NativeBridge.view=-1;NativeBridge.wire=snapshot(100);
+  s.openObserverStatistics159();check(s.modal.equals("observer-stats159"),"Live observer cannot open stats");
+  for(int width:new int[]{640,853,1040}){
+   s.logicalWidth=width;render(s);check(s.productionIcons==4,"Production page not bounded to four items");
+   check(s.labels.contains("Workers")&&s.labels.contains("Army")&&s.labels.contains("Supply"),"Economy fields missing");
+   for(Button b:s.buttons)check(b.rect.left>=0&&b.rect.top>=0&&b.rect.right<=width&&b.rect.bottom<=480,"Button outside phone viewport");
+   for(int i=0;i<s.buttons.size();i++)for(int j=i+1;j<s.buttons.size();j++){
+    RectF a=s.buttons.get(i).rect,b=s.buttons.get(j).rect;
+    check(!(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom),"Statistics buttons overlap");
+   }
+  }
+  find(s,">").action.run();render(s);check(s.productionIcons==4&&s.observerProductionPage159==1,"Next page failed");
+  find(s,">").action.run();render(s);check(s.productionIcons==3&&!find(s,">").enabled,"Last page not bounded");
+  Button player=null;for(Button b:s.buttons)if(b.label.isEmpty()&&b.rect.top==112)player=b;
+  check(player!=null,"Player rows are not selectable");player.action.run();render(s);check(s.observerDetail159==1&&s.productionIcons==1&&s.observerProductionPage159==0,"Selecting player mixed production");
+  for(Button b:s.buttons)check(!b.label.equals("Watch player"),"Watch player must be removed");
+  find(s,"Close").action.run();check(s.modal.isEmpty(),"Statistics Close does not dismiss");
+  s.setObserverView159(1);check(NativeBridge.lastCommand==49&&NativeBridge.view==1,"Observer view uses wrong command");
+  s.openObserverStatistics159();render(s);int reads=NativeBridge.reads;s.clock=200;NativeBridge.frame++;render(s);check(NativeBridge.reads==reads,"Stats scan runs more than four times/sec");
+  s.clock=251;render(s);check(NativeBridge.reads==reads+1,"Stats failed to refresh");reads=NativeBridge.reads;
+  s.clock=1000;render(s);check(NativeBridge.reads==reads,"Paused stats re-scan unchanged simulation");
+  NativeBridge.frame=2;render(s);check(NativeBridge.reads==reads+1,"Replay rewind retained later snapshot");
+  s.replayGame=true;s.replayPlayers=Arrays.asList(0,7);s.replayNames.put(7,"한국어 / Игрок / 日本語");
+  check(s.observerPlayerName159(s.observerStats159.player(7)).equals("한국어 / Игрок / 日本語"),"Decoded legacy replay name lost or looked up by list index");
+  check(s.observerPlayerName159(s.observerStats159.player(1)).equals("Computer 2"),"Missing decoded replay name lacks fallback");
+  render(s);check(s.labels.contains("한국어 / Игрок / 日本語"),"Statistics renderer lost decoded replay name");
+  s.setObserverView159(2);check(NativeBridge.lastCommand==31&&NativeBridge.view==2,"Replay view uses observer command");
+  s.replayGame=false;NativeBridge.active=0;s.modal="";s.openObserverStatistics159();check(s.modal.isEmpty(),"Ordinary player entered statistics");
+  NativeBridge.active=1;s.buttons.clear();NativeBridge.view=-1;NativeBridge.mask=(1<<0)|(1<<7);s.drawObserverControls159(new Canvas());find(s,"All players").action.run();check(NativeBridge.view==0,"First observer view skipped");
+  s.buttons.clear();s.drawObserverControls159(new Canvas());find(s,"Player 1").action.run();check(NativeBridge.view==7,"View cycle skipped sparse final slot");
+  s.buttons.clear();s.drawObserverControls159(new Canvas());find(s,"Player 8").action.run();check(NativeBridge.view==-1,"View cycle failed to return All");
+  s.openObserverStatistics159();NativeBridge.wire="corrupt";render(s);check(s.observerStats159==null&&s.labels.contains("Statistics unavailable"),"Malformed stats crash instead of bounded fallback");
+  find(s,"Close").action.run();check(s.modal.isEmpty(),"Stats cannot close");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+ }
+}
+final class Button {RectF rect;Runnable action;boolean enabled;String label;Button(RectF r,Runnable a,boolean e,String l){rect=r;action=a;enabled=e;label=l;}}
+final class NativeBridge {
+ static int active,frame,view,mask,reads,lastCommand;static String wire;
+ static int value(int key,int n){return key==64?active:key==8?frame:key==65||key==27?view:key==66?mask:0;}
+ static String text(int key){reads++;return wire;}
+ static void command(int command,int a,int b,int c,int d){lastCommand=command;if(command==49||command==31)view=a;}
+}
+final class PortText {static String text(String s){return s;}}
+final class NativeArt {static final Paint PIXELS=new Paint();static class Font{}}
+final class RemasteredArt {static void draw(Canvas c,Bitmap b,Rect source,RectF dest,Paint p){}}
+final class Hud159 {
+ NativeArt.Font menuSmall=new NativeArt.Font(),menuLarge=menuSmall,menuTiny=menuSmall;Surface159 s;
+ Hud159(Surface159 s){this.s=s;}void close(){}String unitName(int id,String fallback){return "Marine "+id;}String string(int n,String fallback){return "Research "+n;}
+ Bitmap icon(int id,int color){s.productionIcons++;return new Bitmap();}
+ void singleLine137(Canvas c,NativeArt.Font f,String text,float x,float y,int width,int color){s.labels.add(text);}
+}
+final class Campaign159 {void poll(){}}
+final class Glue159 {NativeArt.Font large=new NativeArt.Font(),small=large;}
+final class Surface159 {
+ boolean activeGame,replayGame,replaySeeking,multiplayerSetup;String page="game",modal="",selectedProfile="Test Profile";int customRace=-1,customRaceBeforeObserver159=-1;Glue159 glue=new Glue159();double clock;int logicalWidth=640,missionRace=1,productionIcons;
+ ObserverStats159 observerStats159;double observerStatsAt159=-1;int observerStatsFrame159=-1,observerStatsView159=-2,observerDetail159=-1,observerProductionPage159;
+ Map<Integer,String>replayNames=new HashMap<>();MatchSetup customSetup=new MatchSetup(false);List<Integer> replayPlayers=Arrays.asList(0,1,2),replayRaces=Arrays.asList(1,2,0);Campaign159 campaign;
+ List<Button>buttons=new ArrayList<>();List<String>labels=new ArrayList<>();Hud159 hud=new Hud159(this);Paint paint=new Paint();
+ void cancelGesture(){}void closeChat(){}void resetDesktop(boolean on){}void clearReplayPresentation(){}Hud159 createHud(int race){return new Hud159(this);}void music(String phase){}
+ void drawMapTeam(Canvas c,int team,float x,float y,int w,int h){}void lobbyColorButton(Canvas c,MatchSetup s,int slot,float x,float y,int w,int h,boolean lobby,boolean enabled){}
+ void drawMapPopupBackground114(Canvas c,float x,float y,int w,int h){}void redButton(Canvas c,String text,float x,float y,int w,int h,Runnable action,boolean enabled){replayActionButton(c,text,x,y,w,h,action,enabled);}
+ void replayPanel(Canvas c,float x,float y,int w,int h){}void dimBackground134(Canvas c,int color){}int lobbyColorArgb(int color){return 0xff000000;}
+ NativeArt.Font replayFont(boolean large){return hud.menuSmall;}
+ void uiLine(Canvas c,String text,NativeArt.Font font,float x,float y,int width,int height,int align,int color){labels.add(text);}
+ void add(RectF rect,Runnable action,boolean enabled){buttons.add(new Button(rect,action,enabled,""));}
+ void replayActionButton(Canvas c,String text,float x,float y,int width,int height,Runnable action,boolean enabled){buttons.add(new Button(new RectF(x,y,x+width,y+height),action,enabled,text));}
+ /* PRODUCTION_METHODS */
+}

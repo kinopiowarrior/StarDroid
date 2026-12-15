@@ -1,0 +1,40 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "witnesses": [
+    {
+      "name": "select-first-foreign-or-additional-owned",
+      "address": "0x49af97",
+      "bytes": "85db7e1a8bcee8ce07feff85c0740c0fb64e4c3b0d78265100740333c0c3"
+    },
+    {
+      "name": "shift-select-first-foreign-or-additional-owned",
+      "address": "0x4c2690",
+      "bytes": "85ff7e178bcee8d590fbff85c0742f0fb6464c3b05782651007523"
+    },
+    {
+      "name": "select-calls-admission-and-increments-only-if-accepted",
+      "address": "0x4c27fa",
+      "bytes": "66837e640e7410e87a87fdff85c08b3d7c265100740143"
+    },
+    {
+      "name": "selection-iterator-no-owner-filter",
+      "address": "0x49a850",
+      "bytes": "538a1db684620080fb0c720433c05bc3a17c2651000fb6cb568d0440578d34818b04b5e884620085c0741d8b480c85c9740d8a484d84c9750f80784e0175098bf8e85affffffebd85ffec35e881db68462005bc3"
+    },
+    {
+      "name": "merge-archon-first-selected-tech-check",
+      "address": "0x4c0e90",
+      "bytes": "558bec83ec5456c605b684620000e8ad99fdff8bf085f60f8498010000a17826510057508bc6bf17000000e8c0cefaff83f8010f857b01000033c0b90c0000008d7dac53f3ab33ffbb430000008d490066395e6475058974bd"
+    },
+    {
+      "name": "merge-dark-archon-first-selected-tech-check",
+      "address": "0x4c0cd0",
+      "bytes": "558bec83ec5456c605b684620000e86d9bfdff8bf085f60f8498010000a17826510057508bc6bf1c000000e880d0faff83f8010f857b01000033c0b90c0000008d7dac53f3ab33ffbb3d0000008d490066395e6475058974bd"
+    },
+    {
+      "name": "shift-select-raw-count-cap-before-id-filter",
+      "address": "0x4c25da",
+      "bytes": "0fb6c28d140883fa0c0f8f5e010000"
+    }
+  ]
+}

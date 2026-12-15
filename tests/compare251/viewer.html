@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StarDroid 1.9.70 · Frame comparison</title>
+<style>
+:root{color-scheme:dark;--base:#0b1116;--panel:#111d25;--ink:#f4f7f8;--sub:#aebfcb;--line:#2b3b46;--mint:#7ce7c4;--amber:#ffbd77;--blue:#a3ceff;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main,header,footer{width:min(100% - 56px,1100px);margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,5vw,57px);font-weight:650;letter-spacing:-.055em;line-height:1.08}h2{font-size:clamp(23px,2.4vw,30px);letter-spacing:-.036em;font-weight:640;line-height:1.18}h3{font-size:19px;letter-spacing:-.02em}p{max-width:53rem;color:var(--sub);line-height:1.62}p+p{margin-top:12px}
+header,.row,.flex,.controls{display:flex;align-items:center;gap:12px}header{justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--line);font-size:14px}header b{font-size:17px;letter-spacing:-.03em}header span,.muted,small{color:var(--sub)}svg{display:block}header svg{color:var(--mint)}
+button,input,select{font:inherit;min-width:0;color:var(--ink);background:#172631;border:1px solid #394c5a;border-radius:8px;min-height:42px;padding:8px 12px}button,select{cursor:pointer}button{font-size:14px;font-weight:580}button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.4;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+a{color:var(--sub);text-decoration:none}a:hover{color:var(--mint)}nav{display:flex;gap:22px}section{padding:39px 0;border-bottom:1px solid var(--line)}.hero{padding:47px 0 34px}.eyebrow{color:var(--mint);font:600 12px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}.hero p{font-size:17px;margin-top:16px}.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:30px}.metric{padding:0 18px;border-left:2px solid var(--line)}.metric:first-child{border-color:var(--mint)}.metric b{display:block;font-size:clamp(26px,3.5vw,39px);line-height:1.28;font-weight:600;letter-spacing:-.04em}.metric span{color:var(--sub);font-size:14px}.good{color:var(--mint)}.old{color:var(--amber)}.ref{color:var(--blue)}.row{justify-content:space-between;flex-wrap:wrap}.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;margin-top:20px;overflow:hidden}.panel>div{min-width:0}.viewer{display:grid;grid-template-columns:1fr 1fr}.view{padding:24px}.readings{border-left:1px solid var(--line);background:#101a22;padding:24px;display:flex;flex-direction:column;justify-content:center}
+#sample{width:min(100%,320px)}.frame{font:600 24px/1.2 var(--mono)}#caption{min-height:76px;font-size:15px;margin-top:14px}.controls{margin-top:18px}.controls button{padding:5px 12px;font-size:20px;min-width:42px}#slider{padding:0;flex:1;width:100%;accent-color:var(--mint);cursor:pointer;border:0;background:none}.axis{display:flex;justify-content:space-between;font:12px var(--mono);color:var(--sub)}.strips{margin-top:19px;display:grid;gap:7px}.strip{display:flex;gap:3px;height:16px}.strip i{flex:1;background:#28433f;border-radius:2px}.strip .yes{background:#52ad95}.strip .no{background:#da9250}.strip i.at{outline:1px solid #fff;outline-offset:1px}.striplabel{display:flex;justify-content:space-between;color:var(--sub);font-size:12px}.legend{font-size:12px;color:var(--sub);display:flex;gap:16px;align-items:center}.legend span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--mint);margin-right:6px}.legend span+span:before{background:var(--amber)}#event{background:#19352f;color:var(--mint);border-color:#2d6152}
+table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:13px 0;border-bottom:1px solid var(--line)}th{color:var(--sub);font-weight:540;font-size:13px}td{font-size:15px}tr:last-child td{border-bottom:0}td.num,th.num{text-align:right}.readings td:last-child{font:600 17px var(--mono);text-align:right}.readings td:first-child{font-weight:530}.readings td{padding:16px 0}.detail{font-size:13px;overflow-wrap:anywhere;margin-top:12px;color:var(--sub)}#setup{font-family:var(--mono);font-size:12px;color:var(--sub);overflow-wrap:anywhere;margin-top:9px}summary{cursor:pointer}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:22px}.duo article{padding:24px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}.duo p,.sm{font-size:14px}.duo h3{margin-bottom:12px}.duo p strong{font-weight:620;color:var(--ink)}.sectionLead{margin-top:15px}.summaryTable{margin-top:12px}.summaryTable td:nth-child(n+2){font-family:var(--mono)}.summaryTable th,.summaryTable td{padding-right:12px}.summaryTable :is(th,td):last-child{padding-right:0}.group{display:flex;gap:7px;flex-wrap:wrap;margin-top:22px}.group button[aria-pressed=true]{background:#19352f;border-color:#519a84;color:var(--mint)}
+.filters{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:12px;margin:18px 0}.filters label{color:var(--sub);font-size:13px}.filters :is(select,input){width:100%;margin-top:6px;font-size:15px}.filters input::placeholder{color:#9aafbc}.data{margin-top:9px}.data details{border-bottom:1px solid var(--line)}.data summary{display:grid;align-items:center;grid-template-columns:22px minmax(100px,1fr) 1.5fr 120px 85px;gap:8px;list-style:none;padding:13px 0;font-size:14px}.data summary::-webkit-details-marker{display:none}.data summary:before{content:'+';color:var(--sub);font-size:17px}.data details[open] summary:before{content:'−'}.data summary span{overflow-wrap:anywhere}.data details p{font-size:14px;margin:4px 0 16px 30px;overflow-wrap:anywhere}.data summary span:last-child,.data summary span:nth-last-child(2){text-align:right}.pager{margin-top:18px}.pager small{font-size:14px}.mono{font:13px var(--mono)}.fineprint{padding-bottom:30px}.fineprint h3{margin-bottom:10px}footer{padding:22px 0 42px;color:var(--sub);font-size:13px}.tight{border:0;padding-bottom:4px}
+@media(max-width:760px){main,header,footer{width:calc(100% - 32px)}nav{gap:13px}nav a:nth-child(2){display:none}.hero{padding:33px 0 24px}.hero p{font-size:15px}.metrics{gap:12px;grid-template-columns:1fr 1fr}.metric{padding-left:11px;padding-right:0}.metric:first-child{grid-column:1/-1}.metric b{font-size:27px}.metric span{font-size:13px}.viewer,.duo{grid-template-columns:1fr}.duo{gap:14px}.duo article{padding:18px}.view,.readings{padding:17px}.readings{border:0;border-top:1px solid var(--line)}.readings td{padding:11px 0}.frame{font-size:20px}#event{font-size:13px}#caption{min-height:0;font-size:14px}#sample{width:100%}section{padding:28px 0}.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}.filters :is(select,input){font-size:16px}.data summary{grid-template-columns:17px 1fr 82px 57px;font-size:13px;gap:6px}.data summary span:nth-child(2){display:none}.summaryTable :is(td,th){font-size:13px;padding-right:6px}.controls{gap:9px}.strip{gap:2px}.legend{gap:11px}.readings td:last-child{font-size:15px}.metric:first-child b{color:var(--mint)}}
+@media(max-width:425px){nav{display:none}.flex{gap:9px}header{justify-content:flex-start;gap:9px}.pager{gap:8px}.pager button{font-size:13px;padding:7px 9px}.pager small{font-size:12px}}
+select,button,input{font-family:Arial,sans-serif}select{height:44px;line-height:normal;padding-block:0}
+body{font-family:Arial,sans-serif}.strips{grid-template-columns:46px minmax(0,1fr);align-items:center}.stripname{font:12px var(--mono);color:var(--sub)}.axis{grid-column:2}.legend{grid-column:1/-1;margin-top:7px}.hero{padding-block:35px 30px}.hero p{margin-top:14px}
+@media(max-width:760px){header{padding:13px 0}.hero{padding:25px 0 21px}.metrics{margin-top:20px}.strips{grid-template-columns:42px minmax(0,1fr)}.hero h1{font-size:31px}.hero p{font-size:15px}.viewer{margin-top:13px}.metrics .metric:first-child{grid-column:1/-1;display:flex;align-items:center;gap:10px}.metric b{font-size:24px}.readings td{padding-block:9px}}
+
+.alert{display:block;padding:13px 16px;margin-top:23px;color:#efd4ad;border-radius:8px;background:#251f1a;border:1px solid #4d402f;font-size:14px;line-height:1.5}
+.alert span{color:var(--amber);font-weight:600}
+.alert:hover{color:#fff;border-color:var(--amber)}
+.revision{padding:18px 0 6px;line-height:1.6;color:var(--sub);max-width:84ch}
+.revision b{color:var(--ink)}
+.casegrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.casegrid article{border:1px solid var(--line);border-radius:13px;background:var(--panel);padding:22px}
+.casegrid h3{margin:8px 0 14px}
+.casegrid .eyebrow{color:var(--amber)}
+.casegrid p{font-size:15px;line-height:1.6}
+.casegrid .formula{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#101a22;border-radius:10px;padding:13px 15px;margin:0 0 14px;font:600 17px var(--mono)}
+.formula small{font:13px Arial;display:block;margin-bottom:8px;color:var(--sub)}
+button#inspectReplay{margin:6px 0 0}
+.summaryTable :is(td,th):first-child{padding-right:15px}
+#counts td{line-height:1.45}
+#shotText,#replayText,#scope{margin-bottom:9px}
+.data details p{white-space:pre-line}
+@media(max-width:760px){.casegrid{grid-template-columns:1fr}.casegrid article{padding:17px}.casegrid .formula{padding:12px;font-size:15px}.summaryTable :is(td,th){padding-right:5px}.summaryTable :is(td,th):first-child{padding-right:7px}.summaryTable :is(td,th):last-child{padding-right:0}.summaryTable tr td{font-size:12px}#counts td:first-child{overflow-wrap:anywhere}.alert{font-size:13px;margin-top:17px}.casegrid .eyebrow{letter-spacing:.06em}.data summary{grid-template-columns:14px 1fr 83px 66px}}
+@media(max-width:399px){.casegrid .formula{font-size:14px}.summaryTable th{font-size:11px}.frame{font-size:18px}.view{padding:14px}}
+</style></head>
+<body>
+<header><div class="flex"><svg viewBox="0 0 30 30" height="31" aria-hidden="true"><path d="M15 2l12 7v12l-12 7L3 21V9Z" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M15 6l2.3 6.7L24 15l-6.7 2.3L15 24l-2.3-6.7L6 15l6.7-2.3Z" fill="currentColor"/></svg><b>StarDroid</b><span>1.9.70 · Build 251</span></div>
+<nav><a href="#frames">Frames</a><a href="#results">Findings</a><a href="#browse">Test results</a></nav></header>
+<main>
+<section class="hero"><div class="eyebrow">Android engine &nbsp; / &nbsp; PC 1.16.1</div><h1>Frame comparison</h1>
+<p id="intro"></p>
+<div class="metrics"><div class="metric"><b class="good" id="gaps"></b><span>Differences in controlled tests</span></div>
+<div class="metric"><b id="caseCount"></b><span>Controlled sequences</span></div>
+<div class="metric"><b id="frameCount"></b><span>Simulation frames</span></div></div>
+<a class="alert" href="#field"><span>Two replay differences</span> &nbsp; PC spell tests support both changes. See the affected frames ↓</a></section>
+<section id="frames"><div class="row"><div><div class="eyebrow">01 &nbsp; / &nbsp; Before and after</div><h2>Inspect a change</h2></div><select id="sample" aria-label="Choose a comparison"></select></div>
+<div class="panel viewer"><div class="view"><div class="row"><b class="frame" id="frame"></b><button id="event">Jump to change</button></div>
+<div class="controls"><button aria-label="Previous frame" id="back">‹</button><input type="range" id="slider" aria-label="Frame" min="0" max="24"><button aria-label="Next frame" id="next">›</button></div>
+<div class="strips"><span class="stripname">1.9.69</span>
+<div class="strip" id="before"></div><span class="stripname">1.9.70</span><div class="strip" id="after"></div><div class="axis"><span id="lo"></span><span id="hi"></span></div>
+<div class="legend"><span>Matches PC</span><span>Differs from PC</span></div></div></div>
+<div class="readings"><div class="row"><h3 id="metric"></h3></div><table id="values"><tbody><tr><td>PC 1.16.1</td><td id="pc" class="ref"></td></tr><tr><td>StarDroid 1.9.69</td><td id="old"></td></tr><tr><td>StarDroid 1.9.70</td><td id="fresh"></td></tr></tbody></table><p id="caption"></p></div></div>
+<details class="detail"><summary>Show the input for this sequence</summary><div id="setup"></div></details></section>
+<section id="results"><div class="eyebrow">02 &nbsp; / &nbsp; Findings</div><h2>Where the builds differed</h2><p class="sectionLead">The counts below refer to sequences. Several can expose the same bug.</p>
+<table class="summaryTable"><thead><tr><th>Comparison</th><th class="num">Cases</th><th class="num">1.9.69<br>different</th><th class="num">1.9.70<br>different</th></tr></thead><tbody id="counts"></tbody></table>
+<p class="sectionLead sm" id="beforeNote"></p></section>
+<section class="duo" id="proof"><article><div class="eyebrow">Effects and shots</div><h3 id="shots"></h3><p id="shotText"></p><p id="poolText"></p></article>
+<article><div class="eyebrow">Desktop simulator</div><h3 id="replays"></h3><p id="replayText"></p><p><span id="captureText"></span></p></article></section>
+<section id="field"><div class="eyebrow">03 &nbsp; / &nbsp; Attitude SE 2.1</div><h2>Where the replay traces split</h2>
+<p class="revision">Both replays diverged from SC4J-SCR when a moving target disappeared. The original PC routines used its last position. These local tests explain the first split in each replay. Later frames remain unverified against Windows.</p>
+<div class="casegrid" id="eventCards"></div>
+<button id="inspectReplay">Show both replays</button>
+</section>
+<section id="browse"><div class="eyebrow">04 &nbsp; / &nbsp; Evidence</div><h2>Browse the tests</h2>
+<div class="group"><button id="games" aria-pressed="true">Controlled sequences</button><button id="reps" aria-pressed="false">Replay files</button></div>
+<div class="filters"><label>Search<input id="query" type="search" placeholder="Group or case input" autocomplete="off"></label><label id="groupBox">Group<select id="group"></select></label><label>Filter<select id="filter"></select></label></div>
+<div class="row"><small id="count" aria-live="polite"></small><button id="reset">Clear filters</button></div><div class="data" id="entries"></div>
+<div class="row pager"><button id="prevPage">Previous</button><small id="page"></small><button id="nextPage">Next</button></div></section>
+<section class="tight fineprint"><h3>What this covers</h3>
+<p class="sm" id="scope"></p><p class="sm">The tests run the native engine and the original Windows routines from shared opening states. They cover selected simulation fields and image records. They do not establish pixel or sound equivalence, full Windows game parity, phone performance or live multiplayer behavior. Strategic AI, UMS and EUD are outside this pass.</p></section>
+</main><footer>StarDroid &nbsp; / &nbsp; Normal Android edition &nbsp; / &nbsp; December 2026</footer>
+<script type="application/json" id="payload">@@RESULTS@@</script>
+<script>
+const {stats:s,examples,cases,replays}=JSON.parse(document.querySelector('#payload').textContent);
+const $=x=>document.getElementById(x),put=(id,v)=>$(id).textContent=v,fmt=x=>Number(x).toLocaleString('en-US');
+const el=(tag,t)=>{const v=document.createElement(tag);if(t!==undefined)v.textContent=t;return v};
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const total=s.total;
+put('intro',fmt(s.known.cases-s.known.remaining)+' sequences that differed in 1.9.69 now match the PC on the measured fields. These include spell placement, production queues, path data and animation layers.');
+put('caseCount',fmt(total.cases));put('frameCount',fmt(total.frames));put('gaps',fmt(total.different));
+const text=v=>v===null?'—':Array.isArray(v)?'('+v.join(', ')+')':String(v);
+for(const x of examples)$('sample').add(new Option(x.label[0],x.key));
+let ex=examples[0];
+function draw(){
+ const t=Number($('slider').value),row=ex.rows[t];
+ put('frame','Frame '+row[0]);put('old',text(row[1]));put('fresh',text(row[2]));put('pc',text(row[3]));
+ $('old').className=eq(row[1],row[3])?'good':'old';$('fresh').className=eq(row[2],row[3])?'good':'old';
+ $('back').disabled=t===0;$('next').disabled=t===ex.rows.length-1;
+ $('slider').setAttribute('aria-valuetext','Frame '+row[0]);
+ for(const id of ['before','after']){
+   const a=id==='before'?1:2;$(id).replaceChildren();
+   ex.rows.forEach((r,i)=>{const b=el('i');b.className=(eq(r[a],r[3])?'yes':'no')+(i===t?' at':'');b.title='Frame '+r[0]+' · '+text(r[a]);$(id).append(b)});
+ }
+}
+function jump(){ $('slider').value=ex.rows.findIndex(r=>r[0]===ex.frame);draw() }
+function selectExample(){
+ ex=examples.find(x=>x.key===$('sample').value);
+ put('metric',ex.label[1]);put('caption',ex.label[2]);put('setup',ex.case+(['affected','center','effect'].includes(ex.metric)?'':' · actor or shot index '+ex.actor));
+ put('lo',ex.rows[0][0]);put('hi',ex.rows.at(-1)[0]);$('slider').max=ex.rows.length-1;
+ put('event','Go to frame '+ex.frame);jump()
+}
+$('sample').onchange=selectExample;$('event').onclick=jump;$('slider').oninput=draw;
+$('back').onclick=()=>{$('slider').stepDown();draw()};$('next').onclick=()=>{$('slider').stepUp();draw()};selectExample();
+for(const [name,t,prior,gaps] of s.groups){
+ const tr=el('tr');[name,fmt(t),prior===null?'—':fmt(prior),fmt(gaps)].forEach((x,i)=>{const td=el('td',x);td.className=i===3?'num '+(gaps?'old':'good'):i?'num':'';tr.append(td)});$('counts').append(tr)
+}
+put('beforeNote','A dash marks new coverage without a prior result. The first two rows use the earlier audit. Where the PC effect simulation changed a primary image record, the earlier build was also retested. All 356 of those differences were confirmed.');
+put('shots',fmt(total.shotTicks)+' projectile updates');
+put('shotText','The checks follow '+total.shotTypes.length+' projectile types, including position, speed, state transitions, target coordinates, link presence and image layers. They also compare '+fmt(total.fxTicks)+' independent effect updates.');
+put('poolText','The smaller PC test pool ran out of space in '+s.capacity.smallDifferences+' sequence'+(s.capacity.smallDifferences===1?'':'s')+'. All '+s.capacity.cases+' Valkyrie cases were checked again with classic pool limits. The native traces stayed identical.');
+put('replays',fmt(s.replay.games-s.replay.diverged.length)+' of '+s.replay.games+' replay files matched');
+put('replayText','SC4J-SCR provided '+fmt(s.replay.frames)+' reference frames. Both traces matched for 410 full games and 10 partial games. A separate check covers '+fmt(s.replay.extra)+' frames after a pause or restart.');
+put('captureText','All '+fmt(s.captures.matched)+' samples from '+s.captures.count+' recorded PC Remastered games matched. Neither disputed replay has a recording in that set.');
+put('scope','The controlled tests cover '+fmt(total.actors)+' actor updates. Twelve extra calls to the PC routine failed after the target sprite was gone. StarDroid safely ignored those calls. They are excluded from the totals. A separate test confirmed that a released Probe retains its shields and a live Probe still takes damage.');
+for(const ev of s.events){
+ const article=el('article'),web=ev.spell===101;
+ const head=el('div','Frame '+fmt(ev.first)+'  /  '+ev.id);head.className='eyebrow';
+ const box=el('div');box.className='formula';
+ for(const [k,label,cls]of [['old','1.9.69','old'],['new','1.9.70 and PC','good']]){
+    const d=el('div');d.className=cls;d.append(el('small',label),document.createTextNode(web?text(ev[k][0]):ev[k].length+' units'));box.append(d);
+ }
+ article.append(head,el('h3',web?'Disruption Web':'Plague'),box,el('p',web?
+ 'Both Web centers shifted 23 pixels to the right. Keeping the target stationary reproduced the old coordinates.':
+ 'Two Zerglings gained Plague and one Marine avoided it. The random state split on impact. Unit data diverged one frame later.'));
+ $('eventCards').append(article)
+}
+let mode=0,page=0,filtered=[],size=12;
+const suiteNames=Array.from(new Set(cases.map(v=>v[0]))).sort();
+$('group').add(new Option('All groups',''));for(const name of suiteNames)$('group').add(new Option(name,name));
+function paint(){
+ $('entries').replaceChildren();const max=Math.max(1,Math.ceil(filtered.length/size));
+ const start=page*size;put('count',fmt(filtered.length)+(mode?' replay files':' sequences'));
+ put('page',(page+1)+' / '+max);$('prevPage').disabled=page===0;$('nextPage').disabled=page+1===max;
+ if(!filtered.length)$('entries').append(el('p','No matches. Try a different search or filter.'));
+ for(const r of filtered.slice(start,start+size)){
+    const d=el('details'),line=el('summary');let fields,description,ok;
+    if(!mode){
+        const [name,key,t,n,fx,shots,prior,gaps]=r;
+        ok=!gaps.length;fields=[name,prior===null?'New coverage':prior.length?'Earlier difference':'Earlier match',fmt(t)+' frames',ok?'Match':'Check'];
+        description='Input '+key+' · '+fmt(n)+' actor updates · '+fmt(shots)+' projectile updates · '+fmt(fx)+' effect updates.';
+        if(prior?.length)description+=' Earlier differences in '+prior.join(', ')+'.';
+    }else{
+        const [id,map,t,extra,partial,match,main,detail,captured,ref]=r;ok=match;
+        fields=[map,partial?'Partial':'Full',fmt(t)+' frames',match?'Match':'Differs'];
+        const event=s.events.find(v=>v.id===id);
+        description=id+' · '+(partial?'Partial reference. '+fmt(extra)+' additional frames checked separately.':'Full reference.');
+        if(event)description+=' First split at frame '+fmt(event.first)+' during '+(event.spell===101?'Disruption Web.':'Plague.');
+        if(captured)description+=' Matched '+fmt(captured)+' samples from a recorded game.';
+        description+='\nStarDroid SHA-256 · Main '+main+'\nDetail '+detail;
+        if(ref)description+='\nSC4J-SCR SHA-256 · Main '+ref[0]+'\nDetail '+ref[1];
+    }
+    fields.forEach((x,j)=>{let span=el('span',x);span.className=j===3?(ok?'good':'old'):j?'muted':'';line.append(span)});
+    d.append(line,el('p',description));$('entries').append(d)
+ }
+}
+function refresh(){
+ page=0;const query=$('query').value.trim().toLowerCase(),group=$('group').value,filter=$('filter').value;
+ filtered=(mode?replays:cases).filter(r=>{
+    if(query && !(r[0]+' '+r[1]).toLowerCase().includes(query))return false;
+    if(!mode&&group&&r[0]!==group)return false;
+    if(mode)return !filter||(filter==='split'?!r[5]:filter==='capture'?!!r[8]:filter==='partial'?r[4]:!r[4]);
+    if(filter==='old')return !!r[6]?.length;
+    if(filter==='fx')return r[4]>0;
+    if(filter==='shots')return r[5]>0;
+    if(filter==='new')return r[6]===null;
+    return true;
+ });paint()
+}
+function reset(){ $('group').value='';$('query').value='';$('filter').value='';refresh() }
+function switchMode(m){
+ mode=m;$('games').setAttribute('aria-pressed',String(!mode));$('reps').setAttribute('aria-pressed',String(!!mode));
+ $('groupBox').hidden=!!mode;$('query').placeholder=mode?'Map or replay ID':'Group or case input';
+ $('filter').replaceChildren();for(const [v,n]of(mode?[['','All replays'],['full','Full'],['partial','Partial'],['split','Differs from simulator'],['capture','PC recording available']]:[['','All results'],['old','Earlier difference'],['fx','With effects'],['shots','With shots'],['new','New coverage']]))$('filter').add(new Option(n,v));
+ reset()
+}
+$('query').oninput=refresh;$('group').onchange=refresh;$('filter').onchange=refresh;$('reset').onclick=reset;
+$('games').onclick=()=>switchMode(0);
+$('reps').onclick=()=>switchMode(1);
+$('inspectReplay').onclick=()=>{switchMode(1);$('filter').value='split';refresh();$('browse').scrollIntoView()};
+$('prevPage').onclick=()=>{page--;paint()};$('nextPage').onclick=()=>{page++;paint()};switchMode(0);
+</script></body></html>

@@ -1,0 +1,276 @@
+{
+  "suite": "UMS canonical trigger, transmission, clock, beacon, animation and flag-color regression",
+  "startedUtc": "2026-10-29T12:35:15.580081+00:00",
+  "compiler": "work/build-tools/w64devkit/bin/g++.exe",
+  "sourceHashesBefore": {
+    "native/runtime.cpp": "ace2a6a572bf657d90b2d7cb1243ac242e287ef38207890943d89101d5916e56",
+    "native/save_state.h": "eee75d59ec6588c68b89a81c62ebf7d64ffe77af369c655f63ed2fc0abdc921c",
+    "native/replay.h": "a4d347671151fec99bdd74ff75df6175d82f7c3f233b105aebd40b487681f452",
+    "native/multiplayer.h": "c17500e9601a9df90602479d019686d5b50bea1e295ff0b2afa23bc32b3791f2",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native/generated/wasm_main.cpp": "042a5de08fb85a9863d1f292be26ade601de317f5d5222c72805dc0ad494d19e",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native-engine/bwgame.h": "4759d82755c26795055220707a8f346e048487e16c9a5ae058bf29f3e93a960c",
+    "native-engine/web/campaign.h": "78a20ff740e33acc3a5372fe7265968ff829ef5e5f99e8fa44cb8338e7eda3eb",
+    "native-engine/ui/ui.h": "a42a64b70c7e0e60c983c89545817d704d48abbfcb81bb71fd7fe1644edc4fe6",
+    "native-engine/replay.h": "ebd6f000f942dd4e945ffa1baf6ebee87892d1c88c165db96ea8982cb0fc62b1",
+    "tests/native_ums_triggers89.cpp": "d35562ff2223613b8a5f00f37010f9cb1ff9bbcc9fb2501851e69cdaa465c20b",
+    "tests/native_ums_clock89.cpp": "60ea9a5bfa6243a46f4be86d86f7a92d2d2fbd3090e21897a9bb79fccc850067",
+    "tests/native_ums_transmission89.cpp": "5859c7660a0d4c53a89f0ffae893cb8e961ba429f0d5b02da266f299d4bd19d7",
+    "tests/native_ums_orders89.cpp": "28e78995bf9b5f336b9548bedcf730a97dd8c0c09e20a7e9f539318dbcbedffd",
+    "scripts/prepare_native.py": "3df31a123ab293ebb9d679faff33bfb90a6c4c75265f2c2b402cd19d2dfb5cc3"
+  },
+  "patchHashes": {
+    "patches/native-ums-clock89.patch": "8a245925e3dbedc223d8fa09c3c5c7e558dceaa3dbee4fdda05c7df46576ff42",
+    "patches/native-ums-counts89.patch": "2af9bfafbd2ac0aa7bd3029f07e78a4cb493b089843f75b8088e590214e1d90a",
+    "patches/native-ums-mapdata89.patch": "b0d3c6b4dc1acbb029cdd1378b2dbb02167bf8766c805fee9887b0c4ade216dd",
+    "patches/native-ums-orders89.patch": "53e1281822aabed721b272805ca2c376242b678714764b661b4ff0684eede034",
+    "patches/native-ums-replay89.patch": "076eab0c5fc944195fe6e0cdf0f60db76f1d63a058467a642370b695fb13da60",
+    "patches/native-ums-runtime89.patch": "3f9bb8778fa1adedcf0ec845fde4d5bdb3aa6ac5ff948ffaa61bea526018d8f6",
+    "patches/native-ums-save89.patch": "7984ef49d002e795ba4a238118f75f8d8f67019d20a2badc6ca963fdff62a629",
+    "patches/native-ums-transmission89.patch": "e517bda1464d1216dca4e8d0c3008011b038816a3d232259d6fa8c7d6848848b",
+    "patches/native-ums-triggers89.patch": "a29090cdd05684ac531018839f039c2b8909ebcef8098ca36700930eb69ff94a"
+  },
+  "runs": [
+    {
+      "name": "build-ums_clock89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat",
+      "argv": [
+        "C:\\Users\\PC\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build_host86.py",
+        "ums_clock89"
+      ],
+      "exitCode": 0,
+      "output": "Built ums_clock89\n",
+      "log": "validation/ums89-logs/canonical-build-ums_clock89.log"
+    },
+    {
+      "name": "run-ums_clock89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_clock89.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\data86"
+      ],
+      "exitCode": 0,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS unsigned death variables, Current/Force/All/unused players, comparisons, Set/Add/Subtract Score and save/load\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS Most/Least Command, location, kills, scores, all resource types and tied leaders\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS RemoveAt/resource affected-counts, real Carrier/Reaver hangars, caps/upgrades, Bring, save/load and ammunition used in combat\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS both Create actions apply UPRP slot, low-byte hangar, percentages and minimum HP\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS trigger kills/removals leave death/score counters alone, natural unsigned death increments, unit classes and hallucination exclusion\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS per-player waits, classic2-frame hyper cadence, preserved resumption/save/load,16-frame clocks, countdown pause/clamp and result settlement\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS Pause Game elapsed/countdown phase, trigger Wait continuation, resume, repeated pauses, save/load and replay advancement\nPASS 396 UMS trigger/clock checks\n",
+      "log": "validation/ums89-logs/canonical-run-ums_clock89.log",
+      "binarySha256": "058bd61f41dfa4f4542aebe3a3525a893c654f1d0a752cf3e3b31f616cced0c5"
+    },
+    {
+      "name": "build-ums_transmission89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat",
+      "argv": [
+        "C:\\Users\\PC\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build_host86.py",
+        "ums_transmission89"
+      ],
+      "exitCode": 0,
+      "output": "Built ums_transmission89\n",
+      "log": "validation/ums89-logs/canonical-build-ums_transmission89.log"
+    },
+    {
+      "name": "run-ums_transmission89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_transmission89.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\data86"
+      ],
+      "exitCode": 0,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS unsigned death variables, Current/Force/All/unused players, comparisons, Set/Add/Subtract Score and save/load\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS Most/Least Command, location, kills, scores, all resource types and tied leaders\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS RemoveAt/resource affected-counts, real Carrier/Reaver hangars, caps/upgrades, Bring, save/load and ammunition used in combat\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS both Create actions apply UPRP slot, low-byte hangar, percentages and minimum HP\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS trigger kills/removals leave death/score counters alone, natural unsigned death increments, unit classes and hallucination exclusion\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS per-player waits, classic2-frame hyper cadence, preserved resumption/save/load,16-frame clocks, countdown pause/clamp and result settlement\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS ignored UMS transmissions bypass occupied Wait slots without mutating waits; valid and legacy transmissions retained\nPASS 349 UMS trigger/transmission checks\n",
+      "log": "validation/ums89-logs/canonical-run-ums_transmission89.log",
+      "binarySha256": "9b5443edddcbf0b604e4b026de3e4dc7eac5ab9f2091dfe5b2b11313bac0d246"
+    },
+    {
+      "name": "build-ums_orders89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat",
+      "argv": [
+        "C:\\Users\\PC\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build_host86.py",
+        "ums_orders89"
+      ],
+      "exitCode": 0,
+      "output": "Built ums_orders89\n",
+      "log": "validation/ums89-logs/canonical-build-ums_orders89.log"
+    },
+    {
+      "name": "run-ums_orders89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_orders89.exe",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\data86"
+      ],
+      "exitCode": 0,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS UMS flag beacon initialization, idle persistence, save/load, absent optional animations and carried-flag palette\n",
+      "log": "validation/ums89-logs/canonical-run-ums_orders89.log",
+      "binarySha256": "beaf1142169d98df08733f788851ec4fe6f714db4becac72ac440eb896b4d4ab"
+    }
+  ],
+  "passed": true,
+  "buildHelperSha256": "acae681614d18568f9ebd63339a685158d2cf34cb513f62906c2b68141ae3325",
+  "sourceHashesAfter": {
+    "native/runtime.cpp": "ace2a6a572bf657d90b2d7cb1243ac242e287ef38207890943d89101d5916e56",
+    "native/save_state.h": "eee75d59ec6588c68b89a81c62ebf7d64ffe77af369c655f63ed2fc0abdc921c",
+    "native/replay.h": "a4d347671151fec99bdd74ff75df6175d82f7c3f233b105aebd40b487681f452",
+    "native/multiplayer.h": "c17500e9601a9df90602479d019686d5b50bea1e295ff0b2afa23bc32b3791f2",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native/generated/wasm_main.cpp": "042a5de08fb85a9863d1f292be26ade601de317f5d5222c72805dc0ad494d19e",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native-engine/bwgame.h": "4759d82755c26795055220707a8f346e048487e16c9a5ae058bf29f3e93a960c",
+    "native-engine/web/campaign.h": "78a20ff740e33acc3a5372fe7265968ff829ef5e5f99e8fa44cb8338e7eda3eb",
+    "native-engine/ui/ui.h": "a42a64b70c7e0e60c983c89545817d704d48abbfcb81bb71fd7fe1644edc4fe6",
+    "native-engine/replay.h": "ebd6f000f942dd4e945ffa1baf6ebee87892d1c88c165db96ea8982cb0fc62b1",
+    "tests/native_ums_triggers89.cpp": "d35562ff2223613b8a5f00f37010f9cb1ff9bbcc9fb2501851e69cdaa465c20b",
+    "tests/native_ums_clock89.cpp": "60ea9a5bfa6243a46f4be86d86f7a92d2d2fbd3090e21897a9bb79fccc850067",
+    "tests/native_ums_transmission89.cpp": "5859c7660a0d4c53a89f0ffae893cb8e961ba429f0d5b02da266f299d4bd19d7",
+    "tests/native_ums_orders89.cpp": "28e78995bf9b5f336b9548bedcf730a97dd8c0c09e20a7e9f539318dbcbedffd",
+    "scripts/prepare_native.py": "3df31a123ab293ebb9d679faff33bfb90a6c4c75265f2c2b402cd19d2dfb5cc3"
+  },
+  "sourcesUnchanged": true,
+  "patchesUnchanged": true,
+  "completedUtc": "2026-10-29T12:36:48.093406+00:00",
+  "compilerSha256": "315c23bc298aba9eaf2aece174fa7fcb0e404247176663e6a4c7707a60f8e444",
+  "compilerVersion": "g++.exe (GCC) 16.2.0\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "fixtureHashes": {
+    "app/src/main/assets/native/weave.scx": "1956cdf864ca30a5f5e6c438857ba715d07bfb80988077cbefae8431c63e0a94"
+  },
+  "externalGameDataSha256": {
+    "BrooDat.mpq": "5315b4f166bd4cbb125e5009883e52975cac9a669860abc92ab718341c569a35",
+    "patch_rt.mpq": "58bd856aac2328b42af4b9538c248367150c876e57ec596a9f30e3e81d8ddf11",
+    "StarDat.mpq": "dede48dd9b313817b118a4c117101c9a70cf19264756e9db4e9be1af7f852e9a"
+  },
+  "compilerCommands": [
+    {
+      "suite": "ums_clock89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "environment": {
+        "TEMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "TMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "PATH_prefix": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin"
+      },
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\gcc.exe",
+        "-O2",
+        "-c",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\vendor\\libsmacker\\smacker.c",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o"
+      ]
+    },
+    {
+      "suite": "ums_clock89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\g++.exe",
+        "-std=c++17",
+        "-O1",
+        "-g1",
+        "-pthread",
+        "-Wl,--stack,16777216",
+        "-DOPENBW_ENABLE_UI",
+        "-DOPENBW_NO_SDL_IMAGE",
+        "-DOPENBW_NO_SDL_MIXER",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\win32",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\ui",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\web",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\native_ums_clock89.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native\\generated\\wasm_backend.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_clock89.exe"
+      ]
+    },
+    {
+      "suite": "ums_transmission89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "environment": {
+        "TEMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "TMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "PATH_prefix": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin"
+      },
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\gcc.exe",
+        "-O2",
+        "-c",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\vendor\\libsmacker\\smacker.c",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o"
+      ]
+    },
+    {
+      "suite": "ums_transmission89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\g++.exe",
+        "-std=c++17",
+        "-O1",
+        "-g1",
+        "-pthread",
+        "-Wl,--stack,16777216",
+        "-DOPENBW_ENABLE_UI",
+        "-DOPENBW_NO_SDL_IMAGE",
+        "-DOPENBW_NO_SDL_MIXER",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\win32",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\ui",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\web",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\native_ums_transmission89.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native\\generated\\wasm_backend.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_transmission89.exe"
+      ]
+    },
+    {
+      "suite": "ums_orders89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "environment": {
+        "TEMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "TMP": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\temp",
+        "PATH_prefix": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin"
+      },
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\gcc.exe",
+        "-O2",
+        "-c",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\vendor\\libsmacker\\smacker.c",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o"
+      ]
+    },
+    {
+      "suite": "ums_orders89",
+      "cwd": "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86",
+      "argv": [
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\work\\build-tools\\w64devkit\\bin\\g++.exe",
+        "-std=c++17",
+        "-O1",
+        "-g1",
+        "-pthread",
+        "-Wl,--stack,16777216",
+        "-DOPENBW_ENABLE_UI",
+        "-DOPENBW_NO_SDL_IMAGE",
+        "-DOPENBW_NO_SDL_MIXER",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\win32",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\ui",
+        "-IC:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native-engine\\web",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\tests\\native_ums_orders89.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\native\\generated\\wasm_backend.cpp",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\smacker.o",
+        "-o",
+        "C:\\Users\\PC\\Documents\\Codex\\2026-10-27\\new-chat\\StarDroid86\\build-native\\host\\native-ums_orders89.exe"
+      ]
+    }
+  ],
+  "passedCheckCounts": {
+    "ums_clock89": 396,
+    "ums_transmission89": 349
+  },
+  "ordersCoverage": [
+    "all three race flag beacons initialize and advance without fatal orders",
+    "beacon state survives save/load",
+    "absent optional iscript animation retains current state",
+    "carried flag image modifier14 uses original owner color"
+  ]
+}

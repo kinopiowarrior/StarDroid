@@ -1,0 +1,160 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -34,6 +34,8 @@
+         uint32_t id = 0;
+         xy pos;
+         bool done = false;
++        // 0 ordinary, 1 killable, 2 pending removal after the current sleep.
++        uint8_t kill_state111 = 0;
+     };
+     struct defence_alert { unit_id source, victim; int wake=0, until=0; };
+     std::array<defence_alert,8> defence_alerts{};
+@@ -106,6 +108,20 @@
+     // Original transports_off/check_transports toggle a controller-wide flag.
+     // Keep Overlord supply production independent from its transport role.
+     std::array<bool,8> transports_off95{};
++    // Per-player StarEdit generic command target. Ordinary saves before 111
++    // did not implement these scripts and migrate to the original zero target.
++    std::array<xy,8> generic_targets111{};
++    void ai_make_patrol111(int owner,rect area) {
++        // Bounded native adaptation of StarEdit's documented patrol intent.
++        // Retail StPt uses AIPatrol 152 and its region/scouting manager; that
++        // manager is not reproduced here. Keep this explicit script operation
++        // separate from automatic computer AIPatrol defaults.
++        for(auto* u:find_units(area)) {
++            if(u->owner!=owner||unit_dying(u)||!u_can_move(u))continue;
++            set_unit_order(u,get_order_type(Orders::Patrol),generic_targets111[owner]);
++        }
++    }
++
+     // Call-local context only; threads retain their town identity in saves.
+     int active_town_owner=-1, active_town_index=0;
+     town& ai_town(int owner,int index) { return index ? extra_towns[owner][index-1] : towns[owner]; }
+@@ -244,6 +260,16 @@
+             }
+             if(id==0x72546e45u)ai_enter_transports95(owner,area,elevation);
+             else ai_exit_transports95(owner,area,elevation);
++            return;
++        }
++        if(builtin&&(id==0x67547453u||id==0x74507453u)) { // StTg / StPt
++            rect area=map_bounds();
++            if(location>0) {
++                if(size_t(location)>st.locations.size())return;
++                area=st.locations[location-1].area;
++            }
++            if(id==0x67547453u)generic_targets111[owner]=area.from+(area.to-area.from)/2;
++            else ai_make_patrol111(owner,area);
+             return;
+         }
+         thread t; t.owner=owner; t.id=id;
+@@ -553,14 +579,45 @@
+         }
+         return false;
+     }
++    bool ai_upgrades_started111(int owner) const {
++        // Retail's player-wide ready flag covers both upgrade and technology
++        // requests in campaign/UMS towns. In-progress research counts as begun.
++        bool campaign=!melee_ai||towns[owner].campaign;
++        for(const auto& a:extra_towns[owner])campaign|=a.campaign;
++        if(!campaign)return true;
++        auto started=[&](const town& a){
++            for(const auto& r:a.upgrades){
++                auto type=UpgradeTypes(r.type);
++                if(player_upgrade_level(owner,type)+int(player_is_upgrading(owner,type))<r.amount)return false;
++            }
++            for(const auto& r:a.techs){
++                auto type=TechTypes(r.type);
++                if(!player_has_researched(owner,type)&&!player_is_researching(owner,type))return false;
++            }
++            return true;
++        };
++        if(!started(towns[owner]))return false;
++        for(const auto& a:extra_towns[owner])if(!started(a))return false;
++        return true;
++    }
+     void ai_run(thread& t) {
++        // A killed sleeping thread waits out that sleep, then ends before its
++        // next instruction. kill_thread does not abort its caller's current run.
++        if(t.kill_state111==2&&t.wake<=ai_clock){t.done=true;return;}
+         town_scope scope(*this,t.owner,t.town_index);
+         for(int budget=0;budget<64 && !t.done && t.wake<=ai_clock;++budget) {
+             auto& a=ai_town(t.owner);
+             int at=t.pc,op=ai_read(t,1); if(t.done)return; ++a.opcodes;
+             switch(op) {
+             case 0: t.pc=ai_read(t,2); break;
+-            case 1: {int type=ai_read(t,2),dest=ai_read(t,2);if(!ai_count(t.owner,type))t.pc=dest;break;}
++            case 1: case 106: {
++                int type=ai_read(t,2),dest=ai_read(t,2);if(t.done)break;
++                if(type>=228){ai_fail(t,"invalid ownership unit",op);break;}
++                // These opcodes read the actual unit counter, not production
++                // queues, completed-only counts, or prerequisite morph aliases.
++                bool owned=st.unit_counts[t.owner][UnitTypes(type)]!=0;
++                if(owned==(op==106))t.pc=dest;break;
++            }
+             case 2: t.wake=ai_clock+std::max(1,ai_read(t,2));return;
+             case 3: case 4: {
+                 if(!melee_ai&&t.town_index==0&&a.active&&xy_length(t.pos-a.center)>640) {
+@@ -628,7 +685,7 @@
+                 a.attackers.clear();a.wave.fill(0);break;
+             case 46: ai_read(t,2);break; // max_force: script armies are already bounded to 200 per type
+             case 48: {int chance=ai_read(t,1),dest=ai_read(t,2);ai_random=ai_random*1664525u+1013904223u;if((ai_random>>24)<unsigned(chance))t.pc=dest;break;}
+-            case 49: {int seconds=ai_read(t,1),dest=ai_read(t,2);if(ai_clock>=seconds*24)t.pc=dest;break;}
++            case 49: {int minutes=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&uint32_t(scenario_elapsed_seconds())>=unsigned(minutes)*60u)t.pc=dest;break;}
+             case 50: case 51: a.supply=true;break;
+             case 56: a.campaign=true;break;
+             case 57: {int terran=ai_read(t,2),zerg=ai_read(t,2),protoss=ai_read(t,2);if(t.done)break;
+@@ -644,6 +701,11 @@
+             case 64: {int dest=ai_read(t,2);if(t.calls.size()>=16){ai_fail(t,"call depth limit");break;}t.calls.push_back(t.pc);t.pc=dest;break;}
+             case 65: if(t.calls.empty())ai_fail(t,"return without call",op);else{t.pc=t.calls.back();t.calls.pop_back();}break;
+             case 69: case 70: case 76: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid training unit",op);break;}ai_request(a.builds,type,n,50);break;}
++            case 71:
++                if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}
++                break;
++            case 80: generic_targets111[t.owner]=t.pos;break;
++            case 81: ai_make_patrol111(t.owner,square_at(t.pos,320));break;
+             case 82: // give_money: replenish each low resource independently
+                 if(uint32_t(st.current_minerals[t.owner])<500)st.current_minerals[t.owner]+=2000;
+                 if(uint32_t(st.current_gas[t.owner])<500)st.current_gas[t.owner]+=2000;
+@@ -669,7 +731,7 @@
+             case 86: ai_exit_transports95(t.owner,square_at(t.pos,320));break;
+             case 45: a.nuke_rate=ai_read(t,1);break;
+             case 61: {int type=ai_read(t,2);ai_read(t,1);if(type<228){ai_defence_floor96(a,type,std::min(200,a.defence[type]+1));ai_request(a.builds,type,a.defence[type],60);}break;}
+-            case 72: {int dest=ai_read(t,2);if(threads.size()+spawned.size()<128){thread child=t;child.pc=dest;child.calls.clear();spawned.push_back(child);}else ai_fail(t,"thread limit");break;}
++            case 72: {int dest=ai_read(t,2);if(threads.size()+spawned.size()<128){thread child=t;child.pc=dest;child.calls.clear();child.kill_state111=0;spawned.push_back(child);}else ai_fail(t,"thread limit");break;}
+             // scout_with is an inert retail command, with one WORD operand.
+             // BWAPI Scout_With.cpp and PyMS HelpContent document this explicitly;
+             // consume the bounded operand so following instructions stay aligned.
+@@ -680,8 +742,12 @@
+                 break;
+             case 93: {int type=ai_read(t,2),dest=ai_read(t,2);for(int p=0;p<8;++p)if(st.alliances[t.owner][p]==0&&ai_count(p,type)){t.pc=dest;break;}break;}
+             case 94: {int minerals=ai_read(t,2),gas=ai_read(t,2),dest=ai_read(t,2);for(int p=0;p<8;++p)if(st.alliances[t.owner][p]==0&&st.current_minerals[p]>=minerals&&st.current_gas[p]>=gas){t.pc=dest;break;}break;}
+-            case 97: t.done=true;break;
+-            case 98: break; // Thread already terminates when the scenario ends.
++            case 97:
++                for(auto* list:{&threads,&spawned})for(auto& other:*list)
++                    if(other.kill_state111==1)other.kill_state111=2;
++                if(t.kill_state111==1)t.kill_state111=2;
++                break;
++            case 98: if(!t.kill_state111)t.kill_state111=1;break;
+             case 105: ai_random=unsigned(ai_read(t,4));break;
+             case 108: {int type=ai_read(t,2),px=ai_read(t,2),py=ai_read(t,2);if(type<228)trigger_create_unit(get_unit_type(UnitTypes(type)),{px,py},t.owner);break;}
+             case 107:
+@@ -1006,7 +1072,7 @@
+                 if(lift.transport.raw_value)next.lifts.push_back(lift);
+                 extra_towns[owner].push_back(next);
+                 ai_project_defence96(owner);
+-                thread child=*script;child.town_index=int(extra_towns[owner].size());child.pc=block;child.pos=best;child.calls.clear();child.wake=ai_clock+1;
++                thread child=*script;child.town_index=int(extra_towns[owner].size());child.pc=block;child.pos=best;child.calls.clear();child.wake=ai_clock+1;child.kill_state111=0;
+                 spawned.push_back(child);return true;
+             }
+             if(!worker) {
+@@ -2003,6 +2069,9 @@
+     void ai_tick() {
+         ++ai_clock;
+         for(auto& t:threads)if(!t.done&&t.wake<=ai_clock)ai_run(t);
++        // Finished multirun/expansion threads must release their bounded slots,
++        // just like scripts started again by preserved ordinary map triggers.
++        threads.erase(std::remove_if(threads.begin(),threads.end(),[](const thread& t){return t.done;}),threads.end());
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+             if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}

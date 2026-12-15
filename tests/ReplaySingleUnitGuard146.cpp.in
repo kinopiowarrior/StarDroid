@@ -1,0 +1,76 @@
+#include "data_loading.h"
+#include "web/eud_archive95.h"
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <cstdlib>
+#include <new>
+
+static bool measure_allocations = false;
+static size_t largest_allocation = 0;
+void* operator new(size_t n) {
+  if (measure_allocations) {
+    largest_allocation = std::max(largest_allocation, n);
+    // Observe the attempted allocation without consuming a forged decoded size.
+    if (n > 1024 * 1024) throw std::bad_alloc();
+  }
+  if (void* p = std::malloc(n ? n : 1)) return p;
+  throw std::bad_alloc();
+}
+void* operator new[](size_t n) { return ::operator new(n); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, size_t) noexcept { std::free(p); }
+void operator delete[](void* p, size_t) noexcept { std::free(p); }
+
+static void need(bool good, const char* why) { if (!good) throw std::runtime_error(why); }
+struct Rules { std::vector<uint8_t> original_archive101, eud_archive; };
+struct Parsed { std::vector<uint8_t> map; };
+static void candidate(Rules& r, Parsed& p) {
+/* CANDIDATE_BRANCH */
+}
+static void baseline(Rules& r, Parsed& p) {
+/* BASELINE_BRANCH */
+}
+static std::vector<uint8_t> read(const char* path) {
+  std::ifstream in(path, std::ios::binary);
+  need(bool(in), "Missing fixture");
+  return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), {});
+}
+int main(int argc, char** argv) {
+  try {
+    need(argc == 4, "Expected archive, scenario and outcome");
+    Rules r; r.original_archive101 = read(argv[1]);
+    r.eud_archive = eud_archive95::build(r.original_archive101.data(), r.original_archive101.size());
+    Parsed p; p.map = read(argv[2]);
+    const auto initial_map = p.map, initial_metadata = r.eud_archive, initial_archive = r.original_archive101;
+    const std::string expected = argv[3];
+    size_t candidate_peak = 0, baseline_peak = 0;
+    for (bool old : {false, true}) {
+      std::string result = "accepted";
+      largest_allocation = 0; measure_allocations = true;
+      try { if (old) baseline(r, p); else candidate(r, p); }
+      catch (const std::bad_alloc&) { result = "oversized allocation attempted"; }
+      catch (const std::exception& e) { result = e.what(); }
+      measure_allocations = false;
+      const size_t peak = largest_allocation;
+      if (old) baseline_peak = peak; else candidate_peak = peak;
+      if (expected == "accept") need(result == "accepted", result.c_str());
+      else if (expected == "oversized" && old) {
+        need(result == "oversized allocation attempted" && peak > 1024 * 1024,
+             "Released validation did not expose the pre-check allocation");
+      } else {
+        need(result == "Replay original archive scenario size differs.", result.c_str());
+        need(peak < 1024 * 1024, "Mismatch allocated the declared whole-file buffer");
+      }
+      need(p.map == initial_map && r.eud_archive == initial_metadata && r.original_archive101 == initial_archive,
+           "Read-only replay validation changed input state");
+    }
+    std::cout << "PASS candidatePeak=" << candidate_peak << " baselinePeak=" << baseline_peak << '\n';
+    return 0;
+  } catch (const std::exception& e) {
+    measure_allocations = false;
+    std::cerr << e.what() << '\n';
+    return 1;
+  }
+}

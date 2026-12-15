@@ -1,0 +1,132 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -211,6 +211,7 @@
+ 	bool retail_parity229 = true;
+ 	bool retail_parity230 = true;
+ 	bool retail_parity231 = true;
++	bool retail_parity232 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -3137,6 +3138,7 @@
+ 	bool attack_move_movement(unit_t* u, bool stop_before_attacking = true) {
+ 		if (u->order_state == 0) {
+ 			set_unit_move_target(u, u->order_target.pos);
++			if (game_st.retail_parity232 && u->order_type->id == Orders::Pickup4) return false;
+ 			set_next_target_waypoint(u, u->order_target.pos);
+ 			u->order_state = 1;
+ 		}
+@@ -4839,7 +4841,7 @@
+ 				move_to_target_reset(u, u->order_target.unit);
+ 			} else {
+ 				const xy destination = u->order_target.pos;
+-				if (game_st.retail_parity224 && has_order_ai223(u) && u_can_move(u) && !u_flying(u) &&
++				if (!game_st.retail_parity232 && game_st.retail_parity224 && has_order_ai223(u) && u_can_move(u) && !u_flying(u) &&
+ 					destination != u->move_target.pos && is_in_map_bounds(destination) &&
+ 					get_region_at(destination)->walkable() && !is_reachable(u->position, destination)) {
+ 					bool available = false;
+@@ -4851,8 +4853,10 @@
+ 					}
+ 				}
+ 				set_unit_move_target(u, destination);
++				if (game_st.retail_parity232 && u->order_type->id == Orders::Pickup4) return;
+ 				set_next_target_waypoint(u, u->order_target.pos);
+ 			}
++			if (game_st.retail_parity232 && u->order_type->id == Orders::Pickup4) return;
+ 			u->order_state = 1;
+ 		} else {
+ 			if (unit_is_at_move_target(u)) {
+@@ -6217,15 +6221,65 @@
+ 			if (order == Orders::MoveUnload && (!is_in_map_bounds(ship->order_target.pos) ||
+ 				!is_in_map_bounds(passenger->order_target.pos) ||
+ 				get_region_at(ship->order_target.pos) != get_region_at(passenger->order_target.pos))) continue;
+-			int distance = unit_distance_to(passenger, ship->position);
++			// The PC selector passes the passenger's precise coordinates and
++			// the transport's unscaled sprite center to its distance routine.
++			int distance = game_st.retail_parity232
++				? xy_length(xy(int(passenger->exact_position.x.raw_value), int(passenger->exact_position.y.raw_value)) - ship->sprite->position)
++				: unit_distance_to(passenger, ship->position);
+ 			if (distance < closest) { nearest = ship; closest = distance; }
+ 		}
+ 		return nearest;
++	}
++
++	// Transport requests are made when an AI unit changes a movement
++	// target, including attacks and following a unit. A busy carrier is
++	// sufficient to start waiting. Pickup4 chooses a free one later.
++	bool pickup_needed232(const unit_t* u, xy destination) const {
++		if (u_flying(u) || ut_turret(u) || !u_can_move(u) || destination == u->sprite->position ||
++			!is_in_map_bounds(destination)) return false;
++		if (unit_is(u, UnitTypes::Terran_SCV) && u->order_type->id == Orders::Repair &&
++			u->order_target.unit && u_flying(u->order_target.unit)) return false;
++		const auto* to = get_region_at(destination);
++		if (!to->walkable()) return false;
++		if (!is_reachable(u->sprite->position, destination)) return true;
++		if (u->military_home_region223 >= 0) {
++			int state = ai_drop_region_state223(u->owner, u->military_home_region223);
++			if (state == 1 || state == 2) return false;
++		}
++		if (!unit_can_move_from_to_region(u->owner, get_region_at(u->sprite->position), to)) return true;
++		return unit_is(u, UnitTypes::Protoss_Reaver) && xy_length(u->sprite->position - destination) >= 960;
++	}
++
++	bool request_pickup232(unit_t* u, xy destination) {
++		if (!game_st.retail_parity232 || !u->sprite || unit_dying(u) || u_loaded(u) ||
++			us_hidden(u) || !has_order_ai223(u) || u->order_type->id == Orders::Pickup4 ||
++			!pickup_needed232(u, destination)) return false;
++		bool available = false;
++		find_pickup_transport223(u, available);
++		if (!available) return false;
++		// Keep the interrupted order ahead of all previously queued work.
++		// If either allocation fails, leave the original queue untouched.
++		int before = st.active_orders_size;
++		queue_order_front(u, u->order_type, {u->order_target.pos, u->order_target.unit});
++		if (st.active_orders_size == before) return false;
++		queue_order_front(u, get_order_type(Orders::Pickup4), {destination, nullptr});
++		if (st.active_orders_size == before + 1) {
++			remove_queued_order(u, &u->order_queue.front());
++			return false;
++		}
++		auto* turret = unit_turret(u);
++		if (turret) set_unit_order(turret, get_order_type(Orders::Nothing));
++		u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
++		order_done(u);
++		u_set_status_flag(u, unit_t::status_flag_ready_to_attack);
++		if (turret) u_set_status_flag(turret, unit_t::status_flag_ready_to_attack);
++		return true;
+ 	}
+ 
+ 	void order_pickup_wait(unit_t* u) {
+ 		if (u->owner == 11) {
+ 			if (u_loaded(u)) set_unit_order(u, get_order_type(Orders::Nothing));
++			else if (game_st.retail_parity232) set_unit_order(u, u->unit_type->return_to_idle);
+ 			else order_done(u);
+ 			return;
+ 		}
+@@ -6267,7 +6321,9 @@
+ 				queue_order_front(ship, get_order_type(Orders::PickupTransport), {u->position, u});
+ 				activate_next_order(ship);
+ 			}
+-			if (is_reachable(u, ship->position)) {
++			if (game_st.retail_parity232 ?
++				unit_can_move_from_to_region(u->owner, get_region_at(u->sprite->position), get_region_at(ship->sprite->position)) :
++				is_reachable(u, ship->position)) {
+ 				set_next_target_waypoint(u, ship->position);
+ 				try_follow_unit(u, ship);
+ 			}
+@@ -9671,6 +9727,7 @@
+ 
+ 	void set_unit_move_target(unit_t* u, xy move_target) {
+ 		if (u->move_target.pos == move_target) return;
++		if (request_pickup232(u, move_target)) return;
+ 		if (u->path) u->path->state_flags |= 1;
+ 		move_target = restrict_move_target_to_valid_bounds(u, move_target);
+ 		set_flingy_move_target(u, move_target);
+@@ -9686,6 +9743,7 @@
+ 	void set_unit_move_target(unit_t* u, unit_t* target) {
+ 		xy target_pos = target->sprite->position;
+ 		if (u->move_target.pos == target_pos && u->move_target.unit == target) return;
++		if (request_pickup232(u, target_pos)) return;
+ 		if (u->path) u->path->state_flags |= 1;
+ 		set_flingy_move_target(u, target_pos, target);
+ 		if (u_immovable(u)) u_unset_status_flag(u, unit_t::status_flag_immovable);

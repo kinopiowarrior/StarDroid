@@ -1,0 +1,121 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+import android.app.AlertDialog;
+import android.widget.*;
+
+/** Current UI callbacks and capability policy; IO and Android surfaces are explicit boundaries. */
+public final class LanguageChoice150Harness {
+  static int checks;static String thread="main";
+  static void check(boolean yes,String why){checks++;if(!yes)throw new AssertionError(why);}
+  static final class Queue {
+    final String name;final ArrayDeque<Runnable> values=new ArrayDeque<>();Queue(String name){this.name=name;}
+    void execute(Runnable r){values.add(r);}void drain(){String before=thread;thread=name;try{while(!values.isEmpty())values.remove().run();}finally{thread=before;}}
+  }
+  static final class NativeSurface {
+    boolean allowed=true,defer,shutdown,awaited,failAwait;int checks;java.util.function.Consumer<Boolean> pending;
+    void checkDataMove(java.util.function.Consumer<Boolean> callback){check(thread.equals("main"),"Engine guard on UI");checks++;if(defer)pending=callback;else callback.accept(allowed);}
+    void shutdown(){check(thread.equals("main"),"Shutdown on UI");shutdown=true;}
+    void awaitShutdown()throws IOException{check(thread.equals("io")&&shutdown,"Await shutdown on worker after UI shutdown");awaited=true;if(failAwait)throw new IOException("Engine shutdown failed");}
+  }
+  static final class Host {
+    final android.content.SharedPreferences prefs=new android.content.SharedPreferences();final Queue io=new Queue("io"),main=new Queue("main");final List<Object>widgets=new ArrayList<>();
+    NativeSurface game;GameDataOperation.Lease dataLease;int languageCheck150;String notice="";boolean destroyed,importing;int homes;File root;
+    Host(File root){this.root=root;}
+    boolean busy(){return importing||GameDataOperation.busy();}boolean isDestroyed(){return destroyed;}int dp(int n){return n;}
+    File gameDataDir(){return root;}File hd2SpriteRoot(){return root;}File dataDir(){return root;}
+    android.content.SharedPreferences getSharedPreferences(String n,int f){return prefs;}
+    void showHome(){homes++;}void runOnUiThread(Runnable r){main.execute(r);}
+    LinearLayout section(LinearLayout parent,String label){LinearLayout p=new LinearLayout();p.items.add(label);parent.items.add(p);return p;}
+    TextView text(LinearLayout p,String value,int size,int color){TextView v=new TextView();v.setText(PortText.text(value));p.items.add(v);widgets.add(v);return v;}
+    Button button(LinearLayout p,String value,Runnable action){Button v=new Button();v.setText(PortText.text(value));v.action=action;p.items.add(v);widgets.add(v);return v;}
+    void languageSection(){LinearLayout panel=new LinearLayout();/* LANGUAGE_SECTION */}
+    /* METHODS */
+  }
+  static Host host(String root){check(!GameDataOperation.busy(),"Prior operation released");GameLocales149.reset();PortText.select("en");AlertDialog.last=null;return new Host(new File(root));}
+  static void pump(Host h){int cycles=0;while(!h.io.values.isEmpty()||!h.main.values.isEmpty()){check(++cycles<20,"Async callbacks terminate");h.io.drain();h.main.drain();}}
+  static void choose(Host h,boolean text,String code){h.chooseLanguage149(text);pump(h);AlertDialog d=AlertDialog.last;int index=code.equals("auto")?0:Arrays.asList(GameLocales149.allCodes150()).indexOf(code)+1;d.listener.onClick(d,index);pump(h);}
+  static void positive(Host h){AlertDialog d=AlertDialog.last;d.dismiss();if(d.positive!=null)d.positive.onClick(d,-1);pump(h);}
+  static void cancel(){AlertDialog d=AlertDialog.last;d.dismiss();if(d.negative!=null)d.negative.onClick(d,-2);}
+  static void put(String c,boolean text,int campaign,int voices,int units,int complete){GameLocales149.content.put(c,new GameLocales149.Capability(GameLocales149.builtin150(c),text,false,false,campaign,voices,units,0,0,64,64,complete));}
+  static void full(String c){put(c,true,64,64,3,64);}
+  static void unchanged(Host h,int commits,NativeSurface game,String why){check(h.prefs.commits==commits&&!GameDataOperation.busy()&&(game==null||!game.shutdown),why);}
+  public static void main(String[]args)throws Exception {
+    PortText.load(new FileInputStream(args[0]));Host h=host(args[1]);
+    h.languageSection();List<Button>b=new ArrayList<>();for(Object w:h.widgets)if(w instanceof Button)b.add((Button)w);
+    check(b.size()==2&&b.get(0).enabled&&b.get(1).enabled,"Both selectors available without installed media");
+    check(b.get(1).text.equals("No game languages installed"),"Empty media state stays honest");
+    check(((TextView)h.widgets.get(h.widgets.indexOf(b.get(0))+1)).text.contains("Menus"),"Text help below selector");
+    check(((TextView)h.widgets.get(h.widgets.indexOf(b.get(1))+1)).text.contains("Briefings"),"Media help below selector");
+    for(boolean text:new boolean[]{true,false}){h.chooseLanguage149(text);check(AlertDialog.last==null,"No blocking scan/dialog before worker");pump(h);check(AlertDialog.last.labels.length==14,"All13 languages plus Automatic");check(AlertDialog.last.labels[0].startsWith("Automatic"),"Independent Automatic choice");AlertDialog.last=null;}
+    h.chooseLanguage149(false);pump(h);check(AlertDialog.last.labels[2].equals("Русский · Not installed"),"Unavailable Russian marked");
+    h.chooseLanguage149(true);pump(h);check(AlertDialog.last.labels[2].equals("Русский · Partial"),"Bundled Russian app text marked partial");check(AlertDialog.last.labels[7].equals("Italiano · Not installed"),"Missing non-bundled text marked unavailable");
+    NativeSurface live=new NativeSurface();h.game=live;int before=h.prefs.commits;choose(h,false,"ru");
+    check(AlertDialog.last.title.equals("Language not installed")&&AlertDialog.last.message.contains("Download the language in StarCraft"),"Missing language explains repair");unchanged(h,before,live,"Missing media does not stop engine/write");check(live.checks==0,"Missing media rejected before engine check");
+    h.prefs.edit().putString("media-language149","ru").commit();before=h.prefs.commits;choose(h,false,"ru");check(AlertDialog.last.title.equals("Language not installed"),"Same stored missing language checked");unchanged(h,before,live,"Reselect missing leaves settings intact");
+
+    h=host(args[1]);live=new NativeSurface();h.game=live;before=h.prefs.commits;choose(h,true,"ru");
+    check(AlertDialog.last.title.equals("Game text not found")&&AlertDialog.last.positiveLabel.equals("Use app text only"),"App-only locale asks explicit consent");cancel();unchanged(h,before,live,"Cancel app-only preserves engine/settings");
+    choose(h,true,"ru");positive(h);check(h.prefs.getString("ui-language","").equals("ru")&&!h.prefs.getBoolean("ui-language-auto",true),"App-only consent retains raw locale");check(live.awaited&&h.game==null,"App-only applies via safe engine lifecycle");
+    check(!h.prefs.values.containsKey("media-language149"),"Text selection does not change media");
+    h=host(args[1]);choose(h,true,"it");check(AlertDialog.last.title.equals("Language not installed"),"Missing Italian cannot silently select English");unchanged(h,0,null,"Unavailable imported text not persisted");
+    GameLocales149.content.put("it",new GameLocales149.Capability(false,false,true,false,0,0,0,0,0,0,0,0));
+    choose(h,true,"it");check(AlertDialog.last.title.equals("Game text not found"),"Imported RC3 menu-only locale is usable partial text");positive(h);check(h.prefs.getString("ui-language","").equals("it"),"Menu-only locale keeps raw Italian preference");
+    h=host(args[1]);full("pt-BR");choose(h,true,"pt-BR");check(h.prefs.getString("ui-language","").equals("pt-BR")&&PortText.language.equals("en"),"Imported Brazilian text persists despite English bundled-caption fallback");
+
+    h=host(args[1]);put("ru",true,64,0,3,0);before=h.prefs.commits;choose(h,false,"ru");
+    check(AlertDialog.last.title.equals("Some language files are missing"),"Partial campaign gets explicit warning");
+    check(AlertDialog.last.message.contains("• Campaign voices")&&!AlertDialog.last.message.contains("• Campaign text")&&!AlertDialog.last.message.contains("• Unit voices"),"Only exact missing categories listed");
+    check(AlertDialog.last.message.contains("English or another installed language"),"Fallback explained before consent");cancel();unchanged(h,before,null,"Cancel partial preserves preference");
+    h.prefs.edit().putString("ui-language","de").putBoolean("ui-language-auto",false).commit();choose(h,false,"ru");positive(h);check(h.prefs.getString("media-language149","").equals("ru")&&h.prefs.getString("ui-language","").equals("de"),"Partial media consent keeps independent app choice");
+    h=host(args[1]);put("ru",false,1,1,0,0);choose(h,false,"ru");check(AlertDialog.last.message.contains("• Campaign text")&&AlertDialog.last.message.contains("• Campaign voices")&&AlertDialog.last.message.contains("• Unit voices"),"Incomplete mission counts report all missing categories");
+    GameLocales149.content.remove("ru");positive(h);check(AlertDialog.last.title.equals("Language not installed"),"Removed data invalidates open consent");unchanged(h,0,null,"Stale partial consent cannot write");
+    h=host(args[1]);put("ru",true,64,0,3,0);choose(h,false,"ru");put("ru",true,64,0,0,0);positive(h);check(AlertDialog.last.message.contains("• Unit voices"),"New missing category requires new consent");unchanged(h,0,null,"Old consent cannot authorize extra fallback");
+    positive(h);check(h.prefs.getString("media-language149","").equals("ru"),"New missing-category consent applies");
+
+    h=host(args[1]);full("ru");live=new NativeSurface();live.defer=true;h.game=live;h.applyLanguage149(false,"ru");pump(h);check(live.pending!=null&&!live.shutdown,"Engine check awaits result before shutdown");GameLocales149.content.remove("ru");live.pending.accept(true);pump(h);check(AlertDialog.last.title.equals("Language not installed"),"Removed data caught after engine-state check");unchanged(h,0,live,"Final guard prevents shutdown/write");
+    h=host(args[1]);full("ru");live=new NativeSurface();live.allowed=false;h.game=live;h.applyLanguage149(false,"ru");pump(h);check(live.checks==1&&h.notice.contains("main menu"),"Active match rejects reload");unchanged(h,0,live,"Active match retains language and engine");
+    h=host(args[1]);full("ru");live=new NativeSurface();h.game=live;h.applyLanguage149(false,"ru");h.io.drain();h.main.drain();live.allowed=false;pump(h);check(live.checks==2&&h.notice.contains("main menu"),"Entering match during final scan gets a fresh engine-state check");unchanged(h,0,live,"New active match cannot be shut down by delayed scan");
+    h=host(args[1]);full("ru");live=new NativeSurface();live.defer=true;h.game=live;h.applyLanguage149(false,"ru");pump(h);java.util.function.Consumer<Boolean> oldApproval=live.pending;h.chooseLanguage149(true);pump(h);oldApproval.accept(true);pump(h);check(AlertDialog.last.title.equals("App and game text")&&!live.shutdown&&h.prefs.commits==0,"Superseded engine approval cannot replace later chooser");
+    h=host(args[1]);full("ru");live=new NativeSurface();h.game=live;h.applyLanguage149(false,"ru");check(GameLocales149.freshCalls==0&&!live.shutdown,"Inspection scheduled rather than blocking UI");
+    h.io.drain();h.main.drain();check(!live.shutdown&&h.prefs.commits==0,"Initial availability check alone does not stop or commit");
+    h.io.drain();h.main.drain();check(live.shutdown&&GameDataOperation.busy()&&h.prefs.commits==0,"Fresh final guard then shutdown before worker commit");
+    h.io.drain();check(live.awaited&&h.game==live&&h.prefs.getString("media-language149","").equals("ru"),"Worker awaits then saves while UI still owns previous view");h.main.drain();check(h.game==null&&!GameDataOperation.busy(),"UI clears old engine and releases lease");
+    check(GameLocales149.freshCalls==2,"Two explicit checks for application");
+
+    h=host(args[1]);full("ru");h.importing=true;h.chooseLanguage149(false);h.applyLanguage149(false,"ru");pump(h);check(GameLocales149.freshCalls==0,"Busy import blocks language operations");h.importing=false;
+    h.chooseLanguage149(false);h.io.drain();GameDataOperation.Lease lease=GameDataOperation.begin("Another import");h.main.drain();check(AlertDialog.last==null,"Inspection result ignored while another operation owns data");GameDataOperation.finish(lease,"");
+    h.applyLanguage149(false,"ru");h.io.drain();h.destroyed=true;h.main.drain();unchanged(h,0,null,"Destroyed activity drops queued apply result");
+    h=host(args[1]);full("ru");h.chooseLanguage149(false);h.chooseLanguage149(true);pump(h);check(AlertDialog.last.title.equals("App and game text"),"New request supersedes stale dialog result");
+    h=host(args[1]);full("ru");live=new NativeSurface();live.defer=true;h.game=live;h.applyLanguage149(false,"ru");pump(h);NativeSurface replacement=new NativeSurface();h.game=replacement;live.pending.accept(true);pump(h);check(!live.shutdown&&!replacement.shutdown&&h.prefs.commits==0,"Changed engine invalidates delayed apply");
+    h=host(args[1]);h.prefs.edit().putString("media-language149","ru").commit();h.applyLanguage149(false,"auto");pump(h);check(h.prefs.getString("media-language149","").equals("auto"),"Automatic restores fallback without unavailable-language error");
+    h=host(args[1]);GameLocales149.failInspect=true;h.chooseLanguage149(false);pump(h);check(h.notice.equals("Could not check installed languages.")&&!GameDataOperation.busy(),"Scan error reported without mutating settings");
+    h=host(args[1]);full("ru");h.prefs.failWrites=true;h.applyLanguage149(false,"ru");pump(h);check(h.notice.contains("Could not save")&&!GameDataOperation.busy()&&!h.prefs.values.containsKey("media-language149"),"Failed preference write releases operation");
+    h=host(args[1]);full("ru");live=new NativeSurface();live.failAwait=true;h.game=live;h.applyLanguage149(false,"ru");pump(h);check(h.notice.contains("Engine shutdown failed")&&!h.prefs.values.containsKey("media-language149")&&!GameDataOperation.busy(),"Shutdown failure cannot commit language");
+
+    h=host(args[1]);GameLocales149.content.put("ru",new GameLocales149.Capability(true,false,true,false,0,0,0,0,1,0,0,0));choose(h,false,"ru");check(AlertDialog.last.title.equals("Language not installed"),"Silent movie and shared menus do not imply installed voices");
+    String[] labels={"Not installed","Partial","Language not installed","Game text not found","Some language files are missing","Use app text only","Use available data","Game text","Campaign text","Campaign voices","Unit voices","The selected language was not found in your imported game data.","App text is available, but game text is not installed.","Missing content will use English or another installed language.","Download the language in StarCraft, then import the complete installation again.","Briefings, campaign text, voices and movies. Missing files are shown before switching.","Could not check installed languages."};
+    for(String lang:PortText.availableLanguages(false)){PortText.select(lang);for(String label:labels){String translated=PortText.text(label);check(!translated.isEmpty(),"Translation populated");if(!lang.equals("en"))check(!translated.equals(label),"New helper translated for "+lang+": "+label);}}
+    PortText.select("ru");check(PortText.text("Language not installed").equals("Язык не установлен"),"Russian missing-language title");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"appLanguages\":9,\"languageChoices\":14,\"asyncInspection\":true}");
+  }
+}
+class Hd2SpritePack {static File current(File f){return f;}}
+class GameLanguage {static boolean russianData;static String installedLanguage(File f){return "en";}static void selectDataLanguage(String c){russianData=c.equals("ru");}static void selectMapText(String c){}}
+class GameLocales149 {
+  /* RUNTIME_METHODS */
+  /* CAPABILITY */
+  static Map<String,Capability>content=new LinkedHashMap<>();static int freshCalls;static boolean failInspect;
+  static void reset(){content.clear();freshCalls=0;failInspect=false;}
+  static String installedText(String key){return null;}
+  static Selection inspect(File game,File pack){return new Selection();}
+  static Selection inspectFresh150(File game,File pack){LanguageChoice150Harness.check(LanguageChoice150Harness.thread.equals("io"),"Fresh scan always on IO");freshCalls++;if(failInspect)throw new IllegalStateException("test scan failure");return new Selection();}
+  static Selection configure(File game,File pack,String text,String audio){return new Selection();}
+  static class Selection {
+    final Map<String,Capability>snapshot=new LinkedHashMap<>(content);
+    Capability capabilities150(String code){Capability c=snapshot.get(code);return c!=null?c:new Capability(builtin150(code),false,false,false,0,0,0,0,0,0,0,0);}
+    String[]mediaCodes(){List<String>out=new ArrayList<>();for(String c:allCodes150())if(capabilities150(c).hasAnyMedia())out.add(c);return out.toArray(new String[0]);}
+    String resolveText(String c){Capability cap=capabilities150(c);return c.equals("auto")||(!cap.appText&&!cap.menuText&&!cap.hasGameText())?"en":c;}
+    String resolveMedia(String c){return capabilities150(c).hasAnyMedia()?c:"en";}
+  }
+}

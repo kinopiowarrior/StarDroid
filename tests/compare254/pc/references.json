@@ -1,0 +1,280 @@
+[
+  {
+    "code": 401,
+    "pc_end": 4000,
+    "pairs": 3991,
+    "seed": 3116620912,
+    "stocks": [
+      3858,
+      135
+    ],
+    "composition": [
+      3795,
+      199
+    ],
+    "unit_totals": [
+      3795,
+      199
+    ],
+    "thread_head": [
+      1586,
+      5
+    ],
+    "stage": [
+      774,
+      2415
+    ],
+    "random": [
+      3973,
+      5
+    ],
+    "timer": [
+      6,
+      384
+    ]
+  },
+  {
+    "code": 505,
+    "pc_end": 750,
+    "pairs": 750,
+    "seed": 3835111527,
+    "stocks": [
+      0,
+      null
+    ],
+    "composition": [
+      613,
+      137
+    ],
+    "unit_totals": [
+      613,
+      137
+    ],
+    "thread_head": [
+      1,
+      368
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      743,
+      5
+    ],
+    "timer": [
+      0,
+      null
+    ]
+  },
+  {
+    "code": 50,
+    "pc_end": 1000,
+    "pairs": 1000,
+    "seed": 2968630244,
+    "stocks": [
+      0,
+      null
+    ],
+    "composition": [
+      0,
+      null
+    ],
+    "unit_totals": [
+      0,
+      null
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      984,
+      16
+    ],
+    "timer": [
+      0,
+      null
+    ]
+  },
+  {
+    "code": 9,
+    "pc_end": 360,
+    "pairs": 361,
+    "seed": 1457289415,
+    "stocks": [
+      0,
+      null
+    ],
+    "composition": [
+      0,
+      null
+    ],
+    "unit_totals": [
+      0,
+      null
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      353,
+      6
+    ],
+    "timer": [
+      1,
+      176
+    ]
+  },
+  {
+    "code": 8,
+    "pc_end": 2668,
+    "pairs": 1691,
+    "seed": 467123268,
+    "stocks": [
+      1667,
+      24
+    ],
+    "composition": [
+      1667,
+      24
+    ],
+    "unit_totals": [
+      1666,
+      24
+    ],
+    "thread_head": [
+      1037,
+      365
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      1683,
+      5
+    ],
+    "timer": [
+      13,
+      1680
+    ]
+  },
+  {
+    "code": "8b",
+    "pc_end": 3100,
+    "pairs": 1724,
+    "seed": 1409416225,
+    "stocks": [
+      1700,
+      24
+    ],
+    "composition": [
+      1700,
+      24
+    ],
+    "unit_totals": [
+      1699,
+      24
+    ],
+    "thread_head": [
+      1068,
+      365
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      1718,
+      5
+    ],
+    "timer": [
+      12,
+      1712
+    ]
+  },
+  {
+    "code": 510,
+    "pc_end": 5000,
+    "pairs": 4998,
+    "seed": 3915284894,
+    "stocks": [
+      4980,
+      18
+    ],
+    "composition": [
+      4878,
+      18
+    ],
+    "unit_totals": [
+      4878,
+      18
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "stage": [
+      3190,
+      1808
+    ],
+    "random": [
+      4992,
+      5
+    ],
+    "timer": [
+      0,
+      null
+    ]
+  },
+  {
+    "code": 501,
+    "pc_end": 500,
+    "pairs": 501,
+    "seed": 843177399,
+    "stocks": [
+      0,
+      null
+    ],
+    "composition": [
+      134,
+      367
+    ],
+    "unit_totals": [
+      134,
+      367
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      494,
+      7
+    ],
+    "timer": [
+      0,
+      null
+    ]
+  },
+  {
+    "code": "8c",
+    "seed": 3180996073,
+    "pc_end": 2751,
+    "pairs": null
+  }
+]

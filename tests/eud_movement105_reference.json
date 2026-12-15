@@ -1,0 +1,110 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "tableBase": "0x006C9858",
+  "tableBytes": 209,
+  "rawByteValues": 256,
+  "witnesses": [
+    {
+      "name": "rawCapture",
+      "address": "0x4963a0",
+      "bytes": "8a8858986c00884e27",
+      "meaning": "Copy full unsigned DAT byte into live movement byte at+27."
+    },
+    {
+      "name": "refreshDatSelect",
+      "address": "0x454310",
+      "bytes": "568bf00fb746640fb680f84466008a8858986c0084c9740c80f9017407e88e95fdff5ec3",
+      "meaning": "Current units.dat Flingy byte0 or1 takes native DAT refresh; every other value calls iscript refresh."
+    },
+    {
+      "name": "refreshCachedGate",
+      "address": "0x42d8c6",
+      "bytes": "807e27020f85c1000000",
+      "meaning": "Iscript refresh returns unless live cached movement byte equals2."
+    },
+    {
+      "name": "speedDispatch",
+      "address": "0x495cb0",
+      "bytes": "0fb6462783e8000f849200000048746a480f85ac000000",
+      "meaning": "0,1,2 are separate branches; values3..255 jump to generic acceleration."
+    },
+    {
+      "name": "haltControl",
+      "address": "0x494f97",
+      "bytes": "8a512784d27533",
+      "meaning": "Only movement byte0 applies halt distance."
+    },
+    {
+      "name": "turnRateControl",
+      "address": "0x49514c",
+      "bytes": "8a58272ad180fb02577402d1ee",
+      "meaning": "Every byte except2 halves turn rate."
+    },
+    {
+      "name": "flagControl",
+      "address": "0x4950db",
+      "bytes": "807827027505f6c208750680ca02885020f64020087507",
+      "meaning": "Only byte2 with flag8 suppresses starting movement."
+    },
+    {
+      "name": "targetPrediction",
+      "address": "0x495484",
+      "bytes": "807f270275058b4634eb1a",
+      "meaning": "Prediction handles exactly2 specially; all others accelerate."
+    },
+    {
+      "name": "endMovement",
+      "address": "0x49575e",
+      "bytes": "807e27025f752f33d28bcee9f2f7ffff",
+      "meaning": "Only byte2 resets current speed at movement completion."
+    },
+    {
+      "name": "stopMovement",
+      "address": "0x4957d5",
+      "bytes": "8a462784c07558",
+      "meaning": "Only byte0 applies a stopping distance."
+    },
+    {
+      "name": "speedAccelerate",
+      "address": "0x495e10",
+      "bytes": "8a462784c0754d",
+      "meaning": "Only byte0 checks halt braking before acceleration."
+    },
+    {
+      "name": "groundCurrentSpeed",
+      "address": "0x46b0c5",
+      "bytes": "807b270274098bf3e8deab0200eb068b5334895338",
+      "meaning": "Exactly byte2 uses cached top speed; all others call generic update."
+    },
+    {
+      "name": "groundSpeedChoice",
+      "address": "0x46b991",
+      "bytes": "8a432784c075068b53388955f8",
+      "meaning": "Only byte0 selects current speed."
+    },
+    {
+      "name": "pathSpeed",
+      "address": "0x46aa2d",
+      "bytes": "8a462784c07528",
+      "meaning": "Only byte0 changes path speed slowdown."
+    },
+    {
+      "name": "pathRetry",
+      "address": "0x46bdb9",
+      "bytes": "807e27027524",
+      "meaning": "Only byte2 takes alternate path retry."
+    },
+    {
+      "name": "velocityPrediction",
+      "address": "0x42dbed",
+      "bytes": "8a4b270fb7c08945d4b80100000033f633ff80f9028945f00f856b010000",
+      "meaning": "Exactly byte2 selects iscript velocity prediction."
+    },
+    {
+      "name": "moveTargetRange",
+      "address": "0x42f95e",
+      "bytes": "8a472784c0530f8585000000",
+      "meaning": "Only byte0 takes the special target-range path."
+    }
+  ]
+}

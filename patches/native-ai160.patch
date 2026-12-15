@@ -1,0 +1,326 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -186,13 +186,130 @@
+         }
+     }
+     bool ai_local(int owner,unit_t* u) { return custom_melee_ai112()||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0); }
++    unit_t* ai_resource_target160(unit_t* worker) {
++        if(!ut_worker(worker))return nullptr;
++        auto order=worker->order_type->id;auto* commanded=worker->order_target.unit;
++        if(order==Orders::ResetHarvestCollision||order==Orders::GatheringInterrupted||order==Orders::GatherWaitInterrupted) {
++            for(auto& queued:worker->order_queue) {
++                auto next=queued.order_type->id;
++                if(next==Orders::ResetHarvestCollision||next==Orders::GatheringInterrupted||next==Orders::GatherWaitInterrupted)continue;
++                auto* target=queued.target.unit;
++                if((next==Orders::MoveToGas||next==Orders::MoveToMinerals)&&target
++                    &&(unit_is_mineral_field(target)||unit_is_refinery(target)))return target;
++                if(next==Orders::ReturnMinerals||next==Orders::ReturnGas)
++                    return worker->worker.gather_target?worker->worker.gather_target:worker->worker.target_resource_unit;
++                break;
++            }
++            return nullptr;
++        }
++        if(order<Orders::MoveToGas||order>Orders::ReturnMinerals)return nullptr;
++        // A dispatched gather order takes effect before the worker updates its
++        // historical target on the next frame; count that reservation now.
++        if(order>=Orders::MoveToGas&&order<=Orders::ReturnMinerals&&order!=Orders::ReturnGas&&order!=Orders::ReturnMinerals
++            &&commanded&&(unit_is_mineral_field(commanded)||unit_is_refinery(commanded)))return commanded;
++        if(worker->worker.gather_target)return worker->worker.gather_target;
++        return worker->worker.target_resource_unit;
++    }
++    bool ai_town_spent160(int owner,int index) {
++        const xy center=ai_town(owner,index).center;
++        for(auto* field:ptr(st.player_units[11]))if(unit_is_mineral_field(field)&&!unit_dying(field)
++            &&field->building.resource.resource_count>0&&xy_length(field->position-center)<640)return false;
++        return true;
++    }
++    bool ai_minerals_depleted160(int owner) {
++        if(!melee_ai||melee_ai_level!=3)return false;
++        for(auto* depot:ai_depots(owner))if(ai_town_spent160(owner,ai_unit_town(owner,depot)))return true;
++        return false;
++    }
++    // One physical destination per incoming worker/reservation. A spent source
++    // town keeps its script count, while the receiving town uses the miner it
++    // already has instead of producing a second one. Queued replacements count
++    // too, so a dead shared miner cannot create two simultaneous deficits.
++    int ai_miner_destination160(int owner,unit_t* producer) {
++        unit_t* target=ai_resource_target160(producer);
++        if(target&&(!unit_is_mineral_field(target)||unit_dying(target)||target->building.resource.resource_count<=0))target=nullptr;
++        auto depots=ai_depots(owner);unit_t* best=nullptr;int distance=0x7fffffff;
++        auto consider=[&](unit_t* field){
++            if(!is_reachable(producer,field->position))return;
++            unit_t* base=nullptr;int near=513;
++            for(auto* depot:depots) {
++                if(!is_reachable(depot->position,field->position))continue;
++                int d=xy_length(depot->position-field->position);
++                if(d<near||(d==near&&base&&depot->index<base->index)){near=d;base=depot;}
++            }
++            if(!base)return;
++            int d=xy_length(producer->position-field->position);
++            if(d<distance||(d==distance&&best&&base->index<best->index)){distance=d;best=base;}
++        };
++        if(target)consider(target);
++        else for(auto* field:ptr(st.player_units[11]))if(unit_is_mineral_field(field)&&!unit_dying(field)&&field->building.resource.resource_count>0)consider(field);
++        // After the last field disappears, an idle miner still belongs to
++        // the receiving base's labour pool. Dropping this credit would refill
++        // every spent expansion even though its workers are still present.
++        if(!best)for(auto* depot:depots)if(is_reachable(producer,depot->position)) {
++            int d=xy_length(producer->position-depot->position);
++            if(d<distance||(d==distance&&best&&depot->index<best->index)){distance=d;best=depot;}
++        }
++        return best?ai_unit_town(owner,best):-1;
++    }
++    bool ai_worker_production_needed160(int owner) {
++        if(!melee_ai||melee_ai_level!=3)return true;
++        const int index=active_town_owner==owner?active_town_index:0;
++        if(!ai_town_spent160(owner,index))return true;
++        bool another=false;
++        for(auto* depot:ai_depots(owner))if(ai_unit_town(owner,depot)!=index){another=true;break;}
++        if(!another)return true; // Preserve the opening and lone-base recovery.
++        bool anyWorker=false;
++        for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)) {
++            bool worker=ut_worker(u);
++            for(auto* queued:u->build_queue)if(ut_worker(queued))worker=true;
++            if(!worker)continue;
++            anyWorker=true;
++            if(ai_unit_town(owner,u)==index)return false;
++        }
++        if(!anyWorker)return true; // No workers anywhere: one paid recovery.
++        // get_oldpeons can transfer the final local builder to an expansion.
++        // Release one already-authored worker request for real construction,
++        // not the town's former mineral quota. Its queued worker closes this
++        // exception immediately, without changing another town's membership.
++        const int race=int(st.players[owner].race),workerType=race==0?41:race==1?7:64;
++        for(const auto& goal:ai_town(owner,index).builds) {
++            const auto* type=get_unit_type(UnitTypes(goal.type));
++            if(!ut_building(type)||ut_addon(type)||!game_st.unit_type_allowed[owner][type->id]
++                ||ai_limit_reached112(owner,goal.type)||ai_build_count(owner,goal.type)>=goal.amount)continue;
++            for(auto* worker:ptr(st.player_units[owner]))if(!unit_dying(worker)&&int(worker->unit_type->id)==workerType
++                &&unit_can_build(worker,type))return true;
++        }
++        return false;
++    }
+     int ai_build_count(int owner,int type,bool complete=false,bool home=false) {
+         if(custom_melee_ai112()||type<0||type>=228)return ai_count(owner,type,complete,home);
+         auto* ut=get_unit_type(UnitTypes(type));
+         if(!ut_building(ut)&&!ut_worker(ut)&&type!=42)return ai_count(owner,type,complete,home);
+         int n=0;
++        const bool displaced160=melee_ai&&melee_ai_level==3&&ut_worker(ut);
++        std::array<int,17> spent160;spent160.fill(-1);
++        const int destination160=active_town_owner==owner?active_town_index:0;
+         for(auto* u:ptr(st.player_units[owner])) {
+-            if(unit_dying(u)||ut_turret(u)||!ai_local(owner,u))continue;
++            if(unit_dying(u)||ut_turret(u))continue;
++            if(!ai_local(owner,u)) {
++                if(!displaced160)continue;
++                int source=ai_unit_town(owner,u);
++                if(source<0||source>=int(spent160.size()))continue;
++                if(spent160[source]<0)spent160[source]=ai_town_spent160(owner,source)?1:0;
++                if(!spent160[source])continue;
++                int queued=0;
++                if(!complete)for(auto* pending:u->build_queue)if(int(pending->id)==type)++queued;
++                auto order=u->order_type->id;
++                const bool mineralCleanup=(order==Orders::ResetHarvestCollision||order==Orders::GatheringInterrupted||order==Orders::GatherWaitInterrupted)
++                    &&ai_resource_target160(u)&&unit_is_mineral_field(ai_resource_target160(u));
++                const bool reserved=u_loaded(u)||ai_lifting(owner,u)||!u->build_queue.empty()||u->current_build_unit
++                    ||order==Orders::ConstructingBuilding||order==Orders::Repair||order==Orders::MoveToRepair;
++                const bool miner=ai_type(u,type)&&u_completed(u)&&!reserved&&!us_hidden(u)&&!u_burrowed(u)
++                    &&!(u->carrying_flags&1)&&(ai_idle(u)||(order>=Orders::MoveToMinerals&&order<=Orders::ReturnMinerals)||mineralCleanup);
++                if((queued||miner)&&ai_miner_destination160(owner,u)==destination160)n+=queued?queued:1;
++                continue;
++            }
+             // Colony morphs continue to satisfy their town's cumulative Creep Colony request.
+             bool same=ai_type(u,type)||(type==143&&(unit_is(u,UnitTypes::Zerg_Sunken_Colony)||unit_is(u,UnitTypes::Zerg_Spore_Colony)));
+             if(same&&(!complete||u_completed(u)))++n;
+@@ -1367,25 +1484,160 @@
+             if(worker){af.action_select(owner,worker);af.action_default_order(owner,b->position,b,nullptr,false);return;}
+         }
+     }
++    bool ai_gas_depleted160(int owner) {
++        if(!melee_ai||melee_ai_level!=3)return false;
++        for(auto* refinery:ptr(st.player_units[owner]))if(unit_is_refinery(refinery)&&!unit_dying(refinery)
++            &&u_completed(refinery)&&refinery->building.resource.resource_count==0)return true;
++        return false;
++    }
++    void ai_recover_placement160(int owner) {
++        if(!ai_minerals_depleted160(owner))return;
++        for(auto* worker:ptr(st.player_units[owner])) {
++            if(!unit_is(worker,UnitTypes::Protoss_Probe)||unit_dying(worker)||u_loaded(worker)||us_hidden(worker)
++                ||worker->current_build_unit||worker->build_queue.empty()||worker->order_type->id!=Orders::PlaceProtossBuilding
++                ||worker->order_state<1||worker->order_state>2)continue;
++            auto* type=worker->build_queue.front();
++            // A nearby site can become occupied before the Probe reaches the
++            // native 70-pixel placement gate. Release only this unstarted,
++            // invalid reservation; leave long journeys and warp-ins alone.
++            if(!ut_building(type)||xy_length(worker->position-worker->order_target.pos)>128
++                ||can_place_building(worker,owner,type,worker->order_target.pos,false,false))continue;
++            cancel_build_queue(worker);issue_order(worker,false,get_order_type(Orders::Stop),{});
++        }
++    }
++    void ai_recover_gas160(int owner) {
++        const bool gasDepleted=ai_gas_depleted160(owner);
++        if(!gasDepleted&&!ai_minerals_depleted160(owner))return;
++        a_vector<unit_t*> fresh,workers;
++        for(auto* u:ptr(st.player_units[owner])) {
++            if(unit_is_refinery(u)&&!unit_dying(u)&&u_completed(u)&&u->building.resource.resource_count>0)fresh.push_back(u);
++            if(!ai_busy_worker(u)&&!us_hidden(u)&&!u->worker.resources_carried) {
++                auto order=u->order_type->id;auto* old=ai_resource_target160(u);
++                bool spentGas=old&&unit_is_refinery(old)&&old->building.resource.resource_count==0
++                    &&order>=Orders::MoveToGas&&order<Orders::ReturnGas;
++                bool spentMiner=order>=Orders::MoveToMinerals&&order<Orders::ReturnMinerals
++                    &&ai_town_spent160(owner,ai_unit_town(owner,u));
++                if(spentGas||spentMiner||ai_idle(u))workers.push_back(u);
++            }
++        }
++        a_unordered_map<unit_t*,int> assigned;
++        for(auto* worker:ptr(st.player_units[owner]))if(ut_worker(worker)&&!unit_dying(worker))
++            if(auto* target=ai_resource_target160(worker))if(unit_is_refinery(target))++assigned[target];
++        action_functions af(st,ai_actions);bool reachableFresh=false;
++        // Existing service does not disappear while a worker carries cargo or
++        // is hidden inside a refinery. Decide availability before staffing.
++        for(auto* refinery:fresh)for(auto* worker:ptr(st.player_units[owner]))
++            if(ut_worker(worker)&&!unit_dying(worker)&&!u_loaded(worker)&&is_reachable(worker,refinery->position)){reachableFresh=true;break;}
++        for(auto* worker:workers) {
++            unit_t* best=nullptr;int distance=0x7fffffff;
++            for(auto* refinery:fresh)if(is_reachable(worker,refinery->position)) {
++                if(assigned[refinery]>=2)continue;
++                int d=xy_length(worker->position-refinery->position);if(d<distance){distance=d;best=refinery;}
++            }
++            if(best){af.action_select(owner,worker);if(af.action_default_order(owner,best->position,best,nullptr,false)){++assigned[best];++towns[owner].orders;}}
++        }
++        if(reachableFresh||!gasDepleted)return;
++        const int race=int(st.players[owner].race),kind=race==0?149:race==1?110:157;
++        auto* type=get_unit_type(UnitTypes(kind));
++        if(!game_st.unit_type_allowed[owner][type->id]||ai_limit_reached112(owner,kind)||!has_available_resources_for(owner,type))return;
++        for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)) {
++            if(unit_is_refinery(u)&&!u_completed(u))return;
++            if(ut_worker(u)&&!u->build_queue.empty()&&int(u->build_queue.front()->id)==kind)return;
++        }
++        auto depots=ai_depots(owner);unit_t* bestWorker=nullptr;unit_t* bestGeyser=nullptr;int distance=0x7fffffff;
++        for(auto* geyser:ptr(st.player_units[11]))if(unit_is(geyser,UnitTypes::Resource_Vespene_Geyser)&&!unit_dying(geyser)&&geyser->building.resource.resource_count>0) {
++            bool owned=false;for(auto* depot:depots)if(xy_length(depot->position-geyser->position)<512&&is_reachable(depot->position,geyser->position)){owned=true;break;}
++            if(!owned)continue;
++            for(auto* worker:ptr(st.player_units[owner]))if(!ai_busy_worker(worker)&&!us_hidden(worker)&&!worker->worker.resources_carried&&unit_can_build(worker,type)&&is_reachable(worker,geyser->position)) {
++                auto order=worker->order_type->id;
++                if(!ai_idle(worker)&&!(order>=Orders::MoveToGas&&order<=Orders::ReturnMinerals))continue;
++                if(!can_place_building(worker,owner,type,geyser->position,false,false))continue;
++                int d=xy_length(worker->position-geyser->position);if(d<distance){distance=d;bestWorker=worker;bestGeyser=geyser;}
++            }
++        }
++        if(bestWorker) {
++            const xy tile=(bestGeyser->position-type->placement_size/2)/32;
++            af.action_select(owner,bestWorker);
++            if(af.action_build(owner,get_order_type(kit_for(st.players[owner].race).build_order),type,{size_t(tile.x),size_t(tile.y)}))++towns[owner].built;
++        }
++    }
+     void ai_mine(int owner) {
+         if(custom_melee_ai112()){ai_mine_melee(owner);return;}
+         auto& a=ai_town(owner); action_functions af(st,ai_actions);
+         unit_t* gas=nullptr; a_vector<unit_t*> minerals;
++        const bool gasRecovery160=ai_gas_depleted160(owner)||ai_minerals_depleted160(owner);
+         for(auto* u:ptr(st.player_units[owner])) if(ai_local(owner,u)&&!unit_dying(u)&&u_completed(u)&&(unit_is(u,UnitTypes::Zerg_Extractor)||unit_is(u,UnitTypes::Terran_Refinery)||unit_is(u,UnitTypes::Protoss_Assimilator))) {gas=u;break;}
++        if(gasRecovery160) {
++            unit_t* localFresh=nullptr;bool reachableFresh=false;
++            for(auto* refinery:ptr(st.player_units[owner]))if(unit_is_refinery(refinery)&&!unit_dying(refinery)&&u_completed(refinery)&&refinery->building.resource.resource_count>0) {
++                if(ai_local(owner,refinery))localFresh=refinery;
++                if(is_reachable(a.center,refinery->position))reachableFresh=true;
++            }
++            if(localFresh)gas=localFresh;
++            else if(gas&&gas->building.resource.resource_count==0&&reachableFresh)gas=nullptr;
++        }
+         for(auto* u:ptr(st.player_units[11])) if(int(u->unit_type->id)>=176 && int(u->unit_type->id)<=178 && u->building.resource.resource_count>0 && xy_length(u->sprite->position-a.center)<640)minerals.push_back(u);
++        // Original skirmish workers retain their producing town's identity:
++        // moving their IDs would refill the exhausted town's persistent worker
++        // goals. Only their ordinary gather destination needs to change.
++        const bool depleted160=melee_ai&&melee_ai_level==3&&minerals.empty();
++        a_vector<unit_t*> remote160,distant160;
++        a_unordered_map<unit_t*,int> assigned160;
++        if(depleted160) {
++            auto depots=ai_depots(owner);
++            for(auto* r:ptr(st.player_units[11]))if(unit_is_mineral_field(r)&&!unit_dying(r)&&r->building.resource.resource_count>0) {
++                bool owned=false;
++                for(auto* base:depots)if(xy_length(base->position-r->position)<512&&is_reachable(base->position,r->position)) {
++                    remote160.push_back(r);owned=true;break;
++                }
++                if(owned)continue;
++                // If every owned line is spent, earn the next depot's price
++                // by long-distance mining. Exclude fields beside occupied bases.
++                bool claimed=false;
++                for(int player=0;player<8&&!claimed;++player)for(auto* base:ptr(st.player_units[player]))
++                    if(!unit_dying(base)&&ut_resource_depot(base)&&xy_length(base->position-r->position)<640){claimed=true;break;}
++                if(!claimed)distant160.push_back(r);
++            }
++            for(auto* worker:ptr(st.player_units[owner]))if(ut_worker(worker)&&!unit_dying(worker)) {
++                auto* target=worker->worker.gather_target;
++                if(!target)target=worker->worker.target_resource_unit;
++                if(!target&&worker->order_type->id==Orders::MoveToMinerals)target=worker->order_target.unit;
++                if(target&&unit_is_mineral_field(target))++assigned160[target];
++            }
++        }
+         int gas_workers=0;
+-        for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)&&ai_local(owner,u)&&gas&&(u->worker.gather_target==gas || (u->order_type->id>=Orders::MoveToGas && u->order_type->id<=Orders::ReturnGas)))++gas_workers;
++        for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)&&gas
++            &&(gasRecovery160?ai_resource_target160(u)==gas:(ai_local(owner,u)&&(u->worker.gather_target==gas || (u->order_type->id>=Orders::MoveToGas && u->order_type->id<=Orders::ReturnGas)))))++gas_workers;
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(unit_dying(u)||!ut_worker(u)||!u_completed(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)||!ai_local(owner,u))continue;
+             // A rejected building placement can return to Guard with its
+             // reservation still queued. Release it so supply can be retried.
+             if(ai_idle(u)&&!u->build_queue.empty()&&ut_building(u->build_queue.front()))cancel_build_queue(u);
+             if(!u->build_queue.empty()||u->current_build_unit||u->order_type->id==Orders::ConstructingBuilding)continue;
+-            bool idle=ai_idle(u), redirect=gas && gas_workers<2 && u->worker.gather_target && u->worker.gather_target!=gas && u->worker.resources_carried==0;
++            if(depleted160) {
++                if(ai_busy_worker(u))continue;
++                if(u->worker.resources_carried) {
++                    if(ai_idle(u)){af.action_select(owner,u);af.action_return_cargo(owner,false);}
++                    continue;
++                }
++            }
++            auto order=u->order_type->id;
++            bool harvest160=order>=Orders::MoveToGas&&order<=Orders::ReturnMinerals;
++            bool idle=ai_idle(u), redirect=gas && gas_workers<2 && u->worker.gather_target && u->worker.gather_target!=gas && u->worker.resources_carried==0
++                &&(!gasRecovery160||harvest160);
+             if(!idle&&!redirect)continue;
+             unit_t* target=nullptr;
+             if(gas&&gas_workers<2){target=gas;++gas_workers;}
+             else if(!minerals.empty())target=minerals[u->index%minerals.size()];
++            else if(depleted160&&idle) {
++                int distance=0x7fffffff;
++                auto choose=[&](const a_vector<unit_t*>& fields){for(auto* r:fields)if(is_reachable(u,r->position)) {
++                    int score=xy_length(u->position-r->position)+assigned160[r]*160;
++                    if(score<distance){target=r;distance=score;}
++                }};
++                choose(remote160);if(!target)choose(distant160);
++                if(target)++assigned160[target];
++            }
+             if(target){af.action_select(owner,u);af.action_default_order(owner,target->sprite->position,target,nullptr,false);++a.orders;}
+         }
+     }
+@@ -1397,6 +1649,7 @@
+         if(transports_off95[owner]&&(type==11||type==69||type==84)&&!(scripted158&&melee_ai&&melee_ai_level==3))return false;
+         if(original_ai112()&&ai_limit_reached112(owner,type))return false;
+         auto& a=ai_town(owner); const auto* ut=get_unit_type(UnitTypes(type)); action_functions af(st,ai_actions);
++        if(ut_worker(ut)&&!ai_worker_production_needed160(owner))return false;
+         if(!game_st.unit_type_allowed[owner][ut->id])return false;
+         if(type==68||type==63) {
+             unit_t* first=nullptr;
+@@ -1977,7 +2230,7 @@
+         return {}; // Missing/busy Lair cannot freeze the rest of the economy.
+     }
+     void ai_manage(int owner,int index=0) {
+-        if(index==0)ai_assign_workers158(owner);
++        if(index==0){ai_assign_workers158(owner);ai_recover_placement160(owner);ai_recover_gas160(owner);}
+         town_scope scope(*this,owner,index);
+         auto& a=ai_town(owner);
+         a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());
+--- a/web/campaign_requests112.h
++++ b/web/campaign_requests112.h
+@@ -130,6 +130,9 @@
+             int minerals=0,gas=0;bool feasible=false,satisfied=false;
+             if(j.kind==0||j.kind==3||j.kind==4) {
+                 const auto* type=get_unit_type(UnitTypes(j.r.type));
++                // A spent town does not refill a mining line that no longer
++                // exists. Keep real script counts/waits and release its budget.
++                if(j.kind==0&&ut_worker(type)&&!ai_worker_production_needed160(owner))continue;
+                 if(!game_st.unit_type_allowed[owner][type->id]||ai_limit_reached112(owner,j.r.type)
+                     ||(transports_off95[owner]&&(j.r.type==11||j.r.type==69||j.r.type==84)&&!(j.kind==3&&melee_ai&&melee_ai_level==3))){if(j.kind==3)erase_wanted(j.r.type);continue;}
+                 if(j.kind==0&&ai_build_count(owner,j.r.type)>=j.r.amount)continue;

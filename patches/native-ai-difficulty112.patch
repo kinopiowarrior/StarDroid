@@ -1,0 +1,63 @@
+--- /dev/null
++++ b/web/ai_difficulty112.h
+@@ -0,0 +1,22 @@
++// Shared live/replay CPU policy. Numeric0..2 retain the existing profiles.
++#ifndef OPENBW_AI_DIFFICULTY112_H
++#define OPENBW_AI_DIFFICULTY112_H
++#include <cstdint>
++namespace bwgame {
++constexpr bool valid_ai_difficulty112(int value) { return value>=0&&value<=3; }
++constexpr int clamp_ai_difficulty112(int value) { return value<0?0:value>3?3:value; }
++inline uint32_t ai_script112(int race,int difficulty,bool expansion) {
++    if(race<0||race>2||!valid_ai_difficulty112(difficulty))return 0;
++    // Imported original aiscript.bin: Z/T/PMCu (Classic custom level) and
++    // Z/T/PMCx (Brood War custom level), independent of campaign Hard scripts.
++    static constexpr uint32_t ids[3][4]={
++        {0x784f4c5au,0x78454d5au,0x7849485au,0x78434d5au},
++        {0x784f4c54u,0x78454d54u,0x78494854u,0x78434d54u},
++        {0x784f4c50u,0x78454d50u,0x78494850u,0x78434d50u}
++    };
++    uint32_t id=ids[race][difficulty];
++    if(!expansion)id=(id&0x00ffffffu)|((difficulty==3?uint32_t('u'):difficulty==1?uint32_t('D'):uint32_t('f'))<<24);
++    return id;
++}
++}
++#endif
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -9,6 +9,7 @@
+ 
+ #include "sandbox.h"
+ #include "campaign.h"
++#include "ai_difficulty112.h"
+ 
+ #include <cstdio>
+ #include <cstdlib>
+@@ -299,19 +300,17 @@
+ 		for(int i=0;i<2;++i) for(auto& archive:g_loader->mpqs) if(archive.mpq.file_exists(names[i])) { archive(g_campaign->scripts[i],names[i]); break; }
+ 	}
+ 
++    // Select policy before any computer script is started. Scenario scripts
++    // always use original behavior; a UI preference cannot override the map.
++    if(g_campaign) {
++        g_campaign->melee_ai=!campaign&&!use_map_settings;
++        g_campaign->melee_ai_level=clamp_ai_difficulty112(g_terran_ai_level);
++    }
+     for(int original_ai_slot=0;original_ai_slot<8;++original_ai_slot) if(ai_mask & (1u<<original_ai_slot)) {
+-        g_campaign->melee_ai=true;
+-        g_campaign->melee_ai_level=std::max(0,std::min(2,g_terran_ai_level));
+         g_ui->st.players[original_ai_slot].controller=player_t::controller_computer_game;
+-        const uint32_t terran[]={0x784f4c54u,0x78454d54u,0x78494854u}; // TLOx / TMEx / THIx
+-        const uint32_t protoss[]={0x784f4c50u,0x78454d50u,0x78494850u}; // PLOx / PMEx / PHIx
+-        const uint32_t zerg[]={0x784f4c5au,0x78454d5au,0x7849485au}; // ZLOx / ZMEx / ZHIx
+         const auto race=g_ui->st.players[original_ai_slot].race;
+-        const auto* scripts=race==race_t::zerg?zerg:race==race_t::protoss?protoss:terran;
+-        uint32_t script=scripts[std::max(0,std::min(2,g_terran_ai_level))];
+-        // The original archives contain separate Classic and expansion scripts.
+-        if(!g_skirmish_expansion) script=(script&0x00ffffffu)|((g_terran_ai_level==1?uint32_t('D'):uint32_t('f'))<<24);
+-        g_campaign->ai_start(original_ai_slot,script,0);
++        const int ai_race=race==race_t::zerg?0:race==race_t::protoss?2:1; // Preserve legacy unassigned-slot Terran fallback.
++        g_campaign->ai_start(original_ai_slot,ai_script112(ai_race,g_campaign->melee_ai_level,g_skirmish_expansion),0);
+         if(!g_campaign->ai_error.empty())error("Skirmish AI: %s",g_campaign->ai_error.c_str());
+     }
+ 

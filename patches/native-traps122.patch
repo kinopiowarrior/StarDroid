@@ -1,0 +1,110 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1070,7 +1070,8 @@
+ 	bool unit_hidden_by_fog(const unit_t* u) const {
+         // HiddenGun is a physically retracted trap, not an ordinary cloaked
+         // building. Detection/shared vision must not show its raised artwork.
+-        // RevealTrap renders the actual opening animation when activated.
++        // Rendering separately draws the closed cover plate over its terrain
++        // footprint; this remains concealed for selection and targeting.
+         if (unit_is_trap(u) && u->order_type->id==Orders::HiddenGun) return true;
+ 		// Revealing terrain is not detection. A normal player retains their own
+ 		// cloak/detection rules even when the terrain fog viewer is disabled.
+@@ -1402,6 +1403,30 @@
+ 
+ 	a_vector<const unit_t*> current_selection_sprites_set = a_vector<const unit_t*>(5000);
+ 	a_vector<const sprite_t*> current_selection_sprites;
++    // Renderer-only copies. Stock trap frame 1 is the closed floor/wall plate,
++    // not transparent: hiding it exposes the destroyed-looking terrain below.
++    a_vector<size_t> trap_cover_index122 = a_vector<size_t>(5000);
++    a_vector<image_t> trap_cover_images122;
++    bool unit_has_closed_trap_cover122(const unit_t* u) const {
++        if (!u || !u->sprite || !u->order_type || unit_dying(u)
++            || u->order_type->id != Orders::HiddenGun) return false;
++        ImageTypes expected;
++        switch (u->unit_type->id) {
++        case UnitTypes::Special_Floor_Gun_Trap: expected=ImageTypes::IMAGEID_Floor_Gun_Trap; break;
++        case UnitTypes::Special_Floor_Missile_Trap: expected=ImageTypes::IMAGEID_Floor_Missile_Trap; break;
++        case UnitTypes::Special_Wall_Missile_Trap: expected=ImageTypes::IMAGEID_Wall_Missile_Trap; break;
++        case UnitTypes::Special_Right_Wall_Missile_Trap: expected=ImageTypes::IMAGEID_Wall_Missile_Trap2; break;
++        case UnitTypes::Special_Wall_Flame_Trap: expected=ImageTypes::IMAGEID_Wall_Flame_Trap; break;
++        case UnitTypes::Special_Right_Wall_Flame_Trap: expected=ImageTypes::IMAGEID_Wall_Flame_Trap2; break;
++        default: return false;
++        }
++        const auto* image=u->sprite->main_image;
++        // Never index a replacement GRP or reinterpret authored EUD images.
++        return image && image->image_type->id==expected && image->grp
++            && !i_flag(image,image_t::flag_hidden) && !image->iscript_state.raw_mode98
++            && size_t(expected)<global_st.image_grp.size()
++            && image->grp==global_st.image_grp[size_t(expected)] && image->grp->frames.size()>1;
++    }
+ 	a_vector<uint8_t> fog_hidden_sprite = a_vector<uint8_t>(5000);   // sprite index -> fog-hidden
+     a_vector<uint8_t> live_unit_sprite115 = a_vector<uint8_t>(5000); // per-frame ownership, not simulation state
+ 	a_vector<uint8_t> cloak_shimmer_sprite = a_vector<uint8_t>(5000);
+@@ -1421,6 +1446,7 @@
+         if(count>limit)error("Sprite renderer index exceeds native pool capacity");
+         if(current_selection_sprites_set.size()<count)current_selection_sprites_set.resize(count,nullptr);
+         if(fog_hidden_sprite.size()<count)fog_hidden_sprite.resize(count,0);
++        if(trap_cover_index122.size()<count)trap_cover_index122.resize(count,0);
+         if(live_unit_sprite115.size()<count)live_unit_sprite115.resize(count,0);
+         if(cloak_shimmer_sprite.size()<count)cloak_shimmer_sprite.resize(count,0);
+         if(fog_frozen_sprite.size()<count)fog_frozen_sprite.resize(count,0);
+@@ -1758,8 +1784,6 @@
+ 			}
+ 		}
+ 
+-		std::sort(sorted_sprites.begin(), sorted_sprites.end());
+-
+ 		for (auto uid : current_selection) {
+ 			auto* u = get_unit(uid);
+ 			if (!u) continue;
+@@ -1768,10 +1792,21 @@
+ 		}
+ 
+         std::fill(live_unit_sprite115.begin(),live_unit_sprite115.end(),0);
++        std::fill(trap_cover_index122.begin(),trap_cover_index122.end(),0);
++        trap_cover_images122.clear();
+ 		for (size_t i = 0; i != 12; ++i)
+ 			for (unit_t* u : ptr(st.player_units[i])) {
+                 live_unit_sprite115.at(u->sprite->index)=1;
+                 if(u->subunit)live_unit_sprite115.at(u->subunit->sprite->index)=1;
++                if(unit_has_closed_trap_cover122(u)) {
++                    trap_cover_images122.push_back(*u->sprite->main_image);
++                    auto& cover=trap_cover_images122.back();
++                    // Initial disabled doodads may still be running Disable.
++                    // Draw the closed pose without advancing or changing iscript.
++                    cover.frame_index=1;
++                    cover.modifier=0;
++                    trap_cover_index122.at(u->sprite->index)=trap_cover_images122.size();
++                }
+ 				if (unit_has_cloak_shimmer(u)) {
+ 					cloak_shimmer_sprite.at(u->sprite->index)=1;
+ 					if(u->subunit)cloak_shimmer_sprite.at(u->subunit->sprite->index)=1;
+@@ -1785,8 +1820,27 @@
+                 else if (fog_player >= 0 && unit_persists_in_fog(u)) snapshot_fog_sprite(u->sprite);
+ 			}
+ 
++        for(auto& v:sorted_sprites) {
++            const size_t cover_index=trap_cover_index122.at(v.second->index);
++            if(!cover_index)continue;
++            const auto id=trap_cover_images122[cover_index-1].image_type->id;
++            // Disabled floor traps have not executed HiddenGun's elevation=0
++            // initialization. Their closed plates still belong below units.
++            if(id==ImageTypes::IMAGEID_Floor_Gun_Trap || id==ImageTypes::IMAGEID_Floor_Missile_Trap)
++                v.first=uint32_t(v.second->position.y)<<1;
++        }
++        std::sort(sorted_sprites.begin(),sorted_sprites.end());
+ 		draw_psi_fields(data,data_pitch);
+ 		for (auto& v : sorted_sprites) {
++            const size_t cover_index=trap_cover_index122.at(v.second->index);
++            if(cover_index) {
++                // The plate is static terrain cover, including explored fog.
++                // Shroud and the normal final fog shading still apply. Do not
++                // draw turrets, overlays, selection rings or health bars here.
++                if(sprite_position_explored(v.second))
++                    draw_image(&trap_cover_images122[cover_index-1],data,data_pitch,st.players[v.second->owner].color);
++                continue;
++            }
+ 			if (fog_hidden_sprite[v.second->index]) continue;
+ 			if (fog_player >= 0) {
+ 				if (!sprite_position_explored(v.second)) continue;

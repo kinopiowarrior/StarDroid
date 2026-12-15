@@ -1,0 +1,66 @@
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -252,7 +252,7 @@
+     value=(old&~mask)|(value&mask);auto& q=st.eud_command_buffers105[owner];
+     if(address==0x654aa0u){
+         if(value>q.bytes.size())return false;
+-        if(value&&(st.players[owner].controller!=player_t::controller_occupied||st.players[owner].victory_state))return false;
++        if(value&&(st.players[owner].controller!=player_t::controller_occupied||(st.players[owner].victory_state&&st.players[owner].victory_state!=4)))return false;
+         q.used=value;
+     }
+     else {const unsigned at=address-0x654880u;for(unsigned b=0;b<4;++b)q.bytes[at+b]=uint8_t(value>>(b*8));}
+@@ -265,7 +265,7 @@
+     // A malformed later owner must not execute any earlier owner's commands.
+     for(unsigned owner=0;owner<8;++owner){
+         const auto& q=st.eud_command_buffers105[owner];
+-        if(q.used&&(st.players[owner].controller!=player_t::controller_occupied||st.players[owner].victory_state))
++        if(q.used&&(st.players[owner].controller!=player_t::controller_occupied||(st.players[owner].victory_state&&st.players[owner].victory_state!=4)))
+             error("EUD command buffer has no active player (player %d, frame %d)",owner+1,st.current_frame);
+         if(!eud_commands105::decode(q,plans[owner]))
+             error("EUD command buffer: %s at 0x%08X (player %d, frame %d)",plans[owner].error,0x654880u+plans[owner].at,owner+1,st.current_frame);
+--- a/actions.h
++++ b/actions.h
+@@ -1442,14 +1442,14 @@
+             const auto event=r.template get<uint8_t>();
+             const auto x=r.template get<uint16_t>(),y=r.template get<uint16_t>();
+             if(!eud_mouse105::valid_event(event,x,y))error("Invalid EUD pointer event");
+-            if(game_st.eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&!st.players[owner].victory_state)
++            if(game_st.eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4))
+                 eud_mouse105::apply(st.eud_pointer105[owner],event,x,y);
+         } else if (action == 212) {
+             const unsigned mode=r.template get<uint8_t>();
+             if(mode>4||!eud101_valid_chat_mode101(mode))error("Unsupported EUD chat editing mode for this scenario");
+             if(game_st.eud_enabled95) {
+                 const auto& p=st.players[owner];
+-                st.eud_chat_mode101[owner]=p.controller==player_t::controller_occupied&&!p.victory_state?uint8_t(mode):0;
++                st.eud_chat_mode101[owner]=p.controller==player_t::controller_occupied&&(!p.victory_state||p.victory_state==4)?uint8_t(mode):0;
+             }
+         } else if (action == 214) {
+             const unsigned mode=r.template get<uint8_t>();
+@@ -1457,7 +1457,7 @@
+             if(mode<2||mode>4||!eud101_valid_chat_mode101(mode))error("Invalid EUD chat recipient mode");
+             if(game_st.eud_enabled95) {
+                 const auto& p=st.players[owner];
+-                if(p.controller==player_t::controller_occupied&&!p.victory_state) {
++                if(p.controller==player_t::controller_occupied&&(!p.victory_state||p.victory_state==4)) {
+                     st.eud_chat_recipients105[owner]=recipients;
+                     st.eud_chat_mode101[owner]=uint8_t(mode);
+                 }
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2451,13 +2451,13 @@
+         if(mode>4||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
+            st.players[my_player].controller!=player_t::controller_occupied)return;
+         // Close/reset can still arrive after an outcome; reopening cannot.
+-        if(mode&&st.players[my_player].victory_state)return;
++        if(mode&&st.players[my_player].victory_state&&st.players[my_player].victory_state!=4)return;
+         cmds.eud_chat_mode101(mode);
+     }
+ 
+     void cmd_eud_chat_recipients105(unsigned mode,unsigned mask) {
+         if(mode<2||mode>4||mask>255||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
+-           st.players[my_player].controller!=player_t::controller_occupied||st.players[my_player].victory_state)return;
++           st.players[my_player].controller!=player_t::controller_occupied||(st.players[my_player].victory_state&&st.players[my_player].victory_state!=4))return;
+         cmds.eud_chat_recipients105(mode,mask);
+     }
+ 

@@ -1,0 +1,166 @@
+--- a/eud_commands105.h
++++ b/eud_commands105.h
+@@ -0,0 +1,37 @@
++#pragma once
++#include <array>
++#include <algorithm>
++#include <cstdint>
++#include <vector>
++namespace bwgame { namespace eud_commands105 {
++// Classic client command storage, kept independently for each trigger owner.
++struct command_buffer {std::array<uint8_t,512> bytes{};uint32_t used=0;};
++struct record {uint16_t offset=0,size=0;};
++struct decoded {std::vector<record> records;const char* error=nullptr;unsigned at=0;};
++inline bool empty(const command_buffer& q){return !q.used&&std::all_of(q.bytes.begin(),q.bytes.end(),[](uint8_t n){return n==0;});}
++inline bool valid(const command_buffer& q){return q.used<=q.bytes.size();}
++inline bool decode(const command_buffer& q,decoded& out){
++ out={};auto fail=[&](const char* reason,unsigned at){out.error=reason;out.at=at;return false;};
++ if(!valid(q))return fail("length exceeds capacity",0);
++ for(unsigned at=0;at<q.used;){
++  const auto* p=q.bytes.data()+at;const unsigned remaining=q.used-at;unsigned size=0;
++  switch(p[0]){
++   case 9:case 10:case 11:
++    if(remaining<2)return fail("truncated selection",at);
++    if(p[1]>12)return fail("selection count exceeds12",at);
++    size=2+unsigned(p[1])*2;break;
++   case 19:size=3;break;
++   case 20:size=10;break;
++   case 21:size=11;break;
++   case 26:case 43:size=2;break;
++   default:return fail("unsupported opcode",at);
++  }
++  if(size>remaining)return fail("truncated command",at);
++  if(p[0]==19&&(p[1]>2||p[2]>=10))return fail("invalid control group",at);
++  if((p[0]==20||p[0]==21)&&(unsigned(p[7])|(unsigned(p[8])<<8))>228)return fail("invalid target unit type",at);
++  if(p[0]==21&&p[9]>=189)return fail("invalid order type",at);
++  out.records.push_back({uint16_t(at),uint16_t(size)});at+=size;
++ }
++ return true;
++}
++} }
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -10,6 +10,7 @@
+ #include "terrain_compat94.h"
+ #include "eud_state95.h"
+ #include "eud_mouse105.h"
++#include "eud_commands105.h"
+ #include "eud_unit_info96.h"
+ #include "web/eud_archive95.h"
+ 
+@@ -338,6 +339,7 @@
+     std::array<uint8_t, 8> eud_chat_mode101{};
+     std::array<uint8_t, 8> eud_chat_recipients105{{255,255,255,255,255,255,255,255}};
+     std::array<eud_mouse105::pointer_state,8> eud_pointer105{};
++    std::array<eud_commands105::command_buffer,8> eud_command_buffers105{};
+ };
+ 
+ struct psionic_matrix_link_f {
+@@ -13529,7 +13531,7 @@
+ 
+ 	void clear_player_triggers(int owner) {
+         // Settled outcomes/leave/drop close input even if victory was already set.
+-        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);}
++        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);st.eud_command_buffers105[owner].used=0;}
+ 		st.running_triggers[owner].clear();
+         // EUD owns a linked copy of the same per-player list. A settled result
+         // or departing player must retire that copy as well as the native list.
+@@ -13559,7 +13561,7 @@
+ 
+ 	void remove_player(int owner) {
+ 		auto& p = st.players.at(owner);
+-        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);}
++        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);st.eud_command_buffers105[owner].used=0;}
+ 		if (p.controller == player_t::controller_occupied) {
+ 			p.controller = player_t::controller_user_left;
+ 		} else if (p.controller == player_t::controller_computer) {
+@@ -22344,7 +22346,7 @@
+ 		};
+ 
+         game_st.eud_enabled95=false;
+-        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={}; st.eud_pointer105={}; st.eud_chat_recipients105.fill(255);
++        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={}; st.eud_pointer105={}; st.eud_command_buffers105={}; st.eud_chat_recipients105.fill(255);
+         { a_unordered_set<size_t> seen;
+           for(size_t at=0;at+8<=data_size;) {
+             if(!seen.insert(at).second || seen.size()>262144)break;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -160,14 +160,59 @@
+         unsigned i=(address-(address<0x600000u?0x597208u:0x6284b8u))/4;const auto& a=current_action_state.selection[owner];{value=i<a.size()?eud95_unit_pointer(a[i]):0;return true;}
+     }
+     if(address==0x57f0b4u){value=network_scenario?1:0;return true;}
++    if(address==0x57f0d8u){value=uint32_t(st.eud_command_buffers105[0].bytes.size());return true;}
+     if(address==0x58f440u){value=game_st.eud_expansion95?1:0;return true;} // Expansion byte and static zero padding.
+     if(address==0x6d0f14u){value=0;return true;} // Playback must execute the same scenario as recording.
+     if(address==0x57f23cu){value=uint32_t(st.current_frame);return true;}
+     return ::eud_archive95::read_dword(game_st.eud_archive95,address,value);
+ }
++bool eud105_read_command_buffer105(uint32_t address,uint32_t& value) const {
++    if(address!=0x654aa0u&&(address<0x654880u||address>=0x654a80u))return false;
++    const int owner=st.eud95.owner;if(owner<0||owner>=8)eud95_fault("command buffer player context",uint32_t(owner));
++    const auto& q=st.eud_command_buffers105[owner];
++    if(address==0x654aa0u)value=q.used;
++    else {const unsigned at=address-0x654880u;value=uint32_t(q.bytes[at])|(uint32_t(q.bytes[at+1])<<8)|(uint32_t(q.bytes[at+2])<<16)|(uint32_t(q.bytes[at+3])<<24);}
++    return true;
++}
++bool eud105_write_command_buffer105(uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t old=0;if(!eud105_read_command_buffer105(address,old))return false;
++    value=(old&~mask)|(value&mask);auto& q=st.eud_command_buffers105[st.eud95.owner];
++    if(address==0x654aa0u){
++        if(value>q.bytes.size())return false;
++        if(value&&(st.players[st.eud95.owner].controller!=player_t::controller_occupied||st.players[st.eud95.owner].victory_state))return false;
++        q.used=value;
++    }
++    else {const unsigned at=address-0x654880u;for(unsigned b=0;b<4;++b)q.bytes[at+b]=uint8_t(value>>(b*8));}
++    return true;
++}
++void eud105_dispatch_command_buffers105(){
++    if(!game_st.eud_enabled95||st.eud95.game_paused104)return;
++    if(network_scenario&&st.current_frame%native_network_turn_frames97)return;
++    std::array<eud_commands105::decoded,8> plans;
++    // A malformed later owner must not execute any earlier owner's commands.
++    for(unsigned owner=0;owner<8;++owner){
++        const auto& q=st.eud_command_buffers105[owner];
++        if(q.used&&(st.players[owner].controller!=player_t::controller_occupied||st.players[owner].victory_state))
++            error("EUD command buffer has no active player (player %d, frame %d)",owner+1,st.current_frame);
++        if(!eud_commands105::decode(q,plans[owner]))
++            error("EUD command buffer: %s at 0x%08X (player %d, frame %d)",plans[owner].error,0x654880u+plans[owner].at,owner+1,st.current_frame);
++    }
++    for(unsigned owner=0;owner<8;++owner){
++        auto& q=st.eud_command_buffers105[owner];
++        for(const auto& packet:plans[owner].records){
++            data_loading::data_reader_le reader(q.bytes.data()+packet.offset,q.bytes.data()+packet.offset+packet.size);
++            // These are derived map actions. Do not record them again or use
++            // the viewer's outgoing transport buffer; replay regenerates them.
++            read_action(int(owner),reader);
++            if(reader.left())error("EUD command decoder left trailing bytes");
++        }
++        q.used=0; // Retail retains the backing bytes after sending the turn.
++    }
++}
+ uint32_t eud95_read(uint32_t address) const {
+     if(address&3)eud95_fault("unaligned memory read",address);
+     auto& e=st.eud95;++e.reads;
++    uint32_t command_value105=0;if(eud105_read_command_buffer105(address,command_value105))return command_value105;
+     uint32_t archive_value101=0;
+     if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.read(e.archive_links101,e.archive_changed101,address,archive_value101))return archive_value101;
+     uint32_t text_value96=0;if(eud96_read_text(address,text_value96))return text_value96;
+@@ -213,6 +258,7 @@
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
+     if(eud102_write_repulse102(address,value,mask))return;
+     if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.write(e.archive_links101,e.archive_changed101,address,value,mask))return;
++    if(eud105_write_command_buffer105(address,value,mask))return;
+     if(eud98_write_iscript98(address,value,mask))return;
+     if(eud96_write_text(address,value,mask))return;
+     if(eud96_write_ai96(address,value,mask))return;
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -463,7 +463,7 @@
+         // is input-pump work, so shared Pause does not retain a stale motion bit.
+         if(g_ui->game_st.eud_enabled95)for(auto& pointer:g_ui->st.eud_pointer105)eud_mouse105::pump(pointer);
+         if(g_ui->game_st.eud_enabled95&&g_ui->st.eud95.game_paused104)return;
+-        g_ui->apply_testing_cheats(); if(g_campaign) g_campaign->campaign_tick(); g_ui->state_functions::next_frame();
++        g_ui->apply_testing_cheats(); if(g_campaign){g_campaign->eud105_dispatch_command_buffers105();g_campaign->campaign_tick();} g_ui->state_functions::next_frame();
+     }
+ }
+ 

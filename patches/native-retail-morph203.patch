@@ -1,0 +1,60 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -228,6 +228,7 @@
+     // their existing pools and overflow thresholds.
+     bool remastered_replay159 = false;
+     bool remastered_scv159 = false;
++    bool retail_morph_motion203 = false;
+     bool team_game = false;
+     // Immutable custom/multiplayer setup. Campaigns retain zero/classic rules.
+     unsigned match_options113 = 0;
+@@ -3273,7 +3274,7 @@
+ 		destroy_sprite(u->sprite);
+ 		u->sprite = nullptr;
+ 		free_path(u);
+-		if (!initialize_unit_type(u, unit_type, position, u->owner)) error("reinitialize_unit_type: initialize_unit_type failed");
++		if (!initialize_unit_type(u, unit_type, position, u->owner, game_st.retail_morph_motion203)) error("reinitialize_unit_type: initialize_unit_type failed");
+ 		int prev_max_hp = prev_unit_type->hitpoints.integer_part();
+ 		int hp = prev_max_hp ? prev_hp.integer_part() * u->unit_type->hitpoints.integer_part() / prev_max_hp : 1;
+ 		if (hp == 0) u->hp = 1_fp8;
+@@ -16242,7 +16243,8 @@
+ 		return sprite;
+ 	}
+ 
+-	bool initialize_flingy(flingy_t* f, const flingy_type_t* flingy_type, xy pos, int owner, direction_t heading) {
++	bool initialize_flingy(flingy_t* f, const flingy_type_t* flingy_type, xy pos, int owner, direction_t heading,
++	                      bool retain_move_target = false) {
+ 		f->flingy_type = flingy_type;
+ 		f->movement_flags = 0;
+ 		// Recycled unit/projectile slots must not inherit dormant motion state.
+@@ -16262,9 +16264,13 @@
+ 		// The setter returns early for an unchanged target. Clear recycled
+ 		// targets first so repeated shots at one position initialize exactly
+ 		// like fresh slots recreated by a saved-game load.
+-		f->move_target = {};
+-		f->next_movement_waypoint = {};
+-		f->next_target_waypoint = {};
++		// A retail in-place morph compares the existing destination to pos.
++		// A stationary larva becoming an egg must not issue a new movement order.
++		if (!retain_move_target) {
++			f->move_target = {};
++			f->next_movement_waypoint = {};
++			f->next_target_waypoint = {};
++		}
+ 
+ 		set_flingy_move_target(f, pos);
+ 		set_next_target_waypoint(f, pos);
+@@ -16787,10 +16793,11 @@
+                         bounds.to.y - bounds.from.y, ~tile_t::flag_occupied);
+     }
+ 
+-	bool initialize_unit_type(unit_t* u, const unit_type_t* unit_type, xy pos, int owner) {
++	bool initialize_unit_type(unit_t* u, const unit_type_t* unit_type, xy pos, int owner,
++	                          bool retain_move_target = false) {
+ 
+ 		auto ius = make_thingy_setter(iscript_unit, u);
+-		if (!initialize_flingy(u, unit_type->flingy, pos, owner, 0_dir)) return false;
++		if (!initialize_flingy(u, unit_type->flingy, pos, owner, 0_dir, retain_move_target)) return false;
+ 
+ 		u->owner = owner;
+         u->map_owner = 0;

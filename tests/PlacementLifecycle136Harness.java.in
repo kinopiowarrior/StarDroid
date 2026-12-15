@@ -1,0 +1,41 @@
+package org.openbw.androidtest;
+import java.util.*;
+
+// Production interruption/cancellation methods, with explicit host input adapters.
+public final class PlacementLifecycle136Harness {
+  static int checks;
+  static void need(boolean ok,String message){++checks;if(!ok)throw new AssertionError(message);}
+  static class NativeBridge {
+    static int cursor=2,x,y,buttons;static List<int[]> calls=new ArrayList<>();
+    static int value(int query,int index){return cursor;}
+    static void command(int op,int a,int b,int c,int d){calls.add(new int[]{op,a,b,c,d});if(op==0){x=a;y=b;}if(op==5||op==34)buttons=0;}
+  }
+  static class Reset {void reset(){} void cancel(){}}
+  final Reset cameraPan=new Reset(),eudDesktopScroll102=new Reset(),eudTouchScroll102=new Reset(),eudPadScroll102=new Reset(),commandHover=new Reset();
+  boolean activeGame=true,placement=true,interruptedPlacement136,oneShotSelect=true,desktopMouseActive,desktopInside,padActive,padTouchDrag;
+  String page="game",modal="",gesture="place",scrollingList="";
+  Object pressed=new Object();int placeX=320,placeY=200,logicalWidth=640;
+  float desktopX=430,desktopY=220,padX=120,padY=90,zoom=1;long lastTapAt=12;double listVelocity=3;
+  void clearEudInput95(){}
+  void resetDesktop(boolean hide){NativeBridge.command(34,0,0,0,0);desktopMouseActive=desktopInside=false;}
+  void resetGamepad(){if(padTouchDrag)cancelGesture();padTouchDrag=false;padActive=false;NativeBridge.command(0,-100,-100,0,0);}
+  float cameraBottom(float x){return 376;}
+  void enqueue(Runnable r){r.run();}
+  /* PRODUCTION_METHODS */
+  static PlacementLifecycle136Harness fresh(){NativeBridge.cursor=2;NativeBridge.buttons=3;NativeBridge.calls.clear();return new PlacementLifecycle136Harness();}
+  static void noCommit(){for(int[]c:NativeBridge.calls)need(c[0]==0||c[0]==5||c[0]==34,"Interruption issued gameplay command");need(NativeBridge.buttons==0,"Held button survived");}
+  public static void main(String[]args){
+    PlacementLifecycle136Harness h=fresh();h.interruptInput136();need(h.placement&&h.interruptedPlacement136,"Touch preview lost");need(NativeBridge.x==320&&NativeBridge.y==200,"Touch ghost moved");need(h.gesture.isEmpty()&&h.pressed==null&&!h.oneShotSelect,"Interrupted gesture retained");noCommit();
+    for(int i=0;i<4;i++){h.interruptInput136();need(h.placement&&NativeBridge.x==320&&NativeBridge.y==200,"Repeated cancellation lost preview");noCommit();}
+    h=fresh();h.placement=false;h.desktopMouseActive=h.desktopInside=true;h.interruptInput136();need(!h.placement&&NativeBridge.x==430&&NativeBridge.y==220,"Desktop preview not restored");h.interruptInput136();need(NativeBridge.x==430&&NativeBridge.y==220,"Pause after focus lost desktop preview");noCommit();
+    h=fresh();h.padActive=h.padTouchDrag=true;h.interruptInput136();need(h.placement&&NativeBridge.x==320&&NativeBridge.y==200,"Gamepad drag cancellation removed preview");noCommit();
+    h=fresh();h.placement=false;h.padActive=true;h.interruptInput136();need(!h.placement&&NativeBridge.x==120&&NativeBridge.y==90,"Gamepad cursor preview lost");noCommit();
+    h=fresh();h.placeX=4000;h.placeY=4000;h.zoom=2;h.interruptInput136();need(NativeBridge.x==319&&NativeBridge.y==187,"Resize did not clamp preview");noCommit();
+    h=fresh();h.modal="menu";h.interruptInput136();need(!h.placement&&!h.interruptedPlacement136,"Modal revived preview");
+    h=fresh();h.activeGame=false;h.interruptInput136();need(!h.placement&&!h.interruptedPlacement136,"Ended match revived preview");
+    h=fresh();h.page="campaign";h.interruptInput136();need(!h.placement&&!h.interruptedPlacement136,"Other page revived preview");
+    h=fresh();NativeBridge.cursor=0;h.interruptInput136();need(!h.placement&&!h.interruptedPlacement136,"Completed build revived preview");
+    h=fresh();h.interruptInput136();h.cancelGesture();need(!h.placement&&!h.interruptedPlacement136,"Explicit cancellation retained preview");need(NativeBridge.x<0&&NativeBridge.y<0,"Explicit cancellation retained cursor");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

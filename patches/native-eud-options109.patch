@@ -1,0 +1,161 @@
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -65,6 +65,9 @@
+     std::unordered_map<uint32_t,uint32_t> terrain_words97;
+     std::array<uint32_t,7> speed_intervals97{{167,111,83,67,56,48,42}};
+     uint32_t timing_profile99=0, provider_rate99=eud_provider_rate_default99;
++    // Session settings: bit0 skips selected unsupported trigger operations;
++    // bit1 selects the expanded wireframe ABI. They are never map-writable.
++    uint32_t options109=0, recovered109=0, last_recovery_kind109=0, last_recovery_address109=0;
+     std::array<uint32_t,2> portrait_init_words97{{0x00110026u,0x0000003cu}};
+     uint32_t game_brightness97=31; // Low byte selects world dark.pcx level; upper bytes are padding.
+     bool legacy_tech_flags97=false; // Schema8/9 used interleaved techdata flag columns.
+@@ -88,6 +91,11 @@
+     std::array<std::array<uint32_t,13>,8> text_deadlines96{};
+     uint64_t reads=0, writes=0, executed=0, payload_executed=0, memory_hash=0;
+ };
++inline bool eud109_valid_options(const eud_state95& e) {
++    if((e.options109&~3u)||e.recovered109>0x7fffffffu||e.last_recovery_kind109>7)return false;
++    if(!e.recovered109)return !e.last_recovery_kind109&&!e.last_recovery_address109;
++    return (e.options109&1u)&&e.last_recovery_kind109;
++}
+ }
+ 
+ namespace bwgame {
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -121,9 +121,25 @@
+ }
+ static uint32_t eud95_le(const uint8_t* p) { return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24; }
+ static void eud95_put(uint8_t* p,uint32_t n) {for(int i=0;i<4;++i)p[i]=uint8_t(n>>(8*i));}
++std::string eud95_fault_message(const char* operation,uint32_t address) const {
++    char text[240];snprintf(text,sizeof text,"EUD compatibility: unsupported %s at 0x%08X (trigger 0x%08X, player %d, frame %d).",operation,address,st.eud95.current,st.eud95.owner+1,st.current_frame);
++    return text;
++}
+ [[noreturn]] void eud95_fault(const char* operation,uint32_t address) const {
+-    char text[240];snprintf(text,sizeof text,"EUD compatibility: unsupported %s at 0x%08X (trigger 0x%08X, player %d, frame %d).",operation,address,st.eud95.current,st.eud95.owner+1,st.current_frame);
+-    throw std::runtime_error(text);
++    throw std::runtime_error(eud95_fault_message(operation,address));
++}
++struct eud109_unsupported_memory : std::runtime_error {
++    uint32_t address;bool write;
++    eud109_unsupported_memory(const std::string& text,uint32_t at,bool store):std::runtime_error(text),address(at),write(store) {}
++};
++[[noreturn]] void eud109_memory_fault(uint32_t address,bool write) const {
++    throw eud109_unsupported_memory(eud95_fault_message(write?"memory write":"memory read",address),address,write);
++}
++bool eud109_recover(unsigned kind,uint32_t address) {
++    auto& e=st.eud95;if(!(e.options109&1u))return false;
++    if(e.recovered109<0x7fffffffu)++e.recovered109;
++    e.last_recovery_kind109=kind;e.last_recovery_address109=address;
++    return true;
+ }
+ static bool eud95_memory_operation(int player,int unit,int marker) {
+     return uint32_t(player)>26 || unit==228 || unit>232 || marker==0x4353;
+@@ -304,7 +320,7 @@
+     uint32_t value=0;
+     if(eud95_read_requirement_word95(address,value)||eud95_read_button_word95(address,value)||eud95_read_unit_dword(address,value)||eud95_read_dword(address,value)
+         || eud95_readonly_dword(address,value))return value;
+-    eud95_fault("memory read",address);
++    eud109_memory_fault(address,false);
+ }
+ void eud95_write(uint32_t address,uint32_t value,uint32_t mask=0xffffffffu) {
+     if(address&3)eud95_fault("unaligned memory write",address);
+@@ -435,7 +451,7 @@
+         if(eud95_is_dat_address(address))e.dat_overrides[address]=eud95_read(address);
+         invalidate_trigger_counts();return;
+     }
+-    eud95_fault("memory write",address);
++    eud109_memory_fault(address,true);
+ }
+ uint32_t eud95_read_bytes(uint32_t address,unsigned n) const {
+     uint32_t terrain99=0;if(eud99_read_megatile_bytes99(address,n,terrain99))return terrain99;
+@@ -495,11 +511,11 @@
+     // Native map loading can report a placement/allocation error before the
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+-    const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99;
++    const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99,options109=e.options109;
+     const auto pause_remaining104=e.pause_remaining104;const bool game_paused104=e.game_paused104;
+     const auto drop_last_closed105=e.drop_last_closed105,drop_remaining105=e.drop_remaining105;
+     const size_t string_allocation103=eud_string_allocation_size103(game_st.eud_strings95.size());
+-    e={};e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
++    e={};e.options109=options109;e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
+     e.pause_remaining104=pause_remaining104;e.game_paused104=game_paused104;
+     e.drop_last_closed105=drop_last_closed105;e.drop_remaining105=drop_remaining105;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+@@ -557,15 +573,24 @@
+         if(!(flags&8)){
+             bool okay=true;
+             if(!(flags&1))for(unsigned i=0;i<16;++i){auto c=eud95_decode_condition(address+8+20*i);if(!c.type)break;if(c.flags&2)continue;
+-                if(c.type>23)eud95_fault("condition opcode",uint32_t(c.type));
+-                if(c.type==15&&(eud95_memory_operation(c.group,c.unit_id,c.unk)||(c.group==13&&e.cp>=12)))okay=eud95_condition(c,owner);
++                if(c.type>23){if(!eud109_recover(1,uint32_t(c.type)))eud95_fault("condition opcode",uint32_t(c.type));okay=false;break;}
++                if(c.type==15&&(eud95_memory_operation(c.group,c.unit_id,c.unk)||(c.group==13&&e.cp>=12))) {
++                    try {okay=eud95_condition(c,owner);}
++                    catch(const eud109_unsupported_memory& fault) {
++                        if(fault.write||!eud109_recover(5,fault.address))throw;
++                        okay=false;
++                    }
++                }
+                 else {
+                     // Raw trigger padding is live payload data. Only inspect a
+                     // player/group field when this opcode actually consumes it.
+                     const bool group_used=(c.type>=2&&c.type<=5)||c.type==14||c.type==15||c.type==21;
+                     const bool owner_used=(c.type>=6&&c.type<=10)||(c.type>=16&&c.type<=20);
+                     const bool relative_group=c.group==13||c.group==14||c.group==15||c.group==16||c.group==26;
+-                    if(e.cp>=12&&(owner_used||(group_used&&relative_group)))eud95_fault("condition player context",e.cp);
++                    if(e.cp>=12&&(owner_used||(group_used&&relative_group))) {
++                        if(!eud109_recover(3,e.cp))eud95_fault("condition player context",e.cp);
++                        okay=false;break;
++                    }
+                     if(group_used&&c.group==13)c.group=scenario_counter_bits(e.cp);
+                     okay=test_trigger_condition(c,e.cp<12?int(e.cp):owner);
+                 }
+@@ -577,15 +602,23 @@
+                 flags|=1;eud95_write_bytes(address+2376,flags,4);
+                 bool waiting=false;
+                 for(;index<64;++index){uint32_t at=address+328+32*index;auto a=eud95_decode_action(at);if(a.flags&2)continue;if(!a.type){index=64;break;}
+-                    if(a.type>59)eud95_fault("action opcode",uint32_t(a.type));
+-                    if(a.type==45&&(eud95_memory_operation(a.group_n,a.extra_n,a.unk)||(a.group_n==13&&e.cp>=12)))eud95_action(a,owner);
++                    if(a.type>59){if(!eud109_recover(2,uint32_t(a.type)))eud95_fault("action opcode",uint32_t(a.type));continue;}
++                    if(a.type==45&&(eud95_memory_operation(a.group_n,a.extra_n,a.unk)||(a.group_n==13&&e.cp>=12))) {
++                        // One decoded SetDeaths operation is the recovery unit.
++                        // Decode, links, native actions and pass-final validators
++                        // remain outside this narrow catch boundary.
++                        try {eud95_action(a,owner);}
++                        catch(const eud109_unsupported_memory& fault) {
++                            if(!eud109_recover(fault.write?7:6,fault.address))throw;
++                        }
++                    }
+                     else {
+                         bool needs_player=a.type==1||a.type==2||a.type==4||a.type==5||a.type==6||a.type==7||a.type==8||a.type==9||a.type==10||a.type==12||a.type==15||a.type==16||a.type==28||a.type==29||a.type==30||a.type==31||a.type==56||a.type==57;
+                         const bool group_used=a.type==11||(a.type>=22&&a.type<=27)||a.type==38||a.type==39
+                             ||(a.type>=42&&a.type<=46)||(a.type>=48&&a.type<=53)||a.type==57;
+                         const bool relative_group=a.group_n==13||a.group_n==14||a.group_n==15||a.group_n==16||a.group_n==26;
+                         needs_player=needs_player||(group_used&&relative_group)||(a.type==48&&a.group2_n==13);
+-                        if(e.cp>=12&&needs_player)eud95_fault("action player context",e.cp);
++                        if(e.cp>=12&&needs_player){if(!eud109_recover(4,e.cp))eud95_fault("action player context",e.cp);continue;}
+                         if(group_used&&a.group_n==13)a.group_n=scenario_counter_bits(e.cp);
+                         if(a.type==48&&a.group2_n==13)a.group2_n=scenario_counter_bits(e.cp);
+                         if(a.type==7||a.type==9||a.type==12||a.type==17||a.type==18||a.type==19||a.type==20||a.type==21||a.type==33||a.type==34||a.type==35||a.type==36||a.type==37||a.type==40||a.type==41)eud95_refresh_strings();
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -63,6 +63,8 @@
+     eud105_validate_drop105();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    need(eud109_valid_options(e),"Invalid saved EUD recovery settings");
++    need(use_map_settings||!e.options109,"Saved EUD options require Use Map Settings");
+     need(eud102_validate_repulse102(),"Invalid saved EUD repulsion allocation");
+     need(eud_archive_list101::canonical(e.archive_links101,e.archive_changed101),"Invalid saved EUD archive links");
+     need(!e.archive_changed101||(game_st.eud_enabled95&&e.initialized&&!game_st.eud_archive95.empty()),"Unexpected saved EUD archive links");
+@@ -101,7 +103,7 @@
+         need(!e.initialized&&e.strings.empty()&&e.triggers.empty()&&e.dat_overrides.empty()&&e.scratch.empty()&&e.button_words.empty()&&e.requirement_words.empty()&&e.graphics_words96.empty()&&e.terrain_words97.empty()
+              &&e.stat_text_words96.empty()&&e.stat_text_pointer96==0x73000000u&&!e.stat_text_extent96
+              &&e.ai_script_words96.empty()&&e.ai_script_pointers96[0]==0x74000000u&&e.ai_script_pointers96[1]==0x74100000u
+-             &&!e.cp&&!e.current&&!e.reads&&!e.writes&&!e.executed&&!e.payload_executed&&!e.memory_hash&&!e.bullet_count_bias,
++             &&!e.cp&&!e.current&&!e.reads&&!e.writes&&!e.executed&&!e.payload_executed&&!e.memory_hash&&!e.bullet_count_bias&&!e.recovered109,
+              "Unexpected saved EUD runtime state");
+         for(auto p:e.heads)need(!p,"Unexpected saved EUD trigger head");
+         for(auto p:e.tails)need(!p,"Unexpected saved EUD trigger tail");

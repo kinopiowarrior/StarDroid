@@ -1,0 +1,141 @@
+diff --git a/web/campaign.h b/web/campaign.h
+index f1a5cf6..33d7059 100644
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -22,6 +22,62 @@ struct campaign_ui : campaign_ai {
+     int scenario_presentation_viewer() const {
+         return playback100.active ? scenario_view_player : my_player;
+     }
++    // Only a Mute/Transmission/Unmute sequence with no other active mute
++    // can lend its audio gate to the recording. Never change the trigger wait.
++    const trigger::action* scoped_voice_mute219 = nullptr;
++    bool scoped_voice_finished219 = false;
++    bool adjacent_voice_mute219(const trigger& t, size_t n) const {
++        if (n == 0 || n >= t.actions.size() - 1) return false;
++        const auto& mute = t.actions[n - 1];
++        const auto& speech = t.actions[n];
++        const auto& unmute = t.actions[n + 1];
++        return mute.type == 30 && speech.type == 7 && speech.sound_index && unmute.type == 31
++            && !((mute.flags | speech.flags | unmute.flags) & 2);
++    }
++    void observe_speech_mute219(int owner, const trigger::action& a) {
++        if (owner != my_player || !presentation_mission || playback100.active || use_map_settings || network_scenario) return;
++        scoped_voice_mute219 = nullptr;
++        scoped_voice_finished219 = false;
++        if (a.type != 30 || scenario_speech_muted[owner]) return;
++        for (const auto& rt : st.running_triggers[owner]) {
++            if (!rt.t) continue;
++            for (size_t n = 1; n + 1 < rt.t->actions.size(); ++n) {
++                if (&rt.t->actions[n - 1] == &a && adjacent_voice_mute219(*rt.t, n)) {
++                    scoped_voice_mute219 = &rt.t->actions[n];
++                    return;
++                }
++            }
++        }
++    }
++    const trigger::action* waiting_voice219() const {
++        if (my_player < 0 || my_player >= 8 || !scenario_speech_muted[my_player]
++            || !st.trigger_waiting[my_player] || st.trigger_wait_timers[my_player] <= 0) return nullptr;
++        for (const auto& rt : st.running_triggers[my_player]) {
++            size_t n = rt.current_action_index;
++            if ((rt.flags & 9) == 1 && rt.t && adjacent_voice_mute219(*rt.t, n) && (rt.actions[n].flags & 1))
++                return &rt.t->actions[n];
++        }
++        return nullptr;
++    }
++    int voice_mute_scope219() const {
++        if (!scoped_voice_mute219 || waiting_voice219() != scoped_voice_mute219) return 0;
++        return scoped_voice_finished219 ? 2 : 1;
++    }
++    bool unit_speech_muted() const override {
++        return campaign_speech_muted && !(scoped_voice_finished219 && voice_mute_scope219() == 2);
++    }
++    void finish_paused_voice219(int text, int sound) {
++        const auto* a = waiting_voice219();
++        if (a && a == scoped_voice_mute219 && a->string_index == text && a->sound_index == sound)
++            scoped_voice_finished219 = true;
++    }
++    void restore_voice_mute219(int scope, int text, int sound) {
++        const auto* a = waiting_voice219();
++        if ((scope == 1 || scope == 2) && a && a->string_index == text && a->sound_index == sound) {
++            scoped_voice_mute219 = a;
++            scoped_voice_finished219 = scope == 2;
++        }
++    }
+     int score_cpu_difficulty117(int owner) const override {
+         if(!melee_ai||use_map_settings||presentation_mission||
+            !valid_ai_difficulty112(melee_ai_level)||!score_player_visible(owner))return -1;
+@@ -616,6 +672,7 @@ struct campaign_ui : campaign_ai {
+             return 0;
+         }
+         if(a.type==12)scenario_objectives[owner]=a.string_index;
++        if(a.type==30||a.type==31)observe_speech_mute219(owner,a);
+         if(a.type==30)scenario_speech_muted[owner]=true;
+         if(a.type==31)scenario_speech_muted[owner]=false;
+         // Pause Game is single-player only. Its simulation state must not
+diff --git a/web/sandbox.h b/web/sandbox.h
+index df7944a..4d1acd0 100644
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -306,6 +306,7 @@ struct play_ui : ui_functions {
+ 	bool targeting = false;                       // an order awaiting a target click
+ 	bool campaign_control_lock = false;
+ 	bool campaign_speech_muted = false;
++    virtual bool unit_speech_muted() const { return campaign_speech_muted; }
+ 	bool paused = false;                          // frozen: ignore game input (camera still ok)
+     replay_controls100 playback100;
+ 	bool paused_replay_inspection = false;         // host enables only for read-only replay playback
+@@ -402,7 +403,7 @@ struct play_ui : ui_functions {
+     struct ready_notice151 { int sound, type, frame; };
+     a_vector<ready_notice151> ready_queue151;
+     void queue_ready151(int sound, const unit_type_t* type) {
+-        if (sound < 0 || size_t(sound) >= sound_filenames.size() || spectator || campaign_speech_muted || global_volume == 0) return;
++        if (sound < 0 || size_t(sound) >= sound_filenames.size() || spectator || unit_speech_muted() || global_volume == 0) return;
+         // A simultaneous batch of the same unit gets one line. Different unit
+         // types can wait briefly without losing their voice to SCV selection.
+         if (notification_playing151(ready_sound_channel151)
+@@ -411,7 +412,7 @@ struct play_ui : ui_functions {
+         if (ready_queue151.size() < 16) ready_queue151.push_back({sound, int(type->id), st.current_frame});
+     }
+     void poll_ready151() {
+-        if (spectator || campaign_speech_muted || global_volume == 0) {ready_queue151.clear();return;}
++        if (spectator || unit_speech_muted() || global_volume == 0) {ready_queue151.clear();return;}
+         if (notification_playing151(ready_sound_channel151)) return;
+         while (!ready_queue151.empty()) {
+             auto notice = ready_queue151.front();ready_queue151.erase(ready_queue151.begin());
+@@ -794,7 +795,7 @@ struct play_ui : ui_functions {
+     }
+ 
+     void on_addon_order_accepted(unit_t* builder, const unit_type_t* addon) override {
+-        if (!builder || builder->owner != my_player || spectator || campaign_speech_muted
++        if (!builder || builder->owner != my_player || spectator || unit_speech_muted()
+             || st.players[builder->owner].controller != player_t::controller_occupied) return;
+         // Use the same original race construction cue as worker placement.
+         play_sound(4 + int(unit_race(addon)), xy(), nullptr, false);
+@@ -803,7 +804,7 @@ struct play_ui : ui_functions {
+ 	// Play one of a unit's voice-ack sounds (first..last inclusive), the way the
+ 	// original game client did on select/order — the sim never plays these.
+     bool play_unit_ack(unit_t* u, int first, int last) {
+-        if (spectator || campaign_speech_muted || !u || first <= 0 || last <= 0) return false;
++        if (spectator || unit_speech_muted() || !u || first <= 0 || last <= 0) return false;
+         if (last < first) std::swap(first, last);
+         sound_rotation = sound_rotation * 1664525u + 1013904223u;
+         int id = first + ((sound_rotation >> 8) % (last - first + 1));
+@@ -2739,7 +2740,7 @@ struct play_ui : ui_functions {
+         advisor_queue.push_back(upgrade ? ~sound : sound);
+     }
+     void poll_advisor() {
+-        if (advisor_queue.empty() || campaign_speech_muted || advisor_playing200()) return;
++        if (advisor_queue.empty() || unit_speech_muted() || advisor_playing200()) return;
+         const int entry = advisor_queue.front();
+         advisor_queue.erase(advisor_queue.begin());
+         const auto before = sound_play_serial;
+@@ -3052,7 +3053,7 @@ struct play_ui : ui_functions {
+ 		++rescue_notifications;
+         // Drop rescue events while the original cue is playing. Never queue a
+         // base's individual ownership changes or restart/stack their clips.
+-        if (!campaign_speech_muted) play_notification151(last_rescue_sound, rescue_sound_channel151);
++        if (!unit_speech_muted()) play_notification151(last_rescue_sound, rescue_sound_channel151);
+ 	}
+ 
+ 	// Campaigns use their original trigger text instead of melee elimination notices.

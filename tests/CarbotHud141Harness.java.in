@@ -1,0 +1,54 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Retail DDS, portrait video frames and production draw/hit geometry for all races. */
+public class RemasteredUiHarness {
+  static int checks,renders,portraits,commands,groups;
+  static NativeArt wireArt; static int race; static boolean cartoon;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static void near(float a,float b,String why){check(Math.abs(a-b)<.02,why+": "+a+" != "+b);}
+  static void png(Bitmap b,Path p)throws Exception{ImageIO.write(b.image,"png",p.toFile());renders++;}
+  static void wire(Bitmap bitmap,int slot){
+    byte[] data=wireArt.read("unit/wirefram/"+(bitmap.getWidth()==64?"wirefram":"grpwire")+".grp");
+    int id=new int[]{37,0,65}[race],at=6+id*8,ox=data[at]&255,oy=data[at+1]&255,w=data[at+2]&255,h=data[at+3]&255,base=NativeArt.u32(data,at+4),side=bitmap.getWidth();int[] pix=new int[side*side];
+    int[] shades={0xff30ff40,0xffffb020,0xffff3020};for(int y=0;y<h;y++){int p=base+NativeArt.u16(data,base+y*2),x=0;while(x<w){int ctrl=data[p++]&255,n=(ctrl&128)!=0?ctrl&127:(ctrl&64)!=0?ctrl&63:ctrl;if((ctrl&128)!=0){x+=n;continue;}int repeat=(ctrl&64)!=0?data[p++]&255:-1;for(int i=0;i<n;i++,x++){int index=repeat<0?data[p++]&255:repeat;if(ox+x<side&&oy+y<side)pix[(oy+y)*side+ox+x]=shades[(slot+index/4)%3];}}}bitmap.setPixels(pix,0,side,0,0,side,side);
+  }
+  static int graphic(NativeHud h,String prefix){for(int id=0;id<h.portraitData.length/12;id++){int i=NativeArt.u32(h.portraitData,id*4)-1;if(i>=0&&i<h.portraitNames.length&&NativeArt.normal(h.portraitNames[i]).startsWith(prefix))return id;}throw new AssertionError(prefix);}
+  static void group(int count){StringBuilder b=new StringBuilder();for(int i=0;i<count;i++){if(i>0)b.append('\n');b.append(100+i).append("\t0\t0\t0\t0\t").append(new int[]{37,0,65}[race]).append("\t13");}NativeBridge.texts.put(3,b.toString());NativeBridge.values.put(6,count==1?64:32);}
+  static String card(){StringBuilder b=new StringBuilder(new String[]{"Zerg Hydralisk","Terran Marine","Protoss Zealot"}[race]);int[] icons={228,229,230,5,0,38,65,85,66};for(int i=0;i<9;i++){String[] f=new String[19];Arrays.fill(f,"");f[0]="QWEASDZXC".substring(i,i+1);f[1]="Order "+i;f[2]="1";f[3]=Integer.toString(icons[i]);f[9]="0";f[10]=f[3];f[18]=Integer.toString(i);b.append('\n').append(String.join("\t",f));}return b.toString();}
+  static void layout(NativeHud h,int width,int count){
+    int cmd=0,selected=0;RectF previous=null;
+    for(NativeHud.Hit hit:h.hits){
+      RectF r=hit.rect;
+      if(hit.slot>=0){cmd++;if(cartoon&&RemasteredArt.enabled()){near(r.left,width-132+(hit.slot%3)*46,"Command differs from retail Cartooned cell X");near(r.top,358+(hit.slot/3)*40,"Command differs from retail Cartooned cell Y");}check(r.left>=0&&r.right<=width&&r.top>=0&&r.bottom<=480,"Command escapes viewport");check(h.hit((r.left+r.right)/2,(r.top+r.bottom)/2).slot==hit.slot,"Command draw/hit mismatch");}
+      if(hit.selectUnit>=100&&hit.selectUnit<112){selected++;RectF panel=h.informationBounds137();check(r.left>=panel.left&&r.right<=panel.right&&r.top>=panel.top&&r.bottom<=panel.bottom,"Selection crosses authored information opening");check(h.hit((r.left+r.right)/2,(r.top+r.bottom)/2).selectUnit==hit.selectUnit,"Selection draw/hit mismatch");if(h.largeGroupIcons&&previous!=null){near(previous.top,r.top,"Large icons wrap");check(previous.right<=r.left+.02,"Large icons overlap");}previous=r;}
+    }
+    check(cmd==9,"All commands visible");check(selected==count,"All selected units visible");commands+=cmd;groups++;
+  }
+  public static void main(String[] args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);Path generation=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+    cartoon=Files.isRegularFile(generation.resolve("carbot-ready141"));
+    Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);
+    NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);NativeBridge.values.put(1,0);NativeBridge.values.put(40,73);NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+    for(boolean hd:new boolean[]{true,false}){
+      RemasteredArt.configure(hd?generation.toFile():null);String prefix=hd?"hd":"classic";
+      for(race=0;race<3;race++){
+        NativeArt art=new NativeArt();wireArt=art;NativeHud h=new NativeHud(art,race,new org.json.JSONObject());NativeBridge.texts.put(0,card());NativeBridge.values.put(11,graphic(h,new String[]{"zdrone/","tmarine/","pdragoon/"}[race]));
+        if(hd)check(RemasteredArt.replacement(h.console.image)!=null,"Console silently fell back to Classic: race "+race);
+        for(int width:new int[]{640,1040})for(boolean large:new boolean[]{false,true})for(int count:new int[]{1,8,12}){
+          h.largeGroupIcons=large;group(count);Bitmap b=Bitmap.createBitmap(width*2,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff243a38);c.scale(2,2);h.draw(c,null,width,1,1000);h.draw(c,null,width,1,1500);layout(h,width,count);
+          if(hd){check(h.compactConsole137==!large,"Wrong console mode");Bitmap console=RemasteredArt.console137(width,race,large);check(console!=null&&console.getWidth()==width*2,"Missing authored console");check(Hd2Movie.lastW>0&&Hd2Movie.lastH>0,"Missing portrait frame");
+            if(cartoon){near(Hd2Movie.lastX,width-220,"Cartooned portrait X");near(Hd2Movie.lastY,416,"Cartooned portrait Y");near(Hd2Movie.lastW,56,"Cartooned portrait width");near(Hd2Movie.lastH,56,"Cartooned portrait height");check((console.getPixel((width-220)*2+56,888)>>>24)==0,"Retail portrait alpha opening blocked");}
+            portraits++;}
+          png(b,out.resolve(prefix+"-race"+race+"-"+width+"-"+(large?"large":"compact")+"-n"+count+".png"));
+        }
+        NativeArt.Widget edit=h.commandLayout.get(1);RectF before=h.commandRect(0,640);edit.x+=3;edit.y+=2;RectF after=h.commandRect(0,640);near(after.left-before.left,3,"Map command X edits lost");near(after.top-before.top,2,"Map command Y edits lost");edit.x-=3;edit.y-=2;h.close();
+      }
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"commands\":"+commands+",\"groups\":"+groups+",\"portraits\":"+portraits+"}");
+  }
+}

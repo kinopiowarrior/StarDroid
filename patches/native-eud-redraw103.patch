@@ -1,0 +1,147 @@
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -4,7 +4,8 @@
+ #include <vector>
+ #include <unordered_map>
+ #include "eud_timing99.h"
+ #include "eud_damage103.h"
++#include "eud_redraw103.h"
+ #include "web/eud_archive_list101.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+@@ -46,6 +47,7 @@
+     bool archive_changed101=false;
+     std::unordered_map<uint32_t,uint32_t> minimap_words101;
+     std::unordered_map<uint32_t,uint32_t> presentation_words102;
++    eud_redraw103::memory screen_redraw_tiles103{};
+     // Native repulse_field owns active map cells. Only nonzero bytes outside
+     // that compact rectangle (including virtual allocator padding) live here.
+     std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2909,6 +2909,7 @@
+ #include "eud_graphics96.h"
+ #include "eud_minimap101.h"
+ #include "eud_presentation102.h"
++#include "eud_redraw103.h"
+ #include "eud_iscript98.h"
+ 
+ 	// Original wireframe GRPs encode shield, mechanical-part and Zerg heatmap bands.
+@@ -3611,7 +3612,9 @@
+ 	void update() {
+ 		prune_selection();
+ 		clamp_viewport();
++		eud103_prepare_redraw103();
+ 		ui_functions::update();   // processes input first, so edge_scroll sees the fresh cursor
++		eud103_redraw_pending103=false; // Full canvas paint completed successfully.
+ 		edge_scroll();
+ 		clamp_viewport();
+ 		poll_events();
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -101,6 +101,7 @@
+     int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+ 	static unsigned u32(const uint8_t* p) { return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24; }
+ 	void campaign_tick() {
++        eud103_advance_redraw103();
+         // Classic trigger time is sixteen simulation frames per game second,
+         // independently of wall-clock game speed. Preserve millisecond storage
+         // for old native saves and the existing presentation interface.
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -169,6 +169,7 @@
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t redraw_value103=0;if(eud103_read_redraw103(address,redraw_value103))return redraw_value103;
+     uint32_t presentation_value102=0;if(eud102_read_presentation102(address,presentation_value102))return presentation_value102;
+     uint32_t minimap_value101=0;if(eud101_read_minimap101(address,minimap_value101))return minimap_value101;
+     uint32_t graphics_value96=0;if(eud96_read_graphics96(address,graphics_value96))return graphics_value96;
+@@ -211,6 +212,7 @@
+     if(eud96_write_graphics96(address,value,mask))return;
+     if(eud101_write_minimap101(address,value,mask))return;
+     if(eud102_write_presentation102(address,value,mask))return;
++    if(eud103_write_redraw103(address,value,mask))return;
+     if(eud96_write_stattext96(address,value,mask))return;
+     if(eud97_write_terrain97(address,value,mask))return;
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+@@ -447,6 +449,7 @@
+     eud96_finish_graphics96();
+     eud101_validate_minimap101();
+     eud102_validate_presentation102();
++    eud103_validate_redraw103();
+     eud97_finish_terrain97();
+     eud97_validate_portrait_init97();
+     eud96_finish_stattext96();
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -58,6 +58,7 @@
+ void eud95_validate_restore() const {
+     eud101_validate_minimap101();
+     eud102_validate_presentation102();
++    eud103_validate_redraw103();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
+     need(eud102_validate_repulse102(),"Invalid saved EUD repulsion allocation");
+--- /dev/null
++++ b/eud_redraw103.h
+@@ -0,0 +1,32 @@
++#pragma once
++#include <array>
++#include <cstdint>
++// The classic renderer's 40 x 30 screen invalidation grid, one byte per
++// 16 x 16 screen cell. This is never a pointer to an Android frame buffer.
++namespace bwgame { namespace eud_redraw103 {
++static constexpr uint32_t base=0x006ceff8u;
++static constexpr unsigned width=40,height=30,bytes=width*height;
++using memory=std::array<uint8_t,bytes>;
++inline bool contains(uint32_t address) {
++    return !(address&3u)&&address>=base&&address-base<=bytes-4;
++}
++inline bool read(const memory& tiles,uint32_t address,uint32_t& value) {
++    if(!contains(address))return false;
++    value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(tiles[address-base+i])<<(8*i);
++    return true;
++}
++inline bool write(memory& tiles,uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t old=0;if(!read(tiles,address,old))return false;
++    const uint32_t next=(old&~mask)|(value&mask);
++    for(unsigned i=0;i<4;++i)tiles[address-base+i]=uint8_t(next>>(8*i));
++    return true;
++}
++inline bool dirty(const memory& tiles) {
++    for(auto byte:tiles)if(byte)return true;return false;
++}
++// Portable presentation boundary: one logical full redraw per simulation
++// frame. Host refreshes cannot change subsequent trigger reads or lockstep.
++inline bool advance(memory& tiles) {
++    const bool requested=dirty(tiles);if(requested)tiles.fill(0);return requested;
++}
++}}
+--- /dev/null
++++ b/web/eud_redraw103.h
+@@ -0,0 +1,24 @@
++// Included in play_ui. OpenBW paints every screen pixel, a superset of the
++// original dirty rectangles. Requests also invalidate decoded terrain caches.
++// This pending flag is LOCAL presentation state; it is not hashed or saved.
++bool eud103_redraw_pending103=false;
++bool eud103_read_redraw103(uint32_t address,uint32_t& value) const {
++    return eud_redraw103::read(st.eud95.screen_redraw_tiles103,address,value);
++}
++bool eud103_write_redraw103(uint32_t address,uint32_t value,uint32_t mask) {
++    auto& tiles=st.eud95.screen_redraw_tiles103;
++    if(!eud_redraw103::write(tiles,address,value,mask))return false;
++    uint32_t next=0;eud_redraw103::read(tiles,address,next);
++    if(next)eud103_redraw_pending103=true;
++    return true;
++}
++void eud103_advance_redraw103() {
++    if(eud_redraw103::advance(st.eud95.screen_redraw_tiles103))eud103_redraw_pending103=true;
++}
++void eud103_prepare_redraw103() {
++    if(eud103_redraw_pending103)invalidate_terrain_images97();
++}
++void eud103_validate_redraw103() const {
++    if((!game_st.eud_enabled95||!st.eud95.initialized)&&eud_redraw103::dirty(st.eud95.screen_redraw_tiles103))
++        throw std::runtime_error("EUD compatibility: unexpected saved screen redraw memory");
++}

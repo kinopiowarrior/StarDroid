@@ -1,0 +1,78 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "tableBase": "0x0058D718",
+  "tableBytes": 8,
+  "defaults": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+  ],
+  "primarySources": [
+    {
+      "repository": "neivv/teippi",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "paths": [
+        "src/commands.h",
+        "src/commands.cpp",
+        "src/offsets_funcs_1161.h",
+        "src/offsets.h"
+      ]
+    },
+    {
+      "repository": "armoha/eudplib",
+      "commit": "979f2fb4e8ffa4ec62e5872bddc4c0b36ae006cf",
+      "paths": [
+        "src/eudplib/scdata/player.py"
+      ]
+    }
+  ],
+  "witnesses": [
+    {
+      "name": "defaults",
+      "address": "0x488750",
+      "bytes": "b803030303a318d75800a31cd75800c3",
+      "meaning": "Two DWORD stores initialize eight allowances to3."
+    },
+    {
+      "name": "read",
+      "address": "0x4886e0",
+      "bytes": "8a8018d75800c3",
+      "meaning": "Each player allowance is an unsigned byte."
+    },
+    {
+      "name": "pauseGate",
+      "address": "0x4c0bc9",
+      "bytes": "a1c409650085c00f85f2000000a0b4f0570084c07431803dfafb6600090f82dc000000a17c2651008d0cc0803c8de8ee5700020f85c60000008a8818d7580084c90f86b8000000",
+      "meaning": "Already paused is a no-op; multiplayer requires started game, human and positive remaining byte."
+    },
+    {
+      "name": "pauseConsume",
+      "address": "0x4c0c21",
+      "bytes": "a0b4f0570084c0a17c26510074128a8818d7580084c97608fec9888818d75800",
+      "meaning": "Only multiplayer decrements exactly one nonzero byte."
+    },
+    {
+      "name": "resumeGate",
+      "address": "0x4c0b09",
+      "bytes": "a1c409650085c00f849a00000056576a01c605ed5b6d0001e86a7cfcff",
+      "meaning": "Resume checks shared pause and calls unpause without allowance/owner restriction."
+    },
+    {
+      "name": "sharedSet",
+      "address": "0x488810",
+      "bytes": "c705c409650001000000",
+      "meaning": "Pause writes global state1."
+    },
+    {
+      "name": "sharedClear",
+      "address": "0x4887d3",
+      "bytes": "c705c409650000000000",
+      "meaning": "Resume writes global state0."
+    }
+  ]
+}

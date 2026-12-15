@@ -1,0 +1,145 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -219,6 +219,7 @@
+ 	bool retail_parity237 = true;
+ 	bool retail_parity238 = true;
+ 	bool retail_parity239 = true;
++	bool retail_parity240 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -273,6 +274,9 @@
+ struct state_base_copyable {
+     // Unit IDs survive state copies and include the unit generation.
+     std::array<unit_id,8> restoration_medic239{};
++    uint8_t spell_wait_mask240 = 0;
++    uint8_t spell_owner240 = 0;
++    uint8_t spell_delay240 = 60;
+ 	// Save/replay capability. Old continuations retain their original EUD ABI.
+ 	// Encoded in snapshot metadata, outside the historical world byte layout.
+ 	bool eud_fields168 = true;
+@@ -6944,6 +6948,36 @@
+ 		}
+ 	}
+ 
++    bool stock_spell_rules240() const {
++        return game_st.retail_parity240 && game_st.retail_parity239 && !game_st.eud_enabled95;
++    }
++
++    // PC 0x492A38. Only an AI order with a unit target performs this
++    // last check, after approaching and turning, before consuming energy.
++    bool cancel_ai_cast240(WeaponTypes id, const unit_t* t) const {
++        if (!t) return false;
++        switch (id) {
++        case WeaponTypes::Lockdown:
++        case WeaponTypes::Maelstrom: return t->irradiate_timer || unit_is_disabled(t);
++        case WeaponTypes::Irradiate: return t->irradiate_timer;
++        case WeaponTypes::Parasite: return t->irradiate_timer || t->parasite_flags;
++        case WeaponTypes::Ensnare: return t->irradiate_timer || t->ensnare_timer;
++        case WeaponTypes::Plague: return t->irradiate_timer || t->plague_timer;
++        case WeaponTypes::Optical_Flare: return t->irradiate_timer || t->blinded_by;
++        default: return false;
++        }
++    }
++
++    // PC 0x4A2AAD and 0x448920 visit one of eight slots at a time.
++    // Advance even on empty slots. The first visit is player index 1.
++    void advance_spell_turn240() {
++        if (!stock_spell_rules240()) return;
++        if (st.spell_delay240) { --st.spell_delay240; return; }
++        st.spell_delay240 = scenario_elapsed_seconds() < 4500 ? 7 : 37;
++        st.spell_owner240 = (st.spell_owner240 + 1) & 7;
++        st.spell_wait_mask240 &= ~(1u << st.spell_owner240);
++    }
++
+ 	void order_Spell(unit_t* u) {
+ 		unit_t* target = u->order_target.unit;
+ 		if (u->order_state == 2) {
+@@ -6988,12 +7022,18 @@
+ 		if (is_in_range()) {
+ 			if (!u_movement_flag(u, 4)) stop_unit(u);
+ 			if (u->spell_cooldown == 0 && unit_can_fire_weapon(u, weapon) && !u_movement_flag(u, 2) && unit_is_at_move_target(u)) {
++                const bool computer = stock_spell_rules240() && u->owner < 8 && has_order_ai223(u);
++                if (computer && cancel_ai_cast240(weapon->id, target)) {
++                    order_done(u);
++                    return;
++                }
+ 				if (tech) u->energy -= fp8::integer(tech->energy_cost);
+ 				u->spell_cooldown = get_modified_weapon_cooldown(u, weapon) + (lcg_rand(49) & 3) - 1;
+ 				u_set_movement_flag(u, 8);
+ 				u->order_signal &= ~2;
+ 				sprite_run_anim(u->sprite, order_animation168(u->order_type));
+ 				u->order_state = 2;
++                if (computer) st.spell_wait_mask240 |= 1u << u->owner;
+ 			}
+ 		} else {
+ 			if (target) {
+@@ -14560,6 +14600,7 @@
+     virtual void scenario_text_tick96() {}
+ 	void next_frame() {
+ 		++st.current_frame;
++        advance_spell_turn240();
+ 		advance_chase_clear223();
+         scenario_text_tick96();
+ 		process_frame();
+@@ -16215,8 +16256,8 @@
+ 		return t;
+ 	}
+ 
+-	bool unit_tech_target_valid(const unit_t* u, const tech_type_t* tech, const unit_t* target) const {
+-		if (target->stasis_timer) return false;
++	bool unit_tech_target_valid(const unit_t* u, const tech_type_t* tech, const unit_t* target, bool allow_stasis_search = false) const {
++		if (target->stasis_timer && !allow_stasis_search) return false;
+ 		switch (tech->id) {
+ 		case TechTypes::Feedback:
+ 			if (ut_building(target)) return false;
+@@ -21336,10 +21377,10 @@
+ 		return false;
+ 	}
+ 
+-	unit_t* trigger_find_unit(int owner, const location& loc, int player, int unit_id, bool move_location = false) {
++	unit_t* trigger_find_unit(int owner, const location& loc, int player, int unit_id, bool indexed_search = false) {
+ 		for (unit_t* u : find_units(loc.area)) {
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+-			if (trigger_unit_pred(owner, u, player, unit_id, move_location, move_location)) return u;
++			if (trigger_unit_pred(owner, u, player, unit_id, indexed_search, indexed_search)) return u;
+ 		}
+ 		return nullptr;
+ 	}
+@@ -22401,6 +22442,9 @@
+ 		st.secondary_order_timer_counter = 150;
+ 		st.current_frame = 0;
+         st.restoration_medic239 = {};
++        st.spell_wait_mask240 = 0;
++        st.spell_owner240 = 0;
++        st.spell_delay240 = 60;
+ 		st.chase_clear_timer223 = 16 + 301 * 6;
+ 
+ 		st.visible_units.clear();
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -917,7 +917,9 @@
+             // The editor specifies a unit type and location. The PC searches
+             // across all players, so an enemy speaker can be highlighted too.
+             const auto& loc = st.locations[a.location - 1];
+-            if (auto* speaker = trigger_find_unit(owner, loc, 17, a.extra_n)) {
++            // Transmission and Move Location use the same PC lookup
++            // while the dying speaker is still in the spatial index.
++            if (auto* speaker = trigger_find_unit(owner, loc, 17, a.extra_n, stock_spell_rules240())) {
+                 if (speaker->sprite) {
+                     rescue_flashes[speaker->sprite->index] = {get_unit_id(speaker), st.current_frame, true};
+                     const xy pos = speaker->sprite->position;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2904,7 +2904,10 @@
+             if(mine_layer){ai_vulture_mine217(u);continue;}
+             if(ai_hard_tactics()&&unit_is_ghost(u)&&ai_hard_nuclear_strike(u))continue;
+             if(ut_has_energy(u) && game_st.retail_parity236 && !game_st.eud_enabled95) {
+-                if (choose_spell236(u)) continue;
++                // The per-player delay applies only to the ordinary spell
++                // dispatcher. Other reactions such as cloaking still run.
++                if ((!stock_spell_rules240() || !(st.spell_wait_mask240 & (1u << owner))) &&
++                    choose_spell236(u)) continue;
+             } else if(ut_has_energy(u)) {
+                 if(ai_support_spell(u))continue;
+                 bool cast=false;

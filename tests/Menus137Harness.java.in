@@ -1,0 +1,105 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production menu assembly with actual caller-owned PCX, DDS and movie frames. */
+public final class RemasteredUiHarness {
+  static int checks,renders;
+  static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
+  static void near(double a,double b,String s){check(Math.abs(a-b)<.01,s+": "+a+" / "+b);}
+  static void wire(Bitmap b,int id){}
+  static final class RecordingCanvas extends Canvas {
+    Bitmap assembly;int fullAssemblyDraws;float assemblyX,assemblyY;
+    RecordingCanvas(Bitmap bitmap){super(bitmap);}
+    public void drawBitmap(Bitmap image,float x,float y,Paint paint){
+      if(image==assembly){fullAssemblyDraws++;assemblyX=x;assemblyY=y;}
+      super.drawBitmap(image,x,y,paint);
+    }
+  }
+  static Bitmap draw(NativeGlue menu,float width,double dt,java.nio.file.Path path)throws Exception{
+    Bitmap out=Bitmap.createBitmap(Math.round(width*2),960,Bitmap.Config.ARGB_8888);
+    RecordingCanvas c=new RecordingCanvas(out);c.scale(2,2);c.translate((width-640)/2,0);
+    if(!RemasteredArt.enabled()&&menu.name.startsWith("glurdy"))c.assembly=menu.panels.get(5).image;
+    menu.draw(c,dt,width);
+    if(c.assembly!=null){
+      check(c.fullAssemblyDraws==1,"Replay support detached from its complete source bitmap "+menu.name);
+      NativeArt.Widget w=menu.layout.get(5);near(c.assemblyX,w.x+menu.shift(w),"Replay assembly and button use different X transforms");
+      near(c.assemblyY,w.y,"Replay support moved vertically");
+    }
+    if(menu.name.startsWith("glurdy")) {
+      menu.label(c,13,"Start",true);menu.label(c,14,"Cancel",true);menu.label(c,20,"Replay",true);menu.label(c,65535,"Objectives",true);
+    } else for(int id:new int[]{5,6,7,8,9,10,11})if(menu.layout.get(id)!=null)menu.label(c,id,null,true);
+    if(path!=null){ImageIO.write(out.image,"png",path.toFile());renders++;}return out;
+  }
+  static void phone(NativeGlue menu,java.nio.file.Path path)throws Exception{
+    int width=1536,height=709;float scale=Math.min(width/640f,height/480f);
+    float viewport=FrontendViewport131.width(width,height,RemasteredArt.enabled());
+    Bitmap out=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
+    c.translate((width-640*scale)/2,(height-480*scale)/2);c.scale(scale,scale);
+    c.clipRect((640-viewport)/2,0,(640+viewport)/2,480);menu.draw(c,0,viewport);
+    for(int id:new int[]{5,6,7,8,9,10,11})menu.label(c,id,null,true);
+    ImageIO.write(out.image,"png",path.toFile());renders++;
+  }
+  static void timeTrace(NativeGlue menu,double elapsed){
+    for(String row:Hd2Movie.trace){String[]p=row.split("\\|");String path=p[0].replace('\\','/');
+      if(path.endsWith("/start.webm")||path.endsWith("/starton.webm")||path.endsWith("/glow.webm")||path.endsWith("/ring.webm"))
+        near(Double.parseDouble(p[2]),elapsed,"Start appearance changed shared playhead "+path);
+    }
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path pack=Paths.get(args[1]),out=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=pack;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");
+    RemasteredArt.setMemoryLimit(96L<<20);
+    int[] hot={-1,13,13,-1,13,-1,13,-1};double[] steps={760,225,310,125,415,190,280,640};
+    for(boolean hd:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?pack.toFile():null);NativeArt.setSmoothGraphics(false);
+      float roomWidth=hd?853:640;
+      for(String name:new String[]{"glurdyt","glurdyp","glurdyz"}){
+        NativeGlue menu=new NativeGlue(new NativeArt(),name,"palr"+name.charAt(name.length()-1),false);
+        NativeArt.Widget replay=menu.layout.get(5);NativeArt.PCX panel=menu.panels.get(5);
+        check(replay!=null&&panel!=null,"Missing actual replay assembly "+name);
+        check(panel.height>20,"Replay support fixture absent "+name);
+        double elapsed=0;
+        for(int i=0;i<steps.length;i++){
+          menu.hot=hot[i];elapsed+=steps[i];Hd2Movie.trace.clear();
+          draw(menu,roomWidth,steps[i],out.resolve((hd?"hd":"classic")+"-"+name+"-phase"+i+".png"));
+          near(menu.animationElapsed,elapsed,"Menu epoch changed on hover");
+          if(hd)timeTrace(menu,elapsed);
+          else for(NativeGlue.Layer layer:menu.layers){
+            if(layer.widget.id!=13||!(layer.spec.name.endsWith("/start.smk")||layer.spec.name.endsWith("/starton.smk")))continue;
+            boolean hover=layer.spec.name.endsWith("/starton.smk"),active=hot[i]==13;
+            boolean hasHover=false;for(NativeGlue.Layer other:menu.layers)if(other.spec.name.endsWith("/starton.smk"))hasHover=true;
+            if(hover!=active&&hasHover)continue;
+            int expected=(int)(elapsed/layer.movie.interval);expected=(layer.spec.flags&4)!=0?expected%layer.movie.frames:Math.min(expected,layer.movie.frames-1);
+            check(layer.movie.frame==expected,"Classic appearance restarted "+name+" "+layer.spec.name);
+          }
+        }
+        menu.slide=true;menu.hot=-1;menu.elapsed=0;menu.exiting=false;
+        draw(menu,roomWidth,0,out.resolve((hd?"hd":"classic")+"-"+name+"-enter0.png"));
+        draw(menu,roomWidth,220,out.resolve((hd?"hd":"classic")+"-"+name+"-enter220.png"));
+        draw(menu,roomWidth,450,out.resolve((hd?"hd":"classic")+"-"+name+"-settled.png"));
+        menu.exiting=true;menu.elapsed=0;
+        draw(menu,roomWidth,140,out.resolve((hd?"hd":"classic")+"-"+name+"-exit140.png"));
+        menu.close();
+      }
+      for(String name:new String[]{"glucmpgn","gluexpcmpgn"})for(float width:new float[]{640,720,853}){
+        NativeGlue menu=new NativeGlue(new NativeArt(),name,"palcs",false);menu.elapsed=menu.animationElapsed=1200;
+        Bitmap capture=draw(menu,width,0,out.resolve((hd?"hd":"classic")+"-"+name+"-"+(int)width+".png"));
+        if(hd){
+          // The original BIN omits these two retail JSON decorations. Compare
+          // authored corner pixels against the actual DDS, at the viewport edges.
+          Bitmap left=RemasteredArt.group("hd2/glue/palcs/backgndl.dds",-1),right=RemasteredArt.group("hd2/glue/palcs/backgndr.dds",-1);
+          check(left!=null&&right!=null,"Missing real campaign frame textures");
+          for(int[]p:new int[][]{{20,20},{100,5},{2,300},{20,950}}){check(capture.getPixel(p[0],p[1])==left.getPixel(p[0],p[1]),"Left corner detached "+name+" "+width);}
+          int x0=capture.getWidth()-right.getWidth();
+          for(int[]p:new int[][]{{620,20},{500,5},{637,300},{620,950}}){check(capture.getPixel(x0+p[0],p[1])==right.getPixel(p[0],p[1]),"Right corner detached "+name+" "+width);}
+        }
+        if(hd&&width==853)phone(menu,out.resolve("phone-"+name+"-1536x709.png"));
+        menu.close();
+      }
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+"}");
+  }
+}

@@ -1,0 +1,141 @@
+--- /dev/null
++++ b/eud_mouse105.h
+@@ -0,0 +1,23 @@
++#pragma once
++#include <cstdint>
++namespace bwgame { namespace eud_mouse105 {
++// Classic 1.16.1 captured pointer state, transported per trigger owner.
++// A move is queued by message dispatch, then consumed by the input pump.
++struct pointer_state {uint8_t flags=0;uint16_t x=0,y=0;};
++constexpr unsigned held_mask=0x2a;
++inline bool valid_event(unsigned event,unsigned x,unsigned y){return event<=7&&x<640&&y<480;}
++inline bool valid(const pointer_state& p){const auto held=p.flags&held_mask;return !(p.flags&~0x2b)&&(!held||held==2||held==8||held==32)&&p.x<640&&p.y<480;}
++inline bool empty(const pointer_state& p){return !p.flags&&!p.x&&!p.y;}
++inline bool apply(pointer_state& p,unsigned event,unsigned x,unsigned y){
++ if(!valid_event(event,x,y))return false;
++ if(event==7){p.flags&=uint8_t(~held_mask);return true;}
++ if(event==0){p.flags|=1;p.x=uint16_t(x);p.y=uint16_t(y);return true;}
++ const unsigned bit=event<=2?2:event<=4?8:32;
++ // Retail excludes another button before changing either flags or position.
++ if((p.flags&~bit)&held_mask)return true;
++ if(event&1)p.flags|=uint8_t(bit);else p.flags&=uint8_t(~bit);
++ p.x=uint16_t(x);p.y=uint16_t(y);return true;
++}
++inline void pump(pointer_state& p){p.flags&=uint8_t(~1u);}
++inline void release(pointer_state& p){p.flags=0;}
++} }
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -9,6 +9,7 @@
+ #include "korean.h"
+ #include "terrain_compat94.h"
+ #include "eud_state95.h"
++#include "eud_mouse105.h"
+ #include "eud_unit_info96.h"
+ #include "web/eud_archive95.h"
+ 
+@@ -335,6 +336,7 @@
+     std::array<xy, 8> eud_cameras95{};
+     // Ordered local chat editor state: closed, offline, all recipients.
+     std::array<uint8_t, 8> eud_chat_mode101{};
++    std::array<eud_mouse105::pointer_state,8> eud_pointer105{};
+ };
+ 
+ struct psionic_matrix_link_f {
+@@ -13495,7 +13497,7 @@
+ 
+ 	void clear_player_triggers(int owner) {
+         // Settled outcomes/leave/drop close input even if victory was already set.
+-        if(owner>=0&&owner<8)st.eud_chat_mode101[owner]=0;
++        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);}
+ 		st.running_triggers[owner].clear();
+         // EUD owns a linked copy of the same per-player list. A settled result
+         // or departing player must retire that copy as well as the native list.
+@@ -13525,7 +13527,7 @@
+ 
+ 	void remove_player(int owner) {
+ 		auto& p = st.players.at(owner);
+-        if(owner>=0&&owner<8)st.eud_chat_mode101[owner]=0;
++        if(owner>=0&&owner<8){st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);}
+ 		if (p.controller == player_t::controller_occupied) {
+ 			p.controller = player_t::controller_user_left;
+ 		} else if (p.controller == player_t::controller_computer) {
+@@ -22297,7 +22299,7 @@
+ 		};
+ 
+         game_st.eud_enabled95=false;
+-        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={};
++        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={}; st.eud_pointer105={};
+         { a_unordered_set<size_t> seen;
+           for(size_t at=0;at+8<=data_size;) {
+             if(!seen.insert(at).second || seen.size()>262144)break;
+--- a/actions.h
++++ b/actions.h
+@@ -1418,7 +1418,13 @@
+             // A touch tap must survive at least one normal (31-frame) trigger pass.
+             if (game_st.eud_enabled95) st.eud_key_pulses95[owner][key] = uint32_t(st.current_frame) + 32;
+         } else if (action == 209) {
+-            if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {}; st.eud_chat_mode101[owner]=0;}
++            if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {}; st.eud_chat_mode101[owner]=0;eud_mouse105::release(st.eud_pointer105[owner]);}
++        } else if (action == 213) {
++            const auto event=r.template get<uint8_t>();
++            const auto x=r.template get<uint16_t>(),y=r.template get<uint16_t>();
++            if(!eud_mouse105::valid_event(event,x,y))error("Invalid EUD pointer event");
++            if(game_st.eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&!st.players[owner].victory_state)
++                eud_mouse105::apply(st.eud_pointer105[owner],event,x,y);
+         } else if (action == 212) {
+             const unsigned mode=r.template get<uint8_t>();
+             if(mode>2||!eud101_valid_chat_mode101(mode))error("Unsupported EUD chat editing mode for this scenario");
+@@ -1462,7 +1468,7 @@
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
+         case 16:case 17:return on_game_pause104(owner,action_id==16);
+-        case 206: case 207: case 208: case 209: case 211: case 212:
++        case 206: case 207: case 208: case 209: case 211: case 212: case 213:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+             return read_action_extended(owner,action_id,r);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -203,6 +203,7 @@
+     void eud_camera95(xy pos) {begin(207);u16(pos.x);u16(pos.y);end();}
+     void eud_pulse95(int key) {begin(208);u8(key);end();}
+     void eud_clear95() {begin(209);end();}
++    void eud_pointer105(unsigned event,xy pos) {begin(213);u8(event);u16(pos.x);u16(pos.y);end();}
+     void eud_chat_mode101(unsigned mode) {begin(212);u8(mode);end();}
+     void eud_chat96(const uint8_t* data,size_t size) {begin(211);u8(int(size));for(size_t i=0;i<size;++i)u8(data[i]);end();}
+ 	void cancel_addon() { begin(52); end(); }                        // 52 cancel addon
+@@ -2341,7 +2342,7 @@
+ 	// record any occurrence with its owner so debug_dump can name the culprit.
+ 	int susp_action = 0, susp_owner = -1, susp_count = 0;
+ 	void on_action(int owner, int action) override {
+-        if((action>=206&&action<=209)||action==211||action==212)return; // Input snapshots/chat are not game orders/APM.
++        if((action>=206&&action<=209)||action==211||action==212||action==213)return; // Input snapshots/chat are not game orders/APM.
+ 		ui_functions::on_action(owner, action);
+ 		if (action == 13 || action == 14 || action == 18) {
+ 			susp_action = action; susp_owner = owner; ++susp_count;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -142,6 +142,10 @@
+     }
+     if(address>=0x596a18u&&address<0x596b18u){
+         uint32_t result=0;for(unsigned i=0;i<4;++i){unsigned k=address-0x596a18u+i;if(st.eud_keys95[owner][k]||uint32_t(st.current_frame)<st.eud_key_pulses95[owner][k])result|=1u<<(8*i);}value=result;return true;
++    }
++    if(address==0x6cddc0u||address==0x6cddc4u||address==0x6cddc8u){
++        const auto& pointer=st.eud_pointer105[owner];
++        value=address==0x6cddc0u?pointer.flags:address==0x6cddc4u?pointer.x:pointer.y;return true;
+     }
+     if(address==0x628448u){value=uint32_t(st.eud_cameras95[owner].x);return true;}
+     if(address==0x628470u){value=uint32_t(st.eud_cameras95[owner].y);return true;}
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -459,6 +459,9 @@
+ // backlog on return — unlike advancing by elapsed wall-clock time.
+ OPENBW_EXPORT(openbw_step) void openbw_step() {
+ 	if (g_ui) {
++        // Drain pending pointer motion before simulation/trigger dispatch. This
++        // is input-pump work, so shared Pause does not retain a stale motion bit.
++        if(g_ui->game_st.eud_enabled95)for(auto& pointer:g_ui->st.eud_pointer105)eud_mouse105::pump(pointer);
+         if(g_ui->game_st.eud_enabled95&&g_ui->st.eud95.game_paused104)return;
+         g_ui->apply_testing_cheats(); if(g_campaign) g_campaign->campaign_tick(); g_ui->state_functions::next_frame();
+     }

@@ -1,0 +1,40 @@
+{
+  "version": "1.9.78",
+  "issue": 29,
+  "environment": "Linux CPU and Mesa GLES 3",
+  "passed": true,
+  "inputs": {
+    "native/remastered/terrain_foliage.h": "aa71cab03900678bc3986d905e8061f6aa897a70342cfd5ac7a1fd7bfbfad707",
+    "tests/run_debris259.py": "13becea2e475a5c9359715e9455fcc5581ca608933a5b70f1f4a4f97a521c17b",
+    "tests/native_debris259.cpp": "25bc4eb685eb1cfde1f31b701fe89d8df47e0c852fefbb4a35b52045adb1fbba",
+    "native/gpu_renderer.cpp": "28433b379e82b92f20113e0200e8a4a07da8075fb0dba40a4748d55b4cc23d54",
+    "tests/native_gpu132.cpp": "f435213cf237d5528e28780f54f6f312d7e911dd96e78ecc8842f7510e11568d",
+    "tests/run_render165.py": "c7eb4032da02078d4c62804b9c9ac97f0456e3af8b225b01fcc19db3ac737e20",
+    "tests/native_foliage198.cpp": "2b92d236513aa355cd5e8e85f9cfcfd1950f0ccce7db2ba74ff93afcd951e86c",
+    "tests/native_foliage209.cpp": "10223182629a46d99e4a29141713fcbc31a1381dfa5a88bd88c5c3f77e85e72a"
+  },
+  "baselineSourceSha256": "dab852dc3cc2524a7f1909977405cc1857cb083965d3156013b9db5dcd28dc81",
+  "scope": "Generated textures with approximate anchor locations from three Android screenshots. No PC pixel parity or physical Android test.",
+  "results": {
+    "testcomparison": [
+      "previous / llvmpipe (LLVM 19.1.7, 256 bits)",
+      "badlands 4,84 = 22/22",
+      "badlands 4,73 = 17/17",
+      "platform 66,116 = 12/12",
+      "mixed paper = 16384/16384",
+      "PASS 1334 checks",
+      "current / llvmpipe (LLVM 19.1.7, 256 bits)",
+      "badlands 4,84 = 0/22",
+      "badlands 4,73 = 1/17",
+      "platform 66,116 = 3/12",
+      "mixed paper = 662/16384",
+      "PASS 17226 checks"
+    ],
+    "foliage209": [
+      "PASS: high-bit and low-bit eligibility, tail padding, stationary debris, 5 FPS animation, wrap and rewind"
+    ],
+    "resource198": [
+      "PASS 4x2 resource footprint, remembered/fresh fog, removal, observable mode and simulation identity"
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.util.*;import java.nio.file.*;import javax.imageio.ImageIO;
+public final class MarginControls181Harness {
+ static int checks;static void check(boolean b,String reason){checks++;if(!b)throw new AssertionError(reason);}
+ static class Prefs implements android.content.SharedPreferences,android.content.SharedPreferences.Editor {String data="{}";public String getString(String k,String d){return data;}public android.content.SharedPreferences.Editor edit(){return this;}public android.content.SharedPreferences.Editor putString(String k,String v){data=v;return this;}public void apply(){}}
+ static class Surface {
+  int physicalWidth=1280,physicalHeight=720,logicalWidth=640,resourcePercent=100,groupPercent=100,touchPercent=100,commandPercent=100,padGroup;
+  boolean wide,oneShotSelect,activeGame=true;String page="game",modal="",gesture="",hint="";long downAt;double clock,hintUntil;
+  final ControlSettings controls=new ControlSettings();NativeHud hud=new NativeHud();final List<Button> buttons=new ArrayList<>();Button pressed;
+  final List<String> options=new ArrayList<>();final Map<String,Runnable> actions=new HashMap<>();int sounds,cancels;
+  static class Button {RectF rect;Runnable action,longAction;boolean enabled,controlGroup;int controlGroupIndex192=-1;Button(RectF r,Runnable a,boolean on){rect=r;action=a;enabled=on;}}
+  void cancelGesture(){gesture="";pressed=null;oneShotSelect=false;cancels++;}
+  void sfx(String n){sounds++;}void add(RectF r,Runnable a,boolean on){buttons.add(new Button(r,a,on));}
+  void changeControls(Runnable r){r.run();}void openGamepadSettings(){}void openDesktopSettings(){}
+  void toggle(Canvas c,String label,boolean state,float x,float y,Runnable r){options.add(label);actions.put(label,r);}
+  void navigationOption(Canvas c,String label,float x,float y,int w,Runnable r){options.add(label);}
+  void controlOption(Canvas c,String label,float x,float y,Runnable r){options.add(label);}
+  void body(Canvas c,String label,float x,float y,int w,int h){}
+  /* METHODS */
+  void down(int index){pressed=buttons.get(index);gesture="button";downAt=android.os.SystemClock.now;}
+  void up(){Button b=pressed;pressed=null;String mode=gesture;gesture="";if(mode.equals("button")&&b!=null){if(android.os.SystemClock.now-downAt>=450)b.longAction.run();else b.action.run();}}
+  void draw(Canvas c){buttons.clear();drawControlGroups(c);drawSelectionButton(c);drawCommandModeButton(c);}
+ }
+ static void inPhysicalBounds(Surface s,RectF r){float margin=s.sideMargin192();check(r.left>=-margin&&r.right<=s.logicalWidth+margin&&r.top>=0&&r.bottom<=480,"Button outside safe Surface");}
+ static void overlaps(List<Surface.Button> b){for(int i=0;i<b.size();i++)for(int j=i+1;j<b.size();j++){RectF a=b.get(i).rect,c=b.get(j).rect;check(Math.min(a.right,c.right)<=Math.max(a.left,c.left)||Math.min(a.bottom,c.bottom)<=Math.max(a.top,c.top),"Touch buttons overlap");}}
+ static RectF copy(RectF r){return new RectF(r.left,r.top,r.right,r.bottom);}
+ static Bitmap frame(Surface s){Bitmap b=Bitmap.createBitmap(s.physicalWidth,s.physicalHeight,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint();p.setColor(0xff000000);c.drawRect(0,0,s.physicalWidth,s.physicalHeight,p);float scale=Math.min(s.physicalWidth/(float)s.logicalWidth,s.physicalHeight/480f);c.translate((s.physicalWidth-s.logicalWidth*scale)/2,(s.physicalHeight-480*scale)/2);c.scale(scale,scale);p.setColor(0xff20362b);c.drawRect(0,0,s.logicalWidth,320,p);p.setColor(0xff1c2028);c.drawRect(0,320,s.logicalWidth,480,p);s.draw(c);return b;}
+ public static void main(String[] args)throws Exception{
+  Path out=Paths.get(args[0]);Surface s=new Surface();s.controls.controlGroups=true;s.controls.sideMargins192=true;
+  Prefs pref=new Prefs();ControlSettings settings=new ControlSettings();check(!settings.sideMargins192,"Margin controls default changed");settings.sideMargins192=true;settings.save(pref);ControlSettings restored=new ControlSettings();restored.load(pref);check(restored.sideMargins192,"Margin preference lost");settings.preset("Comfortable");check(!settings.sideMargins192,"Reset did not clear margin preference");
+  int layouts=0,available=0;
+  Canvas geometry=new Canvas(Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888));
+  for(int[] size:new int[][]{{1280,720},{2400,1080},{1600,1000},{640,480},{720,1280},{480,480},{1366,768}})
+   for(int touch:new int[]{100,125,150})for(int group:new int[]{75,100,125,150})for(int side:new int[]{0,1,2})
+    for(boolean lower:new boolean[]{false,true})for(boolean command:new boolean[]{false,true})for(boolean groups:new boolean[]{false,true}){
+   layouts++;s.physicalWidth=size[0];s.physicalHeight=size[1];s.touchPercent=touch;s.groupPercent=group;s.controls.selectionButton=side;s.controls.lowerSelectionButton149=lower;s.controls.commandModeButton=command;s.controls.controlGroups=groups;s.wide=false;
+   s.controls.sideMargins192=false;s.draw(geometry);
+   int offset=groups?10:0;RectF ordinarySelection=side==0?null:copy(s.buttons.get(offset).rect);
+   RectF ordinaryCommand=side==0||!command?null:copy(s.buttons.get(offset+1).rect);
+   float expectedSelectionY=218+(lower?44*touch/100f:0);
+   if(ordinarySelection!=null)check(ordinarySelection.top==expectedSelectionY,"Ordinary selection moved");
+   if(ordinaryCommand!=null)check(ordinaryCommand.bottom==202,"Ordinary command moved");
+   s.controls.sideMargins192=true;s.draw(geometry);
+   check(s.buttons.size()==offset+(side==0?0:1+(command?1:0)),"Missing touch controls");
+   for(Surface.Button button:s.buttons)inPhysicalBounds(s,button.rect);
+   if(s.sideControlsAvailable192()){
+    available++;check(s.controlGroupRows()==0,"Group bar still reserves battlefield rows");
+    for(Surface.Button button:s.buttons)check(button.rect.right<=0||button.rect.left>=640,"Margin button inside battlefield");
+    overlaps(s.buttons);
+    if(ordinarySelection!=null){RectF r=s.buttons.get(offset).rect;check(r.top==ordinarySelection.top&&r.bottom==ordinarySelection.bottom,"Margin selection changed vertical level");check(Math.abs(r.width()-ordinarySelection.width())<.001f,"Margin selection resized");}
+    if(ordinaryCommand!=null){RectF r=s.buttons.get(offset+1).rect;check(r.top==ordinaryCommand.top&&r.bottom==ordinaryCommand.bottom,"Margin command changed vertical level");check(Math.abs(r.width()-ordinaryCommand.width())<.001f,"Margin command resized");}
+    for(Surface.Button button:s.buttons){RectF r=button.rect;float scale=s.physicalScale();float px=r.centerX()*scale+(s.physicalWidth-s.logicalWidth*scale)/2,py=r.centerY()*scale+(s.physicalHeight-480*scale)/2;check(r.contains(s.lx(px),s.ly(py)),"Margin hit box disagrees with drawing");}
+   }else{check(s.controlGroupRows()>0,"No fallback group row");if(side!=0)check(s.selectionButtonRect149().left>=0,"Unavailable margins left control unreachable");}
+   s.controls.sideMargins192=false;s.draw(geometry);
+   if(ordinarySelection!=null)check(s.buttons.get(offset).rect.equals(ordinarySelection),"Margin toggle mutated cached selection rectangle");
+   s.controls.sideMargins192=true;s.modal="control-select";s.options.clear();s.drawControls(geometry,136,32);check(s.options.contains("Touch buttons in side margins")==s.sideControlsAvailable192(),"Conditional setting visibility wrong");s.modal="";
+   s.wide=true;check(!s.sideControlsAvailable192(),"Full widescreen still offers side margins");s.wide=false;
+  }
+  // Settings are reachable outside a running game, with no HUD and lower selection enabled.
+  s.physicalWidth=1280;s.physicalHeight=720;s.controls.lowerSelectionButton149=true;s.controls.selectionButton=1;s.hud=null;s.sideControlsAvailable192();s.modal="control-select";s.drawControls(geometry,136,32);s.modal="";s.hud=new NativeHud();
+  s.touchPercent=s.groupPercent=100;s.controls.controlGroups=true;s.controls.commandModeButton=true;s.controls.lowerSelectionButton149=false;s.controls.selectionButton=1;s.controls.sideMargins192=false;
+  ImageIO.write(frame(s).image,"png",out.resolve("ordinary-left181.png").toFile());s.controls.sideMargins192=true;ImageIO.write(frame(s).image,"png",out.resolve("margins-left181.png").toFile());
+  s.controls.selectionButton=2;s.controls.lowerSelectionButton149=true;s.controls.sideMargins192=false;ImageIO.write(frame(s).image,"png",out.resolve("ordinary-right-lower181.png").toFile());s.controls.sideMargins192=true;ImageIO.write(frame(s).image,"png",out.resolve("margins-right-lower181.png").toFile());
+  s.controls.lowerSelectionButton149=false;
+  s.physicalWidth=1280;s.physicalHeight=720;s.touchPercent=s.groupPercent=100;s.controls.selectionButton=1;Bitmap b=frame(s);ImageIO.write(b.image,"png",out.resolve("side-controls181.png").toFile());
+  s.resourcePercent=150;check(s.campaignTimerTop192()>=36,"Gutter groups let campaign timer overlap enlarged resources");s.resourcePercent=100;
+  // Simulated finger down+hold executes the actual production group handler.
+  NativeBridge.selection=3;NativeBridge.counts[1]=1;NativeBridge.assignments=NativeBridge.recalls=0;android.os.SystemClock.now=1000;s.down(0);android.os.SystemClock.now=1449;s.updateControlGroupHold192();check(NativeBridge.assignments==0,"Short hold overwrote group");android.os.SystemClock.now=1450;s.updateControlGroupHold192();check(NativeBridge.assignments==1&&NativeBridge.counts[1]==3,"Hold did not replace occupied group with current selection");s.up();check(NativeBridge.recalls==0&&NativeBridge.assignments==1,"Release recalled or reassigned group");check(s.hint.equals("Selection assigned to group 1"),"Missing immediate assignment feedback");
+  frame(s);android.os.SystemClock.now=2000;s.down(0);android.os.SystemClock.now=2200;s.up();check(NativeBridge.recalls==1,"Short tap did not recall group");
+  frame(s);android.os.SystemClock.now=3000;s.down(0);s.physicalWidth=640;s.physicalHeight=480;android.os.SystemClock.now=3500;s.updateControlGroupHold192();check(s.pressed==null&&NativeBridge.assignments==1,"Old hold survived changed geometry");
+  s.physicalWidth=1280;s.physicalHeight=720;frame(s);android.os.SystemClock.now=4000;s.down(0);s.controls.sideMargins192=false;android.os.SystemClock.now=4500;s.updateControlGroupHold192();check(s.pressed==null&&NativeBridge.assignments==1,"Old hold survived setting toggle");
+  frame(s);NativeBridge.counts[2]=0;NativeBridge.selection=2;s.down(1);android.os.SystemClock.now+=100;s.up();check(NativeBridge.counts[2]==2&&NativeBridge.assignments==2,"Empty group tap no longer assigns");
+  // Physical/logical transform is the same for gutter buttons and touch events.
+  s.controls.sideMargins192=true;frame(s);for(Surface.Button button:s.buttons){RectF r=button.rect;float scale=s.physicalScale();float px=r.centerX()*scale+(s.physicalWidth-s.logicalWidth*scale)/2,py=r.centerY()*scale+(s.physicalHeight-480*scale)/2;check(r.contains(s.lx(px),s.ly(py)),"Gutter touch transform disagrees with rendering");}
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"layoutCases\":"+layouts+",\"availableCases\":"+available+",\"physicalDeviceTested\":false}");
+ }
+}

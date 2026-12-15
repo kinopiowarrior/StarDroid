@@ -1,0 +1,50 @@
+{
+  "repository": "https://github.com/ladislav-zezula/CascLib",
+  "revision": "6b889ec8f421cbc9baccec296c582362ab917887",
+  "license": "MIT",
+  "sources": [
+    "src/common/Common.cpp",
+    "src/common/Directory.cpp",
+    "src/common/Csv.cpp",
+    "src/common/FileStream.cpp",
+    "src/common/FileTree.cpp",
+    "src/common/ListFile.cpp",
+    "src/common/Mime.cpp",
+    "src/common/RootHandler.cpp",
+    "src/common/Sockets.cpp",
+    "src/hashes/md5.cpp",
+    "src/hashes/sha1.cpp",
+    "src/jenkins/lookup3.c",
+    "src/overwatch/apm.cpp",
+    "src/overwatch/cmf.cpp",
+    "src/overwatch/aes.cpp",
+    "src/CascDecompress.cpp",
+    "src/CascDecrypt.cpp",
+    "src/CascDumpData.cpp",
+    "src/CascFiles.cpp",
+    "src/CascFindFile.cpp",
+    "src/CascIndexFiles.cpp",
+    "src/CascOpenFile.cpp",
+    "src/CascOpenStorage.cpp",
+    "src/CascReadFile.cpp",
+    "src/CascRootFile_Diablo3.cpp",
+    "src/CascRootFile_Install.cpp",
+    "src/CascRootFile_MNDX.cpp",
+    "src/CascRootFile_Text.cpp",
+    "src/CascRootFile_TVFS.cpp",
+    "src/CascRootFile_OW.cpp",
+    "src/CascRootFile_WoW.cpp"
+  ],
+  "defines": [
+    "CASC_USE_SYSTEM_ZLIB",
+    "CASCLIB_NO_AUTO_LINK_LIBRARY",
+    "CASCLIB_NODEBUG",
+    "STARDROID_CASC_LOCAL_ONLY"
+  ],
+  "libraries": [
+    "z"
+  ],
+  "local_changes": [
+    "src/common/Sockets.cpp: reject all socket connections when STARDROID_CASC_LOCAL_ONLY is defined"
+  ]
+}

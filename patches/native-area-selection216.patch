@@ -1,0 +1,109 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -3187,4 +3187,9 @@
+ 	}
+ 
++	virtual void add_area_selection216(const a_vector<unit_t*>& candidates, unit_t* clicked = nullptr) {
++		if (clicked) current_selection_add(clicked);
++		for (auto* unit : candidates) current_selection_add(unit);
++	}
++
+ 	void current_selection_clear() {
+ 		current_selection.clear();
+@@ -3280,9 +3285,11 @@
+ 							return a->unit_type == b->unit_type;
+ 						};
++						a_vector<unit_t*> candidates;
+ 						for (unit_t* u2 : find_units({screen_pos, screen_pos + xy(view_width, view_height)})) {
+ 							if (u2->owner != u->owner) continue;
+ 							if (!is_same_type(u, u2) || !unit_can_be_selected(u2)) continue;
+-							current_selection_add(u2);
++							candidates.push_back(u2);
+ 						}
++						add_area_selection216(candidates, u);
+ 					} else {
+ 						if (shift) {
+@@ -3307,8 +3314,7 @@
+ 					if (u->owner != 11) any_non_neutrals = true;
+ 				}
+-				for (unit_t* u : new_units) {
+-					if (u->owner == 11 && any_non_neutrals) continue;
+-					current_selection_add(u);
+-				}
++				if (any_non_neutrals) new_units.erase(std::remove_if(new_units.begin(), new_units.end(),
++					[](unit_t* u) { return u->owner == 11; }), new_units.end());
++				add_area_selection216(new_units);
+ 			}
+ 			is_drag_selecting = false;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -479,4 +479,69 @@
+ 	double last_recall_ms = -1e9;   // ui_now at the last recall, for double-tap timing
+ 	static constexpr double GROUP_DBLTAP_MS = 300;   // recenter only within this window
++
++    bool area_groupable216(const unit_t* u) const {
++        if (u->owner != my_player || ut_building(u) || ut_powerup(u) || unit_is_disabled(u) || unit_is_critter(u)) return false;
++        const auto type = u->unit_type->id;
++        return !(type >= UnitTypes::Special_Floor_Missile_Trap && type <= UnitTypes::Special_Right_Wall_Flame_Trap)
++            && type != UnitTypes::Terran_Vulture_Spider_Mine && type != UnitTypes::Zerg_Egg
++            && type != UnitTypes::Spell_Dark_Swarm && type != UnitTypes::Spell_Disruption_Web;
++    }
++
++    // Retail 0x46F040 compares the packed sprite drawing key when all 12 slots are occupied.
++    static uint32_t area_depth216(const sprite_t* sprite) {
++        uint32_t key = uint32_t(sprite->elevation_level) << 13;
++        if (sprite->elevation_level <= 4) key |= uint32_t(sprite->position.y);
++        key = (key << 5) | (sprite->flags & sprite_t::flag_turret);
++        return (key << 9) | uint16_t(sprite->index);
++    }
++
++    void add_area_selection216(const a_vector<unit_t*>& candidates, unit_t* clicked = nullptr) override {
++        if (spectator || observer159 || defeated_observer169) {
++            ui_functions::add_area_selection216(candidates, clicked);
++            return;
++        }
++        prune_selection();
++        using Group = static_vector<unit_t*, 12>;
++        Group incoming;
++        auto insert = [&](Group& group, unit_t* unit, size_t keep) {
++            if (std::find(group.begin(), group.end(), unit) != group.end()) return;
++            if (group.size() < 12) { group.push_back(unit); return; }
++            for (size_t i = keep; i < group.size(); ++i) {
++                if (group[i] != clicked && area_depth216(unit->sprite) > area_depth216(group[i]->sprite)) {
++                    group[i] = unit;
++                    return;
++                }
++            }
++        };
++        unit_t* single = clicked;
++        if (clicked) incoming.push_back(clicked);
++        for (auto* u : candidates) {
++            if (ut_turret(u) && u->subunit) u = u->subunit;
++            if (!u->sprite || unit_dying(u) || u_loaded(u)) continue;
++            if (clicked) {
++                if (u->unit_type != clicked->unit_type || u->owner != clicked->owner) continue;
++                uint32_t match = unit_t::status_flag_burrowed | unit_t::status_flag_hallucination;
++                if (!u_burrowed(u)) match |= unit_t::status_flag_requires_detector;
++                if ((u->status_flags ^ clicked->status_flags) & match) continue;
++            }
++            if (area_groupable216(u)) insert(incoming, u, 0);
++            else if (!clicked) single = u;
++        }
++        if (incoming.empty()) {
++            if (current_selection.empty() && single) current_selection_add(single);
++            return;
++        }
++        Group merged;
++        for (auto id : current_selection) {
++            auto* unit = get_unit(id);
++            if (!unit || !area_groupable216(unit)) return; // Shift retains a standalone selection.
++            if (merged.size() == 12) return;
++            merged.push_back(unit);
++        }
++        const size_t kept = merged.size();
++        for (auto* unit : incoming) insert(merged, unit, kept);
++        current_selection_clear();
++        for (auto* unit : merged) current_selection_add(unit);
++    }
+ 
+ 	void prune_selection() {

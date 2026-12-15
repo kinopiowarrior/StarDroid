@@ -1,0 +1,52 @@
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -9,6 +9,16 @@
+ mutable a_vector<uint8_t> eud96_network_raw;
+ a_vector<a_string> eud96_network_strings;
+ a_string eud96_text_snapshot;
++// Presentation-only provenance. Map-written rows must never impersonate authenticated chat.
++std::array<std::array<uint8_t,13>,8> eud_chat_senders203{};
++std::array<char,12> eud_chat_view203{};
++const char* eud_chat_rows203() {
++    const int owner=scenario_presentation_viewer();
++    if(!game_st.eud_enabled95||owner<0||owner>=8)return "";
++    const unsigned next=st.eud95.text_index96[owner]<11?st.eud95.text_index96[owner]:0;
++    for(unsigned row=0;row<11;++row)eud_chat_view203[row]=char('0'+eud_chat_senders203[owner][(next+row)%11]);
++    return eud_chat_view203.data();
++}
+ // Retail deadlines are GetTickCount milliseconds. The portable simulation uses
+ // its existing 42ms/frame presentation clock so saves/replays/peers agree.
+ uint32_t eud96_text_now96() const { return uint32_t(st.current_frame)*42u; }
+@@ -47,6 +57,8 @@
+         eud95_fault("text buffer boundary write",address);
+     auto& bytes=st.eud95.text_bytes96[owner];
+     const uint32_t old=eud95_le(bytes.data()+at),next=(old&~mask)|(value&mask);
++    for(unsigned i=0;i<4&&at+i<eud96_text_size;++i)
++        if(((old^next)>>(8*i))&255u)eud_chat_senders203[owner][(at+i)/218]=0;
+     eud95_put(bytes.data()+at,next);
+     if(at+4>12*218&&old!=next)eud96_status_dirty[owner]=true;
+     return true;
+@@ -54,6 +66,7 @@
+ void eud96_store_text(int owner,unsigned line,const a_string& text) {
+     if(!game_st.eud_enabled95||owner<0||owner>=8||line>=13)return;
+     auto& bytes=st.eud95.text_bytes96[owner];
++    eud_chat_senders203[owner][line]=0;
+     const unsigned offset=line*218;
+     const size_t n=std::min<size_t>(217,text.size());
+     // As with a classic C string, the terminating byte ends the new line;
+@@ -114,6 +127,7 @@
+         a_string line=prefix+":";line+=char(recipient==unsigned(sender)?7:2);line+=' ';line+=body;
+         auto& index=st.eud95.text_index96[recipient];
+         eud96_store_text(recipient,index,line);
++        eud_chat_senders203[recipient][index]=uint8_t(sender+1);
+         st.eud95.text_deadlines96[recipient][index]=eud96_text_now96()+7000u;
+         index=index>=10?0:index+1;
+     }
+@@ -173,6 +187,7 @@
+             // Match retail's signed modular deadline comparison. Expiration
+             // changes only the first byte, retaining the rest of the C string.
+             if(bytes[line*218]&&scenario_counter_bits(now-st.eud95.text_deadlines96[owner][line])>=0){
++                eud_chat_senders203[owner][line]=0;
+                 bytes[line*218]=0;if(line==12)eud96_status_dirty[owner]=true;
+             }
+         }

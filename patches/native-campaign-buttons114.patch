@@ -1,0 +1,57 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1804,6 +1804,43 @@
+ 		}
+ 	}
+ 
++    // Availability in the scenario is different from a missing prerequisite.
++    // A forbidden option has no button; an allowed option can remain grey while
++    // awaiting research, another structure or a second Templar. EUD-authored
++    // button conditions remain authoritative, and return/cancel actions stay usable.
++    bool scenario_command_visible114(const unit_t* u, const cmd_t& c) const {
++        if (!u || c.eud_slot95 >= 0) return true;
++        using U = UnitTypes; using T = TechTypes;
++        switch (c.act) {
++        case C_STIM: return player_tech_available(u->owner, T::Stim_Packs);
++        case C_SIEGE: return player_tech_available(u->owner, T::Tank_Siege_Mode);
++        case C_ARCHON:
++            if (c.ut == U::Hero_Tassadar_Zeratul_Archon) return true;
++            return game_st.unit_type_allowed[u->owner][U::Protoss_Archon]
++                && player_tech_available(u->owner, T::Archon_Warp);
++        case C_DARCHON:
++            return game_st.unit_type_allowed[u->owner][U::Protoss_Dark_Archon]
++                && player_tech_available(u->owner, T::Dark_Archon_Meld);
++        case C_FIGHTER: case C_NYDUS:
++            return c.ut == U::None || game_st.unit_type_allowed[u->owner][c.ut];
++        case C_MORPH:
++            // Lurker availability has both unit and research controls. An
++            // already-granted Aspect still permits morphing; an authored EUD
++            // requirement program can replace the ordinary research requirement.
++            if (c.ut == U::Zerg_Lurker && !player_has_researched(u->owner, T::Lurker_Aspect)
++                && !player_tech_available(u->owner, T::Lurker_Aspect))
++                return game_st.eud_enabled95 && !st.eud95.requirement_words.empty()
++                    && eud95_requirement_program(st.eud95,0,unsigned(c.ut)).changed;
++            return true;
++        case C_SPELL:
++            // Nuclear Strike has no technology flag. Keep a supplied missile
++            // usable even if the scenario forbids manufacturing replacements.
++            return c.tech != T::None || has_ready_nuke(u->owner)
++                || game_st.unit_type_allowed[u->owner][U::Terran_Nuclear_Missile];
++        default: return true;
++        }
++    }
++
+ 	// Rebuild the context command card for the current selection (all three races).
+     virtual bool custom_card95(unit_t*) { return false; }
+ 	void refresh_card() {
+@@ -1831,6 +1868,10 @@
+ 		else if (u && menu == 2) { title = "Advanced Build"; add_producible(u, true, 2); }
+ 		else if (u) title = card_for_unit(u, u->unit_type->id);
+ 		else { title = unit_name(sel->unit_type->id); menu = 0; }   // neutral/enemy: name only, no actions
++
++        card.erase(std::remove_if(card.begin(),card.end(),[&](const cmd_t& c) {
++            return !scenario_command_visible114(u,c);
++        }),card.end());
+ 
+ 		// Producibles and spells set their own enabled (build/upgrade/research availability,
+ 		// or a spell's energy); the plain orders default to enabled; a couple of abilities

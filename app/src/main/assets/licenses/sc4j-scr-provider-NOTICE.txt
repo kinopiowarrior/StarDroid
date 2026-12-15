@@ -1,0 +1,11 @@
+SC4J SC:R mod
+Copyright 2026 Fog of War Labs (https://fogofwarlabs.org)
+Licensed under Apache License, Version 2.0. See sc4j-scr-provider-Apache-2.0.txt.
+StarCraft is a trademark of Blizzard Entertainment, Inc. SC4J is not affiliated with or endorsed by Blizzard Entertainment.
+
+StarDroid's ProviderPacket, ProviderChannel, ProviderPeer and ProviderSession are adapted
+from scr-net at https://github.com/FogOfWarLabs/sc4j-scr/tree/e7bbdc79f995dbec0dd1da5e634983cca6f2b830 .
+Changes: Android Java 8 language and standard-library compatibility, package and dependency adaptation.
+
+LobbyResolution201 adapts the seeded game-start player, race and color resolver from
+scr-game in the same revision, with a local Java 8 representation of its inputs and outputs.

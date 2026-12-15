@@ -449,7 +449,7 @@ async function makeBotReplica(assets, moduleName, slots, botSlot, w, h) {
     js_file_size: (i) => assets[i].length,
     js_read_data: (i, dst, off, n) => { new Uint8Array(memory.buffer).set(assets[i].subarray(off, off + n), dst); },
     js_bot_log: (ptr, len) => { if (BOT_LOG) console.log('%c[bot ' + botSlot + ']', 'color:#c90', new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len))); },
-    js_sound_load: () => -1, js_sound_play: () => {}, js_sound_is_playing: () => 0, js_sound_stop: () => {}, js_sound_set_volume: () => {},
+    js_sound_load: () => -1, js_sound_free: () => {}, js_sound_play: () => {}, js_sound_is_playing: () => 0, js_sound_stop: () => {}, js_sound_set_volume: () => {},
   };
   const req = () => DEV ? fetch('./' + moduleName + '?t=' + Date.now(), { cache: 'no-store' }) : fetch('./' + moduleName + '?v=' + BUILD);
   let instance;
@@ -548,6 +548,7 @@ async function boot(session) {
   // 0 from the engine, so we don't bother panning.
   const failedSounds = new Set();
   const soundBuffers = [];   // id -> AudioBuffer | null while decoding
+  const soundGenerations102 = [], freeSoundIds102 = [];
   const soundChannels = [];  // channel -> { source, gain, playing }
   const pendingPlay = {};    // id -> {channel, volume} requested before decode finished
   const gainFor = (v) => Math.min(1, Math.max(0, v / 128));
@@ -566,22 +567,33 @@ async function boot(session) {
     source.start();
   };
   const decodeWav = (id, wav) => {
+    const generation = soundGenerations102[id];
     audioCtx.decodeAudioData(wav.buffer).then((b) => {
+      if (soundGenerations102[id] !== generation) return;
       soundBuffers[id] = b;
       // A play requested while still decoding would be silently dropped
       // (a one-shot sound like a selection ack) — fire it now that it's ready.
       const p = pendingPlay[id];
       if (p) { delete pendingPlay[id]; playBuffer(b, p.channel, p.volume); }
-    }, () => { failedSounds.add(id); delete pendingPlay[id]; });
+    }, () => { if (soundGenerations102[id] === generation) { failedSounds.add(id); delete pendingPlay[id]; } });
   };
   const audio = {
     js_sound_load(ptr, size) {
-      const id = soundBuffers.length;
-      soundBuffers.push(null);
+      const id = freeSoundIds102.length ? freeSoundIds102.pop() : soundBuffers.length;
+      soundBuffers[id] = null;
+      soundGenerations102[id] = (soundGenerations102[id] || 0) + 1;
+      failedSounds.delete(id);
       const wav = new Uint8Array(memory.buffer, ptr, size).slice();   // copy out of wasm memory
       if (audioCtx) decodeWav(id, wav);
       else pendingWavs[id] = wav;   // decoded when the first gesture brings audio up
       return id;
+    },
+    js_sound_free(id) {
+      if (id < 0 || id >= soundBuffers.length || freeSoundIds102.includes(id)) return;
+      soundGenerations102[id] = (soundGenerations102[id] || 0) + 1;
+      soundBuffers[id] = null; delete pendingWavs[id]; delete pendingPlay[id];
+      failedSounds.delete(id);
+      freeSoundIds102.push(id);
     },
     js_sound_play(id, channel, volume) {
       if (id < 0) return;
@@ -720,21 +732,12 @@ async function boot(session) {
   if (x.openbw_set_view_scale) x.openbw_set_view_scale(zoom);
   if (x.openbw_set_external_cursor && x.openbw_cursor_rgba) x.openbw_set_external_cursor(1);
 
-  // Settings popup (⚙, top-left). Order/rally lines are off by default; the choice
-  // persists. Wired here because it drives the wasm, which is now instantiated.
-  const settingsBtn = $('settingsbtn'), settingsPop = $('settings'), optLines = $('opt-lines');
-  let showLines = false;
-  try { showLines = localStorage.getItem('openbw-order-lines') === '1'; } catch {}
-  optLines.checked = showLines;
-  x.openbw_set_order_lines(showLines ? 1 : 0);
+  const settingsBtn = $('settingsbtn'), settingsPop = $('settings');
+  x.openbw_set_order_lines(0);
   settingsBtn.onclick = (e) => {
     e.stopPropagation();
     helpPop.style.display = 'none';
     settingsPop.style.display = settingsPop.style.display === 'block' ? 'none' : 'block';
-  };
-  optLines.onchange = () => {
-    try { localStorage.setItem('openbw-order-lines', optLines.checked ? '1' : '0'); } catch {}
-    x.openbw_set_order_lines(optLines.checked ? 1 : 0);
   };
   // Mouse lock (pointer capture) + fullscreen. The lock preference persists; the lock
   // itself engages on the next game click (browsers require a user gesture).

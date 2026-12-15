@@ -1,0 +1,238 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -15568,7 +15568,7 @@
+ 				break;
+ 			case opc_wait:
+ 				state.wait = *p++ - 1;
+-				if(raw98)state.wait=uint8_t(state.wait);
++				if (raw98 || st.updated_rules197) state.wait=uint8_t(state.wait);
+ 				state.program_counter = next_pc98();
+ 				return true;
+ 			case opc_waitrand:
+@@ -15577,7 +15577,7 @@
+ 				if (noop) break;
+ 				if(b<a)iscript_fault98("iscript reversed wait range");
+ 				state.wait = a + ((lcg_rand(3) & 0xff) % (b - a + 1)) - 1;
+-				if(raw98)state.wait=uint8_t(state.wait);
++				if (raw98 || st.updated_rules197) state.wait=uint8_t(state.wait);
+ 				state.program_counter = next_pc98();
+ 				return true;
+ 			case opc_goto:
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -53,6 +53,8 @@
+         bool done = false;
+         // 0 ordinary, 1 killable, 2 pending removal after the current sleep.
+         uint8_t kill_state111 = 0;
++        rect script_area197{};
++        bool has_town197 = false;
+     };
+     struct defence_alert { unit_id source, victim; int wake=0, until=0; };
+     std::array<defence_alert,8> defence_alerts{};
+@@ -167,7 +169,7 @@
+             auto& a=extra_towns[owner][i];
+             if(std::find(a.workers.begin(),a.workers.end(),id)!=a.workers.end())return int(i)+1;
+         }
+-        if(melee_ai&&melee_ai_level==3&&ut_worker(u)&&std::find(towns[owner].workers.begin(),towns[owner].workers.end(),id)!=towns[owner].workers.end())return 0;
++        if((st.updated_rules197||(melee_ai&&melee_ai_level==3))&&ut_worker(u)&&std::find(towns[owner].workers.begin(),towns[owner].workers.end(),id)!=towns[owner].workers.end())return 0;
+         xy pos=u->position;
+         if(ut_worker(u)&&!u->build_queue.empty()&&ut_building(u->build_queue.front())) {
+             pos=u->order_target.pos;
+@@ -433,7 +435,10 @@
+         }
+         thread t; t.owner=owner; t.id=id;
+         t.pos=game_st.start_locations[owner];
+-        if (location>0 && size_t(location)<=st.locations.size()) { auto a=st.locations[location-1].area; t.pos=(a.from+a.to)/2; }
++        if (location>0 && size_t(location)<=st.locations.size()) {
++            t.script_area197=st.locations[location-1].area;
++            t.pos=(t.script_area197.from+t.script_area197.to)/2;
++        }
+         for (int file=0;file<2;++file) {
+             const size_t size=ai_script_size96(unsigned(file));if(size<4)continue;
+             const size_t table=ai_script_word96(unsigned(file),0);size_t p=table;
+@@ -893,6 +898,43 @@
+         for(const auto& a:extra_towns[owner])if(!started(a))return false;
+         return true;
+     }
++    bool ai_start_area_town197(thread& script) {
++        const int owner=script.owner;
++        bool found=false;
++        unit_t* anchor=nullptr;
++        a_vector<unit_id> workers;
++        for (auto* u:find_units_noexpand(script.script_area197)) {
++            if (u->owner!=owner || unit_dying(u)) continue;
++            found=true;
++            if (!ut_worker(u) && !ut_resource_depot(u)) continue;
++            const auto id=get_unit_id(u);
++            bool assigned=false;
++            for (size_t i=0;i<=extra_towns[owner].size();++i) {
++                const town& existing=ai_town(owner,int(i));
++                if (ut_worker(u)) {
++                    assigned=std::find(existing.workers.begin(),existing.workers.end(),id)!=existing.workers.end();
++                } else assigned=existing.active && existing.center==u->position;
++                if (assigned) break;
++            }
++            if (assigned) continue;
++            if (ut_worker(u)) workers.push_back(id);
++            if (!anchor || ut_resource_depot(u)) anchor=u;
++        }
++        if (!found) return false;
++        if (ai_town(owner,script.town_index).active) {
++            if (extra_towns[owner].size()>=16) return false;
++            extra_towns[owner].emplace_back();
++            script.town_index=int(extra_towns[owner].size());
++        }
++        active_town_index=script.town_index;
++        auto& base=ai_town(owner);
++        base.active=true;
++        base.center=anchor ? anchor->position : script.pos;
++        base.workers.insert(base.workers.end(),workers.begin(),workers.end());
++        region_policy112s[owner].difficulty=1;
++        ai_project_defence96(owner);
++        return true;
++    }
+     void ai_run(thread& t) {
+         // A killed sleeping thread waits out that sleep, then ends before its
+         // next instruction. kill_thread does not abort its caller's current run.
+@@ -911,8 +953,18 @@
+                 bool owned=st.unit_counts[t.owner][UnitTypes(type)]!=0;
+                 if(owned==(op==106))t.pc=dest;break;
+             }
+-            case 2: t.wake=ai_clock+std::max(1,ai_read(t,2));return;
++            case 2: {
++                int frames=ai_read(t,2);
++                // A script resumes on the tick after its unsigned wait reaches zero.
++                t.wake=ai_clock+(st.updated_rules197 ? frames+1 : std::max(1,frames));
++                return;
++            }
+             case 3: case 4: {
++                if (op==4 && st.updated_rules197 && t.script_area197.from!=t.script_area197.to) {
++                    t.has_town197=ai_start_area_town197(t);
++                    if (!t.has_town197) t.done=true;
++                    break;
++                }
+                 if(original_ai112()&&t.town_index==0&&a.active&&xy_length(t.pos-a.center)>640) {
+                     int closest=0,distance=641;
+                     for(size_t i=0;i<extra_towns[t.owner].size();++i){int d=xy_length(t.pos-extra_towns[t.owner][i].center);if(d<distance){distance=d;closest=int(i)+1;}}
+@@ -923,6 +975,7 @@
+                     t.town_index=closest;active_town_index=closest;
+                     ai_project_defence96(t.owner);
+                 }
++                t.has_town197=true;
+                 auto& base=ai_town(t.owner);base.active=true;base.center=t.pos;
+                 region_policy112s[t.owner].difficulty=1; // Native campaign difficulty: normal.
+                 // Never snap a new expansion back to a distant main depot.
+@@ -999,10 +1052,31 @@
+                 t.done=true;break;
+             case 41: // enter_bunker in a town script uses the local town area.
+                 ai_enter_bunkers(t.owner,square_at(t.pos,320));break;
+-            case 47: // Clear this town's attack bookkeeping after its base falls.
+-                ai_end_attack112(t.owner,true);a.attackers.clear();a.wave.fill(0);break;
++            case 47: // clear_combatdata
++                if (st.updated_rules197) {
++                    // Missing sparse records are already idle. In this engine
++                    // the terrain region table is zero-based.
++                    for (auto& r : regions112[t.owner]) {
++                        const xy center=ai_region_center112(r.region);
++                        if (center.x>=t.script_area197.from.x && center.x<=t.script_area197.to.x &&
++                            center.y>=t.script_area197.from.y && center.y<=t.script_area197.to.y) r.state=0;
++                    }
++                } else {
++                    ai_end_attack112(t.owner,true);a.attackers.clear();a.wave.fill(0);
++                }
++                break;
+             case 46: region_policy112s[t.owner].max_force=uint16_t(ai_read(t,2));break;
+-            case 48: {int chance=ai_read(t,1),dest=ai_read(t,2);ai_random=ai_random*1664525u+1013904223u;if((ai_random>>24)<unsigned(chance))t.pc=dest;break;}
++            case 48: {
++                int chance=ai_read(t,1),dest=ai_read(t,2);
++                if (t.done) break;
++                if (st.updated_rules197) {
++                    if ((lcg_rand(52) & 255) <= chance) t.pc=dest;
++                } else {
++                    ai_random=ai_random*1664525u+1013904223u;
++                    if ((ai_random>>24)<unsigned(chance)) t.pc=dest;
++                }
++                break;
++            }
+             case 49: {int minutes=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&uint32_t(scenario_elapsed_seconds())>=unsigned(minutes)*60u)t.pc=dest;break;}
+             case 50: case 51: request_policies112[t.owner].farms_timing=op==51;a.supply=true;break;
+             case 56: a.campaign=true;region_policy112s[t.owner].difficulty=1;break;
+@@ -1034,7 +1108,7 @@
+                 }break;
+             }
+             case 71:
+-                if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}
++                if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}
+                 break;
+             case 73: {int category=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&ai_rush112(t.owner,t.pos,category))t.pc=dest;break;}
+             case 79: region_policy112s[t.owner].repeat_attacks=uint8_t(ai_read(t,1));break;
+@@ -1076,16 +1150,34 @@
+             // consume the bounded operand so following instructions stay aligned.
+             case 74: ai_read(t,2);break;
+             case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)towns[t.owner].limits[type]=n;break;}
+-            case 91: ai_implode112(t.owner);break;
++            case 91:
++                if (st.updated_rules197 && !t.has_town197) {
++                    t.pc=at; ai_fail(t,"implode requires a town",op);
++                } else ai_implode112(t.owner);
++                break;
+             case 95: {int comparison=ai_read(t,1),value=ai_read(t,1),dest=ai_read(t,2);
+                 int difficulty=region_policy112s[t.owner].difficulty;
+                 if(!t.done&&(comparison?difficulty>value:difficulty<value))t.pc=dest;break;}
+             case 96: {int count=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
+                 if(type>=228){ai_fail(t,"invalid easy_attack unit",op);break;}
+                 if(region_policy112s[t.owner].difficulty==0)a.wave[type]=std::min(200,a.wave[type]+count);break;}
+-            case 99: if(region_policy112s[t.owner].attack_phase){t.pc=at;t.wake=ai_clock+30;return;}break;
++            case 99: if(region_policy112s[t.owner].attack_phase){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}break;
+             case 100: if(original_ai112())ai_attack112(t.owner,false,true);else ai_attack(t.owner);break;
+-            case 92: case 110:
++            case 110: // help_iftrouble
++                if (st.updated_rules197) {
++                    for (int ally=0;ally<8;++ally) {
++                        if (ally==t.owner || !st.alliances[t.owner][ally] || !st.alliances[ally][t.owner]) continue;
++                        for (const auto& region : regions112[t.owner]) {
++                            if (!region.state) continue;
++                            auto& shared=ai_region112(ally,region.region);
++                            if (!shared.state) shared.state=4;
++                        }
++                    }
++                    break;
++                }
++                // Older recordings returned idle units to their default order.
++                [[fallthrough]];
++            case 92:
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&ai_idle(u))set_unit_order(u,u->unit_type->return_to_idle);
+                 break;
+             case 93: {int type=ai_read(t,2),dest=ai_read(t,2);for(int p=0;p<8;++p)if(st.alliances[t.owner][p]==0&&ai_count(p,type)){t.pc=dest;break;}break;}
+@@ -1113,8 +1205,20 @@
+                 }break;
+             }
+             case 111: {int p=ai_read(t,1),dest=ai_read(t,2);if(p<8&&st.alliances[t.owner][p])t.pc=dest;break;}
+-            case 112: {int count=ai_read(t,1),dest=ai_read(t,2);if(int(extra_towns[t.owner].size())<count)t.pc=dest;break;}
+-            default: ai_fail(t,"unsupported command (thread stopped)",op);break;
++            case 112: {
++                int count=ai_read(t,1),dest=ai_read(t,2);
++                const auto& extras=extra_towns[t.owner];
++                if (st.updated_rules197) {
++                    int active=int(towns[t.owner].active);
++                    for (const auto& town : extras) active+=int(town.active);
++                    if (active==count) t.pc=dest;
++                } else if (int(extras.size())<count) t.pc=dest;
++                break;
++            }
++            default:
++                if (st.updated_rules197) t.pc=at;
++                ai_fail(t,"unsupported command (thread stopped)",op);
++                break;
+             }
+         }
+     }
+@@ -1421,6 +1525,8 @@
+                 extra_towns[owner].push_back(next);
+                 ai_project_defence96(owner);
+                 thread child=*script;child.town_index=int(extra_towns[owner].size());child.pc=block;child.pos=best;child.calls.clear();child.wake=ai_clock+1;child.kill_state111=0;
++                child.script_area197={best-xy{1,1},best+xy{1,1}};
++                child.has_town197=false;
+                 spawned.push_back(child);return true;
+             }
+             if(!worker) {

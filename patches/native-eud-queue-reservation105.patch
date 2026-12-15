@@ -1,0 +1,12 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -367,7 +367,8 @@
+         if(!u->build_queue_limbo.empty()||u->build_queue.size()>5)return false;
+         const auto primary=u->order_type->id;
+         if(primary==Orders::ZergUnitMorph||primary==Orders::ZergBuildingMorph||
+-           primary==Orders::DroneLand||primary==Orders::DroneBuild||primary==Orders::PlaceProtossBuilding)return false;
++           primary==Orders::DroneStartBuild||primary==Orders::DroneLand||primary==Orders::DroneBuild||
++           primary==Orders::PlaceProtossBuilding||primary==Orders::PlaceBuilding||primary==Orders::ConstructingBuilding)return false;
+         const auto secondary=u->secondary_order_type->id;
+         if(secondary!=Orders::Train&&secondary!=Orders::TrainFighter&&secondary!=Orders::Nothing)return false;
+         std::array<uint16_t,5> queue{{228,228,228,228,228}};

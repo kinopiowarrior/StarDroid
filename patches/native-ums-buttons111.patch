@@ -1,0 +1,17 @@
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -432,7 +432,13 @@
+     else if(menu==2&&unit_is(u,UnitTypes::Terran_SCV))id=242;
+     else if(menu)return false;
+     uint32_t at=eud95_buttons_base+id*12;
+-    if(id>=250||(!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
++    // Requirement edits change permission checks, not which buttons exist.
++    // The generated native fallback enumerates newly permitted production and
++    // spells, which can invent commands and push the real card beyond nine
++    // slots. Keep the original BUTTON rows when any authored requirements are
++    // active, even if this particular BUTTONSET has not been edited.
++    const bool authored_requirements111=!st.eud95.requirement_words.empty();
++    if(id>=250||(!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
+         return false;
+     }

@@ -1,0 +1,12 @@
+{
+  "license": "CC0-1.0",
+  "author": "StarDroid test102 regression fixture",
+  "purpose": "Original 250 Hz integer sawtooth, not a game recording",
+  "pcmDefinition": "1600 mono signed16 samples at8000Hz; sample[i]=((i%32)-16)*700",
+  "waveSha256": "2d36fd93e219436898f2c8d1e33fb782553a9a570302d225362cfe7d77093d2f",
+  "waveBytes": 386,
+  "sourcePcmSha256": "c87baa792435f886182f16f192f089ca51d158771524678ab554b710f455cd20",
+  "encoder": "FFmpeg libgsm_ms",
+  "encoderVersion": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "command": "ffmpeg -v error -f s16le -ar 8000 -ac 1 -i original-tone.s16 -c:a libgsm_ms -map_metadata -1 -fflags +bitexact -flags:a +bitexact -y gsm610-original-tone.wav"
+}

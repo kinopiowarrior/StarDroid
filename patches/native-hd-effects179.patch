@@ -1,0 +1,61 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1511,7 +1511,8 @@
+             center.y > int(screen_height)+margin) return false;
+         const auto pack = std::atomic_load(&hd2::active_pack);
+         // Decode material layers only when this draw will use live lighting.
+-        const bool want_material = !shadow && hd2::current_lighting && hd2::current_lighting->enabled;
++        const bool want_material = !shadow && image->modifier!=12 && image->modifier!=17
++            && hd2::current_lighting && hd2::current_lighting->enabled;
+         const auto sprite = pack ? pack->get_for_render159(id, image->frame_index, want_material) : nullptr;
+         if (!sprite || sprite->poses.empty()) return false;
+         const auto& pose = sprite->poses[0];
+@@ -1526,6 +1527,7 @@
+         const auto ramp = observed && image->modifier != 14 ? observed->ramp :
+             unit_player_colors101(owner, display_player_color(player_color, owner));
+         hd2::DrawOptions options;
++        std::shared_ptr<const hd2::Sprite> warp_texture179;
+         options.phase = unsigned(st.current_frame);
+         // Visible cloaks follow Classic trans50, not terrain-only distortion.
+         if (cloak_shimmer || image->modifier == 8)
+@@ -1534,12 +1536,34 @@
+             options.opacity = 128;
+         else if (image->modifier == 2 || image->modifier == 4 || image->modifier == 5 || image->modifier == 7)
+             options.opacity = 255u - (unsigned(std::max(0,std::min(8,image->modifier_data1))) * 127u + 4u) / 8u;
+-        else if (image->modifier == 9 && image->remap_palette104) options.effect = hd2::SpriteEffect::Additive;
+-        else if (image->modifier == 12) options.effect = hd2::SpriteEffect::Warp;
+-        else if (image->modifier == 16 || image->modifier == 17) {
+-            options.effect = hd2::SpriteEffect::Blue;
+-            if (image->modifier == 17) options.opacity=unsigned(std::max(0,std::min(63,image->modifier_data1)))*255/63;
+-        } else if (image->modifier == 13) {
++        else if (image->modifier == 9 && image->remap_palette104) {
++            // These two authored cloud sprites include dark detail and their
++            // own alpha. Classic fire-table selectors are not an HD blend mode:
++            // adding their RGB loses smoke and the Cartooned black outlines.
++            if(id!=unsigned(ImageTypes::IMAGEID_Dark_Swarm) && id!=unsigned(ImageTypes::IMAGEID_Disruption_Web))
++                options.effect=hd2::SpriteEffect::Additive;
++        } else if (image->modifier == 12) {
++            const unsigned texture_id=unsigned(ImageTypes::IMAGEID_Warp_Texture);
++            const int frame=image->modifier_data1;
++            if(frame<0 || frame>=int(hd2::bodies[texture_id].frames))return false;
++            warp_texture179=pack->get_for_render159(texture_id,size_t(frame),false);
++            if(!warp_texture179 || warp_texture179->poses.empty() || warp_texture179->poses[0].empty())return false;
++            options.effect=hd2::SpriteEffect::Warp;
++            options.warp_texture179=&warp_texture179->poses[0];
++        } else if (image->modifier == 17) {
++            // A separate white silhouette fades over the already drawn body.
++            // Reuse the original light-table envelope, which starts at white
++            // and approaches identity as the animation advances from48 to63.
++            const int phase=image->modifier_data1;
++            if(phase<48 || phase>63)return false;
++            const auto& light=tileset_img.light_pcx[0].data;
++            const size_t at=size_t(phase-1)*256;
++            if(at>=light.size())return false;
++            const uint8_t* color=tileset_img.wpe.data()+size_t(light[at])*4;
++            options.effect=hd2::SpriteEffect::Brighten;
++            options.opacity=(unsigned(color[0])*77+unsigned(color[1])*151+unsigned(color[2])*28+128)/256;
++        } else if (image->modifier == 16) options.effect=hd2::SpriteEffect::Blue;
++        else if (image->modifier == 13) {
+             const unsigned selector=uint8_t(image->modifier_data1);
+             if (selector>=img.selection_colors.size()/8) return false;
+             const auto* color=tileset_img.wpe.data()+size_t(img.selection_colors[selector*8+4])*4;

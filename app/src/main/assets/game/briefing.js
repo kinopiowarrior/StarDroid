@@ -50,6 +50,8 @@ window.OpenBWBriefing = async function(read,fonts,sounds,race=1) {
   // The Protoss glow is an additive light layer; opaque dark pixels made a
   // rectangular black column and hid the original pedestal/background.
   if(letter==='p'&&a.name.endsWith('/glow.smk'))c.style.mixBlendMode='screen';
+  const panel=a.w.id===20?5:a.w.id===14?7:a.w.id;
+  if(panel===5||panel===7)moving.push({el:c,w:layout.get(panel)});
   room.insertBefore(c,room.querySelector('.brief-original-art')||$('brief-text'));layers.push({c,a,clip});
  }
  let selectedStart=false,selectPromise=null;
@@ -57,7 +59,7 @@ window.OpenBWBriefing = async function(read,fonts,sounds,race=1) {
  const tween=OpenBWOriginal.tween();let elapsed=0,suspended=false,last=performance.now(),active=false,phase='closed',scrollStart=0,scrollDuration=0,speechPosition=null,manualScroll=null,scrollOffset=0,hoverTime=0,wasHot=false,slideAmount=1;
  const contentHeight=()=>textContent?Math.max(textContent.scrollHeight,textContent.querySelector('canvas')?.height||0):0;
  const scrollDistance=()=>contentHeight()>layout.get(65526).height?Math.max(0,contentHeight()-57):0;
- const slide=amount=>{slideAmount=amount;for(const {el,w} of moving)OpenBWOriginal.slide(el,w,amount);};
+ const slide=amount=>{slideAmount=amount;for(const {el,w} of moving)OpenBWOriginal.slide(el,w,amount,w.id===5||w.id===7);};
  const captionVisible=on=>labels.forEach(el=>el.style.visibility=on?'':'hidden');
  const speaker=slot=>highlights.forEach((img,i)=>img.hidden=i!==slot);
  function tick(now){const dt=Math.max(0,Math.min(100,now-last));last=now;

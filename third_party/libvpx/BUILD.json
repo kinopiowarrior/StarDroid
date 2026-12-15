@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/webmproject/libvpx",
+  "tag": "v1.15.2",
+  "archive": "vendor/libvpx-1.15.2.tar.gz",
+  "sha256": "26fcd3db88045dee380e581862a6ef106f49b74b6396ee95c2993a260b4636aa",
+  "source_url": "https://codeload.github.com/webmproject/libvpx/tar.gz/refs/tags/v1.15.2",
+  "license": "BSD-3-Clause + patent grant",
+  "implementation": "VP8/VP9 eight-bit decoders, static PIC; baseline ARMv8.0 Neon on arm64-v8a, portable C on x86_64 and host; optional ARM extensions and encoders disabled"
+}

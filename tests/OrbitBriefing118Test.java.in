@@ -1,0 +1,45 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.util.*;import javax.imageio.ImageIO;import org.json.*;
+
+/** The authored map briefing through the exact production text/scroll path. */
+final class OrbitBriefing118Test {
+  NativeGlue glue;NativeCampaign campaign;int lastBriefRevision=-1,descriptionPercent=150;
+  double clock,transmissionStart,transmissionLength,briefDrawTime,briefManualUntil;
+  float briefManual=-1,briefScroll;
+  @@DRAW@@
+  @@LIMIT@@
+  Bitmap draw(){Bitmap image=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);drawBriefingText(new Canvas(image));return image;}
+  static JSONObject run(byte[] chk,java.nio.file.Path out)throws Exception{
+    OrbitBriefing118Test h=new OrbitBriefing118Test();h.campaign=new NativeCampaign(chk,0,true);h.campaign.replay();h.campaign.tick(0);
+    OrbitHud118Test.check(!h.campaign.message.isEmpty(),"Authored initial briefing is present");
+    h.glue=new NativeGlue(new NativeArt(),"glurdyt","palrt",false);h.glue.elapsed=1000;
+    OrbitHud118Test.check(!h.glue.dialogue.fallback,"Briefing uses original bitmap font");
+    NativeArt.Widget box=h.glue.layout.get(65526);OrbitHud118Test.check(box!=null,"Original briefing panel exists");
+    List<String> lines=h.glue.dialogue.lines(h.campaign.message,box.w);boolean[] seen=new boolean[lines.size()];
+    Bitmap first=h.draw();h.descriptionPercent=100;Bitmap same=h.draw();
+    boolean samePixels=true;for(int y=0;y<480;y++)for(int x=0;x<640;x++)samePixels&=first.getPixel(x,y)==same.getPixel(x,y);
+    OrbitHud118Test.check(samePixels,"Gameplay150percent never enlarges briefing into clipping");
+    ImageIO.write(first.image,"png",out.resolve("briefing-first-text.png").toFile());
+    Bitmap latest=first;int frames=0;
+    int duration=(int)h.campaign.messageDuration;
+    OrbitHud118Test.check(duration>=30000,"Briefing has enough reading time");
+    for(int at=0;at<duration;at+=100){
+      h.clock=at;latest=h.draw();frames++;
+      for(int line=0;line<lines.size();line++){
+        if(NativeArt.clean(lines.get(line)).trim().isEmpty()){seen[line]=true;continue;}
+        float top=box.y-h.briefScroll+line*19;
+        if(top<box.y||top+h.glue.dialogue.height>box.y+box.h)continue;
+        int pixels=0;for(int y=(int)top;y<Math.min(480,(int)Math.ceil(top+h.glue.dialogue.height));y++)for(int x=box.x;x<box.x+box.w;x++)if((latest.getPixel(x,y)>>>24)!=0)pixels++;
+        if(pixels>10)seen[line]=true;
+      }
+    }
+    for(int line=0;line<seen.length;line++)OrbitHud118Test.check(seen[line],"Automatic briefing scroll never showed full line: "+lines.get(line));
+    OrbitHud118Test.check(Math.abs(h.briefScroll-h.briefScrollLimit(box))<1,"Briefing reaches final scroll extent before expiry");
+    ImageIO.write(latest.image,"png",out.resolve("briefing-last-text.png").toFile());h.glue.close();
+    return new JSONObject().put("passed",true).put("authoredText",h.campaign.message).put("wrappedLines",lines.size()).put("visibleLines",seen.length).put("durationMs",duration).put("framesChecked",frames).put("gameplayTextScaleIndependent",true);
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);PortText.load(Files.newInputStream(Paths.get(args[3])));PortText.select("en");
+    System.out.println("RESULT "+run(Files.readAllBytes(Paths.get(args[1])),Paths.get(args[2])).toString());
+  }
+}

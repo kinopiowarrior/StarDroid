@@ -1,0 +1,41 @@
+{
+  "testedBuild": 105,
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "retailFunctionSpans": [
+    {
+      "address": "0x512898",
+      "size": 8,
+      "sha256": "735cfa376778540b12bbe3b4c5f4feac0aed9ae3c617cda5cf62d8929f9072f7",
+      "meaning": "Action table entries38 and39 identify MoveLocation4C7460 and MoveUnit4C8970."
+    },
+    {
+      "address": "0x4c7460",
+      "size": 69,
+      "sha256": "909b10531ba43e736920a8091a77760badf27e9e7123f8dec9ffa60479ba4648",
+      "meaning": "MoveLocation reads sourceBYTE at+0, rejects lowbyte0; destination isDWORD at+14 and rejects0 or greaterthan255."
+    },
+    {
+      "address": "0x4c74a5",
+      "size": 39,
+      "sha256": "2118321fb7ad4cdd89fc4518858a4cb3189bbaecaf93430837e757fce96f405e",
+      "meaning": "MoveLocation destination DWORD indexes the20-byte location table without narrowing."
+    },
+    {
+      "address": "0x4c8970",
+      "size": 46,
+      "sha256": "3250a2e5ce78bf23da6cf71bf9ff380734b32b21f97c13e632fab5d312e3c4b5",
+      "meaning": "MoveUnit reads sourceBYTE at+0, rejects lowbyte0; separately checks raw destinationDWORD fornonzero."
+    },
+    {
+      "address": "0x4c89d9",
+      "size": 23,
+      "sha256": "633f5f11eb9554c4396e58075ae010cb198bcf06c2671f9a6223604bab60aadc",
+      "meaning": "MoveUnit narrows destination toBYTE at+14, decrements it, and stores index in callback context."
+    }
+  ],
+  "scope": "Only verified MoveLocation38/MoveUnit39 operand widths. No blanket action decoding or EUDX mask normalization.",
+  "limits": [
+    "Static executable inspection only; no execution of the Windows program.",
+    "MoveUnit nonzero DWORD with lowbyte0 wraps to index255 in retail; a portable implementation must state any rejected out-of-range boundary explicitly."
+  ]
+}

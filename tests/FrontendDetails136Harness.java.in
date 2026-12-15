@@ -1,0 +1,50 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production caption and thumbnail drawing with caller-owned fonts and menu art. */
+public class RemasteredUiHarness {
+  static int checks,renders;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  static void png(Bitmap b,java.nio.file.Path p)throws Exception{ImageIO.write(b.image,"png",p.toFile());renders++;}
+  static void wire(Bitmap b,int n){}
+  static int[] bounds(Bitmap b){int l=b.getWidth(),t=b.getHeight(),r=0,bot=0;for(int y=0;y<b.getHeight();y++)for(int x=0;x<b.getWidth();x++)if((b.getPixel(x,y)>>>24)>0){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);bot=Math.max(bot,y+1);}return new int[]{l,t,r,bot};}
+  static class Preview {
+    Paint paint=new Paint();Bitmap mapThumbnail;String mapPreviewError="";NativeGlue glue;
+    void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int a,int color){f.draw(c,s,x,y,w,a,color,0);}
+    /* DRAW_MAP_THUMBNAIL136 */
+  }
+  public static void main(String[] args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path generation=Paths.get(args[1]),out=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);
+    for(boolean hd:new boolean[]{true,false})for(boolean smooth:new boolean[]{false,true}){
+      RemasteredArt.configure(hd?generation.toFile():null);NativeArt.setSmoothGraphics(smooth);
+      String prefix=(hd?"hd":"classic")+(smooth?"-smooth":"-pixels");
+      String[] names={"glumain","gluexpcmpgn","glucmpgn","glurdyz","glurdyt","glurdyp","glulogin"};
+      String[] palettes={"palmm","palcs","palcs","palrz","palrt","palrp","palnl"};
+      for(int n=0;n<names.length;n++){
+        NativeArt art=new NativeArt();NativeGlue glue=new NativeGlue(art,names[n],palettes[n],false);glue.elapsed=glue.animationElapsed=1000;
+        Bitmap menu=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas mc=new Canvas(menu);mc.scale(2,2);glue.draw(mc,0,640);
+        for(NativeArt.Widget w:glue.layout.widgets){
+          if(w.type!=14||!glue.labelVisible(w.id))continue;
+          if(NativeArt.clean(MenuLabels.forWidget(glue.name,w.id,w,null)).trim().isEmpty())continue;
+          glue.label(mc,w.id,null,true);
+          for(int state=0;state<3;state++){
+            glue.hot=state==1?w.id:-1;Bitmap label=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(label);c.scale(2,2);glue.label(c,w.id,null,state!=2);
+            int[] b=bounds(label);check(b[0]<b[2]&&b[1]<b[3],"empty caption "+names[n]+" "+w.id);check(b[0]>=0&&b[2]<=1280&&b[1]>=0&&b[3]<=960,"caption outside menu");
+            png(label,out.resolve(prefix+"-label-"+names[n]+"-"+w.id+"-"+state+".png"));
+            if(names[n].equals("gluexpcmpgn")&&w.id>=6&&w.id<=8)System.out.println("METRIC {\"mode\":\""+prefix+"\",\"campaign\":"+w.id+",\"state\":"+state+",\"bounds\":"+Arrays.toString(b)+"}");
+          }
+        }
+        png(menu,out.resolve(prefix+"-menu-"+names[n]+".png"));
+        for(int color:new int[]{2,3,4,5}){Bitmap text=Bitmap.createBitmap(600,120,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(text);c.scale(2,2);glue.large.draw(c,"Options  Controls  Start",4,8,280,1,color,0);png(text,out.resolve(prefix+"-font-"+names[n]+"-"+color+".png"));}
+        if(n==0){Preview p=new Preview();p.glue=glue;for(int[] sz:new int[][]{{8,8},{16,8},{8,16}}){int[] pixels=new int[sz[0]*sz[1]];for(int y=0;y<sz[1];y++)for(int x=0;x<sz[0];x++)pixels[y*sz[0]+x]=((x+y)&1)==0?0xff001040:0xffe0f0ff;p.mapThumbnail=Bitmap.createBitmap(pixels,sz[0],sz[1],Bitmap.Config.ARGB_8888);Bitmap preview=Bitmap.createBitmap(400,300,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(preview);c.scale(2,2);p.drawMapThumbnail(c,20,20,160,110);png(preview,out.resolve(prefix+"-thumbnail-"+sz[0]+"x"+sz[1]+".png"));}}
+        glue.close();
+      }
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+"}");
+  }
+}
+/* MAP_DETAILS_LAYOUT136 */

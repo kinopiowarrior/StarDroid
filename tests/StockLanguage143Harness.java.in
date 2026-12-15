@@ -1,0 +1,116 @@
+package org.openbw.androidtest;
+
+import java.nio.file.*;
+import java.nio.charset.*;
+import java.util.*;
+import java.io.*;
+
+final class NativeBridge {
+  static final Map<Integer,Integer> renamed=new HashMap<>();
+  static int value(int query,int type){return query==34?renamed.getOrDefault(type,0):0;}
+}
+final class NativeScenarioText {
+  final Map<Integer,String> rows=new HashMap<>();
+  String text(int index){return rows.getOrDefault(index,"");}
+}
+final class NativeArt {
+  static String clean(String s){return s.replaceAll("[\\x00-\\x09\\x0b-\\x1f]","");}
+}
+final class JSONObject {
+  JSONObject optJSONObject(String key){return null;}
+  int optInt(String key,int fallback){return fallback;}
+  String optString(String key,String fallback){return fallback;}
+}
+
+/** Exercise the actual HUD lookup methods against mixed-language stock data. */
+public final class StockLanguage143Harness {
+  static int checks;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  final StockText143 stockText143;
+  NativeScenarioText scenarioText;
+  final JSONObject maps=new JSONObject();
+  StockLanguage143Harness(String[] names){stockText143=new StockText143(names);}
+  @@HUD_METHODS@@
+
+  static String[] table(Path path)throws Exception {
+    byte[] bytes=Files.readAllBytes(path);int n=u16(bytes,0);String[] out=new String[n];
+    for(int i=0;i<n;i++) {int p=u16(bytes,2+i*2),e=p;while(e<bytes.length&&bytes[e]!=0)e++;
+      out[i]=new String(bytes,p,e-p,Charset.forName("windows-1252"));}
+    return out;
+  }
+  static int u16(byte[] a,int n){return (a[n]&255)|(a[n+1]&255)<<8;}
+  static List<String[]> catalog(Path path)throws Exception {
+    List<String[]> rows=new ArrayList<>();
+    for(String line:Files.readAllLines(path))if(!line.isEmpty()&&!line.startsWith("#")){
+      String[] row=line.split("\t",-1);check(row.length==9,"catalog width");
+      for(String s:row)check(!s.isEmpty()&&s.indexOf('\ufffd')<0,"missing/broken translation");rows.add(row);
+    }
+    return rows;
+  }
+  public static void main(String[] args)throws Exception {
+    Path assets=Paths.get(args[0]);PortText.load(Files.newInputStream(assets.resolve("ui-languages.tsv")));
+    List<String[]> rows=new ArrayList<>();
+    for(String file:new String[]{"game-ui-languages143.tsv","stock-labels143.tsv"}){
+      rows.addAll(catalog(assets.resolve(file)));StockText143.load(Files.newInputStream(assets.resolve(file)));
+    }
+    String[] codes={"en","ru","de","es","fr","zh","zh-TW","ko","ja"};
+    for(int c=0;c<codes.length;c++){
+      PortText.select(codes[c]);for(String[] row:rows)
+        check(StockText143.known(row[0]).equals(row[c]),"stock catalog "+codes[c]+" "+row[0]);
+      // Stock translations must never expand the general map-text dictionary.
+      for(String custom:new String[]{"Marine","Private","Supply Depot","Склад снабжения","Depósito personal"})
+        check(PortText.text(custom).equals(custom),"authored text retranslated: "+custom);
+    }
+    String[] foreign=new String[1500];Arrays.fill(foreign,"");
+    foreign[0]="Космодесантник";foreign[109]="Склад снабжения";
+    foreign[131]="Criadero zerg";foreign[156]="Pilón protoss";
+    foreign[821]="Использовано:";foreign[815]="Suministros proporcionados:";
+    foreign[1302]="Рядовой";foreign[1303]="Рядовой";
+    foreign[826]="\u0007Обнаружен паразит";foreign[1299]="Кислотные споры";
+    foreign[228]="Винтовка Гаусса";foreign[410]="Броня пехоты терранов";
+    foreign[313]="Блокировка";foreign[1258]="Водоворот";
+    StockLanguage143Harness hud=new StockLanguage143Harness(foreign);
+    String[] depot={"Terran Supply Depot","Терраны Хранилище","Terraner Versorgungsdepot","Terran Depósito de suministros","Terran Dépôt de ravitaillement","人族 补给站","人族 補給站","테란 보급고","テラン サプライデポ"};
+    // Reuse the same live HUD while switching repeatedly; no previous-language cache.
+    for(int loop=0;loop<2;loop++)for(int c=0;c<codes.length;c++){
+      PortText.select(codes[c]);
+      check(hud.unitName(109,"wrong").equals(depot[c]),"live HUD unit name "+codes[c]);
+      check(hud.string(821,"wrong").equals(PortText.known("Used:")),"supply index translated");
+      check(hud.stockText143.resolve("Рядовой").equals(StockText143.known("Private")),"duplicate rank slots");
+      check(hud.stockText143.resolve("\u0007Обнаружен паразит").equals("\u0007"+StockText143.known("Parasite Detected")),"parasite color preserved");
+      check(hud.stockText143.resolve("Кислотные споры (4)").equals(StockText143.known("Acid Spores")+" (4)"),"status count preserved");
+      check(hud.string(228,"wrong").equals(StockText143.known("Gauss Rifle")),"weapon label");
+      check(hud.string(410,"wrong").equals(StockText143.known("Terran Infantry Armor")),"full upgrade key");
+      check(hud.stockText143.resolve("Водоворот").equals(StockText143.known("Maelstrom")),"trimmed original label");
+      String[] command=new String[19];Arrays.fill(command,"");command[3]="109";command[1]=foreign[109];command[18]="-1";
+      check(hud.commandUnitLabel(command).equals(depot[c]),"command unit name");
+      command[3]="-1";command[1]=foreign[313];
+      check(hud.commandUnitLabel(command).equals(StockText143.known("Lockdown")),"research label");
+      command[7]="2 Склад снабжения";
+      check(hud.requirement(command).equals("2 "+depot[c]),"counted requirement");
+      command[18]="4";command[3]="109";command[1]="Склад снабжения";
+      check(hud.commandUnitLabel(command).equals(command[1]),"EUD button caption changed");
+      check(hud.requirement(command).equals(command[7]),"EUD requirement changed");
+      hud.scenarioText=new NativeScenarioText();NativeBridge.renamed.put(109,42);
+      for(String custom:new String[]{"Marine","Private","Склад снабжения","My Supply Depot","自由基地"}){
+        hud.scenarioText.rows.put(42,custom);
+        check(hud.unitName(109,"wrong").equals(custom),"map unit name changed");
+      }
+      hud.scenarioText.rows.put(42,"My\nBase\tName");
+      check(hud.unitName(109,"wrong").equals("My Base Name"),"name wire delimiters escaped");
+      hud.scenarioText=null;NativeBridge.renamed.clear();
+    }
+    PortText.select("en");
+    check(hud.unitName(124,"wrong").equals("Terran Missile Turret"),"missile turret canonical name");
+    check(hud.unitName(76,"wrong").equals("Tassadar/Zeratul"),"hero canonical name");
+    check(hud.unitName(119,"Custom unused building").equals("Custom unused building"),"unused/custom slot fallback");
+    check(hud.string(1400,"custom label").equals("custom label"),"unknown label fallback");
+    String prior=StockText143.known("Supply Depot");boolean rejected=false;
+    try{StockText143.load(new ByteArrayInputStream("Broken\trow".getBytes(StandardCharsets.UTF_8)));}catch(IOException e){rejected=true;}
+    check(rejected&&StockText143.known("Supply Depot").equals(prior),"invalid catalog replaced valid data");
+    if(args.length>1){String[] original=table(Paths.get(args[1]));
+      for(int i=0;i<228;i++)check(StockText143.unit(i,original[i]).equals(original[i]),"canonical stock name index "+i);
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"languages\":9,\"physicalAndroid\":false}");
+  }
+}

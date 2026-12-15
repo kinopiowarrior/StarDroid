@@ -1,0 +1,333 @@
+{
+  "build": 96,
+  "passed": true,
+  "complete": true,
+  "createdUtc": "2026-10-30T08:08:12.598659+00:00",
+  "artifact": "StarDroid-1.1.1-UMS-test96.apk",
+  "apkSha256": "7f4db802b86c405aa88915cc3015f6bbbf0f8047c3c1ec8459abb06fe892fd53",
+  "apkBytes": 7118337,
+  "certificateSha256": "40e172ca11ff8be42888388f51b94ffb824382dce5235c5f1bd5683b4bb8876e",
+  "saveSchema": 9,
+  "roomProtocol": 70,
+  "originalMapCount": 5,
+  "primaryMapResults": [
+    {
+      "map": "Potatos Defense EUD.scx",
+      "sha256": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc",
+      "multiplayerFrames": 6000,
+      "soloFrames": 3054,
+      "soloOutcome": 2,
+      "humanViewpoints": 3,
+      "viewpointFrames": 1200,
+      "saveContinuation": true,
+      "exactReplay": true,
+      "fullWinningPlaythrough": false
+    },
+    {
+      "map": "Data Rescue(PVE).scx",
+      "sha256": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476",
+      "multiplayerFrames": 6000,
+      "soloFrames": 6000,
+      "soloOutcome": 0,
+      "humanViewpoints": 3,
+      "viewpointFrames": 1200,
+      "saveContinuation": true,
+      "exactReplay": true,
+      "fullWinningPlaythrough": false
+    },
+    {
+      "map": "Operation Blackout(PVE).scx",
+      "sha256": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665",
+      "multiplayerFrames": 6000,
+      "soloFrames": 6000,
+      "soloOutcome": 0,
+      "humanViewpoints": 3,
+      "viewpointFrames": 1200,
+      "saveContinuation": true,
+      "exactReplay": true,
+      "fullWinningPlaythrough": false
+    },
+    {
+      "map": "Training(PVE).scx",
+      "sha256": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf",
+      "multiplayerFrames": 6000,
+      "soloFrames": 6000,
+      "soloOutcome": 0,
+      "humanViewpoints": 3,
+      "viewpointFrames": 1200,
+      "saveContinuation": true,
+      "exactReplay": true,
+      "fullWinningPlaythrough": false
+    },
+    {
+      "map": "Wild Jungler(PVE).scx",
+      "sha256": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df",
+      "multiplayerFrames": 6000,
+      "soloFrames": 6000,
+      "soloOutcome": 0,
+      "humanViewpoints": 3,
+      "viewpointFrames": 1200,
+      "saveContinuation": true,
+      "exactReplay": true,
+      "fullWinningPlaythrough": false
+    }
+  ],
+  "originalInputsUnchanged": true,
+  "reports": [
+    {
+      "path": "validation/native-reconstruction96.json",
+      "sha256": "338a5f2a4dc3658e3c99b9cbafcf5542471aaf247f9844afb740ff5098e46a0c",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 542
+    },
+    {
+      "path": "validation/native-android-build96.json",
+      "sha256": "690918d6784c3a798bfaaa46e2d4a55390b01fe2f4939d12d03d0748feb95789",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 467
+    },
+    {
+      "path": "validation/package96.json",
+      "sha256": "6cf7c2a5832f5f0a4855f20b6b8405db833e9300a805f15e2768cfb5868c48b3",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 78
+    },
+    {
+      "path": "validation/eud-maps96.json",
+      "sha256": "d1c15633ed001c686f604aef3b3e6fc7d461ed378bd62a8d1bf35c291f16fcad",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 77
+    },
+    {
+      "path": "validation/eud-packs96.json",
+      "sha256": "affa9c08960dad630cf1a1cbb67b2948388b531473e003bb37e987551c0fd960",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 20
+    },
+    {
+      "path": "validation/eud-memory96.json",
+      "sha256": "c4c1e5398349f7c5f895705accbf667917db246a2c1703bbb8a6bc08d4df0a40",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 53
+    },
+    {
+      "path": "validation/eud-vm96.json",
+      "sha256": "c82649ded9122695d3bb2858bdd079dd11376373f7d6bad8ec60f7adafd81186",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 70
+    },
+    {
+      "path": "validation/eud-unit96.json",
+      "sha256": "a6bf5e0699287344fdf0e230f3c5f83dc92e96dd1e098a3dc6db125816beb1e9",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 74
+    },
+    {
+      "path": "validation/eud-requirements96.json",
+      "sha256": "2c690b9dc1187ec0d6ed114817fbdd15b85decbe516cb7820d9a9865a5aa3ef0",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 69
+    },
+    {
+      "path": "validation/eud-pools96.json",
+      "sha256": "ea05e3272dc893f6933329a8bd89943ad2991aeade5882f18ce9c57b7346e9bb",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 71
+    },
+    {
+      "path": "validation/eud-input96.json",
+      "sha256": "7b07c110e1410e9fe71a461eabb11736b8e7aa74853ccd2f88226ea1c4155160",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 61
+    },
+    {
+      "path": "validation/eud-camera96.json",
+      "sha256": "d0ac32f2444fbabaf8543345161117246da28a122cbcc03c083bff40c404032c",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 68
+    },
+    {
+      "path": "validation/eud-text96.json",
+      "sha256": "0b80476ec6050bdd525160fc88e1099fceeb69c5369ea0daa639b540ce670642",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 71
+    },
+    {
+      "path": "validation/eud-text-refresh96.json",
+      "sha256": "78041112f48b890fc60fba03907d9a347ce483fca2ee6c4b7ad8fe45f6a11855",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 73
+    },
+    {
+      "path": "validation/eud-ai96.json",
+      "sha256": "5a5793be4b737b4985ae2cd420811781a011cea43854e952bb002cee160b28c4",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 68
+    },
+    {
+      "path": "validation/eud-player96.json",
+      "sha256": "2530a80a0925d8670e26b5079ab62182cd385175f9b9af19b67d54b2de9c063a",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 69
+    },
+    {
+      "path": "validation/eud-retail96.json",
+      "sha256": "541c00976adae5d02cefc401177a34158d2967573cd69fe7266b26d74496608d",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 68
+    },
+    {
+      "path": "validation/eud-graphics96.json",
+      "sha256": "2bc76cc17ad7201b92d112448ed479028435ddba831d0a0c8ba23d3310f4b1e9",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 75
+    },
+    {
+      "path": "validation/eud-construction96.json",
+      "sha256": "91536c44aaaa1a2e119dcc62734549e9556a7cb4f459d9aa84cdba5c3564abf9",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 75
+    },
+    {
+      "path": "validation/eud-legacy96.json",
+      "sha256": "17c9118eab6241a54b53de755c0df5a592cb273c8d870c8941b54dd294de7298",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 75
+    },
+    {
+      "path": "validation/eud-stockbuttons96.json",
+      "sha256": "afde1b57be9afe8962f0e674c5778b815f18dde6f982a10293831611e2ff5d55",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 76
+    },
+    {
+      "path": "validation/eud-unit-info96.json",
+      "sha256": "1a9980b911ab0276079e7723e2669013fb96259574561c7629177fadc07527a0",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 71
+    },
+    {
+      "path": "validation/eud-sprites96.json",
+      "sha256": "a347d8b5283be3b2d90c1e92d77577f272462fe4c833f4ae42b94972d348ae5b",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 71
+    },
+    {
+      "path": "validation/eud-callbacks96.json",
+      "sha256": "09622a8a255993d8250b0ac6a38d8df83bea7c5c279eef348baa1d68c0dbc993",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 71
+    },
+    {
+      "path": "validation/eud-save96.json",
+      "sha256": "aff9d43903a60655f5ffe08a593d43b825d71b1fc875044c871fde2f991c6243",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 75
+    },
+    {
+      "path": "validation/ums-network96.json",
+      "sha256": "d1413bba8796eed051ea93633cfb0b93fa6148b06dcc84a1ddf82499d1f6e13b",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 33
+    },
+    {
+      "path": "validation/ums-retained-final96.json",
+      "sha256": "fa8e0cdc9ef7fd303316ce71e114c9fcc5aea8797f6a19da86338b091775ef6b",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 95,
+      "verifiedCurrentHashes": 0
+    },
+    {
+      "path": "validation/eud-retail-reference96.json",
+      "sha256": "116cf03f71115ff824cfdb313135792f571b9e169b142581c418cf75e2423a19",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 0
+    },
+    {
+      "path": "validation/eud-unit-info-reference96.json",
+      "sha256": "331d4a379c793ed1c4aca9379fa1dce36fccfd8b5901e1dd10bee16574b42611",
+      "passed": true,
+      "testedBuild": 96,
+      "retainedSuiteBuild": 96,
+      "verifiedCurrentHashes": 0
+    }
+  ],
+  "nativeBuildManifestSha256": "76393bdc75bbd7177d0d09aac6f659514b8fb6a93b4e67402f58fc899e1746d0",
+  "sourcePatchSha256": "27beff976d702fc0650d0a2fe131c652588515414d9ef7a8e70c7180402186a7",
+  "retainedScopes": {
+    "camera": "Synthetic CC0 fixture; native camera checks only.",
+    "input": "Native action decoding; full historical input UI suite not rerun.",
+    "buttons": "New callback/stock/reference and original five-map coverage; original G4 suite not rerun."
+  },
+  "physicalAndroidTested": false,
+  "twoPhoneRadioTested": false,
+  "fullEudCompatibilityClaimed": false,
+  "limitations": [
+    "EUD support is bounded; unknown memory/callbacks and arbitrary x86 or DLL execution remain unsupported.",
+    "Five supplied maps passed bounded gameplay checks, not completed winning playthroughs; other human peers remain idle.",
+    "Potatos solo ends with its authored defeat at frame3054; other primary solo/multiplayer runs reach6000.",
+    "Malformed authored wireframe raster data falls back to the original frame; the raw EUD bytes remain canonical.",
+    "Terrain asset views are read-only; legacy-location scratch is supported in expansion mode only.",
+    "Text deadlines use a deterministic42ms game clock and canonical player names use bounded UTF-8.",
+    "AI defense list append/clear behavior is exact; threat-dependent defender selection uses the existing native quota manager.",
+    "Classic EUD unit addressing and the explicitly supported replacement pool layouts retain their bounds.",
+    "Original Eevee and original G4/full historical input UI fixtures were unavailable for a new complete regression.",
+    "No physical Android/two-phone radio test or Android Gradle lint; both native ABIs and full Java/resources/package were checked.",
+    "All multiplayer peers need build96; save schema9 reads schema8 and older ordinary saves."
+  ]
+}

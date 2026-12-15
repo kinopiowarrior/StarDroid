@@ -1,0 +1,46 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "references": [
+    {
+      "url": "https://github.com/BoomerangAide/GPTP/blob/ce321f0fa83174aee741b91f1b2eaec30300773e/GPTP/hooks/orders/base_orders/die_orders.cpp",
+      "gitBlob": "49b990a92f333698fa2ac0c1f57cbe760c5248fe",
+      "role": "Reconstructed 1.16.1 Die order and original function addresses"
+    },
+    {
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit_death.cpp",
+      "gitBlob": "5bffef783eb68d0cc037f5e810828257d3ddd950",
+      "role": "Independent allocated dying-list lifecycle; normal death retains scalar HP"
+    }
+  ],
+  "witnesses": [
+    {
+      "address": "0x004794E6",
+      "bytes": "8b4b0cc6434e01f6410e2075738b",
+      "name": "Die handler sets CUnit order state1 before death animation"
+    },
+    {
+      "address": "0x004795AB",
+      "bytes": "6a016a01e84c0702008bc3e8857102005f5e5b5dc20400",
+      "name": "Visible nonhallucination path starts Death animation and performs cleanup without freeing sprite"
+    },
+    {
+      "address": "0x004A0914",
+      "bytes": "8bc7e8d5daffff",
+      "name": "Cleanup calls the list-removal and dying-list insertion routine"
+    },
+    {
+      "address": "0x0049E429",
+      "bytes": "c7406800000000c7406c00000000",
+      "name": "Player-unit links are cleared during removal"
+    },
+    {
+      "address": "0x0049E49B",
+      "bytes": "8b0d2c84620085c97422390d98cc59007505a398cc590089088b51048950048b510485d274028902894104c3a398cc5900a32c846200c3",
+      "name": "Retained unit is linked into the dying list, separately from free-unit list"
+    }
+  ],
+  "limits": [
+    "No Windows code is executed or redistributed.",
+    "The new behavior is an unchanged typed store; these witnesses establish the retained native-object lifetime, not arbitrary mutation safety."
+  ]
+}

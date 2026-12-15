@@ -1,0 +1,38 @@
+{
+  "reports": [
+    "validation/eud-palette104.json",
+    "validation/eud-pause104.json",
+    "validation/eud-migration104.json",
+    "validation/eud-retained-memory104.json",
+    "validation/eud-retained-graphics104.json",
+    "validation/eud-retained-vision104.json",
+    "validation/eud-retained-redraw104.json",
+    "validation/keys-diagnostic104.json",
+    "validation/staticpause-independent-review104.json"
+  ],
+  "corpora": [
+    "validation/eud-corpus104.json",
+    "validation/eud-corpus-modern104.json"
+  ],
+  "newRegressionMaps": [
+    {
+      "path": "build-native/eud-pause104/fixtures/eud104-pause-inert.scx",
+      "packPath": "Regression tests/EUD pause inert104.scx",
+      "report": "validation/eud-pause104.json",
+      "generator": "tests/create_eud_pause104.py"
+    },
+    {
+      "path": "build-native/eud-pause104/fixtures/eud104-pause-authored.scx",
+      "packPath": "Regression tests/EUD pause authored104.scx",
+      "report": "validation/eud-pause104.json",
+      "generator": "tests/create_eud_pause104.py"
+    }
+  ],
+  "limits": [
+    "Genuine schema15 and16 migration was freshly verified; earlier independent saved-game baselines were not rerun.",
+    "Keys supports all four directions in solo and unobstructed multiplayer; the original idle-peer collision/off-grid W case remains failed.",
+    "Bounce reaches rejected Flingy movement-control values; Random Hero Modern reaches unsupported mouse-capture state.",
+    "Sniper disconnect timers require player-drop behavior that is not implemented.",
+    "Pause replays retain simulation and spent allowance, not paused wall-clock duration."
+  ]
+}

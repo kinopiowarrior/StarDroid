@@ -1,0 +1,86 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -2596,7 +2596,9 @@
+ 		if (unit_is(u, UnitTypes::Zerg_Devourer)) return false;
+ 		if (unit_is(u, UnitTypes::Zerg_Mutalisk)) return false;
+ 		if (unit_is(u, UnitTypes::Zerg_Hydralisk)) return false;
+-		if (unit_is_nydus(u) && !u->building.nydus.exit) return false;
++		// An unfinished entrance consumed a Drone and can be cancelled. The free
++		// linked exit did not; cancelling it must not create a Drone or refund.
++		if (unit_is_nydus(u) && u->building.nydus.exit) return false;
+ 		if (u_grounded_building(u)) {
+ 			if (unit_race(u) == race_t::zerg) {
+ 				cancel_morphing_building(u);
+@@ -9363,6 +9365,8 @@
+ 			if (new_pos.x <= u->terrain_no_collision_bounds.to.x && new_pos.y <= u->terrain_no_collision_bounds.to.y) return false;
+ 		}
+ 
++		// A short contour wholly inside a long move still blocks that move.
++		// Endpoint flags describe expansion, not permission to cross the obstacle.
+ 		xy min_pos = pos;
+ 		xy max_pos = new_pos;
+ 		if (max_pos.x < min_pos.x) std::swap(min_pos.x, max_pos.x);
+@@ -9374,9 +9378,7 @@
+ 				auto c = expand(*i);
+ 				if (c.v[0] < new_pos.y) break;
+ 				if (c.v[1] <= max_pos.x && c.v[2] >= min_pos.x) {
+-					if (~c.flags & 0x30) return true;
+-					if (c.v[1] <= min_pos.x) return true;
+-					if (c.v[2] >= max_pos.x) return true;
++					return true;
+ 				}
+ 			}
+ 		}
+@@ -9385,9 +9387,7 @@
+ 				auto c = expand(*i);
+ 				if (c.v[0] > new_pos.x) break;
+ 				if (c.v[1] <= max_pos.y && c.v[2] >= min_pos.y) {
+-					if (~c.flags & 0x30) return true;
+-					if (c.v[1] <= min_pos.y) return true;
+-					if (c.v[2] >= max_pos.y) return true;
++					return true;
+ 				}
+ 			}
+ 		}
+@@ -9396,9 +9396,7 @@
+ 				auto c = expand(*i);
+ 				if (c.v[0] > new_pos.y) break;
+ 				if (c.v[1] <= max_pos.x && c.v[2] >= min_pos.x) {
+-					if (~c.flags & 0x30) return true;
+-					if (c.v[1] <= min_pos.x) return true;
+-					if (c.v[2] >= max_pos.x) return true;
++					return true;
+ 				}
+ 			}
+ 		}
+@@ -9408,9 +9406,7 @@
+ 				auto c = expand(*i);
+ 				if (c.v[0] < new_pos.x) break;
+ 				if (c.v[1] <= max_pos.y && c.v[2] >= min_pos.y) {
+-					if (~c.flags & 0x30) return true;
+-					if (c.v[1] <= min_pos.y) return true;
+-					if (c.v[2] >= max_pos.y) return true;
++					return true;
+ 				}
+ 			}
+ 		}
+@@ -17341,7 +17337,7 @@
+ 			return u_flying(u) == u_flying(target);
+ 		};
+ 		const unit_t* blocking_unit = find_unit(unit_inner_bounding_box(u, pos), blocking_unit_pred);
+-		if (!blocking_unit && is_in_bounds(unit_inner_bounding_box(u, pos), {{0, 0}, {(int)game_st.map_width, (int)game_st.map_height - 32}})) {
++		if (!blocking_unit && is_in_bounds(unit_inner_bounding_box(u, pos), {{0, 0}, {(int)game_st.map_width - 1, (int)game_st.map_height - 33}})) {
+ 			if (u_flying(u) || unit_type_can_fit_at(u->unit_type, pos)) return {true, pos};
+ 			if (!terrain_displaces_unit) {
+ 				st.last_error = 60;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1863,7 +1863,7 @@
+ 		else if (unit_race(u) == race_t::zerg && !u_completed(u) && !u->build_queue.empty()
+ 		         && !(game_st.hero_mode && unit_is(u,U::Zerg_Evolution_Chamber)))
+ 			cancel_op = 25;
+-		else if (u_grounded_building(u) && !u_completed(u))
++		else if (u_grounded_building(u) && !u_completed(u) && !(unit_is_nydus(u) && u->building.nydus.exit))
+ 			cancel_op = 24;   // a building still going up (Terran/Protoss); refunds and frees the worker
+ 		if (cancel_op)
+ 			// Cancel's hotkey is Escape in the original, not an auto-assigned letter. '\x1b'

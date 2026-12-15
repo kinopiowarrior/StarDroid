@@ -1,0 +1,44 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.util.*;import javax.imageio.ImageIO;
+public class DiplomacyIcon153Harness {
+ static int checks,renders;static void need(boolean b,String message){checks++;if(!b)throw new AssertionError(message);}
+ static void u16(byte[] b,int at,int n){b[at]=(byte)n;b[at+1]=(byte)(n>>8);}static void u32(byte[] b,int at,int n){u16(b,at,n);u16(b,at+2,n>>16);}
+ static byte[] fixture(){byte[] b=new byte[6+139*8+139*64*24];u16(b,0,139);u16(b,2,64);u16(b,4,24);for(int i=0;i<139;i++){int at=6+i*8,base=6+139*8+i*64*24;b[at+2]=64;b[at+3]=24;u32(b,at+4,base);Arrays.fill(b,base,base+64*24,(byte)1);if(i>=83&&i<=85)for(int y=6;y<18;y++)for(int x=15;x<49;x++)b[base+y*64+x]=(byte)(i-81);}return b;}
+ static Bitmap picture(int color,int w,int h){int[] p=new int[w*h];Arrays.fill(p,0xff242424);for(int y=h/4;y<3*h/4;y++)for(int x=w/4;x<3*w/4;x++)p[y*w+x]=color;return Bitmap.createBitmap(p,w,h,Bitmap.Config.ARGB_8888);}
+ static Bitmap render(NativeHud hud,float scale){Bitmap b=Bitmap.createBitmap(Math.round(200*scale),Math.round(370*scale),Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(scale,scale);hud.hits.clear();hud.drawDiplomacyButton153(c);renders++;return b;}
+ static int pixel(Bitmap b,float scale,int x,int y){return b.getPixel(Math.round(x*scale),Math.round(y*scale));}
+ static int bright(Bitmap b,int left,int top,int right,int bottom){int n=0;for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){int c=b.getPixel(x,y);if(((c>>>16)&255)>150&&((c>>>8)&255)>150&&(c&255)<120)n++;}return n;}
+ public static void main(String[] args)throws Exception{
+  Path out=Paths.get(args[0]);byte[] fixture=fixture();int[] palette=new int[256];palette[1]=0xff242424;palette[2]=0xff777777;palette[3]=0xffffff00;palette[4]=0xffd0d000;
+  for(int race=0;race<3;race++)for(int mode=0;mode<3;mode++)for(boolean missing:new boolean[]{false,true}){
+   RemasteredArt.replacements.clear();RemasteredArt.textures.clear();RemasteredArt.requested.clear();String path="hd2/game/consoles/"+new String[]{"zerg","terran","protoss"}[race]+"/dlg.dds.grp";
+   if(mode>0&&!missing)for(int frame=83;frame<=85;frame++)RemasteredArt.textures.put(path+":"+frame,picture(0xff000000|mode<<20|race<<16|frame,128,48));
+   NativeHud hud=new NativeHud();hud.race=race;hud.dialogGrp=fixture;hud.palette=palette;hud.loadDiplomacyButtons153();
+   need(RemasteredArt.requested.equals(Arrays.asList(path+":83",path+":84",path+":85")),"Wrong race or frame routing");
+   for(int frame=83;frame<=85;frame++)need(hud.diplomacyButtons153[frame-83]!=null,"Missing handshake frame");
+   for(float scale:new float[]{1,1.5f,2}){
+    hud.diplomacyVisible151=false;Bitmap hidden=render(hud,scale);need(hud.hits.isEmpty()&&pixel(hidden,scale,103,333)==0,"Hidden diplomacy remains clickable/drawn");
+    hud.diplomacyVisible151=true;
+    for(boolean down:new boolean[]{false,true}){
+     hud.pressedCommand=down?NativeHud.diplomacyHit151().rect:null;Bitmap b=render(hud,scale);int frame=down?85:84;
+     int expected=mode>0&&!missing?(0xff000000|mode<<20|race<<16|frame):palette[frame-81];
+     need(pixel(b,scale,103,333)==expected,"Wrong normal/pressed graphic in mode "+mode);
+     need(pixel(b,scale,72,333)==0&&pixel(b,scale,138,333)==0&&pixel(b,scale,103,322)==0&&pixel(b,scale,103,347)==0,"Graphic escapes button bounds");
+     need(hud.hits.size()==1&&hud.hits.get(0).diplomacy151,"Missing diplomacy hit");NativeHud.Hit h=hud.hits.get(0);
+     need(h.rect.left==73&&h.rect.top==322&&h.rect.right==134&&h.rect.bottom==344&&h.rect.contains(103,333),"Changed button hit bounds");
+     need(h.help.contains("Alt+A")&&h.help.contains("Diplomacy"),"Lost tooltip/hotkey");
+    }
+   }
+  }
+  int originalBright=0,baselineBright=0;
+  if(args.length>1){
+   Path assets=Paths.get(args[1]);byte[] grp=Files.readAllBytes(assets.resolve("terran.grp")),pcx=Files.readAllBytes(assets.resolve("tconsole.pcx"));int[] colors=new int[256];for(int i=0;i<256;i++){int at=pcx.length-768+i*3;colors[i]=0xff000000|(pcx[at]&255)<<16|(pcx[at+1]&255)<<8|(pcx[at+2]&255);}
+   RemasteredArt.replacements.clear();RemasteredArt.textures.clear();NativeHud hud=new NativeHud();hud.race=1;hud.dialogGrp=grp;hud.palette=colors;hud.diplomacyVisible151=true;hud.loadDiplomacyButtons153();
+   Bitmap fixed=render(hud,1);originalBright=bright(fixed,88,329,122,341);Bitmap old=Bitmap.createBitmap(200,370,Bitmap.Config.ARGB_8888);hud.image(new Canvas(old),NativeArt.grp(grp,2,colors,true,false),73,323);baselineBright=bright(old,88,329,122,341);
+   need(originalBright>100&&baselineBright<5,"Original artwork did not reproduce missing diplomacy symbol");
+   ImageIO.write(fixed.image,"png",out.resolve("original-diplomacy-fixed.png").toFile());ImageIO.write(old.image,"png",out.resolve("original-diplomacy-before.png").toFile());
+   Bitmap normal=hud.diplomacyButtons153[1],pressed=hud.diplomacyButtons153[2];need(normal.getWidth()==64&&normal.getHeight()==24&&pressed.getWidth()==64&&pressed.getHeight()==24,"Original button dimensions");
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"originalHandshakeBrightPixels\":"+originalBright+",\"baselineBlankBrightPixels\":"+baselineBright+"}");
+ }
+}

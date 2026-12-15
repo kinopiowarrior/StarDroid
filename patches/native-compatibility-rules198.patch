@@ -1,0 +1,26 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -219,6 +219,7 @@
+ 	bool updated_rules195 = true;
+ 	// Seeds the per-match rule switch before map units or scripts are created.
+ 	bool initial_rules197 = true;
++	bool initial_rules198 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -272,6 +273,7 @@
+ 	bool eud_fields171 = true;
+ 	bool updated_opponents196 = true;
+ 	bool updated_rules197 = true;
++	bool updated_rules198 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -21187,6 +21189,7 @@
+ 		st.eud_fields171 = true;
+ 		st.updated_opponents196 = true;
+ 		st.updated_rules197 = game_st.initial_rules197;
++		st.updated_rules198 = game_st.initial_rules198;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);

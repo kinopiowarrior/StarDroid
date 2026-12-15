@@ -1,0 +1,81 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -781,23 +781,33 @@
+         }
+         a.wave[type] = std::min(200, a.wave[type] + count);
+     }
++    #include "../../native/zerg_combat217.h"
+     void ai_attack(int owner,bool all=false) {
+         if(original_ai112()){ai_attack112(owner,all);return;}
+         if (regroup_remaining207(owner) > 0) return;
+         auto& a=ai_town(owner); auto need=a.wave;
++        // Late Zerg waves draw from the script's requested force and surplus idle
++        // fighters. Stage the orders first so a lone new Guardian waits for escorts.
++        const int late_zerg_frame=10000+(2-melee_ai_level)*3500;
++        const bool zerg_wave=zerg_combat217(owner) && ai_clock>late_zerg_frame
++            && (all || std::any_of(need.begin(),need.end(),[](int n){return n>0;}));
++        a_vector<std::pair<unit_t*,xy>> zerg_units;
++        std::array<int,228> zerg_staged{};
+         a_vector<unit_t*> battlecruisers;
+         int sent=0;
+         for(auto* u:ptr(st.player_units[owner])) {
+             int type=int(u->unit_type->id);
+             if(unit_dying(u)||!u_completed(u)||ut_building(u)||ut_worker(u)||ut_turret(u)||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||type>=228||ai_attacking_any115(owner,u)||ai_lifting(owner,u)||unit_is_disabled(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
+             if (!u->unit_type->ground_weapon && !u->unit_type->air_weapon && !unit_is_carrier(u) && !unit_is_reaver(u) && !ut_has_energy(u)) continue;
+-            if(!all && need[type]<=0)continue;
++            const bool supplement=zerg_wave && !all && need[type]<=0;
++            if(!all && need[type]<=0 && !supplement)continue;
+             const bool group_ship=ai_hard_tactics() && unit_is(u,UnitTypes::Terran_Battlecruiser);
+-            const int reserved=all?a.defence[type]:0;
+-            if(melee_ai && (all||group_ship) && ai_count(owner,type,true,true)<=reserved+(group_ship?int(battlecruisers.size()):0))continue;
++            const int reserved=(all||supplement)?a.defence[type]:0;
++            if(melee_ai && (all||group_ship||supplement) && ai_count(owner,type,true,true)
++                <=reserved+(group_ship?int(battlecruisers.size()):zerg_staged[type]))continue;
+             // A periodic reserve sweep must not take over live combat, base
+             // retaliation, support/transport work or explicitly queued orders.
+-            if(all) {
++            if(all||supplement) {
+                 if(!u->order_queue.empty()||ai_melee_support115(u))continue;
+                 const auto current=u->order_type->id;
+                 if(!ai_melee_idle115(u)&&current!=Orders::Burrowed
+@@ -808,10 +818,22 @@
+             if(group_ship){battlecruisers.push_back(u);continue;}
+             auto* objective=ai_melee_objective115(owner,u,a.center);if(!objective)continue;
+             const xy target=objective->position;
++            if(zerg_wave) {
++                zerg_units.emplace_back(u,target);++zerg_staged[type];--need[type];continue;
++            }
+             auto* order=get_order_type(is_reachable(u,target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
+             if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
+             else issue_order(u,false,order,{target,nullptr});
+             a.attackers.push_back(get_unit_id(u)); --need[type]; ++sent;
++        }
++        if(zerg_staged[int(UnitTypes::Zerg_Guardian)]==1)ai_zerg_group_guardian217(owner,zerg_units,zerg_staged[int(UnitTypes::Zerg_Mutalisk)]);
++        if(!zerg_units.empty() && (zerg_units.size()>=size_t(4+2*melee_ai_level) || !ai_zerg_can_reinforce217(owner))) {
++            for(const auto& member:zerg_units) {
++                auto* u=member.first;
++                const xy target=member.second;
++                ai_order_assault158(u,get_order_type(is_reachable(u,target)?Orders::AttackMove:Orders::Stop),target);
++                a.attackers.push_back(get_unit_id(u));++sent;
++            }
+         }
+         if(!battlecruisers.empty()) {
+             // Group newly built ships. Survivors can be reinforced, and a player
+@@ -2744,7 +2766,8 @@
+             if(ai_clock>2400){ai_request(req,37,8,50);ai_request(req,38,4,55);ai_request(req,146,bases*(melee_ai_level==0?1:2),88);}
+             if(ai_clock>3600)ai_request(req,144,bases,87);
+             if(ai_clock>techTime){ai_request(req,43,4,84);ai_request(req,103,2,87);ai_request(req,45,1,83);ai_request(a.techs,int(TechTypes::Lurker_Aspect),1,90);ai_request(a.techs,int(TechTypes::Ensnare),1,80);}
+-            if(ai_clock>techTime+4500){ai_request(req,39,melee_ai_level==2?3:1,88);ai_request(req,46,1,86);ai_request(req,44,2,89);ai_request(req,62,1,85);ai_request(req,47,4,82);}
++            if(ai_clock>techTime+4500){ai_request(req,39,melee_ai_level==2?3:1,88);ai_request(req,46,1,86);if(!st.combat_ai217){ai_request(req,44,2,89);ai_request(req,62,1,85);ai_request(req,47,4,82);}}
++            if(st.combat_ai217)ai_zerg_army_requests217(owner,req,bases,ai_clock>techTime+4500);
+             allowed_requests(); ai_zerg_prerequisites(owner,req);
+             if(bases>1)ai_request(req,149,bases,94);
+             // Local Hatcheries provide larvae even where expansion starts are
+@@ -3064,6 +3087,7 @@
+                         ||units_distance(u,other)>weapon_max_range(u,u->unit_type->ground_weapon)))) continue;
+                 if (!target || units_distance(u,other)<units_distance(u,target)) target=other;
+             }
++            if (zerg_combat217(owner) && ai_lurker_retreat217(u,target)) continue;
+             if (!u_burrowed(u) && target && (game_st.updated_ai193||units_distance(u,target)<=192)) {
+                 issue_order(u,false,get_order_type(Orders::Burrowing),{});
+             } else if (u_burrowed(u) && !target && (order==Orders::Move || ai_mobile_assignment(owner,u))) {

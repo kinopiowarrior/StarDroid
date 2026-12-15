@@ -1,0 +1,27 @@
+{
+  "build": 117,
+  "reports": [
+    "validation/transports117.json",
+    "validation/expansion117.json",
+    "validation/score-difficulty117.json",
+    "validation/poker117.json",
+    "validation/save-compatibility117.json",
+    "validation/ums-regression117.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Safe Poker slot-entry handling, skirmish score difficulty labels, idle transport return and expansion defense, genuine delivered116 save/replay compatibility and retained UMS regression checks."
+  },
+  "limits": [
+    "The separate PokerDefense7SOLO-SafeSlots-test117.scx copy disables the broken slot entry and preserves the token. It requires a new match; existing saves embed their old map. Reel initialization and payout compatibility remain unresolved, and no artificial cards or payouts are shipped.",
+    "Transport recovery selects a surviving owned depot and avoids visibly threatened destinations; it does not add global anti-air route planning.",
+    "Expansion defense recruits bounded available reserves. A base with no reachable capable reserves is not guaranteed to survive an attack.",
+    "Schema22 saves restore their recorded state and continue under engine117. Earlier replays require their original engine; all multiplayer peers must use compatible117/Room85 versions.",
+    "No physical-device, live two-phone radio or full community/campaign playthrough validation is claimed. The unchanged test111 community collection remains historical.",
+    "Authentic CJK installation archives remain untested; CJK support retains the test116 boundaries. Remastered graphics, arbitrary Windows/DLL execution, Keys Movement and Bounce Ball remain outside this release."
+  ],
+  "reportPolicies": {}
+}

@@ -1,0 +1,39 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -901,6 +901,18 @@
+ 	size_t view_width;
+ 	size_t view_height;
+     int hud_bottom_inset = 0;
++    // Local Android HUD mask, in framebuffer pixels. It filters pointer
++    // candidates only; control-group recall and the simulation remain unchanged.
++    a_vector<rect> selection_occlusion113;
++    bool unit_under_ui113(const unit_t* u) const {
++        if(selection_occlusion113.empty()||!u->sprite)return false;
++        xy delta=u->sprite->position-screen_pos;
++        xy pixel((fp16::integer(delta.x)*view_scale).integer_part(),
++                 (fp16::integer(delta.y)*view_scale).integer_part());
++        if(pixel.x<0||pixel.y<0||pixel.x>=int(screen_width)||pixel.y>=int(screen_height))return true;
++        for(const auto& r:selection_occlusion113)if(is_in_bounds(pixel,r))return true;
++        return false;
++    }
+     size_t camera_height() const { return std::max(1, int(view_height) - hud_bottom_inset); }
+ 	fp16 view_scale;
+ 
+@@ -1047,7 +1059,7 @@
+ 	// persistent things you've explored are frozen (unit_frozen_by_fog), not hidden;
+ 	// everything else in fog vanishes. Governs rendering, selection, and sound.
+ 	bool unit_can_be_selected(const unit_t* u) const override {
+-		return u->sprite && !unit_hidden_by_fog(u) && ui_util_functions::unit_can_be_selected(u);
++		return u->sprite && !unit_under_ui113(u) && !unit_hidden_by_fog(u) && ui_util_functions::unit_can_be_selected(u);
+ 	}
+ 
+ 	bool unit_hidden_by_fog(const unit_t* u) const {
+@@ -2368,7 +2380,7 @@
+ 						};
+ 						for (unit_t* u2 : find_units({screen_pos, screen_pos + xy(view_width, view_height)})) {
+ 							if (u2->owner != u->owner) continue;
+-							if (!is_same_type(u, u2)) continue;
++							if (!is_same_type(u, u2) || !unit_can_be_selected(u2)) continue;
+ 							current_selection_add(u2);
+ 						}
+ 					} else {

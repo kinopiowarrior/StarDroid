@@ -50,10 +50,10 @@ static void drone(const char* archive){
  // Beginning placement and backing out is UI-only, preserving worker's old order.
  select(d);auto old=d->order_type;g_ui->pending_build=g_ui->get_unit_type(U::Zerg_Hatchery);command(2,27,41,0,0);openbw_render(42);require(!g_ui->pending_build&&d->order_type==old,"Esc did not cancel placement independently");
  std::cout<<"PASS building-placement Escape exits placement without changing worker order\n";
- // Failed placement must remove queue intent instead of leaving a permanent Cancel.
+ // Retail target-mismatch cleanup preserves the reservation; the idle card still has no Cancel.
  select(d);d->build_queue.push_back(g_ui->get_unit_type(U::Zerg_Hatchery));g_ui->set_unit_order(d,g_ui->get_order_type(Orders::DroneBuild),d->position+xy(64,0));
- g_ui->order_DroneBuild(d);require(d->build_queue.empty(),"Failed Drone placement retained build queue");step(50);select(d);require(!cancel(),"Failed Drone build retained Cancel");
- std::cout<<"PASS failed Drone placement discards stale construction queue\n";
+ g_ui->order_DroneBuild(d);require(d->build_queue.size()==1,"Target-mismatch cleanup changed reserved build queue");step(50);select(d);require(!cancel(),"Target-mismatch cleanup retained Cancel");d->build_queue.clear();
+ std::cout<<"PASS mismatched Drone target preserves reservation without permanent Cancel\n";
  p=site(d,U::Zerg_Hatchery);openbw_debug_warp(g_ui->get_unit_id(d).raw_value,p.x,p.y-48);build(d,U::Zerg_Hatchery,p);g_ui->st.current_minerals[owner]=0;
  for(int i=0;i<1600&&g_ui->pending_worker_construction(d);i++)native_step();
  require(g_ui->unit_is(d,U::Zerg_Drone)&&d->build_queue.empty()&&g_ui->st.current_minerals[owner]==0,"Insufficient funds on arrival retained construction intent or changed money");select(d);require(!cancel(),"No-money arrival left permanent Cancel");g_ui->st.current_minerals[owner]=10000;

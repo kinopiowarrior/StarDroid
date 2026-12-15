@@ -50,6 +50,12 @@ public final class CacheSaves80Test {
     byte[] state=snapshot();store.write(0,info,state,compact);
     File slot=new File(data,"saves/slot-1.obwsave");
     byte[] saved=bytes(slot);
+    File clearedCache=new File(base,"cleared-cache/native-mpq");
+    Files.deleteIfExists(clearedCache.toPath());
+    try(NativeSaves.Loaded loaded=store.read(0,clearedCache)){
+      check(Arrays.equals(state,loaded.state)&&Arrays.equals(exact,bytes(loaded.map)),"Failed to restore a custom-game save after cache eviction");
+    }
+    check(clearedCache.listFiles().length==0&&Arrays.equals(saved,bytes(slot)),"Cache recovery changed the save or leaked a map");
     try(NativeSaves.Loaded loaded=store.read(0,cache)){check(Arrays.equals(state,loaded.state),"Saved state changed");check(Arrays.equals(exact,bytes(loaded.map)),"Saved map changed");}
     check(store.info(0).getString("name").equals("Test match"),"Saved details changed");
     byte[] broken=state.clone();broken[40]^=1;

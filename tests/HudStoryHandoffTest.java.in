@@ -1,0 +1,127 @@
+package org.openbw.androidtest;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+class Bitmap {
+  int getWidth(){return 1280;}
+  int getHeight(){return 720;}
+}
+class RectF {
+  float left,top,right,bottom;
+  RectF(float a,float b,float c,float d){set(a,b,c,d);}
+  void set(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;}
+  float width(){return right-left;}
+  float height(){return bottom-top;}
+}
+class Paint {void setColor(int ignored){}}
+class Canvas {
+  Bitmap last;
+  float dx,dy,scale=1,maxRight;
+  List<Float> supplyRows=new ArrayList<>();
+  void drawBitmap(Bitmap image,Object src,RectF dst,Paint paint){last=image;}
+  void drawRect(float a,float b,float c,float d,Paint p){}
+  void translate(float x,float y){dx+=x;dy+=y;}
+  void scale(float x,float y){scale=x;}
+  void save(){}
+  void restore(){}
+  void restoreToCount(int n){}
+  int saveLayerAlpha(float a,float b,float c,float d,int alpha){return 1;}
+  void clipRect(float a,float b,float c,float d){}
+}
+class NativeArt {
+  static final Paint PIXELS=new Paint();
+  static class Font {
+    int height=14;
+    Font presentation(boolean wide){return this;}
+    Font withColor(int color){return this;}
+    List<String> lines(String s,int w){return Collections.singletonList(s);}
+    int measure(String s){return s.length()*10;}
+    void draw(Canvas c,String s,float x,float y,int width,int align,int color,int lineHeight){
+      if(width>0 && measure(s)>width)throw new AssertionError("wrapped "+s);
+      c.maxRight=Math.max(c.maxRight,c.dx+(x+measure(s))*c.scale);
+      if(s.contains("/"))c.supplyRows.add(c.dy+y*c.scale);
+    }
+  }
+  static class PCX { Bitmap image=new Bitmap();int[] palette={0};PCX(byte[] b,boolean a,int n){} }
+  PCX pcx(String s,boolean b,int i){return new PCX(null,b,i);}
+  Font font(String s,PCX p,int[] c,int n){return new Font();}
+}
+class NativeBridge {
+  static String data;
+  static int dx;
+  static String text(int which){return data;}
+  static int value(int which,int unused){return which==52?dx:0;}
+  static byte[] asset(int slot,String path){return null;}
+}
+class NativeData {static byte[] read(InputStream in,int max){return null;}}
+class GameLocales149 {
+  static File script;
+  static List<File> storyFiles151(String open,boolean hd){return Collections.singletonList(script);}
+  static String decodeMediaText151(File f,byte[] b)throws IOException{return new String(Files.readAllBytes(f.toPath()),"UTF-8");}
+}
+class RemasteredArt {
+  static boolean enabled(){return true;}
+  static boolean carbot141(){return false;}
+  static File file(String p){return new File(p);}
+  static void pcx(String name,NativeArt.PCX p){}
+  static Bitmap fullBackdrop137(Bitmap b){return b;}
+}
+class CarbotTheater148 {
+  static CarbotTheater148 open(){return null;}
+  RectF artwork(float w,float a,float b){return RemasteredStory.fit(w,a,b);}
+  RectF caption(float w){return new RectF(0,0,w,480);}
+  void clearScreen(Canvas c,float w){}
+  void draw(Canvas c,float w){}
+}
+class Hd2Movie {
+  static Hd2Movie decoder;
+  final Bitmap image=new Bitmap();
+  boolean available,shown,closed;
+  Hd2Movie(File file,int w,int h){decoder=this;}
+  boolean failed(){return false;}
+  long durationMs(){return 1000;}
+  void prepareFrame(double t,boolean loop){}
+  Bitmap lastPresentedPicture(){return shown?image:null;}
+  boolean draw(Canvas c,float x,float y,float w,float h,double t,boolean loop,Paint p){
+    if(closed)throw new AssertionError("closed decoder");
+    if(!available)return false;
+    shown=true;c.last=image;return true;
+  }
+  void close(){closed=true;}
+}
+public final class HudStoryHandoffTest {
+  final float resourceScale=1.5f,resourceRightInset=36;
+  final int race=1;
+  final NativeArt.Font small=new NativeArt.Font();
+  final HudCache165.Fields resourceFields165=new HudCache165.Fields();
+  final Bitmap[] resources=new Bitmap[2],supplyIcons=new Bitmap[3];
+  final RectF resourceBounds113=new RectF(0,0,0,0);
+  void image(Canvas c,Bitmap image,float x,float y){}
+  /* RESOURCE_METHODS */
+
+  static void check(boolean ok,String msg){if(!ok)throw new AssertionError(msg);}
+  public static void main(String[] args)throws Exception{
+    NativeBridge.data="12345678\t1234567\t100\t200\t7\t105\t200\t200\t200\t200\t0";
+    HudStoryHandoffTest hud=new HudStoryHandoffTest();
+    for(int width:new int[]{640,1000,1280}) for(int dx:new int[]{0,-40}) {
+      Canvas c=new Canvas();NativeBridge.dx=dx;hud.drawResources(c,width);
+      float edge=width-hud.resourceRightInset+dx*hud.resourceScale;
+      check(c.maxRight<=edge && hud.resourceBounds113.right==edge,"resource bounds at "+width);
+      check(c.supplyRows.equals(Arrays.asList(2f,29f,56f)),"three mixed-race counters");
+    }
+    File script=new File(args[0],"story.txt");
+    Files.write(script.toPath(),("</VIDEO a.webm>\n</PAGE>\n</VIDEO b.webm>\n</PAGE>\n</VIDEO c.webm>\n</PAGE>").getBytes("UTF-8"));
+    GameLocales149.script=script;
+    RemasteredStory story=RemasteredStory.open("chapter.txt",new NativeArt(),7,"en");
+    Canvas c=new Canvas();Hd2Movie a=Hd2Movie.decoder;a.available=true;story.draw(c);
+    check(c.last==a.image,"first picture");
+    story.next();check(a.closed,"outgoing decoder released");
+    c.last=null;story.draw(c);check(c.last==a.image,"black gap while second clip loads");
+    story.next();c.last=null;story.draw(c);check(c.last==a.image,"rapid skip lost last picture");
+    Hd2Movie third=Hd2Movie.decoder;third.available=true;story.draw(c);check(c.last==third.image,"first decoded frame not shown");
+    check(story.next() && third.closed,"story did not close");
+    System.out.println("Passed resource strip layout at three widths with three races and two EUD offsets; decoded video handoff and rapid skip.");
+  }
+}

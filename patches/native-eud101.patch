@@ -1,0 +1,1131 @@
+diff --git a/actions.h b/actions.h
+--- a/actions.h
++++ b/actions.h
+@@ -850,7 +850,7 @@
+ 	bool action_set_alliances(int owner, std::array<int, 12> alliances) {
+ 		st.alliances.at(owner) = alliances;
+ 		for (unit_t* u : ptr(st.player_units[owner])) {
+-			if (u->order_target.unit && u->order_type->targets_enemies) {
++			if (u->order_target.unit && order_uses_weapon_targeting101(u->order_type)) {
+ 				if (alliances[u->order_target.unit->owner] && !unit_target_is_enemy(u, u->order_target.unit)) {
+ 					u->order_target.unit = nullptr;
+ 				}
+@@ -1418,13 +1418,21 @@
+             // A touch tap must survive at least one normal (31-frame) trigger pass.
+             if (game_st.eud_enabled95) st.eud_key_pulses95[owner][key] = uint32_t(st.current_frame) + 32;
+         } else if (action == 209) {
+-            if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {};}
++            if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {}; st.eud_chat_mode101[owner]=0;}
++        } else if (action == 212) {
++            const unsigned mode=r.template get<uint8_t>();
++            if(mode>2||!eud101_valid_chat_mode101(mode))error("Unsupported EUD chat editing mode for this scenario");
++            if(game_st.eud_enabled95) {
++                const auto& p=st.players[owner];
++                st.eud_chat_mode101[owner]=p.controller==player_t::controller_occupied&&!p.victory_state?uint8_t(mode):0;
++            }
+         } else if (action == 211) {
+             const unsigned size=r.template get<uint8_t>();
+             if(!size||size>180)error("Invalid EUD chat length");
+             a_string text;for(unsigned i=0;i<size;++i)text+=char(r.template get<uint8_t>());
+             if(!valid_eud_chat96(reinterpret_cast<const uint8_t*>(text.data()),text.size()))error("Invalid EUD chat bytes");
+             if(game_st.eud_enabled95){
++                st.eud_chat_mode101[owner]=0;
+                 // The ordered frame can arrive after this player left or lost.
+                 // Consume the already queued message without ending the match.
+                 if(st.players[owner].controller==player_t::controller_occupied)on_eud_chat96(owner,text);
+@@ -1433,6 +1441,7 @@
+         return true;
+     }
+ 
++    virtual bool eud101_valid_chat_mode101(unsigned mode) const {return mode<=2;}
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
+ 	virtual void on_action(int owner, int action) {
+@@ -1451,7 +1460,7 @@
+ 		int action_id = r.template get<uint8_t>();
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
+-        case 206: case 207: case 208: case 209: case 211:
++        case 206: case 207: case 208: case 209: case 211: case 212:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+             return read_action_extended(owner,action_id,r);
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -175,6 +175,7 @@
+     bool eud_expansion95=true;
+     a_vector<uint8_t> eud_strings95;
+     std::vector<uint8_t> eud_archive95; // immutable original MPQ header and decrypted tables
++    uint64_t eud_archive_content_hash101=0; // immutable original compressed archive identity, including resource bytes
+ 
+ 
+ 	a_string scenario_name;
+@@ -212,6 +213,9 @@
+ 	sprite_types_t sprite_types;
+ 	image_types_t image_types;
+ 	eud_unit_info_table96 unit_info96=eud_unit_info_defaults96;
++	// Mutable orders.dat columns are map-local; order pointers stay immutable.
++	std::array<uint8_t,189> order_weapon_targeting101{};
++	std::array<uint8_t,189> order_can_be_queued101{};
+ 
+ 	std::array<type_indexed_array<bool, UnitTypes>, 12> unit_type_allowed;
+ 	std::array<type_indexed_array<int, UpgradeTypes>, 12> max_upgrade_levels;
+@@ -325,6 +329,8 @@
+     std::array<std::array<uint8_t, 256>, 8> eud_keys95{};
+     std::array<std::array<uint32_t, 256>, 8> eud_key_pulses95{};
+     std::array<xy, 8> eud_cameras95{};
++    // Ordered local chat editor state: closed, offline, all recipients.
++    std::array<uint8_t, 8> eud_chat_mode101{};
+ };
+ 
+ struct psionic_matrix_link_f {
+@@ -696,6 +702,13 @@
+ 		return &game_st.flingy_types.vec[(size_t)id];
+ 	}
+ 
++	bool order_uses_weapon_targeting101(const order_type_t* order) const {
++		return game_st.order_weapon_targeting101.at(size_t(order->id)) != 0;
++	}
++	bool order_can_be_queued101(const order_type_t* order) const {
++		return game_st.order_can_be_queued101.at(size_t(order->id)) != 0;
++	}
++
+ 	void play_sound(int id, const unit_t* source_unit, bool add_race_index = false) {
+ 		play_sound(id, source_unit ? source_unit->sprite->position : xy(), source_unit, add_race_index);
+ 	}
+@@ -1267,6 +1280,7 @@
+ 		u->secondary_order_type = order_type;
+ 		u->secondary_order_state = 0;
+ 		u->current_build_unit = nullptr;
++		u->secondary_order_position101 = 0;
+ 	}
+ 
+ 	void update_unit_energy(unit_t* u) {
+@@ -3060,18 +3074,18 @@
+ 		if (u_completed(u)) add_completed_unit(u, 1, increment_score);
+ 		if (is_morphing) u_unset_status_flag(u, unit_t::status_flag_completed);
+ 
+-		if (u->order_target.unit && u->order_type->targets_enemies && !unit_target_is_enemy(u, u->order_target.unit)) {
++		if (u->order_target.unit && order_uses_weapon_targeting101(u->order_type) && !unit_target_is_enemy(u, u->order_target.unit)) {
+ 			u->order_target.unit = nullptr;
+ 		}
+ 		for (unit_t* n : ptr(st.visible_units)) {
+ 			n = unit_attacking_unit(n);
+-			if (n->order_target.unit == u && n->order_type->targets_enemies && !unit_target_is_enemy(n, u)) {
++			if (n->order_target.unit == u && order_uses_weapon_targeting101(n->order_type) && !unit_target_is_enemy(n, u)) {
+ 				n->order_target.unit = nullptr;
+ 			}
+ 		}
+ 		for (unit_t* n : ptr(st.hidden_units)) {
+ 			n = unit_attacking_unit(n);
+-			if (n->order_target.unit == u && n->order_type->targets_enemies && !unit_target_is_enemy(n, u)) {
++			if (n->order_target.unit == u && order_uses_weapon_targeting101(n->order_type) && !unit_target_is_enemy(n, u)) {
+ 				n->order_target.unit = nullptr;
+ 			}
+ 		}
+@@ -13473,6 +13487,8 @@
+ 	}
+ 
+ 	void clear_player_triggers(int owner) {
++        // Settled outcomes/leave/drop close input even if victory was already set.
++        if(owner>=0&&owner<8)st.eud_chat_mode101[owner]=0;
+ 		st.running_triggers[owner].clear();
+         // EUD owns a linked copy of the same per-player list. A settled result
+         // or departing player must retire that copy as well as the native list.
+@@ -13502,6 +13518,7 @@
+ 
+ 	void remove_player(int owner) {
+ 		auto& p = st.players.at(owner);
++        if(owner>=0&&owner<8)st.eud_chat_mode101[owner]=0;
+ 		if (p.controller == player_t::controller_occupied) {
+ 			p.controller = player_t::controller_user_left;
+ 		} else if (p.controller == player_t::controller_computer) {
+@@ -15115,7 +15132,7 @@
+ 	}
+ 
+ 	bool spell_order_valid(const unit_t* u) const {
+-		if (u->order_type->targets_enemies) {
++		if (order_uses_weapon_targeting101(u->order_type)) {
+ 			if (iscript_unit->order_type->weapon == WeaponTypes::None) return false;
+ 			return weapon_can_target_unit(get_weapon_type(iscript_unit->order_type->weapon), u->order_target.unit, u);
+ 		}
+@@ -17448,7 +17465,7 @@
+ 		if (target.unit) {
+ 			target.position = target.unit->sprite->position;
+ 		}
+-		if (queue && !order_type->can_be_queued) queue = false;
++		if (queue && !order_can_be_queued101(order_type)) queue = false;
+ 		if (queue) {
+ 			switch (u->order_type->id) {
+ 			case Orders::Guard:
+@@ -20515,6 +20532,7 @@
+ 		return larva;
+ 	}
+ 
++#include "eud_repulse101.h"
+ #include "eud_unit95.h"
+ #include "eud_pools95.h"
+ #include "eud_memory95.h"
+@@ -20803,6 +20821,10 @@
+ 		game_st.sprite_types.vec = global_st.sprite_types.vec;
+ 		game_st.image_types.vec = global_st.image_types.vec;
+ 		game_st.unit_info96=eud_unit_info_defaults96;
++		for (size_t i=0;i<189;++i) {
++			game_st.order_weapon_targeting101[i]=global_st.order_types.vec[i].targets_enemies;
++			game_st.order_can_be_queued101[i]=global_st.order_types.vec[i].can_be_queued;
++		}
+ 		for (auto& v : game_st.sprite_types.vec)
+ 			v.image = &game_st.image_types.vec[size_t(ImageTypes(v.image))];
+ 		for (auto& v : game_st.flingy_types.vec)
+@@ -22262,7 +22284,7 @@
+ 		};
+ 
+         game_st.eud_enabled95=false;
+-        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={};
++        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={};
+         { a_unordered_set<size_t> seen;
+           for(size_t at=0;at+8<=data_size;) {
+             if(!seen.insert(at).second || seen.size()>262144)break;
+diff --git a/data_types.h b/data_types.h
+--- a/data_types.h
++++ b/data_types.h
+@@ -46,29 +46,42 @@
+ 	using id_T = id_type_for_t<T>;
+ 	id_T id;
+ 	T* pointer;
++	void check_weapon_reference101() const {
++		if constexpr (std::is_same<typename std::remove_const<T>::type, weapon_type_t>::value) {
++			if (unsigned(id) > unsigned(WeaponTypes::None))
++				error("Unsupported weapon ID %u used by native gameplay", unsigned(id));
++		}
++	}
+ public:
+ 	type_id() = default;
+ 	type_id(T* pointer) : id(pointer ? pointer->id : id_T::None),  pointer(pointer) {}
+ 	type_id(id_T id) : id(id), pointer(nullptr) {}
+ 	T* operator->() {
++		check_weapon_reference101();
+ 		return pointer;
+ 	}
+ 	const T* operator->() const {
++		check_weapon_reference101();
+ 		return pointer;
+ 	}
+ 	T& operator*() {
++		check_weapon_reference101();
+ 		return *pointer;
+ 	}
+ 	const T& operator*() const {
++		check_weapon_reference101();
+ 		return *pointer;
+ 	}
+ 	explicit operator bool() const {
++		check_weapon_reference101();
+ 		return pointer != nullptr;
+ 	}
+ 	operator T*() {
++		check_weapon_reference101();
+ 		return pointer;
+ 	}
+ 	operator const T*() const {
++		check_weapon_reference101();
+ 		return pointer;
+ 	}
+ 	operator id_T() const {
+@@ -336,14 +349,14 @@
+ 	Orders id;
+ 
+ 	int label;
+-	bool targets_enemies;
++	uint8_t targets_enemies; // Preserve the raw orders.dat byte.
+ 	int background;
+ 	int unused3;
+ 	bool valid_for_turret;
+ 	int unused5;
+ 	bool can_be_interrupted;
+ 	bool unk7;
+-	bool can_be_queued;
++	uint8_t can_be_queued; // Runtime consumers test nonzero, not ==1.
+ 	int unk9;
+ 	bool can_be_obstructed;
+ 	int unk11;
+diff --git a/eud_memory95.h b/eud_memory95.h
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -128,6 +128,14 @@
+     EUD95_INT(0x58F278u, 12 * 15, 1, g.max_upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)]);
+     EUD95_FIELD(0x58F32Cu, 12 * 15, 1, st.upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)], true,
+         st.upgrade_levels[i / 15][UpgradeTypes(46 + i % 15)] = int(next); apply_upgrades_to_player_units(i / 15));
++    // Two verified raw orders.dat columns. Values2..255 retain their bits and
++    // all native consumers use the retail zero/nonzero interpretation.
++    EUD95_FIELD(0x664B00u, 189, 1, g.order_weapon_targeting101[i], true, g.order_weapon_targeting101[i] = uint8_t(next));
++    EUD95_FIELD(0x665700u, 189, 1, g.order_can_be_queued101[i], true, g.order_can_be_queued101[i] = uint8_t(next));
++    // These three-byte aligned tails are outside each189-entry DAT column.
++    // The pinned1.16.1 image has zero-filled padding, not additional orders.
++    EUD95_READ(0x664BBDu, 3, 1, 0u);
++    EUD95_READ(0x6657BDu, 3, 1, 0u);
+     EUD95_FIELD(0x65FC18u, 228, 1, g.unit_types.vec[i].max_air_hits, true, g.unit_types.vec[i].max_air_hits = eud95_signed(next));
+     EUD95_FIELD(0x65FD00u, 228, 2, g.unit_types.vec[i].gas_cost, true, g.unit_types.vec[i].gas_cost = eud95_signed(next));
+     EUD95_FIELD(0x65FEC8u, 228, 1, g.unit_types.vec[i].armor, true, g.unit_types.vec[i].armor = eud95_signed(next));
+@@ -173,8 +181,15 @@
+     EUD95_FIELD(0x6646C8u, 228, 1, g.unit_types.vec[i].supply_provided.raw_value, true, g.unit_types.vec[i].supply_provided = fp1::from_raw(int(next)));
+     EUD95_FIELD(0x6607C0u, 228, 2, UnitTypes(g.unit_types.vec[i].turret_unit_type), next <= 228, g.unit_types.vec[i].turret_unit_type = next == 228 ? nullptr : &g.unit_types.vec[next]);
+     EUD95_FIELD(0x660C38u, 228, 2, UnitTypes(g.unit_types.vec[i].subunit2), next <= 228, g.unit_types.vec[i].subunit2 = next == 228 ? nullptr : &g.unit_types.vec[next]);
+-    EUD95_FIELD(0x6616E0u, 228, 1, WeaponTypes(g.unit_types.vec[i].air_weapon), next <= 130, g.unit_types.vec[i].air_weapon = next == 130 ? nullptr : &g.weapon_types.vec[next]);
+-    EUD95_FIELD(0x6636B8u, 228, 1, WeaponTypes(g.unit_types.vec[i].ground_weapon), next <= 130, g.unit_types.vec[i].ground_weapon = next == 130 ? nullptr : &g.weapon_types.vec[next]);
++    // Compiled bootstraps may stage any byte in an unused unit's weapon ID.
++    // Keep its raw ID without forming an out-of-range native pointer. Actual
++    // weapon use validates the reference in type_id; enum reads remain exact.
++    EUD95_FIELD(0x6616E0u, 228, 1, WeaponTypes(g.unit_types.vec[i].air_weapon), true,
++        if(next>130)g.unit_types.vec[i].air_weapon=WeaponTypes(next);
++        else g.unit_types.vec[i].air_weapon=next==130?nullptr:&g.weapon_types.vec[next]);
++    EUD95_FIELD(0x6636B8u, 228, 1, WeaponTypes(g.unit_types.vec[i].ground_weapon), true,
++        if(next>130)g.unit_types.vec[i].ground_weapon=WeaponTypes(next);
++        else g.unit_types.vec[i].ground_weapon=next==130?nullptr:&g.weapon_types.vec[next]);
+     EUD95_FIELD(0x6635D0u, 228, 1, UpgradeTypes(g.unit_types.vec[i].armor_upgrade), next <= 61, g.unit_types.vec[i].armor_upgrade = next == 61 ? nullptr : &g.upgrade_types.vec[next]);
+     EUD95_FIELD(0x662268u, 228, 1, Orders(g.unit_types.vec[i].human_ai_idle), next < 189, g.unit_types.vec[i].human_ai_idle = &global_st.order_types.vec[next]);
+     EUD95_FIELD(0x662EA0u, 228, 1, Orders(g.unit_types.vec[i].computer_ai_idle), next < 189, g.unit_types.vec[i].computer_ai_idle = &global_st.order_types.vec[next]);
+@@ -390,6 +405,8 @@
+ // Game-state tables (not per-frame state) need the VM's saved DAT overlay.
+ bool eud95_is_dat_address(uint32_t address) const {
+     return (address>=0x655700u&&address<0x664A40u)
++        ||(address>=0x664B00u&&address<0x664BC0u)
++        ||(address>=0x665700u&&address<0x6657C0u)
+         ||(address>=0x5193a0u&&address<0x5193a0u+228*12u)
+         ||(address>=0x665AC0u&&address<0x66FBE4u)
+         ||(address>=0x6C9858u&&address<0x6CA4BCu)
+diff --git a/eud_repulse101.h b/eud_repulse101.h
+--- /dev/null
++++ b/eud_repulse101.h
+@@ -0,0 +1,25 @@
++// Included inside state_functions. Retail 1.16.1 allocates 171*171 bytes at
++// 0045315C and indexes them as y*171+x at 004533A0/00453401. Native simulation
++// stores only the actual map rectangle; project its live bytes, not a second
++// grid. Allocator flag8 at 00453150 is SMEM_FLAG_ZEROMEMORY (pinned Squall
++// Memory.hpp); the remaining allocated cells cannot contain native units.
++static constexpr uint32_t eud101_repulse_base101=0x76000000u;
++static constexpr size_t eud101_repulse_stride101=171;
++static constexpr size_t eud101_repulse_size101=171*171;
++bool eud101_read_repulse101(uint32_t address,uint32_t& value) const {
++    if(address&3u)return false;
++    if(address!=0x6d5cd8u&&(address<eud101_repulse_base101||
++       address-eud101_repulse_base101>eud101_repulse_size101-4))return false;
++    const size_t width=game_st.repulse_field_width,height=game_st.repulse_field_height;
++    if(!width||!height||width>171||height>171||st.repulse_field.size()!=width*height)return false;
++    if(address==0x6d5cd8u){value=eud101_repulse_base101;return true;}
++    value=0;
++    for(unsigned byte=0;byte<4;++byte) {
++        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        if(at<eud101_repulse_size101&&x<width&&y<height)
++            value|=uint32_t(st.repulse_field[y*width+x])<<(8*byte);
++    }
++    // Do not expose the final partial dword: three bytes lie beyond the exact
++    // retail allocation, and allocator rounding is not part of this contract.
++    return true;
++}
+diff --git a/eud_state95.h b/eud_state95.h
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -4,6 +4,7 @@
+ #include <vector>
+ #include <unordered_map>
+ #include "eud_timing99.h"
++#include "web/eud_archive_list101.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+ namespace bwgame {
+@@ -41,6 +42,9 @@
+     int owner=0;
+     std::vector<uint8_t> strings, triggers;
+     std::array<uint32_t,8> heads{}, tails{};
++    std::array<uint32_t,10> archive_links101{};
++    bool archive_changed101=false;
++    std::unordered_map<uint32_t,uint32_t> minimap_words101;
+     std::unordered_map<uint32_t,uint32_t> dat_overrides, scratch, button_words, requirement_words;
+     // Sparse byte-exact wireframe GRP frame-header edits, keyed by virtual address.
+     std::unordered_map<uint32_t,uint32_t> graphics_words96;
+diff --git a/eud_unit95.h b/eud_unit95.h
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -228,6 +228,7 @@
+     case 0x0dc: value = uint32_t(u->status_flags); break;
+     case 0x0e0: value = eud95_unit_bytes(u->carrying_flags, u->wireframe_randomizer, u->secondary_order_state, u->move_target_timer); break;
+     case 0x0e4: value = u->detected_flags; break;
++    case 0x0e8: value = u->secondary_order_position101; break;
+     case 0x0ec: value = eud95_unit_pointer(u->current_build_unit); break;
+     case 0x0f0: value = eud95_unit_pointer(u->cloaked_unit_link.first); break;
+     case 0x0f4: value = eud95_unit_pointer(u->cloaked_unit_link.second); break;
+@@ -246,6 +247,10 @@
+     case 0x12c: value = eud95_unit_bytes(u->acid_spore_time[5], u->acid_spore_time[6], u->acid_spore_time[7], u->acid_spore_time[8]); break;
+     case 0x130: value = uint16_t(u->next_hit_near_target_position_index); break;
+     case 0x138: value = eud95_unit_words(u->air_strength, u->ground_strength); break;
++    case 0x14c:
++        if(!game_st.repulse_field_width||u->repulse_index>=st.repulse_field.size())return false;
++        value=eud95_unit_bytes(u->repulse_flags,u->repulse_direction.raw_value,
++            u->repulse_index%game_st.repulse_field_width,u->repulse_index/game_st.repulse_field_width);break;
+     default: return false;
+     }
+     return true;
+@@ -266,9 +271,27 @@
+     }
+     if (address < eud95_unit_base || address - eud95_unit_base >= 1700u * eud95_unit_stride) return false;
+     auto* u = eud95_unit_from_pointer(address - (address - eud95_unit_base) % eud95_unit_stride);
+-    if (!u || !u->sprite || unit_dying(u)) return false;
+-    if (old == value) return true;
++    if (!u || !u->sprite) return false;
+     unsigned offset = (address - eud95_unit_base) % eud95_unit_stride;
++    if (unit_dying(u)) {
++        // Kill schedules Die before its order handler removes the unit from
++        // the world/player lists. During that pending phase the raw order can
++        // still be replaced, and energy remains an ordinary WORD. Do not
++        // treat an already detached death-animation record as a live unit.
++        if (u->order_state != 0) return false;
++        bool in_world = false, in_player = false;
++        for (const auto* list : {&st.visible_units, &st.hidden_units, &st.map_revealer_units})
++            for (const auto& n : *list) if (&n == u) in_world = true;
++        if (u->owner < 12) for (const auto& n : st.player_units[u->owner]) if (&n == u) in_player = true;
++        if (!in_world || !in_player) return false;
++        if (offset == 0x04c) {
++            // Owner-byte bit readers retain their restoring shadow; assigning
++            // an owner here would synthesize a transfer during pending death.
++            if (uint8_t(value) != uint8_t(old)) return false;
++            if (uint8_t(value >> 8) == unsigned(Orders::Die) && uint8_t(value >> 16) != 0) return false;
++        } else if (offset != 0x0a0) return false;
++    }
++    if (old == value) return true;
+     auto pointer = [&](uint32_t v, unit_t*& result) { result = eud95_unit_from_pointer(v); return !v || (result && result->sprite && !unit_dying(result)); };
+     auto position = [&](uint32_t v) { xy p = eud95_unit_unpack_xy(v); return p.x >= 0 && p.y >= 0 && size_t(p.x) < game_st.map_width && size_t(p.y) < game_st.map_height; };
+     switch (offset) {
+@@ -361,6 +384,9 @@
+         if ((old ^ value) & 0xffu) return false;
+         u->wireframe_randomizer = uint8_t(value >> 8); u->secondary_order_state = uint8_t(value >> 16); u->move_target_timer = uint8_t(value >> 24); return true;
+     case 0x0e4: u->detected_flags = value; return true;
++    // Retail retains these two raw WORDs until a secondary-order assignment
++    // clears them. They are not a primary-order move target or map position.
++    case 0x0e8: u->secondary_order_position101 = value; return true;
+     case 0x0f8: if (!ut_building(u) || !position(value)) return false; u->building.rally.pos = eud95_unit_unpack_xy(value); return true;
+     case 0x0fc: { unit_t* target; if (!ut_building(u) || !pointer(value, target)) return false; u->building.rally.unit = target; return true; }
+     case 0x110: u->remove_timer = uint16_t(value); u->defensive_matrix_hp = fp8::from_raw(uint16_t(value >> 16)); return true;
+diff --git a/game_types.h b/game_types.h
+--- a/game_types.h
++++ b/game_types.h
+@@ -659,7 +659,7 @@
+ 	static_vector<const unit_type_t*, 5> build_queue_limbo;
+ 	fp8 energy;
+ 	unsigned int unit_id_generation;
+-	const order_type_t* secondary_order_type;
++	const order_type_t* secondary_order_type = nullptr;
+ 	int damage_overlay_state;
+ 	fp8 hp_construction_rate;
+ 	fp8 shield_construction_rate;
+@@ -762,10 +762,11 @@
+ 	int status_flags;
+ 	int carrying_flags;
+ 	int wireframe_randomizer;
+-	int secondary_order_state;
++	int secondary_order_state = 0;
++	uint32_t secondary_order_position101 = 0;
+ 	int move_target_timer;
+ 	uint32_t detected_flags;
+-	unit_t* current_build_unit;
++	unit_t* current_build_unit = nullptr;
+ 	std::pair<unit_t*, unit_t*> cloaked_unit_link;
+ 
+ 	path_t* path;
+diff --git a/ui/ui.h b/ui/ui.h
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1143,6 +1143,9 @@
+     size_t display_player_color(size_t color, size_t owner) const {
+         return color < img.player_unit_colors.size() ? color : std::min(owner, st.players.size() - 1);
+     }
++    virtual std::array<uint8_t,8> unit_player_colors101(unsigned owner,size_t color_index) const {
++        return img.player_unit_colors.at(display_player_color(color_index,owner));
++    }
+ 
+ 	a_vector<uint8_t> temporary_warp_texture_buffer;
+ 	a_vector<uint8_t> temporary_cloak_background;
+@@ -1219,18 +1222,22 @@
+ 
+         // Flag overlays retain their original player's palette while carried
+         // by another owner's sprite (images.dat OverrideColor / draw function14).
+-        if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12)
++        unsigned palette_owner101=image->sprite->owner;
++        if (image->modifier == 14 && image->modifier_data1 >= 0 && image->modifier_data1 < 12) {
++            palette_owner101=unsigned(image->modifier_data1);
+             color_index = display_player_color(st.players[image->modifier_data1].color, image->modifier_data1);
++        }
+         color_index = display_player_color(color_index, image->sprite->owner);
++        const auto palette101=unit_player_colors101(palette_owner101,color_index);
+ 		if (image->modifier == 0 || image->modifier == 1 || image->modifier == 14) {
+-			uint8_t* ptr = img.player_unit_colors.at(color_index).data();
++			const uint8_t* ptr = palette101.data();
+ 			auto player_color = [ptr](uint8_t new_value, uint8_t) {
+ 				if (new_value >= 8 && new_value < 16) return ptr[new_value - 8];
+ 				return new_value;
+ 			};
+ 			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, player_color);
+ 		} else if (image->modifier == 2 || image->modifier == 4 || image->modifier == 5 || image->modifier == 7) {
+-			uint8_t* color_ptr = img.player_unit_colors.at(color_index).data();
++			const uint8_t* color_ptr = palette101.data();
+ 			draw_alpha(4, [color_ptr](uint8_t new_value, uint8_t) {
+ 				if (new_value >= 8 && new_value < 16) return color_ptr[new_value - 8];
+ 				return new_value;
+@@ -1244,7 +1251,7 @@
+ 			};
+ 			draw_frame(frame, i_flag(image, image_t::flag_horizontally_flipped), dst, data_pitch, offset_x, offset_y, width, height, cloaking);
+ 		} else if (image->modifier == 3 || image->modifier == 6) {
+-			uint8_t* color_ptr = img.player_unit_colors.at(color_index).data();
++			const uint8_t* color_ptr = palette101.data();
+ 			draw_alpha(4, [color_ptr](uint8_t new_value, uint8_t) {
+ 				if (new_value >= 8 && new_value < 16) return color_ptr[new_value - 8];
+ 				return new_value;
+@@ -1360,7 +1367,7 @@
+ 		// Original tselect ramps: friendly green, neutral/allied yellow, hostile red.
+ 		int offset = selection_color_offset(u);
+ 		size_t color_index = display_player_color(st.players[u->owner].color, u->owner);
+-		uint8_t color = img.player_unit_colors.at(color_index)[0];
++		uint8_t color = unit_player_colors101(u->owner,color_index)[0];
+ 		if (unit_is_mineral_field(u) || unit_is(u, UnitTypes::Resource_Vespene_Geyser)) {
+ 			color = tileset_img.resource_minimap_color;
+ 		}
+@@ -1798,6 +1805,9 @@
+ 
+ 	// Explicit bounds keep small maps, edge units and oversized viewports inside
+ 	// both the game canvas and the independent HUD bitmap.
++	virtual uint8_t minimap_player_color101(unsigned owner) const {
++		return img.player_minimap_colors.at(display_player_color(st.players.at(owner).color, owner));
++	}
+ 	virtual void draw_minimap_pixels(uint8_t* data, size_t data_pitch, rect area, bool viewport = true) {
+ 		apply_terrain_images97();
+ 		size_t mw = area.to.x - area.from.x;
+@@ -1847,7 +1857,7 @@
+ 			for (unit_t* u : ptr(st.player_units[i])) {
+ 				if (!unit_visble_on_minimap(u)) continue;
+ 				if (unit_hidden_by_fog(u)) continue;
+-				int color = img.player_minimap_colors.at(display_player_color(st.players[u->owner].color, u->owner));
++				int color = minimap_player_color101(u->owner);
+ 				if (u->owner == fog_player) color = tileset_img.own_minimap_color;
+ 				size_t w = u->unit_type->placement_size.x / 32u;
+ 				size_t h = u->unit_type->placement_size.y / 32u;
+diff --git a/web/campaign_ai.h b/web/campaign_ai.h
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1343,7 +1343,7 @@
+         auto* o=get_order_type(order);unit_t* target=nullptr;int best=0;
+         for(auto* other:find_units(square_at(caster->position,320))) {
+             if(!ai_spell_enemy(caster,other)||ai_spell_reserved(caster,order,other,other->position))continue;
+-            bool valid=o->targets_enemies && o->weapon!=WeaponTypes::None
++            bool valid=order_uses_weapon_targeting101(o) && o->weapon!=WeaponTypes::None
+                 ?weapon_can_target_unit(get_weapon_type(o->weapon),other,caster)
+                 :unit_tech_target_valid(caster,get_tech_type(o->tech_type),other);
+             if(!valid)continue;
+diff --git a/web/eud_archive95.h b/web/eud_archive95.h
+--- a/web/eud_archive95.h
++++ b/web/eud_archive95.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <algorithm>
+ #include <array>
+ #include <cstddef>
+ #include <cstdint>
+@@ -6,6 +7,7 @@
+ #include <stdexcept>
+ #include <utility>
+ #include <vector>
++#include "eud_archive_list101.h"
+ 
+ // Portable read-only Storm archive metadata for EUD map protectors. These
+ // addresses describe a virtual archive, never a DLL, file handle or host pointer.
+@@ -30,6 +32,18 @@
+ inline void need(bool yes, const char* message) {
+     if (!yes) throw std::runtime_error(message);
+ }
++inline uint64_t content_hash101(const uint8_t* data,size_t size,uint64_t hash=14695981039346656037ull) {
++    for(size_t i=0;i<size;++i){hash^=data[i];hash*=1099511628211ull;}return hash;
++}
++template<class Reader> inline uint64_t content_hash_reader101(Reader& reader) {
++    const auto previous=reader.tell();const size_t size=reader.size();
++    std::array<uint8_t,65536> buffer{};uint64_t hash=14695981039346656037ull;
++    try {
++        reader.seek(0);size_t at=0;
++        while(at<size){const size_t count=std::min(buffer.size(),size-at);reader.get_bytes(buffer.data(),count);hash=content_hash101(buffer.data(),count,hash);at+=count;}
++        reader.seek(previous);return hash;
++    }catch(...){reader.seek(previous);throw;}
++}
+ struct view {
+     const uint8_t* header = nullptr;
+     const uint8_t* hashes = nullptr;
+@@ -167,7 +181,7 @@
+         if (!in_range(address, base, 4)) return false;
+         out = uint8_t(value >> ((address - base) * 8)); return true;
+     };
+-    if (scalar(import_address, import_value) || scalar(map_handle_address, handle_base)
++    if (scalar(import_address, import_value) || scalar(map_handle_address-4u, 0u) || scalar(map_handle_address, handle_base)
+         || scalar(handle_base + 0x130, header_base) || scalar(handle_base + 0x134, block_base)
+         || scalar(handle_base + 0x138, hash_base)) return true;
+     if (in_range(address, header_base, 32)) { out = v.header[address - header_base]; return true; }
+@@ -182,7 +196,7 @@
+     if (blob.empty()) return false;
+     const view v = validate(blob);
+     for (const auto& region : std::array<std::pair<uint32_t, size_t>, 6>{{
+-        {import_address,4},{map_handle_address,4},{handle_base+0x130,12},{header_base,32},
++        {import_address,4},{map_handle_address-4u,8},{handle_base+0x130,12},{header_base,32},
+         {hash_base,v.hash_bytes},{block_base,v.block_bytes}}}) {
+         if (in_range(address,region.first,region.second)
+             && uint64_t(address)-region.first+length <= region.second) return true;
+@@ -195,4 +209,26 @@
+     for (unsigned i=0;i!=4;++i) { uint8_t value=0; if(!read_byte(blob,address+i,value))return false;result|=uint32_t(value)<<(i*8); }
+     out=result;return true;
+ }
++// Determine whether a replay's original map supplied a requested resource
++// without trusting whichever unrelated archive happens to occupy a host slot.
++// The lookup mirrors the existing classic MPQ hash-probe/locale selection.
++inline bool has_file101(const std::vector<uint8_t>& blob,const char* name) {
++    const auto v=validate(blob);const size_t count=v.hash_bytes/16;if(!count)return false;
++    auto hash=[&](unsigned kind){
++        uint32_t a=0x7fed7fedu,b=0xeeeeeeeeu;
++        for(const unsigned char* p=reinterpret_cast<const unsigned char*>(name);*p;++p){
++            unsigned ch=*p;if(ch=='/')ch='\\';else if(ch>='a'&&ch<='z')ch-=32;
++            a=crypt_table()[kind*256u+ch]^(a+b);b=ch+a+b+(b<<5)+3;
++        }
++        return a;
++    };
++    const uint32_t a=hash(1),b=hash(2);const size_t first=hash(0)%count;size_t at=first;
++    do {
++        const uint8_t* row=v.hashes+16*at;const uint32_t block=u32(row+12);
++        if(block==0xffffffffu)break;
++        if(block!=0xfffffffeu&&u32(row)==a&&u32(row+4)==b&&row[10]==0&&row[11]==0)return true;
++        at=(at+1)%count;
++    }while(at!=first);
++    return false;
++}
+ } // namespace eud_archive95
+diff --git a/web/eud_archive_list101.h b/web/eud_archive_list101.h
+--- /dev/null
++++ b/web/eud_archive_list101.h
+@@ -0,0 +1,100 @@
++#pragma once
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <stdexcept>
++
++// The four archives actually opened by the scenario host: its map and the
++// Patch/Broo/Star data loaders. Numeric links are virtual addresses only.
++// SCMLoader changes this Storm list to raise a map's resource search priority.
++// See EUD_ARCHIVE_LIST101.md for the original program and primary references.
++namespace eud_archive_list101 {
++using links = std::array<uint32_t,10>;
++using order = std::array<unsigned,4>;
++constexpr uint32_t controller = 0x1505adf8u;
++constexpr uint32_t terminator = controller + 4u;
++constexpr unsigned map_id=0, patch_id=1, brood_id=2, star_id=3;
++constexpr std::array<uint32_t,4> addresses{{0x30000000u,0x30002000u,0x30002200u,0x30002400u}};
++
++inline int node_id(uint32_t address) {
++    for(unsigned i=0;i<addresses.size();++i)if(address==addresses[i])return int(i);
++    return -1;
++}
++inline int field_index(uint32_t address) {
++    if(address==terminator)return 0;
++    if(address==terminator+4u)return 1;
++    for(unsigned i=0;i<addresses.size();++i){
++        if(address==addresses[i])return int(2u+2u*i);
++        if(address==addresses[i]+4u)return int(3u+2u*i);
++    }
++    return -1;
++}
++inline links make_links(const order& sequence) {
++    links result{};unsigned seen=0;
++    for(unsigned i=0;i<sequence.size();++i){
++        const unsigned id=sequence[i];
++        if(id>=addresses.size()||(seen&(1u<<id)))throw std::runtime_error("Invalid virtual archive order.");
++        seen|=1u<<id;
++        result[2+2*id]=i?addresses[sequence[i-1]]:terminator;
++        // Check the next ID before using it as an array index.
++        if(i+1<sequence.size()&&sequence[i+1]>=addresses.size())throw std::runtime_error("Invalid virtual archive order.");
++        result[3+2*id]=i+1<sequence.size()?addresses[sequence[i+1]]:~terminator;
++    }
++    result[0]=addresses[sequence.back()];result[1]=addresses[sequence.front()];
++    return result;
++}
++inline const links& default_links() {
++    static const links result=make_links({{patch_id,brood_id,star_id,map_id}});
++    return result;
++}
++inline bool valid(const links& values) {
++    uint32_t at=values[1],previous=terminator;unsigned seen=0;
++    for(unsigned count=0;count<addresses.size();++count){
++        const int id=node_id(at);
++        if(id<0||(seen&(1u<<unsigned(id)))||values[2+2*id]!=previous)return false;
++        seen|=1u<<unsigned(id);previous=at;at=values[3+2*id];
++    }
++    return seen==15u&&at==~terminator&&values[0]==previous;
++}
++inline bool canonical(const links& stored,bool changed) {
++    if(changed)return valid(stored)&&stored!=default_links();
++    return stored==links{};
++}
++inline const links& effective(const links& stored,bool changed) {
++    return changed?stored:default_links();
++}
++inline order search_order(const links& values) {
++    if(!valid(values))throw std::runtime_error("Invalid virtual archive links.");
++    order result{};uint32_t at=values[1];
++    for(auto& id:result){id=unsigned(node_id(at));at=values[3+2*id];}
++    return result;
++}
++
++// Individual trigger actions may temporarily dismantle a list or subtract
++// pointer bits. Only a complete, bounded graph may become the committed world
++// state or drive a resource lookup. Bad commits preserve the previous graph.
++struct transaction {
++    links pending{};
++    bool dirty=false;
++    void reset(){pending={};dirty=false;}
++    const links& view(const links& stored,bool changed) const {
++        return dirty?pending:effective(stored,changed);
++    }
++    bool read(const links& stored,bool changed,uint32_t address,uint32_t& value) const {
++        const int index=field_index(address);if(index<0)return false;
++        value=view(stored,changed)[unsigned(index)];return true;
++    }
++    bool write(const links& stored,bool changed,uint32_t address,uint32_t value,uint32_t mask) {
++        const int index=field_index(address);if(index<0)return false;
++        if(!dirty)pending=effective(stored,changed);
++        pending[unsigned(index)]=(pending[unsigned(index)]&~mask)|(value&mask);
++        dirty=true;return true;
++    }
++    bool commit(links& stored,bool& changed) {
++        if(!dirty)return false;
++        if(!valid(pending)){reset();throw std::runtime_error("Invalid virtual archive links at trigger boundary.");}
++        const bool different=pending!=effective(stored,changed);
++        changed=pending!=default_links();stored=changed?pending:links{};reset();return different;
++    }
++};
++} // namespace eud_archive_list101
+diff --git a/web/eud_chat101.h b/web/eud_chat101.h
+--- /dev/null
++++ b/web/eud_chat101.h
+@@ -0,0 +1,14 @@
++// Included inside campaign_ui. Retail 0x68C144 is the local send-message mode.
++// The portable ABI projects the executing owner's ordered input, never the
++// current viewer's editor. Retail writes a byte; its three initial padding bytes
++// have no direct references in the pinned 1.16.1 EXE. Modes3/4 require recipient
++// filtering not provided by this frontend and are deliberately not fabricated.
++bool eud101_readonly_chat101(uint32_t address,uint32_t& value,int owner) const {
++    if(address!=0x68c144u)return false;
++    if(owner<0||owner>=8)return false;
++    value=st.eud_chat_mode101[owner];return true;
++}
++
++bool eud101_valid_chat_mode101(unsigned mode) const override {
++    return mode<=2&&(!game_st.eud_enabled95||!mode||mode==(network_scenario?2u:1u));
++}
+diff --git a/web/eud_minimap101.h b/web/eud_minimap101.h
+--- /dev/null
++++ b/web/eud_minimap101.h
+@@ -0,0 +1,105 @@
++// Included inside play_ui. Classic twelve 8-byte unit ramps plus twelve raw
++// minimap palette bytes. Retail1.16.1 0049B506/0049B534 loads96/12 bytes at
++// 00581D76/00581DD6. The shared00581DD4 word belongs to both tables.
++// Leading two bytes are viewer-relative self-alliance colors, not palette.
++// They support restoring readers only; trailing zero-fill padding is read-only.
++static constexpr uint32_t eud101_unit_palette_base101=0x581d76u;
++static constexpr uint32_t eud101_minimap_base101=0x581dd6u;
++static constexpr uint32_t eud101_minimap_end101=eud101_minimap_base101+12u;
++static bool eud101_minimap_address101(uint32_t address) {
++    return !(address&3u)&&address>=0x581d74u&&address<=0x581de0u;
++}
++[[noreturn]] static void eud101_minimap_fault101(const char* why) {
++    throw std::runtime_error(std::string("EUD compatibility: invalid unit/minimap palette ")+why);
++}
++bool eud101_palette_prefix_pending101=false;
++uint32_t eud101_palette_prefix_word101=0;
++unsigned eud101_palette_prefix_owner101=0;
++void eud101_reset_palette_transaction101() {
++    eud101_palette_prefix_pending101=false;eud101_palette_prefix_word101=0;eud101_palette_prefix_owner101=0;
++}
++unsigned eud101_palette_context101() const {
++    return st.eud95.owner>=0&&st.eud95.owner<8?unsigned(st.eud95.owner):0;
++}
++uint32_t eud101_minimap_original_word101(uint32_t address) const {
++    if(!eud101_minimap_address101(address))eud101_minimap_fault101("word address");
++    uint32_t result=0;
++    for(unsigned i=0;i<4;++i) {
++        const uint32_t at=address+i;uint8_t value;
++        if(at<eud101_unit_palette_base101) {
++            // Retail0049B870: self0, allied1, enemy2, indexed by local view.
++            // Virtual local view follows trigger owner, as the512684 adapter.
++            const unsigned owner=10+(at-0x581d74u),viewer=eud101_palette_context101();
++            value=owner==viewer?0:st.alliances[viewer][owner]?1:2;
++        } else if(at<eud101_minimap_base101) {
++            const unsigned owner=(at-eud101_unit_palette_base101)/8,shade=(at-eud101_unit_palette_base101)%8;
++            const size_t color=display_player_color(st.players[owner].color,owner);
++            value=img.player_unit_colors.at(color)[shade];
++        } else if(at<eud101_minimap_end101) {
++            const unsigned owner=at-eud101_minimap_base101;
++            value=img.player_minimap_colors.at(display_player_color(st.players[owner].color,owner));
++        } else {
++            // PE .data zero-fill at581DE2/3; retail palette initialization
++            // stops at581DE1. Persistent modification is not supported.
++            value=0;
++        }
++        result|=uint32_t(value)<<(8*i);
++    }
++    return result;
++}
++bool eud101_read_minimap101(uint32_t address,uint32_t& value) const {
++    if(!eud101_minimap_address101(address))return false;
++    if(address==0x581d74u&&eud101_palette_prefix_pending101){value=eud101_palette_prefix_word101;return true;}
++    const auto& words=st.eud95.minimap_words101;auto it=words.find(address);
++    value=it==words.end()?eud101_minimap_original_word101(address):it->second;
++    // Canonical state never hashes viewer-dependent immutable prefix bytes.
++    if(address==0x581d74u)value=(value&0xffff0000u)|(eud101_minimap_original_word101(address)&0xffffu);
++    return true;
++}
++bool eud101_write_minimap101(uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t old;if(!eud101_read_minimap101(address,old))return false;
++    uint32_t next=(old&~mask)|(value&mask);
++    if(next==old)return true;
++    uint32_t original=eud101_minimap_original_word101(address);
++    if(address==0x581d74u) {
++        if(eud101_palette_prefix_pending101&&eud101_palette_prefix_owner101!=eud101_palette_context101())
++            eud101_minimap_fault101("incomplete prefix reader changed owner");
++        if((next^original)&0xffffu) {
++            eud101_palette_prefix_pending101=true;eud101_palette_prefix_word101=next;eud101_palette_prefix_owner101=eud101_palette_context101();return true;
++        }
++        eud101_reset_palette_transaction101();next&=0xffff0000u;original&=0xffff0000u;
++    }
++    auto& words=st.eud95.minimap_words101;
++    if(next==original)words.erase(address);
++    else {
++        if(!words.count(address)&&words.size()>=28)eud101_minimap_fault101("overlay limit");
++        words[address]=next;
++    }
++    return true;
++}
++void eud101_validate_minimap101() const {
++    if(eud101_palette_prefix_pending101)eud101_minimap_fault101("persistent adjacent prefix write");
++    const auto& words=st.eud95.minimap_words101;if(words.empty())return;
++    if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>28)
++        eud101_minimap_fault101("saved overlay state");
++    for(const auto& word:words) {
++        if(!eud101_minimap_address101(word.first))eud101_minimap_fault101("saved overlay address");
++        uint32_t original=eud101_minimap_original_word101(word.first);
++        if(word.first==0x581d74u)original&=0xffff0000u;
++        const uint32_t immutable=word.first==0x581d74u?0x0000ffffu:word.first==0x581de0u?0xffff0000u:0u;
++        if((word.second^original)&immutable)eud101_minimap_fault101("persistent adjacent byte write");
++        if(word.second==original)eud101_minimap_fault101("redundant saved overlay");
++    }
++}
++std::array<uint8_t,8> unit_player_colors101(unsigned owner,size_t color_index) const override {
++    if(owner>=12)return ui_functions::unit_player_colors101(owner,color_index);
++    std::array<uint8_t,8> result{};
++    for(unsigned shade=0;shade<8;++shade){const uint32_t address=eud101_unit_palette_base101+8*owner+shade;uint32_t value=0;eud101_read_minimap101(address&~3u,value);result[shade]=uint8_t(value>>(8*(address&3u)));}
++    return result;
++}
++uint8_t minimap_player_color101(unsigned owner) const override {
++    if(owner>=12)return ui_functions::minimap_player_color101(owner);
++    const uint32_t address=eud101_minimap_base101+owner;uint32_t value=0;
++    eud101_read_minimap101(address&~3u,value);
++    return uint8_t(value>>(8*(address&3u)));
++}
+diff --git a/web/eud_restore95.h b/web/eud_restore95.h
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -10,6 +10,8 @@
+     a_vector<sprite_type_t> sprites;
+     a_vector<image_type_t> images;
+     eud_unit_info_table96 unit_info{};
++    decltype(game_state::order_weapon_targeting101) order_targeting{};
++    decltype(game_state::order_can_be_queued101) order_queue{};
+     decltype(game_state::unit_type_allowed) allowed{};
+     decltype(game_state::max_upgrade_levels) maxima{};
+     decltype(game_state::tech_available) available{};
+@@ -46,6 +48,7 @@
+     b.flingies=game_st.flingy_types.vec;
+     b.sprites=game_st.sprite_types.vec;b.images=game_st.image_types.vec;
+     b.unit_info=game_st.unit_info96;
++    b.order_targeting=game_st.order_weapon_targeting101;b.order_queue=game_st.order_can_be_queued101;
+     b.allowed=game_st.unit_type_allowed;b.maxima=game_st.max_upgrade_levels;
+     b.available=game_st.tech_available;
+     b.max_width=game_st.max_unit_width;b.max_height=game_st.max_unit_height;
+@@ -53,8 +56,11 @@
+ }
+ 
+ void eud95_validate_restore() const {
++    eud101_validate_minimap101();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    need(eud_archive_list101::canonical(e.archive_links101,e.archive_changed101),"Invalid saved EUD archive links");
++    need(!e.archive_changed101||(game_st.eud_enabled95&&e.initialized&&!game_st.eud_archive95.empty()),"Unexpected saved EUD archive links");
+     need(eud99_valid_timing99(e.timing_profile99,e.provider_rate99),"Invalid saved EUD timing profile");
+     iscript_validate_state98();
+     eud97_validate_portrait_init97();
+@@ -136,6 +142,7 @@
+     std::copy(b.sprites.begin(),b.sprites.end(),g.sprite_types.vec.begin());
+     std::copy(b.images.begin(),b.images.end(),g.image_types.vec.begin());
+     g.unit_info96=b.unit_info;
++    g.order_weapon_targeting101=b.order_targeting;g.order_can_be_queued101=b.order_queue;
+     g.unit_type_allowed=b.allowed;g.max_upgrade_levels=b.maxima;g.tech_available=b.available;
+     g.max_unit_width=b.max_width;g.max_unit_height=b.max_height;
+     if(st.eud95.legacy_tech_flags97) {
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -61,6 +61,16 @@
+ // A temporary shadow supports that read algorithm; it must be restored before
+ // this player's trigger pass can finish (including a Wait/yield).
+ std::unordered_map<uint32_t,std::pair<uint32_t,uint32_t>> eud95_read_shadow;
++eud_archive_list101::transaction eud101_archive_transaction;
++bool eud101_resource_order101(eud_archive_list101::order& result) const {
++    if(game_st.eud_archive95.empty())return false;
++    const auto& e=st.eud95;
++    const auto& links=eud101_archive_transaction.view(e.archive_links101,e.archive_changed101);
++    // A resource open may occur during a trigger pass, but must never traverse
++    // an incomplete bit-reader or a half-written/foreign/cyclic linked graph.
++    result=eud_archive_list101::search_order(links);
++    return links!=eud_archive_list101::default_links();
++}
+ static uint32_t eud95_le(const uint8_t* p) { return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24; }
+ static void eud95_put(uint8_t* p,uint32_t n) {for(int i=0;i<4;++i)p[i]=uint8_t(n>>(8*i));}
+ [[noreturn]] void eud95_fault(const char* operation,uint32_t address) const {
+@@ -85,7 +95,9 @@
+ #include "eud_portrait97.h"
+ #include "eud_session97.h"
+ #include "eud_session100.h"
++#include "eud_chat101.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
++    if(eud101_read_repulse101(address,value))return true;
+     if(eud98_readonly_iscript98(address,value))return true;
+     if(eud97_readonly_session97(address,value))return true;
+     if(eud100_readonly_session100(address,value))return true;
+@@ -96,6 +108,7 @@
+     if(eud96_readonly_terrain96(address,value))return true;
+     if(eud96_read_retail_probe96(address,value))return true;
+     const int owner=st.eud95.owner>=0&&st.eud95.owner<8?st.eud95.owner:0;
++    if(eud101_readonly_chat101(address,value,owner))return true;
+     if(eud96_readonly_graphics96(address,value))return true;
+     if(eud97_readonly_camera_tiles97(address,value,owner))return true;
+     if(address==0x68c14cu)return eud95_read_current_buttonset95(value);
+@@ -121,7 +134,7 @@
+         case 0x040:case 0x044:case 0x064:case 0x068:case 0x06c:case 0x070:case 0x080:
+         case 0x094:case 0x098:case 0x09c:case 0x0b0:case 0x0b4:case 0x0b8:case 0x0bc:case 0x0c8:
+         case 0x0ec:case 0x0f0:case 0x0f4:case 0x104:case 0x108:case 0x10c:case 0x114:
+-        case 0x118:case 0x11c:case 0x120:case 0x124:case 0x128:case 0x12c:case 0x130:case 0x138:
++        case 0x118:case 0x11c:case 0x120:case 0x124:case 0x128:case 0x12c:case 0x130:case 0x138:case 0x14c:
+             return eud95_read_unit_dword(address,value);
+         }
+     }
+@@ -144,6 +157,8 @@
+ uint32_t eud95_read(uint32_t address) const {
+     if(address&3)eud95_fault("unaligned memory read",address);
+     auto& e=st.eud95;++e.reads;
++    uint32_t archive_value101=0;
++    if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.read(e.archive_links101,e.archive_changed101,address,archive_value101))return archive_value101;
+     uint32_t text_value96=0;if(eud96_read_text(address,text_value96))return text_value96;
+     uint32_t ai_value96=0;if(eud96_read_ai96(address,ai_value96))return ai_value96;
+     uint32_t legacy_value96=0;if(eud96_read_legacy96(address,legacy_value96))return legacy_value96;
+@@ -153,6 +168,7 @@
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t minimap_value101=0;if(eud101_read_minimap101(address,minimap_value101))return minimap_value101;
+     uint32_t graphics_value96=0;if(eud96_read_graphics96(address,graphics_value96))return graphics_value96;
+     uint32_t stat_value96=0;if(eud96_read_stattext96(address,stat_value96))return stat_value96;
+     uint32_t terrain_value97=0;if(eud97_read_terrain97(address,terrain_value97))return terrain_value97;
+@@ -180,6 +196,7 @@
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
++    if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.write(e.archive_links101,e.archive_changed101,address,value,mask))return;
+     if(eud98_write_iscript98(address,value,mask))return;
+     if(eud96_write_text(address,value,mask))return;
+     if(eud96_write_ai96(address,value,mask))return;
+@@ -189,6 +206,7 @@
+     if(eud97_write_portrait_init97(address,value,mask))return;
+     if(eud95_write_pool_dword(address,value,mask))return;
+     if(eud96_write_graphics96(address,value,mask))return;
++    if(eud101_write_minimap101(address,value,mask))return;
+     if(eud96_write_stattext96(address,value,mask))return;
+     if(eud97_write_terrain97(address,value,mask))return;
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+@@ -215,6 +233,16 @@
+         auto& coordinate=address==0x628448u?pos.x:pos.y;
+         coordinate=scenario_counter_bits(merge(uint32_t(coordinate)));return;
+     }
++    // A pending Die order has not run cleanup yet. Owner-preserving order
++    // replacement is a real native write, unlike the restoring owner-byte
++    // readers below. An outstanding reader must finish before such a write.
++    if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride&&
++       (address-eud95_unit_base)%eud95_unit_stride==0x4cu&&!eud95_read_shadow.count(address)) {
++        auto* unit=eud95_unit_from_pointer(address-0x4cu);
++        if(unit&&unit_dying(unit)&&eud95_write_unit_dword(address,value,mask)) {
++            invalidate_trigger_counts();return;
++        }
++    }
+     if(eud97_write_energy_reader97(address,value,mask))return;
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride&&
+        (address-eud95_unit_base)%eud95_unit_stride==0x120u&&
+@@ -285,6 +313,8 @@
+ void eud95_initialize() {
+     auto& e=st.eud95;if(e.initialized)return;
+     eud95_read_shadow.clear();
++    eud101_archive_transaction.reset();
++    eud101_reset_palette_transaction101();
+     eud95_capture_dat_base();
+     // Native map loading can report a placement/allocation error before the
+     // first trigger pass. It already belongs to the canonical text buffers.
+@@ -397,8 +427,12 @@
+         address=eud95_read_bytes(address+4,4); // live next pointer AFTER actions
+     }
+     if(!eud95_read_shadow.empty())eud95_fault("persistent write to read-only data",eud95_read_shadow.begin()->first);
++    if(eud101_archive_transaction.dirty&&!eud_archive_list101::valid(eud101_archive_transaction.pending)){
++        eud101_archive_transaction.reset();eud95_fault("archive list links",eud_archive_list101::terminator);
++    }
+     eud95_finish_pool_writes();
+     eud96_finish_graphics96();
++    eud101_validate_minimap101();
+     eud97_finish_terrain97();
+     eud97_validate_portrait_init97();
+     eud96_finish_stattext96();
+@@ -407,6 +441,7 @@
+     eud95_validate_requirements95(e);
+     eud95_finish_camera95(owner);
+     eud96_finish_text(owner);
++    eud101_archive_transaction.commit(e.archive_links101,e.archive_changed101);
+     e.current=0;eud95_refresh_strings();return true;
+ }
+ #include "eud_restore95.h"
+diff --git a/web/sandbox.h b/web/sandbox.h
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -203,6 +203,7 @@
+     void eud_camera95(xy pos) {begin(207);u16(pos.x);u16(pos.y);end();}
+     void eud_pulse95(int key) {begin(208);u8(key);end();}
+     void eud_clear95() {begin(209);end();}
++    void eud_chat_mode101(unsigned mode) {begin(212);u8(mode);end();}
+     void eud_chat96(const uint8_t* data,size_t size) {begin(211);u8(int(size));for(size_t i=0;i<size;++i)u8(data[i]);end();}
+ 	void cancel_addon() { begin(52); end(); }                        // 52 cancel addon
+ };
+@@ -2340,13 +2341,21 @@
+ 	// record any occurrence with its owner so debug_dump can name the culprit.
+ 	int susp_action = 0, susp_owner = -1, susp_count = 0;
+ 	void on_action(int owner, int action) override {
+-        if((action>=206&&action<=209)||action==211)return; // Input snapshots/chat are not game orders/APM.
++        if((action>=206&&action<=209)||action==211||action==212)return; // Input snapshots/chat are not game orders/APM.
+ 		ui_functions::on_action(owner, action);
+ 		if (action == 13 || action == 14 || action == 18) {
+ 			susp_action = action; susp_owner = owner; ++susp_count;
+ 		}
+ 	}
+ 
++    void cmd_eud_chat_mode101(unsigned mode) {
++        if(mode>2||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
++           st.players[my_player].controller!=player_t::controller_occupied)return;
++        // Close/reset can still arrive after an outcome; reopening cannot.
++        if(mode&&st.players[my_player].victory_state)return;
++        cmds.eud_chat_mode101(mode);
++    }
++
+     void cmd_eud_chat96(const uint8_t* data,size_t length) {
+         if(!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
+            st.players[my_player].controller!=player_t::controller_occupied||!data||!length)return;
+@@ -2897,6 +2906,7 @@
+ 	}
+ 
+ #include "eud_graphics96.h"
++#include "eud_minimap101.h"
+ #include "eud_iscript98.h"
+ 
+ 	// Original wireframe GRPs encode shield, mechanical-part and Zerg heatmap bands.
+@@ -3048,7 +3058,8 @@
+ 		const unit_type_t* utp = get_unit_type((UnitTypes)unit_id);
+ 		const image_type_t* it = utp->flingy->sprite->image;
+ 		const grp_t* grp = global_st.image_grp[(size_t)it->id];
+-		const uint8_t* pc = img.player_unit_colors.at(st.players[my_player].color).data();
++		const auto palette101=unit_player_colors101(my_player,st.players[my_player].color);
++		const uint8_t* pc = palette101.data();
+ 		return rasterize_icon(grp, (it->has_directional_frames & 1) ? 12 : 0, pc);
+ 	}
+ 
+diff --git a/web/wasm_main.cpp b/web/wasm_main.cpp
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -73,19 +73,48 @@
+ play_ui* g_ui = nullptr;
+ campaign_ui* g_campaign = nullptr;
+ data_loading::mpq_file<data_loading::js_file_reader<>>* g_mission = nullptr;
++// During playback this reader borrows the replay's owned original archive.
++// Its bytes never come from a possibly unrelated mounted host map slot.
++std::unique_ptr<data_loading::mpq_data> g_replay_map_reader101;
+ #include "campaign_catalog.h"
+ bool g_campaign_expansion = false;
+ bool g_skirmish_expansion = true; // Legacy callers/saves used Brood War melee rules.
+ a_unordered_map<int, a_vector<uint8_t>> g_mission_sounds;
+ a_vector<uint8_t> g_empty_sound;
+ a_string g_campaign_prefix = "campaign/terran/terran01/";
++template<class Archive> bool try_archive_resource101(Archive& archive,a_vector<uint8_t>& out,const a_string& filename) {
++    const auto* entry=archive.mpq.find_hash_table_entry(filename);if(!entry)return false;
++    if(entry->block_index>=archive.mpq.block_table.size()||archive.mpq.block_table[entry->block_index].size>128u*1024u*1024u)
++        throw std::runtime_error("Map resource exceeds its archive bounds or size limit.");
++    archive(out,filename);return true;
++}
++bool try_map_resource101(a_vector<uint8_t>& out,const a_string& filename) {
++    if(g_replay_map_reader101)return try_archive_resource101(*g_replay_map_reader101,out,filename);
++    if(g_mission)return try_archive_resource101(*g_mission,out,filename);
++    if(g_ui&&eud_archive95::has_file101(g_ui->game_st.eud_archive95,filename.c_str()))
++        throw std::runtime_error("The replay is missing its original map resource archive.");
++    return false;
++}
++void load_scenario_resource101(a_vector<uint8_t>& out,a_string filename) {
++    eud_archive_list101::order order{};
++    if(!g_campaign||!g_campaign->eud101_resource_order101(order)){(*g_loader)(out,std::move(filename));return;}
++    for(unsigned id:order){
++        if(id==eud_archive_list101::map_id){if(try_map_resource101(out,filename))return;}
++        else {
++            auto it=g_loader->mpqs.begin();for(unsigned index=1;index<id&&it!=g_loader->mpqs.end();++index)++it;
++            if(it==g_loader->mpqs.end())throw std::runtime_error("Virtual archive is unavailable in the resource loader.");
++            if(try_archive_resource101(*it,out,filename))return;
++        }
++    }
++    error("data_files_loader: %s: file not found",filename);
++}
+ const a_vector<uint8_t>& mission_sound(int index) {
+-	if (!g_campaign || !g_mission || index < 1 || size_t(index) > g_ui->game_st.map_strings.size()) return g_empty_sound;
++	if (!g_campaign || (!g_mission&&!g_replay_map_reader101) || index < 1 || size_t(index) > g_ui->game_st.map_strings.size()) return g_empty_sound;
+ 	auto found = g_mission_sounds.find(index);
+ 	if (found != g_mission_sounds.end()) return found->second;
+ 	a_string filename = g_campaign_prefix + g_ui->game_st.map_strings[index - 1];
+ 	a_vector<uint8_t>& out = g_mission_sounds[index];
+-	if (g_mission->mpq.file_exists(filename)) (*g_mission)(out, filename);
++	try_map_resource101(out,filename); // Explicit map handle: unaffected by search-list edits.
+ 	return out;
+ }
+ }
+@@ -110,9 +139,7 @@
+ 	} else g_ui = new play_ui(std::move(player), my_slot, my_race);
+ 	g_ui->exit_on_close = false;
+ 	g_ui->competitive = campaign || use_map_settings || n > 1;   // victory/defeat only matters with an opponent
+-	g_ui->load_data_file = [](a_vector<uint8_t>& data, a_string filename) {
+-		(*g_loader)(data, std::move(filename));
+-	};
++	g_ui->load_data_file = load_scenario_resource101;
+ 	g_ui->init();
+ 
+ 	uint32_t rep_seed0 = 0;   // filled in at the map's setup point (see setup_melee_slots)
+@@ -196,8 +223,10 @@
+     // header and tables. Capture that portable read-only view before frame zero;
+     // replay loading instead restores its recorded context before VM execution.
+     g_ui->st.game->eud_expansion95 = campaign ? g_campaign_expansion : g_skirmish_expansion;
+-    if (g_ui->game_st.eud_enabled95)
++    if (g_ui->game_st.eud_enabled95) {
+         g_ui->st.game->eud_archive95 = eud_archive95::build_reader(map_loader.file, map_loader.mpq.archive_offset);
++        g_ui->st.game->eud_archive_content_hash101=eud_archive95::content_hash_reader101(map_loader.file);
++    }
+ 
+     // Classic restrictions apply to every owner, including the AI and practice
+     // games, regardless of whether the terrain was imported from an SCM or SCX.

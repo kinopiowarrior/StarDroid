@@ -1,0 +1,37 @@
+package org.openbw.androidtest;
+import android.graphics.Bitmap;import java.io.*;import java.nio.file.*;import java.util.*;
+public final class MapPreview140Harness {
+ static int checks;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static void put16(byte[]b,int p,int n){b[p]=(byte)n;b[p+1]=(byte)(n>>>8);}static void put32(byte[]b,int p,int n){put16(b,p,n);put16(b,p+2,n>>>16);}
+ static Map<String,byte[]>map(int era,int cells){Map<String,byte[]>m=new HashMap<>();m.put("ERA ",new byte[]{(byte)era,0});m.put("MTXM",new byte[cells*2]);return m;}
+ static void asset(String extension,byte[]b){NativeBridge.overrides.put("2/tileset/badlands."+extension,b);}
+ public static void main(String[]args)throws Exception{
+  NativeBridge.root=Paths.get(args[1]);byte[]cv=new byte[52],vf=new byte[32],vx=new byte[64],vr=new byte[40001*64],wpe=new byte[1024];
+  for(int i=0;i<16;i++)put32(vx,i*4,80001);vr[40000*64+55]=7;vr[7232*64+55]=5;vr[3*64+55]=9;
+  wpe[7*4]=18;wpe[7*4+1]=69;wpe[7*4+2]=103;wpe[9*4]=39;wpe[9*4+1]=87;wpe[9*4+2]=114;
+  asset("cv5",cv);asset("vf4",vf);asset("vx4ex",vx);asset("vr4",vr);asset("wpe",wpe);
+  check(new NativeMapPreview().create(map(0,1),1,1).getPixel(0,0)==0xff124567,"VX4EX reference truncated or flip bit treated as index");
+  byte[]old=new byte[32];for(int i=0;i<16;i++)put16(old,i*2,6);asset("vx4",old);
+  check(new NativeMapPreview().create(map(0,1),1,1).getPixel(0,0)==0xff275772,"Legacy VX4 must take priority");NativeBridge.overrides.remove("2/tileset/badlands.vx4");
+  put32(vx,0,-1);boolean refused=false;try{new NativeMapPreview().create(map(0,1),1,1);}catch(IOException bad){refused=true;}check(refused,"Out-of-range unsigned VX4EX index accepted");
+  asset("vx4ex",new byte[63]);refused=false;try{new NativeMapPreview().create(map(0,1),1,1);}catch(IOException bad){refused=true;}check(refused,"Malformed VX4EX record accepted");
+  asset("vx4ex",new byte[64]);put16(cv,20,1);refused=false;try{new NativeMapPreview().create(map(0,1),1,1);}catch(IOException bad){refused=true;}check(refused,"Missing megatile silently became a black preview");
+  NativeBridge.overrides.clear();System.setProperty("stardroid.classicLoose",args[0]);String[]sets={"badlands","platform","install","ashworld","jungle","desert","ice","twilight"};int high=0;
+  for(int era=0;era<sets.length;era++){
+    Path prefix=Paths.get(args[0],"tileset",sets[era]);byte[]realCv=Files.readAllBytes(Paths.get(prefix+".cv5")),realVx=Files.readAllBytes(Paths.get(prefix+".vx4ex")),realVr=Files.readAllBytes(Paths.get(prefix+".vr4")),realWpe=Files.readAllBytes(Paths.get(prefix+".wpe"));int groups=realCv.length/52;Map<String,byte[]>m=map(era,32768);byte[]tiles=m.get("MTXM");
+    for(int i=0;i<32768;i++)put16(tiles,i*2,i%(groups*16));Bitmap preview=new NativeMapPreview().create(m,256,128);check(preview.getWidth()==128&&preview.getHeight()==64,"Preview dimensions");
+    for(int y=0;y<64;y++)for(int x=0;x<128;x++){
+      int raw=(y*2*256+x*2)%(groups*16),mega=NativeArt.u16(realCv,raw/16*52+20+(raw%16)*2);long mini=(NativeArt.u32(realVx,mega*64)&0xffffffffL)>>>1;if(mini>32767)high++;
+      int pixel=realVr[(int)mini*64+55]&255,color=0xff000000|(realWpe[pixel*4]&255)<<16|(realWpe[pixel*4+1]&255)<<8|(realWpe[pixel*4+2]&255);
+      check(preview.getPixel(x,y)==color,"Wrong actual "+sets[era]+" preview pixel "+x+","+y);
+    }
+    if(groups*16>15953){
+      Map<String,byte[]>single=map(era,1);put16(single.get("MTXM"),0,15953);
+      int mega=NativeArt.u16(realCv,15953/16*52+20+(15953%16)*2),mini=(int)((NativeArt.u32(realVx,mega*64)&0xffffffffL)>>>1),pixel=realVr[mini*64+55]&255;
+      int color=0xff000000|(realWpe[pixel*4]&255)<<16|(realWpe[pixel*4+1]&255)<<8|realWpe[pixel*4+2]&255;
+      check(new NativeMapPreview().create(single,1,1).getPixel(0,0)==color,"Legacy ramp workaround must not replace a native VX4EX tile");
+    }
+  }
+  check(high>0,"Actual high-index tiles not covered");System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"actualTilesets\":8,\"highIndexSamples\":"+high+"}");
+ }
+}

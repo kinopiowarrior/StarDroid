@@ -1,0 +1,217 @@
+// Unchanged user EUD archives: admission, simulation, save, replay, viewpoints.
+// The executable never rewrites the original map or strips its compiled payload.
+#define main ums_integration89_unused_main
+#include "native_ums_integration89.cpp"
+#undef main
+#include <tuple>
+
+static int checks96=0,local96=-1;
+static std::vector<int> humans96;
+static void need96(bool value,const char* why){++checks96;need89(value,why);}
+static void load96(const std::string& map,int viewpoint=-1,bool solo=false){
+ close_game();open_archive(3,map);auto chk=read_asset(3,"staredit/scenario.chk");
+ auto owners=owner_bytes89(chk,"OWNR"),side=owner_bytes89(chk,"SIDE");
+ int races[8]{},controllers[8]{};local96=-1;humans96.clear();
+ for(int p=0;p<8;p++){
+  races[p]=side[p]<3?side[p]:1;
+  if(owners[p]==6||owners[p]==2){controllers[p]=1;humans96.push_back(p);if(local96<0)local96=p;}
+  else if(owners[p]==5||owners[p]==1)controllers[p]=2;
+ }
+ if(viewpoint>=0){need96(viewpoint<8&&controllers[viewpoint]==1,"Viewpoint is not an authored human slot");local96=viewpoint;}
+ need96(local96>=0,"Map has no authored human slot");
+ if(solo)for(int p:humans96)if(p!=local96)controllers[p]=0;
+ configured_init(640,480,local96,races,controllers,2,true,false,!solo&&humans96.size()>1,nullptr,false,false,true);
+ need96(g_campaign&&!g_campaign->melee_ai,"Map did not enter its authored scenario");
+ need96(g_ui->game_st.eud_enabled95,"Map's EUD program was not recognized");
+ std::cout<<"PHASE loaded viewpoint="<<local96<<" humans="<<humans96.size()<<" solo="<<solo<<" units="<<all89()<<"\n";
+}
+static void tick96(){
+ if(!net_active){native_step();return;}
+ if(g_ui->st.current_frame%4==0){
+  collect_eud_camera95();std::array<std::vector<uint8_t>,8> batch;
+  batch[local96].assign(g_ui->outgoing.begin(),g_ui->outgoing.end());g_ui->outgoing.clear();net_apply_all(batch);
+ }
+ net_step();
+}
+static void dump96(){
+ const char* prefix=std::getenv("STARDROID_EUD_DUMP96");if(!prefix||!*prefix||!g_ui||!g_campaign)return;
+ try{
+  const auto& e=g_ui->st.eud95;
+  auto dump=[&](const char* suffix,const std::vector<uint8_t>& bytes){std::ofstream out(std::string(prefix)+suffix,std::ios::binary);out.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());};
+  dump("-strings.bin",e.strings);dump("-triggers.bin",e.triggers);
+  std::ofstream out(std::string(prefix)+"-state.txt");out<<std::hex;
+  out<<"frame "<<g_ui->st.current_frame<<" owner "<<e.owner<<" cp "<<e.cp<<" current "<<e.current<<" str_pointer "<<e.str_pointer<<"\n";
+  for(unsigned file=0;file<2;++file){
+   const auto size=g_campaign->ai_script_size96(file);std::vector<uint8_t> bytes(size);
+   for(size_t i=0;i<size;++i)bytes[i]=g_campaign->ai_script_byte96(file,i);
+   dump(("-ai"+std::to_string(file)+".bin").c_str(),bytes);
+   out<<"ai_file "<<file<<" pointer "<<e.ai_script_pointers96[file]<<" size "<<size<<"\n";
+  }
+  std::map<uint32_t,uint32_t> ai(e.ai_script_words96.begin(),e.ai_script_words96.end());
+  for(const auto& word:ai)out<<"ai_word "<<word.first<<' '<<word.second<<"\n";
+  out<<"stat_text_pointer "<<e.stat_text_pointer96<<" stat_text_words "<<e.stat_text_words96.size()<<" graphics_words "<<e.graphics_words96.size()<<"\n";
+  std::map<uint32_t,uint32_t> graphics(e.graphics_words96.begin(),e.graphics_words96.end());
+  for(const auto& word:graphics)out<<"graphics "<<word.first<<' '<<word.second<<"\n";
+  std::map<uint32_t,uint32_t> buttons(e.button_words.begin(),e.button_words.end());
+  for(const auto& word:buttons)out<<"button_word "<<word.first<<' '<<word.second<<"\n";
+  for(unsigned id=0;id<250;++id){
+   const uint32_t base=0x5187e8u+id*12u;auto count=buttons.find(base),pointer=buttons.find(base+4);
+   if(count==buttons.end()||!count->second||count->second>64||pointer==buttons.end())continue;
+   out<<"button_set "<<id<<" count "<<count->second<<" pointer "<<pointer->second<<"\n";
+   const auto* data=g_campaign->eud95_button_blob95(e,pointer->second,count->second*20u);
+   if(!data){out<<"button_set_external "<<id<<"\n";continue;}
+   for(unsigned i=0;i<count->second;++i){auto b=g_campaign->eud95_decode_button95(data+i*20);
+    out<<"button "<<id<<' '<<i<<" position "<<b.position<<" icon "<<b.icon<<" requirement "<<b.requirement<<" action "<<b.action
+       <<" req_arg "<<b.req_arg<<" act_arg "<<b.act_arg<<" label "<<b.label<<" disabled_label "<<b.disabled_label<<"\n";
+   }
+  }
+  if(!graphics.empty()){
+   const auto& raw=g_ui->eud96_graphics_assets96();
+   for(unsigned kind=0;kind<raw.size();++kind){std::ofstream bytes(std::string(prefix)+"-graphics"+std::to_string(kind)+".bin",std::ios::binary);bytes.write(reinterpret_cast<const char*>(raw[kind].data()),raw[kind].size());}
+  }
+  for(unsigned owner=0;owner<8;owner++)out<<"owner "<<owner<<" head "<<e.heads[owner]<<" tail "<<e.tails[owner]<<"\n";
+  for(const auto& item:g_campaign->eud95_read_shadow)out<<"readonly "<<item.first<<" original "<<item.second.first<<" current "<<item.second.second<<"\n";
+  if(const auto* p=g_campaign->eud95_blob(e.current,2408)){
+   out<<"node prev "<<g_campaign->eud95_le(p)<<" next "<<g_campaign->eud95_le(p+4)<<" flags "<<g_campaign->eud95_le(p+2376)<<" cursor "<<unsigned(p[2407])<<"\n";
+   for(unsigned i=0;i<16;i++){out<<"condition "<<i;for(unsigned j=0;j<20;j+=4)out<<' '<<g_campaign->eud95_le(p+8+i*20+j);out<<"\n";}
+   for(unsigned i=0;i<64;i++){out<<"action "<<i;for(unsigned j=0;j<32;j+=4)out<<' '<<g_campaign->eud95_le(p+328+i*32+j);out<<"\n";}
+  }
+ }catch(...){std::cerr<<"Could not finish diagnostic dump\n";}
+}
+static void units96(){
+ for(int p=0;p<12;p++)for(auto* u:ptr(g_ui->st.player_units[p])){
+  if(g_ui->unit_dying(u)||g_ui->ut_turret(u))continue;
+  std::cout<<"UNIT owner="<<p<<" type="<<int(u->unit_type->id)<<" id="<<g_ui->get_unit_id(u).raw_value<<" x="<<u->position.x<<" y="<<u->position.y<<"\n";
+ }
+}
+static bool potato96(const std::string& map){const std::string name="Potatos Defense EUD.scx";return map.size()>=name.size()&&map.substr(map.size()-name.size())==name;}
+static bool training96(const std::string& map){const std::string name="Training(PVE).scx";return map.size()>=name.size()&&map.substr(map.size()-name.size())==name;}
+static const std::string chat96="compatibility check";
+static uint32_t chat_event96(){uint32_t value=0;need96(g_campaign->eud96_read_legacy96(0x58d900u,value),"Training chatEvent scratch unavailable");return value;}
+static uint32_t easy_choice96(bw_cmd& commands){
+ // This unchanged map's authored EASY branch is Bring(P1,Exactly1,Civilian,
+ // Location18). Select its placed chooser and use a normal move command.
+ // The map, not the harness, applies the difficulty and starts its waves.
+ need96(g_ui->st.current_frame==4,"Difficulty input was not scheduled after bootstrap");
+ const auto& location=g_ui->st.locations.at(17).area;
+ need96(location.from==xy(2048,192)&&location.to==xy(2112,256),"Potato EASY rectangle differs from authored location18");
+ unit_t* chooser=nullptr;
+ for(auto* u:ptr(g_ui->st.player_units[0]))if(!g_ui->unit_dying(u)&&g_ui->unit_is(u,UnitTypes::Terran_Civilian)
+     &&u->position.x>=2048&&u->position.x<=2304&&u->position.y>=192&&u->position.y<=416){need96(!chooser,"Ambiguous difficulty chooser");chooser=u;}
+ need96(chooser!=nullptr,"Potato difficulty chooser was not created");
+ uint32_t id=g_ui->get_unit_id(chooser).raw_value;commands.select(&id,1);commands.order(Orders::Move,xy(2080,224),0,false);
+ std::cout<<"PHASE ordinary difficulty move unit="<<id<<" destination=2080,224\n";return id;
+}
+struct movement96 {unit_t* unit=nullptr;uint32_t id=0;xy from{},target{};bool moved=false;};
+static movement96 normal_move96(bw_cmd& commands){
+ // Exercise the live command path after the map's setup. Prefer a worker;
+ // choose a nearby reachable clear position, without modifying any unit.
+ movement96 result;
+ const std::array<xy,8> offsets{{{64,0},{0,64},{-64,0},{0,-64},{48,48},{-48,48},{48,-48},{-48,-48}}};
+ for(int worker=1;worker>=0;--worker){
+  for(auto* u:ptr(g_ui->st.player_units[0])){
+   if(g_ui->unit_dying(u)||g_ui->us_hidden(u)||g_ui->ut_building(u)||g_ui->ut_turret(u)||g_ui->u_burrowed(u)
+       ||!g_ui->u_completed(u)||g_ui->unit_is_disabled(u)||g_ui->unit_is(u,UnitTypes::Special_Map_Revealer)
+       ||(worker&&!g_ui->ut_worker(u)))continue;
+   for(auto delta:offsets){const xy target=u->position+delta;
+    if(target.x<32||target.y<32||target.x>=int(g_ui->game_st.map_width)-32||target.y>=int(g_ui->game_st.map_height)-32)continue;
+    if(!g_ui->unit_type_can_fit_at(u->unit_type,target)||g_ui->is_blocked(u,target).first||!g_ui->is_reachable(u->position,target))continue;
+    const uint32_t id=g_ui->get_unit_id(u).raw_value;
+    if(!result.unit||id<result.id)result={u,id,u->position,target,false};break;
+   }
+  }
+  if(result.unit)break;
+ }
+ need96(result.unit!=nullptr,"Authored co-op setup produced no controllable mobile unit");
+ commands.select(&result.id,1);commands.order(Orders::Move,result.target,0,false);
+ std::cout<<"PHASE ordinary gameplay move unit="<<result.id<<" from="<<result.from.x<<','<<result.from.y<<" destination="<<result.target.x<<','<<result.target.y<<"\n";
+ return result;
+}
+static void smoke96(const std::string& map,int requested,int viewpoint,bool solo,bool probe){
+ load96(map,viewpoint,solo);const bool network=net_active;int initial=all89(),peak=initial;
+ std::vector<uint64_t> hashes;std::vector<uint8_t> saved,at720;std::set<uint32_t> observedUnits;
+ int createdLiveUnits=0,createdAfterStartup=0,enemyUnitsAfterStartup=0;uint64_t startupPayload=0;bool difficultyInput=false,chatIssued=false,chatSeen=false;movement96 movement;
+ auto observe=[&](bool first){for(int p=0;p<12;p++)for(auto* u:ptr(g_ui->st.player_units[p])){
+  if(u->map_owner||g_ui->unit_dying(u)||g_ui->ut_turret(u)||g_ui->unit_is(u,UnitTypes::Special_Map_Revealer))continue;
+  if(observedUnits.insert(g_ui->get_unit_id(u).raw_value).second&&!first){
+   ++createdLiveUnits;if(g_ui->st.current_frame>2){++createdAfterStartup;if(p==3||p==4)++enemyUnitsAfterStartup;}
+  }
+ }};observe(true);
+ for(int i=0;i<requested&&!g_ui->outcome;i++){
+  if(!probe&&potato96(map)&&g_ui->st.current_frame==4){need96(local96==0,"Potato authored difficulty is controlled by P1");easy_choice96(g_ui->cmds);difficultyInput=true;}
+  if(!probe&&!potato96(map)&&g_ui->st.current_frame==120){need96(local96==0,"Gameplay smoke input is controlled by P1");movement=normal_move96(g_ui->cmds);}
+  if(!probe&&training96(map)&&g_ui->st.current_frame==160){
+   need96(chat_event96()==0,"Training chatEvent was not idle before ordinary chat");
+   g_ui->cmd_eud_chat96(reinterpret_cast<const uint8_t*>(chat96.data()),chat96.size());chatIssued=true;
+  }
+  tick96();hashes.push_back(sync89());peak=std::max(peak,all89());observe(false);
+  if(chatIssued&&g_ui->st.current_frame<=224&&chat_event96()==1)chatSeen=true;
+  if(movement.unit&&g_ui->get_unit_id(movement.unit).raw_value==movement.id&&movement.unit->position!=movement.from)movement.moved=true;
+  if(g_ui->st.current_frame<=2)startupPayload=g_ui->st.eud95.payload_executed;
+  if(i%240==0)render89();
+  if(g_ui->st.current_frame==240)saved=network?net_save():save_game();
+  if(g_ui->st.current_frame==720)at720=world_bytes89();
+  if(g_ui->st.current_frame%600==0)std::cout<<"PHASE frame="<<g_ui->st.current_frame<<" units="<<all89()<<" payload="<<g_ui->st.eud95.payload_executed<<"\n";
+ }
+ render89();
+ const int frames=g_ui->st.current_frame,outcome=g_ui->outcome,finalUnits=all89();const auto stats=g_ui->st.eud95;const auto rasterFallbacks=g_ui->eud96_graphics_fallbacks96;
+ need96(frames==requested||outcome,"Map stopped without authored outcome");
+ need96(g_campaign->ai_error.empty(),("AI error: "+g_campaign->ai_error).c_str());
+ if(probe){if(std::getenv("STARDROID_EUD_DUMP_SUCCESS96"))dump96();units96();std::cout<<"RESULT {\"probeOnly\":true,\"frames\":"<<frames<<",\"payloadTriggers\":"<<stats.payload_executed<<",\"createdLiveUnits\":"<<createdLiveUnits
+  <<",\"wireframeOverlayWords\":"<<stats.graphics_words96.size()<<",\"statTextPointer\":"<<stats.stat_text_pointer96<<",\"statTextOverlayWords\":"<<stats.stat_text_words96.size()<<",\"wireframeRasterFallbacks\":"<<rasterFallbacks<<"}\n";return;}
+ need96(stats.reads>0,"EUD map performed no virtual memory read");
+ need96(stats.payload_executed>0,"Compiled EUD map never executed its payload");
+ need96(createdLiveUnits>0,"Compiled EUD map created no live gameplay unit");
+ if(frames>=240)need96(stats.payload_executed>startupPayload,"EUD program stopped after bootstrap");
+ if(potato96(map)&&frames>=1200){need96(difficultyInput,"Potato difficulty was not chosen");need96(enemyUnitsAfterStartup>0,"Potato authored waves created no enemy after startup");}
+ if(!potato96(map)&&frames>=240)need96(movement.moved,"Normal movement command did not move an authored co-op unit");
+ if(training96(map)&&frames>=240)need96(chatIssued&&chatSeen,"Original Training chatEvent did not recognize framed ordinary chat");
+ const auto replay=native_replay::save();bool saveVerified=false;
+ if(!saved.empty()&&!at720.empty()){
+  if(network)net_restore(saved);else restore_game(saved);
+  need96(g_ui->st.current_frame==240,"Saved checkpoint frame differs");
+  while(g_ui->st.current_frame<720&&!g_ui->outcome)tick96();
+  compare_world89(at720,"Original EUD map save continuation diverged");saveVerified=true;
+ }
+ need96(frames<720||saveVerified,"Long run lacks verified save continuation");
+ need96(!replay.empty(),"Original map failed to export a replay");
+ std::cout<<"PHASE replay frames="<<frames<<"\n";native_replay::open(replay.data(),replay.size());
+ for(int i=0;i<frames;i++){native_step();if(sync89()!=hashes[i]){std::cerr<<"Replay mismatch frame "<<i+1<<'\n';need96(false,"Replay diverged at a simulation frame");}++checks96;}
+ std::cout<<"RESULT {\"frames\":"<<frames<<",\"requestedFrames\":"<<requested<<",\"viewpoint\":"<<local96<<",\"solo\":"<<(solo?"true":"false")
+  <<",\"outcome\":"<<outcome<<",\"initialUnits\":"<<initial<<",\"peakUnits\":"<<peak<<",\"finalUnits\":"<<finalUnits
+  <<",\"eudReads\":"<<stats.reads<<",\"eudWrites\":"<<stats.writes<<",\"eudExecutedTriggers\":"<<stats.executed<<",\"eudPayloadTriggers\":"<<stats.payload_executed
+  <<",\"createdLiveUnits\":"<<createdLiveUnits<<",\"payloadTriggersAfterStartup\":"<<(stats.payload_executed-startupPayload)
+  <<",\"createdUnitsAfterStartup\":"<<createdAfterStartup<<",\"createdEnemyUnitsAfterStartup\":"<<enemyUnitsAfterStartup
+  <<",\"authoredDifficultyMoveIssued\":"<<(difficultyInput?"true":"false")
+  <<",\"ordinaryGameplayMoveVerified\":"<<(movement.moved?"true":"false")
+  <<",\"authoredChatEventVerified\":"<<(chatSeen?"true":"false")
+  <<",\"wireframeOverlayWords\":"<<stats.graphics_words96.size()<<",\"statTextPointer\":"<<stats.stat_text_pointer96<<",\"statTextOverlayWords\":"<<stats.stat_text_words96.size()<<",\"wireframeRasterFallbacks\":"<<rasterFallbacks
+  <<",\"saveContinuationVerified\":"<<(saveVerified?"true":"false")<<",\"replayVerified\":true,\"replayFrames\":"<<frames<<",\"checks\":"<<checks96<<",\"fullPlaythrough\":false}\n";
+}
+static std::vector<uint64_t> viewpoint96(const std::string& map,int viewpoint,int requested){
+ load96(map,viewpoint);std::vector<uint64_t> hashes;bool chatSeen=false;
+ for(int frame=0;frame<requested&&!g_ui->outcome;frame+=4){
+  std::array<std::vector<uint8_t>,8> batches;
+  // Every peer receives precisely the same complete input stream. Initial
+  // logical cameras are explicit; the local device's projection is irrelevant.
+  if(frame==0)for(int p:humans96){a_vector<uint8_t> out;bw_cmd cmd(out);cmd.eud_camera95({0,0});batches[p].assign(out.begin(),out.end());}
+  if(frame==4&&potato96(map)){a_vector<uint8_t> out;bw_cmd cmd(out);easy_choice96(cmd);batches[0].assign(out.begin(),out.end());}
+  if(frame==120&&!potato96(map)){a_vector<uint8_t> out;bw_cmd cmd(out);normal_move96(cmd);batches[0].assign(out.begin(),out.end());}
+  if(frame==160&&training96(map)){a_vector<uint8_t> out;bw_cmd cmd(out);cmd.eud_chat96(reinterpret_cast<const uint8_t*>(chat96.data()),chat96.size());batches[0].assign(out.begin(),out.end());}
+  net_apply_all(batches);for(int i=0;i<4&&frame+i<requested&&!g_ui->outcome;i++){net_step();hashes.push_back(net_hash());if(training96(map)&&frame>=160&&frame<224&&chat_event96()==1)chatSeen=true;}
+  if(frame==400){auto before=world89();auto saved=net_save();net_restore(saved);need96(world89()==before,"Viewpoint checkpoint changed simulation");}
+ }
+ if(training96(map)&&requested>=240)need96(chatSeen,"Training chatEvent depends on local viewpoint");
+ return hashes;
+}
+int main(int argc,char**argv){try{
+ std::cout.setf(std::ios::unitbuf);need96(argc>=4,"Usage: native-eud-maps96 CORE MAP smoke|solo|probe|viewpoints [FRAMES] [VIEWPOINT]");
+ core89(argv[1]);std::string map=argv[2],mode=argv[3];int frames=argc>4?std::stoi(argv[4]):6000,viewpoint=argc>5?std::stoi(argv[5]):-1;
+ if(mode=="smoke"||mode=="solo"||mode=="probe")smoke96(map,frames,viewpoint,mode=="solo",mode=="probe");
+ else if(mode=="viewpoints"){
+  load96(map);const auto humans=humans96;need96(humans.size()>1,"Viewpoint test needs two authored human slots");std::vector<uint64_t> first;
+  for(int p:humans){auto hashes=viewpoint96(map,p,frames);if(first.empty())first=hashes;else need96(first==hashes,"Canonical EUD state depends on local viewpoint");}
+  std::cout<<"RESULT {\"viewpointFrames\":"<<first.size()<<",\"humanViewpoints\":"<<humans.size()<<",\"viewpointIndependent\":true,\"checks\":"<<checks96<<"}\n";
+ }else throw std::runtime_error("Unknown original-map test mode");
+ close_game();std::cout<<"PASS "<<checks96<<" original-map EUD checks\n";return 0;
+}catch(const std::exception& e){dump96();std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}

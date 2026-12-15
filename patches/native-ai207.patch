@@ -1,0 +1,108 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -760,8 +760,30 @@
+         }
+         ai_transport_requests(owner,spaces,req,true);
+     }
++    bool paced_normal207() const {
++        return st.normal_waves207 && melee_ai && melee_ai_level == 1;
++    }
++    int regroup_remaining207(int owner) const {
++        // All expansion towns and the reserve manager share the owner's last
++        // strategic launch. This timestamp already participates in saves and sync.
++        const int last = region_policy112s[owner].started;
++        if (!paced_normal207() || last <= 0 || last > ai_clock) return 0;
++        return std::max(0, 3600 - (ai_clock - last));
++    }
++    void add_wave_units207(int owner, town& a, int type, int count) {
++        if (paced_normal207() && st.players[owner].race == race_t::terran &&
++            type == int(UnitTypes::Terran_Firebat) && game_st.unit_type_allowed[owner][UnitTypes::Terran_Marine]) {
++            // Keep two close-range specialists; fill the rest of the ordered wave with riflemen.
++            const int firebats = std::min(count, std::max(0, 2 - a.wave[type]));
++            a.wave[type] += firebats;
++            type = int(UnitTypes::Terran_Marine);
++            count -= firebats;
++        }
++        a.wave[type] = std::min(200, a.wave[type] + count);
++    }
+     void ai_attack(int owner,bool all=false) {
+         if(original_ai112()){ai_attack112(owner,all);return;}
++        if (regroup_remaining207(owner) > 0) return;
+         auto& a=ai_town(owner); auto need=a.wave;
+         a_vector<unit_t*> battlecruisers;
+         int sent=0;
+@@ -813,7 +835,11 @@
+                     }
+             }
+         }
+-        if(sent){++a.attacks;ai_trace=format("P%d wave %d: %d units at frame %d",owner+1,a.attacks,sent,st.current_frame);}
++        if (sent) {
++            if (paced_normal207()) region_policy112s[owner].started = ai_clock;
++            ++a.attacks;
++            ai_trace=format("P%d wave %d: %d units at frame %d", owner+1, a.attacks, sent, st.current_frame);
++        }
+     }
+     void ai_random_suicide(int owner) {
+         // send_suicide(1), used by SuiR in Dunes of Shakuras, is a per-unit
+@@ -995,7 +1021,7 @@
+                     ai_end_attack112(t.owner,region_policy112s[t.owner].attack_phase==1);
+                 }
+                 a.wave.fill(0); break;
+-            case 12: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid attack unit",op);break;}a.wave[type]=std::min(200,a.wave[type]+n);break;}
++            case 12: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid attack unit",op);break;}add_wave_units207(t.owner,a,type,n);break;}
+             case 13: // Original skirmish preparation runs alongside the build script.
+                 if(melee_ai&&melee_ai_level==3){
+                     if(std::any_of(a.wave.begin(),a.wave.end(),[](int n){return n>0;}))ai_attack112(t.owner);
+@@ -1012,7 +1038,14 @@
+                     break;
+                 }
+                 if(original_ai112()&&(!ai_attack112(t.owner)||region_policy112s[t.owner].attack_phase==1)){t.pc=at;t.wake=ai_clock+30;return;}
+-                if(!original_ai112())ai_attack(t.owner);break;
++                if(!original_ai112()) {
++                    const int wait = regroup_remaining207(t.owner);
++                    if (wait && std::any_of(a.wave.begin(),a.wave.end(),[](int n){return n>0;})) {
++                        t.pc=at;t.wake=ai_clock+wait;return;
++                    }
++                    ai_attack(t.owner);
++                }
++                break;
+             case 15: if(!ai_secure112(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}break;
+             case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
+                 {int n=ai_read(t,1),type=ai_read(t,2);if(!t.done)ai_defence_add96(t.owner,unsigned(op-19),n,type);}break;
+@@ -1123,7 +1156,7 @@
+                 int count=st.unit_counts[t.owner][UnitTypes(type)];
+                 if(type==5)count+=st.unit_counts[t.owner][UnitTypes::Terran_Siege_Tank_Siege_Mode];
+                 if(type==30)count+=st.unit_counts[t.owner][UnitTypes::Terran_Siege_Tank_Tank_Mode];
+-                a.wave[type]=std::min(200,a.wave[type]+std::max(minimum,count-saved));break;}
++                add_wave_units207(t.owner,a,type,std::max(minimum,count-saved));break;}
+             case 84: {int minerals=ai_read(t,2),gas=ai_read(t,2),dest=ai_read(t,2);
+                 if(!t.done&&st.current_minerals[t.owner]>=minerals&&st.current_gas[t.owner]>=gas)t.pc=dest;break;}
+             case 87: case 88: {int p=ai_read(t,1);if(p>=8){ai_fail(t,"invalid vision player",op);break;}if(op==87)st.shared_vision[p]|=1<<t.owner;else st.shared_vision[p]&=~(1<<t.owner);break;}
+@@ -1160,7 +1193,7 @@
+                 if(!t.done&&(comparison?difficulty>value:difficulty<value))t.pc=dest;break;}
+             case 96: {int count=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
+                 if(type>=228){ai_fail(t,"invalid easy_attack unit",op);break;}
+-                if(region_policy112s[t.owner].difficulty==0)a.wave[type]=std::min(200,a.wave[type]+count);break;}
++                if(region_policy112s[t.owner].difficulty==0)add_wave_units207(t.owner,a,type,count);break;}
+             case 99: if(region_policy112s[t.owner].attack_phase){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}break;
+             case 100: if(original_ai112())ai_attack112(t.owner,false,true);else ai_attack(t.owner);break;
+             case 110: // help_iftrouble
+@@ -2478,7 +2511,7 @@
+     }
+     void ai_terran_normal_requests140(int owner,a_vector<request>& req) {
+         if(!custom_melee_ai112()||melee_ai_level!=1||st.players[owner].race!=race_t::terran)return;
+-        if(ai_clock>3600){ai_request(req,0,12,76);ai_request(req,32,4,75);}
++        if(ai_clock>3600){ai_request(req,0,12,76);ai_request(req,32,paced_normal207()?2:4,75);}
+         if(ai_clock>6000){
+             ai_request(req,111,2,81);
+             ai_request(req,5,2,78);ai_request(req,3,4,77);ai_request(req,2,4,74);
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -257,6 +257,7 @@
+ 	bool updated_rules197 = true;
+ 	bool updated_rules198 = true;
+ 	bool updated_rules200 = true;
++	bool normal_waves207 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;

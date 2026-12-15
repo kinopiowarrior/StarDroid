@@ -1,0 +1,184 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -768,6 +768,20 @@
+ 		int volume = 0;
+ 	};
+ 	a_vector<sound_channel> sound_channels;
++    // Keep the 32 combat/selection slots intact. These two otherwise unused
++    // native-mixer slots cannot be stolen by effects or same-type acknowledgements.
++    static constexpr int game_sound_channels151 = 32;
++    static constexpr int ready_sound_channel151 = 32, rescue_sound_channel151 = 33;
++    bool notification_playing151(int channel) const {
++        return channel >= 0 && size_t(channel) < sound_channels.size()
++            && native_sound::is_playing(channel);
++    }
++    bool play_notification151(int id, int channel, const unit_type_t* type = nullptr) {
++        if (size_t(channel) >= sound_channels.size() || notification_playing151(channel)) return false;
++        auto serial = sound_play_serial;
++        play_sound_impl151(id, xy(), nullptr, false, channel, type);
++        return sound_play_serial != serial;
++    }
+ 
+ 	void set_volume(int volume) {
+ 		if (volume < 0) volume = 0;
+@@ -783,6 +797,7 @@
+ 	sound_channel* get_sound_channel(int priority) {
+ 		sound_channel* r = nullptr;
+ 		for (auto& c : sound_channels) {
++            if (&c - sound_channels.data() >= game_sound_channels151) break;
+ 			if (c.playing) {
+ 				if (!native_sound::is_playing(&c - sound_channels.data())) {
+ 					c.playing = false;
+@@ -793,6 +808,7 @@
+ 		if (r) return r;
+ 		int best_prio = priority;
+ 		for (auto& c : sound_channels) {
++            if (&c - sound_channels.data() >= game_sound_channels151) break;
+ 			// Combat effects must not evict a selected-unit voice.
+ 			if (c.flags & (0x20 | 2)) continue;
+ 			if (c.priority < best_prio) {
+@@ -805,6 +821,10 @@
+ 
+ 	uint64_t sound_play_serial = 0; // UI only: count sounds that actually started.
+ 	virtual void play_sound(int id, xy position, const unit_t* source_unit, bool add_race_index) override {
++        play_sound_impl151(id, position, source_unit, add_race_index);
++    }
++    void play_sound_impl151(int id, xy position, const unit_t* source_unit, bool add_race_index,
++            int notification_channel = -1, const unit_type_t* notification_type = nullptr) {
+ 		if (global_volume == 0) return;
+ 		if (!sound_audible(source_unit, position)) return;   // nothing heard through the fog
+ 		if (add_race_index) id += 1;
+@@ -828,7 +848,7 @@
+ 		if (!s) return;
+ 
+ 		auto now = clock.now();
+-		if (now - last_played_sound[id] <= std::chrono::milliseconds(80)) return;
++		if (notification_channel < 0 && now - last_played_sound[id] <= std::chrono::milliseconds(80)) return;
+ 		last_played_sound[id] = now;
+ 
+ 		const sound_type_t* sound_type = get_sound_type((Sounds)id);
+@@ -864,16 +884,16 @@
+ //				if (left) pan = -pan;
+ //			}
+ 
+-			const unit_type_t* unit_type = source_unit ? source_unit->unit_type : nullptr;
+-
+-			if (sound_type->flags & 0x10) {
++			const unit_type_t* unit_type = notification_type ? notification_type : source_unit ? source_unit->unit_type : nullptr;
++
++			if (notification_channel < 0 && (sound_type->flags & 0x10)) {
+ 				for (auto& c : sound_channels) {
+ 					if (c.playing && c.sound_type == sound_type) {
+ 						if (native_sound::is_playing(&c - sound_channels.data())) return;
+ 						c.playing = false;
+ 					}
+ 				}
+-			} else if (sound_type->flags & 2 && unit_type) {
++			} else if (notification_channel < 0 && (sound_type->flags & 2) && unit_type) {
+ 				for (auto& c : sound_channels) {
+ 					if (c.playing && c.unit_type == unit_type && c.flags & 2) {
+ 						if (native_sound::is_playing(&c - sound_channels.data())) return;
+@@ -882,7 +902,7 @@
+ 				}
+ 			}
+ 
+-			auto* c = get_sound_channel(sound_type->priority);
++			auto* c = notification_channel >= 0 ? &sound_channels[notification_channel] : get_sound_channel(sound_type->priority);
+ 			if (c) {
+ 				native_sound::play(c - sound_channels.data(), &*s, (128 - 4) * (volume * global_volume / 100) / 100, pan);
+ 				c->serial=++sound_play_serial;
+@@ -924,10 +944,10 @@
+ 			sound_filenames[i] = tbl[index];
+ 		}
+ 		native_sound::frequency = 44100;
+-		native_sound::channels = 32;
++		native_sound::channels = 34;
+ 		native_sound::init();
+ 
+-		sound_channels.resize(32);
++		sound_channels.resize(34);
+ 
+ 		load_data_file(images_tbl.data, "arr/images.tbl");
+ 
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -366,6 +366,31 @@
+ 	// share a ready notification. Remember the completed type as well as the ID.
+ 	a_unordered_map<uint32_t, int> announced;
+ 	int ready_notifications = 0, last_ready_sound = -1, last_ready_type = -1;
++    struct ready_notice151 { int sound, type, frame; };
++    a_vector<ready_notice151> ready_queue151;
++    void queue_ready151(int sound, const unit_type_t* type) {
++        if (sound < 0 || size_t(sound) >= sound_filenames.size() || spectator || campaign_speech_muted || global_volume == 0) return;
++        // A simultaneous batch of the same unit gets one line. Different unit
++        // types can wait briefly without losing their voice to SCV selection.
++        if (notification_playing151(ready_sound_channel151)
++            && sound_channels[ready_sound_channel151].sound_type == get_sound_type(Sounds(sound))) return;
++        for (const auto& notice : ready_queue151) if (notice.sound == sound) return;
++        if (ready_queue151.size() < 16) ready_queue151.push_back({sound, int(type->id), st.current_frame});
++    }
++    void poll_ready151() {
++        if (spectator || campaign_speech_muted || global_volume == 0) {ready_queue151.clear();return;}
++        if (notification_playing151(ready_sound_channel151)) return;
++        while (!ready_queue151.empty()) {
++            auto notice = ready_queue151.front();ready_queue151.erase(ready_queue151.begin());
++            // Do not deliver old production chatter after a long busy period.
++            if (st.current_frame - notice.frame > 120) continue;
++            const auto* type = get_unit_type(UnitTypes(notice.type));
++            if (play_notification151(notice.sound, ready_sound_channel151, type)) {
++                if (!ut_building(type)) {ready_portrait_serial=sound_play_serial;ready_portrait_type=notice.type;}
++                return;
++            }
++        }
++    }
+     uint64_t ready_portrait_serial=0;
+     int ready_portrait_type=-1;
+     int production_portrait() const {
+@@ -2724,7 +2749,9 @@
+ 		}
+ 		last_rescue_sound = 32 + int(race);
+ 		++rescue_notifications;
+-		play_sound(last_rescue_sound, xy(), nullptr, false);
++        // Drop rescue events while the original cue is playing. Never queue a
++        // base's individual ownership changes or restart/stack their clips.
++        if (!campaign_speech_muted) play_notification151(last_rescue_sound, rescue_sound_channel151);
+ 	}
+ 
+ 	// Campaigns use their original trigger text instead of melee elimination notices.
+@@ -2770,9 +2797,7 @@
+ 					last_ready_type = int(u->unit_type->id); last_ready_sound = ready_sound_for(u);
+ 					++ready_notifications;
+ 					// Production completion is a global acknowledgement, including offscreen units.
+-                    auto serial=sound_play_serial;
+-					play_sound(last_ready_sound, xy(), u, false);
+-                    if (sound_play_serial!=serial&&!ut_building(u)) {ready_portrait_serial=sound_play_serial;ready_portrait_type=last_ready_type;}
++                    queue_ready151(last_ready_sound, u->unit_type);
+ 					ping_minimap(u, 0);
+ 				}
+ 			}
+@@ -2781,6 +2806,7 @@
+ 			last_stim[id] = u->stim_timer ? 1 : 0;
+ 			last_life[id] = life;
+ 		}
++		poll_ready151();
+ 		poll_advisor();
+ 		events_seeded = true;
+ 		check_last_standing();
+@@ -3161,7 +3187,7 @@
+         if(ut_resource_depot(pending_build))
+             for(auto* n:find_units_noexpand({xy((tx-3)*32,(ty-3)*32),xy((tx+w+3)*32,(ty+h+3)*32)}))
+                 if(ut_resource(n))return 851;
+-        return pending_land?862:855;
++        return pending_land || pending_addon ? 862 : 855;
+     }
+     int landing_error_sound(bool interrupted) const {
+         return find_sound(interrupted ? "TAdErr03" : "TAdErr04");
+@@ -3174,7 +3200,7 @@
+     }
+     int placement_error_sound(int index) {
+         int race=int(primary_selected()?unit_race(primary_selected()):my_race);
+-        if (pending_land || index==862) return landing_error_sound(false);
++        if (pending_land || pending_addon || index==862) return landing_error_sound(false);
+         if (race==0) return find_sound("ZDrErr00");
+         if (race==1) return find_sound(index==852 ? "TSCErr00" : "TSCErr01");
+         return find_sound(index==860 ? "PPrErr01" : "PPrErr00");

@@ -1,0 +1,48 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -261,6 +261,7 @@
+ 	// Encoded in snapshot metadata, outside the historical world byte layout.
+ 	bool eud_fields168 = true;
+ 	bool eud_fields169 = true;
++	bool eud_fields171 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -21047,6 +21048,7 @@
+ 	void reset() {
+ 		st.eud_fields168 = true;
+ 		st.eud_fields169 = true;
++		st.eud_fields171 = true;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -167,6 +167,27 @@
+         eud95_fault("incomplete image GRP alias consumed",pending.first);
+ }
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
++    // Verified 1.16.1 player loss/kill totals and destruction scores, twelve
++    // DWORDs per table (retail 488B36..488BCA). These are live native counters,
++    // never detached scratch values. Old bytecode subtracts bits and restores
++    // them within a trigger pass; the read shadow enforces that restoration.
++    // Persistent edits remain unsupported until all aggregate aliases have a
++    // writable contract. Old save/replay ABIs retain their previous views.
++    if(st.eud_fields171&&address>=0x581e74u&&address<0x582084u) {
++        static constexpr uint32_t bases[]={0x581e74u,0x581ea4u,0x581f04u,0x581fc4u,0x581ff4u,0x582054u};
++        for(unsigned table=0;table<6;++table)if(address>=bases[table]&&address<bases[table]+48u){
++            const unsigned player=(address-bases[table])/4;
++            switch(table){
++            case 0:value=scenario_death_count95(int(player),230);break;
++            case 1:value=scenario_kill_count95(int(player),230);break;
++            case 2:value=scenario_score(int(player),4);break;
++            case 3:value=scenario_death_count95(int(player),231);break;
++            case 4:value=scenario_kill_count95(int(player),231);break;
++            default:value=scenario_score(int(player),5);break;
++            }
++            return true;
++        }
++    }
+     if(address>=0x51ced0u&&address<0x51de6cu)return eud95_read_dword(address,value);
+     if(eud109_readonly_image_grp109(address,value))return true;
+     if(eud101_read_repulse101(address,value))return true;

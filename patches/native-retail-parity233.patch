@@ -1,0 +1,277 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -212,6 +212,7 @@
+ 	bool retail_parity230 = true;
+ 	bool retail_parity231 = true;
+ 	bool retail_parity232 = true;
++	bool retail_parity233 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1917,16 +1918,17 @@
+ 		return xy_direction(relpos);
+ 	}
+ 
+-	bool unit_target_in_attack_angle(const unit_t* u, xy target_pos, const weapon_type_t* weapon) const {
++	bool unit_target_in_attack_angle(unit_t* u, xy target_pos, const weapon_type_t* weapon) const {
+ 		auto dir = xy_direction(target_pos - u->sprite->position);
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) {
+-			error("unit_target_in_attack_angle lurker: unreachable?");
+-			// For some reason, this field is set here for lurkers, but I would really like u to be const.
+-			// todo: figure out if it is necessary.
+-			//u->heading = dir;
+-			return true;
+-		}
+-		return fp8::extend(dir - u->heading).abs() <= weapon->attack_angle;
++			// 475BE0 writes the heading byte directly, without turning the
++			// sprite or resetting the movement state, even during acquisition.
++			if (game_st.retail_parity233) u->heading = dir;
++			return true;
++		}
++		// A fixed air-only attacker uses the ground slot for the facing
++		// check too. PC row 130 points into zero padding after the table.
++		return fp8::extend(dir - u->heading).abs() <= (weapon ? weapon->attack_angle : 0_fp8);
+ 	}
+ 
+ 	int weapon_max_range(const unit_t* u, const weapon_type_t* w) const {
+@@ -1974,7 +1976,7 @@
+ 		int d = units_distance(unit_main_unit(u), target);
+ 		if (w->min_range && d <= w->min_range) return false;
+ 		int max_range = weapon_max_range(u, w);
+-		max_range += unit_target_movement_range(u, target);
++		max_range += unit_target_movement_range(game_st.retail_parity233 ? unit_attacking_unit(u) : u, target);
+ 		return d <= max_range;
+ 	}
+ 
+@@ -1982,9 +1984,9 @@
+ 		if (!unit_can_see_target(u, target)) return true;
+ 		auto* w = unit_target_weapon(u, target);
+ 		if (!w) return false;
+-		int d = units_distance(u, target);
++		int d = units_distance(game_st.retail_parity233 ? unit_main_unit(u) : u, target);
+ 		int max_range = weapon_max_range(u, w);
+-		max_range += unit_target_movement_range(u, target);
++		max_range += unit_target_movement_range(game_st.retail_parity233 ? unit_attacking_unit(u) : u, target);
+ 		return d > max_range;
+ 	}
+ 
+@@ -2113,25 +2115,25 @@
+ 		return units_distance(unit_main_unit(u), target) <= range;
+ 	}
+ 
+-	auto get_default_priority_targets(const unit_t* u, int min_distance, int max_distance) const {
++	auto get_default_priority_targets(unit_t* u, int min_distance, int max_distance) const {
+ 		xy pos = u->sprite->position;
+ 		rect bounds { { pos.x - max_distance - 64, pos.y - max_distance - 64 }, { pos.x + max_distance + 64, pos.y + max_distance + 64 } };
+ 		const unit_t* main_unit = unit_main_unit(u);
+-		const unit_t* attacking_unit = unit_attacking_unit(u);
++		unit_t* attacking_unit = unit_attacking_unit(u);
+ 		bool can_turn = u_can_turn(attacking_unit);
+ 		std::array<static_vector<unit_t*, 0x10>, 6> targets {};
+ 		for (unit_t* target : find_units_noexpand(bounds)) {
+ 			if (target == u) continue;
+ 			if (!unit_target_is_enemy(u, target)) continue;
+ 			if (!unit_target_is_visible(u, target)) continue;
+-			if (!unit_can_attack_target(u, target) || cannot_chase223(u, target)) continue;
++			if (!unit_can_attack_target(u, target)) continue;
+ 			int distance = units_distance(main_unit, target);
+ 			if (distance > max_distance) continue;
+ 			if (min_distance && distance <= min_distance) continue;
+ 			if (!can_turn) {
+-				if (!attacking_unit->unit_type->ground_weapon) error("get_default_priority_targets: null ground weapon");
+ 				if (!unit_target_in_attack_angle(attacking_unit, target->sprite->position, attacking_unit->unit_type->ground_weapon)) continue;
+ 			}
++			if (cannot_chase223(u, target)) continue;
+ 			int prio = unit_target_attack_priority(u, target);
+ 			if (targets[prio].size() < 0x10) targets[prio].push_back(target);
+ 		}
+@@ -2152,7 +2154,7 @@
+ 		if (game_st.retail_parity224 && scenario_ai_guard_home112(u, home)) return true;
+ 		return (ut_worker(u) || ut_building(u)) && has_computer_town222(u->owner);
+ 	}
+-	unit_t* find_acquire_target(const unit_t* u) const {
++	unit_t* find_acquire_target(unit_t* u) const {
+ 		int acq_range = unit_target_acquisition_range(u);
+ 		const bool computer = game_st.retail_parity222 && uses_computer_acquisition222(u);
+ 		if (u_in_bunker(u)) acq_range += 2;
+@@ -2184,7 +2186,7 @@
+ 		return nullptr;
+ 	}
+ 
+-	unit_t* find_acquire_random_target(const unit_t* u) {
++	unit_t* find_acquire_random_target(unit_t* u) {
+ 		int acq_range = unit_target_acquisition_range(u);
+ 		if (u_in_bunker(u)) acq_range += 2;
+ 
+@@ -7483,7 +7485,7 @@
+ 					} else success = false;
+ 				}
+ 				if (!success) {
+-					// todo: callback for sound
++					if (game_st.retail_parity233) on_landing_interrupted(u);
+ 					remove_one_order(u, get_order_type(Orders::DroneBuild));
+ 					cancel_build_queue(u);
+ 					set_unit_order(u, u->unit_type->return_to_idle);
+@@ -7503,7 +7505,7 @@
+ 						queue_order_front(u, get_order_type(Orders::ResetCollision), {});
+ 					}
+ 				} else {
+-					// todo: callback for sound
++					if (game_st.retail_parity233) on_landing_interrupted(u);
+ 					remove_one_order(u, get_order_type(Orders::DroneBuild));
+ 					cancel_build_queue(u);
+ 					if (u->sprite->images.back().modifier == 10) u->sprite->images.back().offset.y = 7;
+@@ -8215,7 +8217,7 @@
+ 				u_set_status_flag(u, unit_t::status_flag_can_move);
+ 				reset_movement_state(u);
+ 				u->eud_buttonset169 = 0xffff; // Fusion completion restores the Archon's card.
+-				// todo: callback for sound
++				if (game_st.retail_parity233) on_morph_ready225(u);
+ 				set_queued_order(u, false, u->unit_type->human_ai_idle, {});
+ 				u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 				order_done(u);
+@@ -9294,7 +9296,7 @@
+ 		if (u_grounded_building(u)) {
+ 			if (unit_race(u) == race_t::terran) find_and_connect_addon(u);
+ 		} else {
+-			// todo: callback for sound (morph)
++			if (game_st.retail_parity233) on_morph_ready225(u);
+ 		}
+ 		return true;
+ 	}
+--- a/ctf105.h
++++ b/ctf105.h
+@@ -1,6 +1,6 @@
+ // Classic flag-beacon and flag orders. Included inside state_functions.
+ // Retail 1.16.1 witnesses: 4E3FB0/4E4130/4E41A0/4E4210,
+-// 440930, 4F3B70, 4F3CA0, 4F3E10 and 4F3EA0. No host callbacks.
++// 440930, 4F3B70, 4F3CA0, 4F3E10 and 4F3EA0.
+ bool unit_is_flag_beacon105(unit_type_autocast u) const {
+     return u->id >= UnitTypes::Special_Zerg_Flag_Beacon && u->id <= UnitTypes::Special_Protoss_Flag_Beacon;
+ }
+@@ -79,6 +79,7 @@
+     }
+     beacon->main_order_timer=15;
+ }
++virtual void on_beacon_error233(unit_t*, int) {}
+ void order_CTFCOPPlace105(unit_t* u) {
+     if(!unit_is_flag_beacon105(u)){set_unit_order(u,get_order_type(Orders::Nothing));return;}
+     const xy pos=u->order_target.pos;
+@@ -91,6 +92,19 @@
+         if(u_grounded_building(u))set_unit_tiles_occupied(u,u->sprite->position);
+         refresh_unit_vision(u);
+         u->ctf_placed105=true;
++    } else if (game_st.retail_parity233 && !u->ctf_placed105 && scenario_elapsed_seconds()<=600) {
++        // CTFCOP2 is validated again at execution. It uses the placement
++        // response, even if the user has since selected a different unit.
++        const xy size=u->unit_type->placement_size/32;
++        int message=855;
++        if(tile.x<0 || tile.y<0 || tile.x+size.x>int(game_st.map_tile_width) ||
++            tile.y+size.y>int(game_st.map_tile_height))message=853;
++        else if(!u_flying(u) && !u_grounded_building(u) && !is_reachable(u,tile*32))message=861;
++        else {
++            for(int y=tile.y;y<tile.y+size.y;++y)for(int x=tile.x;x<tile.x+size.x;++x)
++                if(st.tiles[y*game_st.map_tile_width+x].explored & (1<<u->owner))message=856;
++        }
++        on_beacon_error233(u,message);
+     }
+     set_unit_order(u,get_order_type(Orders::CTFCOPInit));
+ }
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -446,9 +446,18 @@
+     void on_morph_ready225(unit_t* u) override {
+         if(u->owner!=my_player || spectator || listening_to_replay223())return;
+         on_trigger_create224(u);
+-        if(!events_seeded || !announces_ready(u))return;
++        if(!events_seeded)return;
++        if(game_st.retail_parity233 && !game_st.hero_mode) {
++            // The training/morph callbacks read the authored row. Even a
++            // silent row is a completion, unlike a refused placement.
++            if(unit_is(u,UnitTypes::Protoss_Interceptor) || unit_is(u,UnitTypes::Protoss_Scarab) ||
++                unit_speech_muted()) return;
++            last_ready_sound=u->unit_type->ready_sound;
++        } else {
++            if(!announces_ready(u))return;
++            last_ready_sound=ready_sound_for(u);
++        }
+         last_ready_type=int(u->unit_type->id);
+-        last_ready_sound=ready_sound_for(u);
+         ++ready_notifications;
+         unit_ready223(u,last_ready_sound);
+     }
+@@ -466,7 +475,7 @@
+     }
+     void unit_ready223(unit_t* unit,int sound) {
+         if (listening_to_replay223() || unit_speech_muted())return;
+-        if ((sound_flags223 & 1) && sound>=0)
++        if ((sound_flags223 & 1) && sound>=(game_st.retail_parity233 ? 1 : 0))
+             play_sound_impl151(sound,unit->sprite->position,unit,false,-1,nullptr,true,99);
+         if (game_st.retail_parity224) unit_notice224(unit,sound);
+         else if (!ut_building(unit)) notice_portrait223(unit,sound);
+@@ -4114,24 +4123,44 @@
+         if(ut_resource_depot(pending_build))
+             for(auto* n:find_units_noexpand({xy((tx-3)*32,(ty-3)*32),xy((tx+w+3)*32,(ty+h+3)*32)}))
+                 if(ut_resource(n))return 851;
+-        return pending_land || pending_addon ? 862 : 855;
++        return pending_land || (!game_st.retail_parity233 && pending_addon) ? 862 : 855;
++    }
++    // The same WAV can occur in several sfxdata rows with different priorities,
++    // retrigger limits and duplicate filters. Use the row for this order/stage.
++    static int site_sound233(const unit_type_t* type, bool landing, bool interrupted) {
++        auto flags=type->group_flags;
++        const int race=flags & GroupFlags::Zerg ? 0 : flags & GroupFlags::Protoss ? 2 :
++            flags & GroupFlags::Terran ? 1 : 4;
++        return (landing ? 141 : 159) + (interrupted ? 3 : 0) + race;
+     }
+     int landing_error_sound(bool interrupted) const {
+         return find_sound(interrupted ? "TAdErr03" : "TAdErr04");
+     }
+     void placement_notice224(const unit_t* unit,int sound) {
++        if (game_st.retail_parity233 &&
++            (!unit || unit->owner!=my_player || spectator || listening_to_replay223())) return;
+         if (game_st.retail_parity224 && unit) {
++            const auto before=sound_play_serial;
+             if (sound >= 0) play_sound_impl151(sound,unit->sprite->position,unit,false,-1,nullptr,true,99);
+-            unit_notice224(unit,sound);
++            if (!game_st.retail_parity233 || sound_play_serial!=before) unit_notice224(unit,sound);
+         } else if (sound >= 0) play_sound(sound,global_sound_position(),nullptr,false);
++    }
++    void on_beacon_error233(unit_t* u,int index) override {
++        if (u->owner!=my_player || spectator || listening_to_replay223()) return;
++        error_text=stat_name(index);++error_seq;
++        placement_notice224(u,site_sound233(u->unit_type,false,false));
+     }
+     void on_landing_interrupted(unit_t* u) override {
+         if (u->owner!=my_player || spectator || (game_st.retail_parity224 && listening_to_replay223())) return;
+-        error_text=stat_name(862);++error_seq;
+-        int sound=landing_error_sound(true);
++        if (!game_st.retail_parity233) { error_text=stat_name(862);++error_seq; }
++        int sound=game_st.retail_parity233 ? site_sound233(u->unit_type,true,true) : landing_error_sound(true);
+         placement_notice224(u,sound);
+     }
+     int placement_error_sound(int index) {
++        if (game_st.retail_parity233) {
++            auto* u=primary_selected();
++            return u ? site_sound233(u->unit_type,pending_land,false) : -1;
++        }
+         int race=int(primary_selected()?unit_race(primary_selected()):my_race);
+         if (pending_land || pending_addon || index==862) return landing_error_sound(false);
+         if (race==0) return find_sound("ZDrErr00");
+@@ -4145,10 +4174,15 @@
+         } else {
+             error_text = stat_name(message - 1);
+             ++error_seq;
+-            placement_notice224(worker,0xa2 + int(unit_race(worker)));
++            placement_notice224(worker,game_st.retail_parity233 ? site_sound233(worker->unit_type,false,true) : 0xa2 + int(unit_race(worker)));
+         }
+     }
+     void raise_placement_error(int index) {
++        if (game_st.retail_parity233) {
++            auto* u=primary_selected();
++            if (!u || u->owner!=my_player || spectator || listening_to_replay223()) return;
++            if (pending_land) index=862;
++        }
+         error_text=stat_name(index);++error_seq;
+         int sound=placement_error_sound(index);
+         placement_notice224(primary_selected(),sound);

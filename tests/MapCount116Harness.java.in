@@ -1,0 +1,21 @@
+package org.openbw.androidtest;
+import java.io.*;import java.util.*;
+public final class MapCount116Harness {
+ static final class Canvas {} static final class Glue {Object large=new Object(),small=new Object();}
+ static final class GameDataOperation {static boolean busy(){return false;}}
+ String modal="map-options113",page="custom",mapCatalogStatus113="";Glue glue=new Glue();float logicalWidth=640;
+ NativeMapCatalog113.DeleteRequest mapDelete113;int mapFilter113,mapSort113;boolean mapCatalogBusy113,importingMaps;
+ List<NativeMapCatalog113.Entry> mapCatalog113=new ArrayList<>();List<File> customMaps=new ArrayList<>();List<Object> buttons=new ArrayList<>();File customMap,gameFiles=new File("unused");
+ List<String> bodies=new ArrayList<>();void closeMapOptions113(){}void confirmMapDelete113(){}void changeMapFilter113(){}void changeMapSort113(){}void requestMapDelete113(boolean all){}
+ void drawMapPopupBackground114(Canvas c,float x,float y,float w,float h){}void uiLine(Canvas c,String t,Object font,float x,float y,float w,float h,int a,int b){}
+ void redButton(Canvas c,String text,float x,float y,float w,float h,Runnable action,boolean enabled){}void body(Canvas c,String text,float x,float y,float w,float h){bodies.add(text);}
+ /*PRODUCTION_METHOD*/
+ public static void main(String[] args)throws Exception {
+  MapCount116Harness h=new MapCount116Harness();for(int i=0;i<3;i++)h.mapCatalog113.add(new NativeMapCatalog113.Entry(new File("import"+i),1,0,0,true,true,false,true,false,true,64,64,2,1));
+  h.customMaps.add(new File("visible"));if(!h.drawMapOptions113(new Canvas()))throw new AssertionError("List options not drawn");String status=h.bodies.get(0);
+  if(!status.startsWith("Listed maps: 1.")||status.contains("imported"))throw new AssertionError(status);
+  h.bodies.clear();h.customMaps.clear();h.drawMapOptions113(new Canvas());if(!h.bodies.get(0).startsWith("Listed maps: 0."))throw new AssertionError("Empty filtered count");
+  h.bodies.clear();h.customMaps.add(null);h.drawMapOptions113(new Canvas());if(!h.bodies.get(0).startsWith("Listed maps: 1."))throw new AssertionError("Bundled map count");
+  System.out.println("RESULT {\"passed\":true,\"productionMethodExecuted\":true,\"listedOnly\":true,\"filteredCount\":1,\"unfilteredImportedCount\":3,\"emptyCount\":true,\"bundledVisibleCount\":true}");
+ }
+}

@@ -1,0 +1,42 @@
+#include "compositor.h"
+#include <iostream>
+#include <stdexcept>
+namespace hd2=stardroid::remastered::live;
+static size_t checks=0;
+static void need(bool value,const char*why){++checks;if(!value)throw std::runtime_error(why);}
+static hd2::DrawOptions production_options(int modifier,int amount,bool cloak_shimmer) {
+ struct Image {int modifier,modifier_data1;};Image value{modifier,amount};const Image*image=&value;
+ struct State {unsigned current_frame;};State st{37};
+/* OPTIONS */
+ return options;
+}
+static std::array<uint8_t,16> draw(const hd2::DrawOptions& options,const std::array<hd2::Texel,4>& texels) {
+ hd2::Palette palette;std::array<uint8_t,1024>wpe{};for(int i=0;i<256;++i){wpe[i*4]=40;wpe[i*4+1]=80;wpe[i*4+2]=120;wpe[i*4+3]=255;}palette.prepare(wpe.data());
+ uint8_t index=0;const std::array<uint8_t,4>classic{{40,80,120,255}};std::array<uint8_t,16>out{};
+ const uint8_t tint[3]={30,100,230};hd2::Pose pose{0,0,2,2,2,texels.data()};hd2::DetailPlane detail;
+ need(detail.begin(true,&index,1,1,1),"Cannot begin compositor");need(detail.draw(pose,0,0,false,tint,palette,wpe.data(),&index,false,options),"Cannot draw cloak");
+ detail.present(out.data(),8,classic.data(),4,1,1);return out;
+}
+static void alpha_oracle(const hd2::DrawOptions& options,unsigned opacity) {
+ const std::array<hd2::Texel,4>texels{{{180,30,90,255,0},{60,210,120,128,255},{240,90,30,64,128},{200,150,40,0,0}}};
+ const auto pixels=draw(options,texels);const unsigned bg[3]={40,80,120},tint[3]={30,100,230};
+ for(unsigned p=0;p<4;++p){const auto& texel=texels[p];const unsigned rgb[3]={texel.r,texel.g,texel.b};const unsigned alpha=(unsigned(texel.a)*opacity+127)/255;
+  for(unsigned c=0;c<3;++c){const unsigned tinted=(rgb[c]*(65025u-unsigned(texel.team)*(255u-tint[c]))+32512u)/65025u;
+   const unsigned expected=(tinted*alpha+bg[c]*(255-alpha)+127)/255;need(pixels[p*4+c]==expected,"Visible cloak violates alpha/team-color equation");}
+  need(pixels[p*4+3]==255,"Resolved cloak has wrong output alpha");
+ }
+ need(pixels[0]!=bg[0],"Visible unit disappeared into uniform terrain");
+}
+int main(){try{
+ need(hd2::current_lighting==nullptr,"Fixture unexpectedly has lighting");
+ for(int modifier:{3,6}){auto options=production_options(modifier,8,false);need(options.effect==hd2::SpriteEffect::Normal&&options.opacity==128&&options.phase==37,"Full cloak mapping changed");alpha_oracle(options,128);}
+ const unsigned opacity[9]={255,239,223,207,191,176,160,144,128};
+ for(int modifier:{2,4,5,7})for(int amount=-2;amount<=10;++amount){auto options=production_options(modifier,amount,false);const unsigned expected=opacity[std::max(0,std::min(8,amount))];need(options.effect==hd2::SpriteEffect::Normal&&options.opacity==expected,"Cloak transition endpoint or clamp changed");alpha_oracle(options,expected);}
+ for(int modifier:{0,2,3,4,5,6,7,8}){
+  auto hidden=production_options(modifier,8,true);need(hidden.effect==hd2::SpriteEffect::Cloak&&hidden.opacity==255,"Enemy shimmer override changed");
+  const std::array<hd2::Texel,4> bright{{{255,0,0,255,0},{0,255,0,255,0},{0,0,255,255,0},{255,255,255,255,0}}};const auto pixels=draw(hidden,bright);
+  for(unsigned p=0;p<4;++p)need(pixels[p*4]==40&&pixels[p*4+1]==80&&pixels[p*4+2]==120,"Undetected shimmer leaked unit colors on flat terrain");
+ }
+ auto distortion=production_options(8,0,false);need(distortion.effect==hd2::SpriteEffect::Cloak,"Explicit distortion modifier lost refraction");
+ std::cout<<"RESULT {\"passed\":true,\"checks\":"<<checks<<",\"fullCloakModifiers\":2,\"transitionCases\":52,\"enemyShimmerCases\":8,\"independentAlphaOracle\":true}\n";
+ }catch(const std::exception&e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

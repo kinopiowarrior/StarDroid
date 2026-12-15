@@ -1,0 +1,93 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1309,6 +1309,7 @@
+     stardroid::remastered::live::Palette hd2_palette;
+     stardroid::remastered::live::DetailPlane hd2_details;
+     stardroid::remastered::live::Terrain hd2_terrain;
++    stardroid::remastered::live::LightingFrame hd2_lighting;
+     bool hd2_output_requested = false;
+ 
+     void present_hd2(uint8_t* destination, size_t stride, const uint8_t* classic, size_t classic_stride) const {
+@@ -2004,7 +2005,7 @@
+ 
+ 	virtual void draw_psi_fields(uint8_t*, size_t) {}
+ 
+-	void draw_sprites(uint8_t* data, size_t data_pitch) {
++	void prepare_visible_sprites127() {
+ 
+         ensure_sprite_ui_capacity95();
+ 
+@@ -2101,6 +2102,57 @@
+                 v.first=uint32_t(v.second->position.y)<<1;
+         }
+         std::sort(sorted_sprites.begin(),sorted_sprites.end());
++    }
++#ifdef STARDROID_HD2_RUNTIME
++    void prepare_hd2_lighting127() {
++        namespace hd2=stardroid::remastered::live;
++        const auto pack=std::atomic_load(&hd2::active_pack);
++        if(!pack || !hd2::enhanced_effects.load() || !hd2_details.active() || game_st.eud_enabled95 || use_new_images){
++            hd2_lighting.reset(0,0);return;
++        }
++        hd2_lighting.reset(int(screen_width)*2,int(screen_height)*2);
++        // Reuse the exact draw visibility decisions. Hidden actors, remembered
++        // building snapshots and cloaked silhouettes cannot emit live lights.
++        for(const auto& v:sorted_sprites) {
++            const auto* sprite=v.second;const size_t index=sprite->index;
++            if(trap_cover_index122[index] || fog_hidden_sprite[index] || fog_frozen_sprite[index] || cloak_shimmer_sprite[index])continue;
++            if(fog_player>=0 && (!player_position_is_visible(fog_player,sprite->position) ||
++                !(sprite->visibility_flags & (1u<<fog_player))))continue;
++            for(const auto* image:ptr(sprite->images)) {
++                if(i_flag(image,image_t::flag_hidden) || image->iscript_state.raw_mode98 ||
++                    (image->modifier>=2 && image->modifier<=8) || image->modifier==10 ||
++                    image->modifier==11 || image->modifier==13 || image->modifier==15 || image->modifier>17)continue;
++                const unsigned id=unsigned(image->image_type->id);
++                if(id>=hd2::body_count || pack->source[id]<0 || image->grp!=global_st.image_grp[id])continue;
++                const auto* light=pack->lights.get(id,image->frame_index);if(!light)continue;
++                const auto& expected=hd2::bodies[id];
++                if(image->grp->width!=expected.grp_width || image->grp->height!=expected.grp_height ||
++                    image->grp->frames.size()!=expected.frames || image->frame_index>=expected.frames)continue;
++                const auto& anim=*pack->animations[size_t(pack->source[id])];
++                const auto& f=anim.frames()[image->frame_index];
++                if(!f.width || !f.height)continue;
++                const auto rect=stardroid::remastered::place_frame_hd2(f,
++                    anim.canvas_width_hd()?anim.canvas_width_hd():uint16_t(expected.grp_width*4),
++                    anim.canvas_height_hd()?anim.canvas_height_hd():uint16_t(expected.grp_height*4),0,0,false);
++                auto center=get_image_center_map_position(image)-screen_pos;
++                if(image->flags & image_t::flag_y_frozen){
++                    const auto& original=image->grp->frame_at105(image->frame_index);
++                    center.y=image->frozen_y_value-int(original.offset.y-image->grp->height/2)-screen_pos.y;
++                }
++                const bool flip=i_flag(image,image_t::flag_horizontally_flipped);
++                // LIT positions are HD4 crop offsets. Radius and intensity are
++                // in world pixels and percent, respectively.
++                const float lx=center.x*2.f+(flip?-rect.left-light->x*.5f:rect.left+light->x*.5f);
++                const float ly=center.y*2.f+rect.top+light->y*.5f;
++                hd2_lighting.add({lx,ly,light->radius*2.f,
++                    float(light->color&255)/127.5f,float((light->color>>8)&255)/127.5f,
++                    float((light->color>>16)&255)/127.5f,stardroid::remastered::live::authored_light_strength(light->intensity)});
++            }
++        }
++    }
++#endif
++    void draw_sprites(uint8_t* data,size_t data_pitch,bool prepared=false) {
++        if(!prepared)prepare_visible_sprites127();
+ 		draw_psi_fields(data,data_pitch);
+ 		for (auto& v : sorted_sprites) {
+             const size_t cover_index=trap_cover_index122.at(v.second->index);
+@@ -2923,8 +2975,13 @@
+ 		// A viewport can extend past the map beneath the Android console. Clear
+ 		// the indexed canvas too: clearing only RGBA leaves last frame's terrain.
+ 		memset(data, 0, indexed_surface->pitch * indexed_surface->h);
+-		draw_tiles(data, indexed_surface->pitch);
+-		draw_sprites(data, indexed_surface->pitch);
++        prepare_visible_sprites127();
++#ifdef STARDROID_HD2_RUNTIME
++        prepare_hd2_lighting127();
++        hd2::LightingScope lighting(observe && hd2::enhanced_effects.load()?&hd2_lighting:nullptr);
++#endif
++        draw_tiles(data,indexed_surface->pitch);
++        draw_sprites(data,indexed_surface->pitch,true);
+ 		if (fog_player >= 0 || (game_st.eud_enabled95 && uint8_t(st.eud95.game_brightness97)!=31)) draw_fog(data, indexed_surface->pitch);
+ 
+ 		draw_callback(data, indexed_surface->pitch);

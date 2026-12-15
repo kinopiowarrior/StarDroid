@@ -1,0 +1,81 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+import org.json.*;
+
+// The option mutation below is extracted unchanged from MainActivity. Only
+// Android UI, SharedPreferences and the worker handoff are controlled adapters.
+final class MainActivity {
+  static int checks;
+  static void need(boolean v,String why){checks++;if(!v)throw new AssertionError(why);}
+  static final class Prefs implements ProfileBackup151.Preferences {
+    JSONObject value;int writes;boolean fail;
+    Prefs(JSONObject v){value=new JSONObject(v.toString());}
+    public JSONObject read(){return new JSONObject(value.toString());}
+    public void write(JSONObject v)throws Exception{if(fail)throw new IOException("disk failure");value=new JSONObject(v.toString());writes++;}
+  }
+  Prefs preferences;NativeSurface game;String notice="";boolean blocked,destroyed,optionsVisible=true;int homes;
+  MainActivity(JSONObject snapshot){preferences=new Prefs(snapshot);}
+  boolean busy(){return blocked;}
+  boolean isDestroyed(){return destroyed;}
+  void showHome(){homes++;}
+  ProfileBackup151.Preferences profilePreferences151(){return preferences;}
+  @PRODUCTION_METHOD@
+  static final class NativeSurface {
+    int calls;String profile;boolean enabled;Runnable finished;java.util.function.Consumer<String> failed;
+    void setCampaignUnlockAll152(String name,boolean value,Runnable done,java.util.function.Consumer<String> error){calls++;profile=name;enabled=value;finished=done;failed=error;}
+  }
+  static JSONObject player(String name,int seed,boolean legacy){
+    JSONObject p=new JSONObject().put("name",name).put("id",String.format(Locale.ROOT,"00000000-0000-4000-8000-%012d",seed))
+      .put("completed",new JSONArray().put(seed==1?"terran01":"zerg01"));
+    if(!legacy)p.put("unlockAll",false).put("unlocked",new JSONArray().put(seed==1?"terran04":"zerg04"));return p;
+  }
+  static JSONObject snapshot(boolean legacy){return new JSONObject().put("profiles",new JSONArray().put("Alice").put("Bob")).put("profile","Bob")
+    .put("campaign",new JSONObject().put("version",1).put("players",new JSONArray().put(player("Alice",1,legacy)).put(player("Bob",2,legacy))))
+    .put("untouched","metadata");}
+  CampaignProgress progress(){return new CampaignProgress(preferences.value.getJSONObject("campaign").toString(),Arrays.asList("Alice","Bob"));}
+  public static void main(String[]args)throws Exception{
+    MainActivity a=new MainActivity(snapshot(false));CampaignProgress before=a.progress();String alice=before.playerId("Alice"),bob=before.playerId("Bob");
+    a.setCampaignUnlock152("Alice",true);CampaignProgress after=a.progress();
+    need(after.unlockAll("Alice")&&!after.unlockAll("Bob"),"override isolated by profile");
+    need(after.completed("Alice","terran01")&&after.completed("Bob","zerg01"),"existing completions preserved");
+    need(!after.completed("Alice","expzerg10"),"unlock never invents completion");
+    need(after.missionUnlocked("Alice","expbonus"),"override opens bonus mission");
+    need(after.playerId("Alice").equals(alice)&&after.playerId("Bob").equals(bob),"immutable IDs preserved");
+    need(a.preferences.value.getString("profile").equals("Bob"),"selected profile unchanged");
+    need(a.preferences.value.getString("untouched").equals("metadata"),"other snapshot metadata unchanged");
+    need(a.preferences.writes==1&&a.homes==1&&a.notice.contains("All missions unlocked"),"commit then success UI");
+    a.setCampaignUnlock152("Alice",false);after=a.progress();
+    need(!after.unlockAll("Alice")&&!after.missionUnlocked("Alice","expbonus"),"normal progression restored");
+    need(after.missionUnlocked("Alice","terran04"),"earned scenario unlock retained");
+    need(after.completed("Alice","terran01"),"disabling retains wins");
+    a=new MainActivity(snapshot(true));a.setCampaignUnlock152("Alice",true);
+    need(a.progress().unlockAll("Alice")&&!a.progress().unlockAll("Bob"),"old records without new fields supported");
+    need(a.progress().playerId("Alice").equals(alice),"old record ID retained");
+    a=new MainActivity(snapshot(false));JSONObject original=a.preferences.read();a.setCampaignUnlock152("Deleted",true);
+    need(a.preferences.writes==0&&a.preferences.value.similar(original),"missing ID writes nothing");
+    need(a.notice.contains("no longer exists")&&!a.notice.contains("All missions unlocked"),"missing ID reports failure");
+    a=new MainActivity(snapshot(false));original=a.preferences.read();a.preferences.fail=true;a.setCampaignUnlock152("Alice",true);
+    need(a.preferences.writes==0&&a.preferences.value.similar(original),"failed persistence leaves prior snapshot");
+    need(a.notice.contains("Could not update"),"failed write is not success");
+    a=new MainActivity(snapshot(false));a.blocked=true;a.setCampaignUnlock152("Alice",true);
+    need(a.preferences.writes==0&&a.homes==0,"busy import/export blocks changes");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Alice",true);
+    need(a.game.calls==1&&a.game.profile.equals("Alice")&&a.game.enabled,"live path delegated to worker");
+    need(a.preferences.writes==0&&a.homes==0,"live callback defers persistence/UI");
+    a.game.finished.run();need(a.homes==1&&a.notice.contains("All missions unlocked"),"worker completion reaches UI");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Bob",false);a.destroyed=true;a.game.finished.run();
+    need(a.homes==0&&a.notice.isEmpty(),"destroyed Activity ignores completion");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Alice",true);a.optionsVisible=false;a.game.finished.run();
+    need(a.homes==0&&a.notice.isEmpty(),"resumed game is not interrupted by completion");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Alice",true);a.game.failed.accept("Player ID no longer exists");
+    need(a.homes==1&&a.notice.contains("Could not update")&&!a.notice.contains("All missions unlocked"),"worker error reaches failure UI");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Alice",true);a.optionsVisible=false;a.game.failed.accept("disk failure");
+    need(a.homes==0&&a.notice.isEmpty(),"resumed game ignores stale failure UI");
+    a=new MainActivity(snapshot(false));a.game=new NativeSurface();a.setCampaignUnlock152("Alice",true);a.destroyed=true;a.game.failed.accept("disk failure");
+    need(a.homes==0&&a.notice.isEmpty(),"destroyed Activity ignores failure UI");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"physicalAndroidTested\":false}");
+  }
+}
+final class PortText {static String text(String s){return s;}}
+final class ProfileBackup151 {interface Preferences{JSONObject read()throws Exception;void write(JSONObject v)throws Exception;}}

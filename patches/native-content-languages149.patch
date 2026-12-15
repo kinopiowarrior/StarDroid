@@ -1,0 +1,19 @@
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -125,6 +125,16 @@
+     if(!g_loader)return false;
+     eud_archive_list101::order order{};
+     if(!g_campaign||!g_campaign->eud101_resource_order101(order)){
++#ifdef STARDROID_CONTENT_LOCALES149
++        // Localized voice files are presentation overlays, never core data.
++        // Authored map audio wins; explicit EUD archive ordering below remains
++        // authoritative and does not receive an extra virtual archive.
++        a_vector<uint8_t> localized149;
++        if(content_languages149::read_audio(filename.c_str(),localized149)) {
++            if(!try_map_resource101(out,filename))out=std::move(localized149);
++            return true;
++        }
++#endif
+         for(auto& archive:g_loader->mpqs)if(try_archive_resource101(archive,out,filename))return true;
+         return false;
+     }

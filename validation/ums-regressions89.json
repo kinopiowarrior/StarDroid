@@ -1,0 +1,85 @@
+{
+  "passed": true,
+  "generatedUtc": "2026-10-29T12:37:26.830753+00:00",
+  "schema": 5,
+  "engine": 88,
+  "scope": "Synthetic production snapshot graph/mission state regression and extracted production Dunes SuiR policy test. Not original campaign playthroughs or Android device testing.",
+  "sourceUnchangedDuringExecution": true,
+  "sourceSha256": {
+    "native/audio.h": "000f98ed0b3866a3c09f9c73c26e9f1b8a5f3f67765519d7c3921236f7483fa0",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "042a5de08fb85a9863d1f292be26ade601de317f5d5222c72805dc0ad494d19e",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "c17500e9601a9df90602479d019686d5b50bea1e295ff0b2afa23bc32b3791f2",
+    "native/replay.h": "a4d347671151fec99bdd74ff75df6175d82f7c3f233b105aebd40b487681f452",
+    "native/runtime.cpp": "ace2a6a572bf657d90b2d7cb1243ac242e287ef38207890943d89101d5916e56",
+    "native/save_state.h": "eee75d59ec6588c68b89a81c62ebf7d64ffe77af369c655f63ed2fc0abdc921c",
+    "native/ums_compat.h": "48b3ed717ef02be9ee90ea328d317650d5067a866931e0d50ba0699c413abbea",
+    "native-engine/web/campaign_ai.h": "72c45f5fe265aa438ab25176f1d65fd2e4a6f5431d7c449a3ad9b7b9c627efef",
+    "tests/native_fixture.h": "978bb1b25ba507aa450e256eda4446b35d665d098857f68388a9fc97ff259030",
+    "tests/native_saves.cpp": "19fc0b0ee8ee642b4898e0102e0b0df4ff196cb00fd0bff64da73cb90665392b",
+    "tests/test_dunes11.py": "44fc8e90a9df3f8f6d7abc2b162df2da1de83c9bb081bb62d30c979d8570cefc"
+  },
+  "binarySha256": {
+    "native-saves.exe": "c21094abe0887a4634dc9a107006e05f56a81c1f24c39693e89627356c14a190",
+    "dunes.exe": "3b0dbe4ae49571fbd469c6aeead35bf3db2d1f7f59890a0f86fc1c17bbf801a4"
+  },
+  "saves": {
+    "passed": true,
+    "freshProcessWriteRead": true,
+    "legacySchemas": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "schema5Fields": [
+      "UMS/network mode",
+      "paused simulation-frame count",
+      "countdown visibility",
+      "per-player objectives",
+      "leaderboards",
+      "speech mute"
+    ],
+    "results": [
+      "PASS persistent graph, pools, orders, cargo links, bullets, creep, fog, replay, AI and mission round trip",
+      "PASS schema 1/2/3/4 compatibility and schema 5 round trip with per-player scenario presentation",
+      "PASS incompatible UMS/network save modes rejected before changing live world",
+      "PASS pending mission wait resumes",
+      "PASS damaged/truncated files rejected before changing live world",
+      "PASS mismatched map/data rejected"
+    ],
+    "freshProcessResults": [
+      "PASS persistent graph, pools, orders, cargo links, bullets, creep, fog, replay, AI and mission round trip",
+      "PASS schema 1/2/3/4 compatibility and schema 5 round trip with per-player scenario presentation",
+      "PASS incompatible UMS/network save modes rejected before changing live world",
+      "PASS pending mission wait resumes",
+      "PASS damaged/truncated files rejected before changing live world",
+      "PASS mismatched map/data rejected"
+    ]
+  },
+  "dunesTargeted": {
+    "passed": true,
+    "results": [
+      "PASS SuiR: mode dispatch; per-unit nearest target; repeat/retarget; workers/heroes; attackability/reachability; protected orders; strategic mode retained"
+    ],
+    "limit": "Uses extracted production SuiR opcode/target policy with substituted unit queries and order dispatch; no original map or full mission simulation."
+  },
+  "unavailableChecks": [
+    {
+      "name": "Original Into the Darkness (206) and Dunes of Shakuras (302) campaign save continuation",
+      "reason": "Caller-owned original mission archives are absent. StarDat/BrooDat core archives do not contain these prefixed scenario.chk files."
+    },
+    {
+      "name": "Original campaign community85 burrow/trap/core harness",
+      "reason": "Existing harness requires campaign/zerg/zerg02/staredit/scenario.chk. Attempt with available Weave map stopped at missing input before test execution; no gameplay result is claimed."
+    }
+  ],
+  "commands": [
+    "python tests/build_native_host.py saves --skip-prepare",
+    "build-native/host/native-saves",
+    "build-native/host/native-saves write TEMP_SNAPSHOT",
+    "build-native/host/native-saves read TEMP_SNAPSHOT",
+    "python tests/test_dunes11.py --cxx HOST_CXX"
+  ]
+}

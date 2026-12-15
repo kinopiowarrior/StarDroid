@@ -52,11 +52,17 @@ static void supply_morph(const char* archive){
  auto& game=const_cast<game_state&>(g_ui->game_st);game.unit_type_allowed[p][U::Zerg_Zergling]=true;
  g_ui->st.supply_available[p][0]=fp1::zero();g_ui->st.supply_used[p][0]=fp1::integer(199);auto* ling=g_ui->get_unit_type(U::Zerg_Zergling);int money=g_ui->st.current_minerals[p];size_t before=units(U::Zerg_Zergling,p).size();
  command(30,1,0,0,0);g_ui->action_select(p,larvae);require(g_ui->action_morph(p,ling),"Cheat cannot morph larvae without provider");
- int morphs=0;unit_id egg;for(auto* u:larvae)if(u->order_type->id==Orders::ZergUnitMorph){morphs++;egg=g_ui->get_unit_id(u);}require(morphs==1&&g_ui->st.current_minerals[p]==money-ling->mineral_cost,"Multi-larva selection overreserved supply or overcharged");
+ // PC charges affordable orders before supply is consumed in unit-update order.
+ int morphs=0;
+ for(auto* u:larvae) if(u->order_type->id==Orders::ZergUnitMorph) ++morphs;
+ const int accepted=g_ui->stock_rules245()?std::min<int>(larvae.size(),money/ling->mineral_cost):1;
+ require(morphs==accepted && g_ui->st.current_minerals[p]==money-ling->mineral_cost*accepted,
+         "Multi-larva admission or initial charge differs");
  for(int i=0;i<700&&units(U::Zerg_Zergling,p).size()<before+2;i++)native_step();
- require(units(U::Zerg_Zergling,p).size()==before+2&&g_ui->st.supply_used[p][0]==fp1::integer(200),"Two-unit egg did not finish at exact200");
+ require(units(U::Zerg_Zergling,p).size()==before+2&&g_ui->st.supply_used[p][0]==fp1::integer(200),
+         "Two-unit egg did not finish at the supply cap");
  require(g_ui->st.supply_available[p][0]==fp1::zero(),"Morph fabricated supply providers");
- std::cout<<"PASS multi-larva Zergling command reserves one two-unit egg at199, charges once and finishes at200\n";
+ std::cout<<"PASS multi-larva Zergling command settles one two-unit egg at 199 and finishes at 200\n";
 }
 static void supply_lifecycle(const char* archive){
  setup(archive);int p=g_ui->my_player;auto* hatch=units(U::Zerg_Hatchery,p).front();command(30,1,0,0,0);auto old=g_ui->st.supply_available[p][0];auto* provider=room(U::Zerg_Overlord,p,hatch->position+xy(64,64));auto plus=g_ui->get_unit_type(U::Zerg_Overlord)->supply_provided;

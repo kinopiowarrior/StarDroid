@@ -1,0 +1,640 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -17,6 +17,7 @@
+         bool active = false, campaign = false, supply = true;
+         xy center;
+         a_vector<request> builds, techs, upgrades;
++        a_vector<request> player_needs112; // player_need uses player-global actual owned counts.
+         std::array<int,228> defence{}, wave{}, limits{};
+         // Guard/skirmish reservations and pre-schema9 unclassified targets.
+         std::array<int,228> defence_floor96{};
+@@ -41,6 +42,14 @@
+     std::array<defence_alert,8> defence_alerts{};
+     int melee_ai_level=2; // Game setup preference, like melee_ai; no additional save state.
+     bool melee_ai=false; // Derived from game setup; survives restore on this instance.
++    bool original_ai112() const { return !melee_ai || melee_ai_level==3; }
++    bool custom_melee_ai112() const { return melee_ai && melee_ai_level<3; }
++    struct request_policy112 {
++        int wanted_unit=-1;
++        bool default_build=true, farms_timing=true;
++    };
++    std::array<request_policy112,8> request_policies112{};
++    std::array<a_vector<request>,8> pending_spending112{};
+     bool base_defence_enabled=true; // User difficulty preference; not an objective/trigger rule.
+     std::array<town,8> towns;
+     std::array<a_vector<town>,8> extra_towns;
+@@ -150,9 +159,9 @@
+         }
+         return result;
+     }
+-    bool ai_local(int owner,unit_t* u) { return melee_ai||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0); }
++    bool ai_local(int owner,unit_t* u) { return custom_melee_ai112()||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0); }
+     int ai_build_count(int owner,int type,bool complete=false,bool home=false) {
+-        if(melee_ai||type<0||type>=228)return ai_count(owner,type,complete,home);
++        if(custom_melee_ai112()||type<0||type>=228)return ai_count(owner,type,complete,home);
+         auto* ut=get_unit_type(UnitTypes(type));
+         if(!ut_building(ut)&&!ut_worker(ut)&&type!=42)return ai_count(owner,type,complete,home);
+         int n=0;
+@@ -620,7 +629,7 @@
+             }
+             case 2: t.wake=ai_clock+std::max(1,ai_read(t,2));return;
+             case 3: case 4: {
+-                if(!melee_ai&&t.town_index==0&&a.active&&xy_length(t.pos-a.center)>640) {
++                if(original_ai112()&&t.town_index==0&&a.active&&xy_length(t.pos-a.center)>640) {
+                     int closest=0,distance=641;
+                     for(size_t i=0;i<extra_towns[t.owner].size();++i){int d=xy_length(t.pos-extra_towns[t.owner][i].center);if(d<distance){distance=d;closest=int(i)+1;}}
+                     if(!closest) {
+@@ -638,7 +647,7 @@
+                 break;
+             }
+             case 5: {int n=ai_read(t,1),block=ai_read(t,2);ai_expand(t.owner,&t,n,block);break;}
+-            case 6: {int n=ai_read(t,1),type=ai_read(t,2),priority=ai_read(t,1);if(type>=228){ai_fail(t,"invalid unit",op);break;}ai_request(a.builds,type,n,priority);break;}
++            case 6: {int n=ai_read(t,1),type=ai_read(t,2),priority=ai_read(t,1);if(type>=228){ai_fail(t,"invalid unit",op);break;}if(!t.done)ai_build_request112(a,type,n,priority,false);break;}
+             case 7: {int n=ai_read(t,1),type=ai_read(t,2),priority=ai_read(t,1);if(type>=61){ai_fail(t,"invalid upgrade",op);break;}ai_request(a.upgrades,type,n,priority);break;}
+             case 8: {int type=ai_read(t,2),priority=ai_read(t,1);if(type>=44){ai_fail(t,"invalid technology",op);break;}ai_request(a.techs,type,1,priority);break;}
+             case 9: case 10: case 62: case 78: {int n=ai_read(t,1),type=ai_read(t,2);if((op==9||op==10?ai_build_count(t.owner,type,op!=10):ai_count(t.owner,type,true))<n){t.pc=at;t.wake=ai_clock+8;return;}break;}
+@@ -653,7 +662,12 @@
+             case 27: case 28: case 29: case 30: ai_defence_clear96(t.owner,unsigned(op-27));break;
+             case 31: {int mode=ai_read(t,1);if(mode==1)ai_random_suicide(t.owner);else{a.center=t.pos;ai_attack(t.owner,true);}break;}
+             case 34: ai_read(t,1);break; // default_min is superseded by explicit build requests
+-            case 35: break; // No implicit opening build order in this implementation.
++            case 35: request_policies112[t.owner].default_build=false;break;
++            case 54: request_policies112[t.owner].default_build=true;break;
++            case 17: case 52: ai_request_static_defences112(t.owner,op==17);break;
++            case 18: case 53:
++                if(!ai_static_defences_ready112(t.owner,op==18)){t.pc=at;t.wake=ai_clock+30;return;}break;
++            case 40: ai_fail(t,"Illegal AI script executed.",op);break;
+             case 36: t.done=true;break;
+             case 39: { // debug: WORD destination, inline NUL text, then jump.
+                 const int dest=ai_read(t,2);if(t.done)break;
+@@ -686,7 +700,7 @@
+             case 46: ai_read(t,2);break; // max_force: script armies are already bounded to 200 per type
+             case 48: {int chance=ai_read(t,1),dest=ai_read(t,2);ai_random=ai_random*1664525u+1013904223u;if((ai_random>>24)<unsigned(chance))t.pc=dest;break;}
+             case 49: {int minutes=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&uint32_t(scenario_elapsed_seconds())>=unsigned(minutes)*60u)t.pc=dest;break;}
+-            case 50: case 51: a.supply=true;break;
++            case 50: case 51: request_policies112[t.owner].farms_timing=op==51;a.supply=true;break;
+             case 56: a.campaign=true;break;
+             case 57: {int terran=ai_read(t,2),zerg=ai_read(t,2),protoss=ai_read(t,2);if(t.done)break;
+                 int race=ai_enemy_race97(t.owner,a.center);
+@@ -700,7 +714,15 @@
+             case 63: {int type=ai_read(t,2);if(!t.done&&!ai_guard_resources97(t.owner,type))ai_fail(t,"unsupported resource guard request",op);break;}
+             case 64: {int dest=ai_read(t,2);if(t.calls.size()>=16){ai_fail(t,"call depth limit");break;}t.calls.push_back(t.pc);t.pc=dest;break;}
+             case 65: if(t.calls.empty())ai_fail(t,"return without call",op);else{t.pc=t.calls.back();t.calls.pop_back();}break;
+-            case 69: case 70: case 76: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid training unit",op);break;}ai_request(a.builds,type,n,50);break;}
++            case 69: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid training unit",op);break;}if(!t.done)ai_build_request112(a,type,n,80,true);break;}
++            case 70: case 76: {
++                int n=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
++                if(type>=228){ai_fail(t,"invalid training unit",op);break;}
++                if(ai_owned_count112(t.owner,type,op==70)<n){
++                    request_policies112[t.owner].wanted_unit=type;
++                    if(op==76){t.pc=at;t.wake=ai_clock+30;return;}
++                }break;
++            }
+             case 71:
+                 if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}
+                 break;
+@@ -736,7 +758,7 @@
+             // BWAPI Scout_With.cpp and PyMS HelpContent document this explicitly;
+             // consume the bounded operand so following instructions stay aligned.
+             case 74: ai_read(t,2);break;
+-            case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)a.limits[type]=n;break;}
++            case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)towns[t.owner].limits[type]=n;break;}
+             case 92: case 110:
+                 for(auto* u:ptr(st.player_units[t.owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_building(u)&&!ut_worker(u)&&!ut_turret(u)&&ai_idle(u))set_unit_order(u,u->unit_type->return_to_idle);
+                 break;
+@@ -945,7 +967,7 @@
+         }
+     }
+     void ai_clear_expansion_path(int owner) {
+-        if(!melee_ai||ai_clock%240)return;
++        if(!custom_melee_ai112()||ai_clock%240)return;
+         // Destructible neutral structures can seal an otherwise connected
+         // terrain route. Send nearby combat units to clear the visible blocker
+         // instead of leaving a scout/builder walking into it indefinitely.
+@@ -1109,7 +1131,7 @@
+         }
+     }
+     void ai_repair_structures(int owner) {
+-        if(!melee_ai || st.current_minerals[owner]<=0)return;
++        if(!custom_melee_ai112() || st.current_minerals[owner]<=0)return;
+         action_functions af(st,ai_actions);int total=0;
+         for(auto* worker:ptr(st.player_units[owner]))if(unit_is(worker,UnitTypes::Terran_SCV)&&!unit_dying(worker)
+             &&(worker->order_type->id==Orders::Repair||worker->order_type->id==Orders::MoveToRepair))++total;
+@@ -1168,13 +1190,13 @@
+         }
+     }
+     void ai_mine(int owner) {
+-        if(melee_ai){ai_mine_melee(owner);return;}
++        if(custom_melee_ai112()){ai_mine_melee(owner);return;}
+         auto& a=ai_town(owner); action_functions af(st,ai_actions);
+         unit_t* gas=nullptr; a_vector<unit_t*> minerals;
+         for(auto* u:ptr(st.player_units[owner])) if(ai_local(owner,u)&&!unit_dying(u)&&u_completed(u)&&(unit_is(u,UnitTypes::Zerg_Extractor)||unit_is(u,UnitTypes::Terran_Refinery)||unit_is(u,UnitTypes::Protoss_Assimilator))) {gas=u;break;}
+         for(auto* u:ptr(st.player_units[11])) if(int(u->unit_type->id)>=176 && int(u->unit_type->id)<=178 && u->building.resource.resource_count>0 && xy_length(u->sprite->position-a.center)<640)minerals.push_back(u);
+         int gas_workers=0;
+-        for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&gas&&(u->worker.gather_target==gas || (u->order_type->id>=Orders::MoveToGas && u->order_type->id<=Orders::ReturnGas)))++gas_workers;
++        for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)&&ai_local(owner,u)&&gas&&(u->worker.gather_target==gas || (u->order_type->id>=Orders::MoveToGas && u->order_type->id<=Orders::ReturnGas)))++gas_workers;
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(unit_dying(u)||!ut_worker(u)||!u_completed(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)||!ai_local(owner,u))continue;
+             // A rejected building placement can return to Guard with its
+@@ -1189,18 +1211,19 @@
+             if(target){af.action_select(owner,u);af.action_default_order(owner,target->sprite->position,target,nullptr,false);++a.orders;}
+         }
+     }
+-    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr) {
++    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr,const xy* placement112=nullptr) {
+         if(produced_by97)*produced_by97=nullptr;
+         // The flag suppresses AI transport/Observer construction, including
+         // requests made before it was set. Player build commands bypass this
+         // manager, and queued production is left intact.
+         if(transports_off95[owner]&&(type==11||type==69||type==84))return false;
++        if(original_ai112()&&ai_limit_reached112(owner,type))return false;
+         auto& a=ai_town(owner); const auto* ut=get_unit_type(UnitTypes(type)); action_functions af(st,ai_actions);
+         if(!game_st.unit_type_allowed[owner][ut->id])return false;
+-        if(melee_ai&&(type==68||type==63)) {
++        if(type==68||type==63) {
+             unit_t* first=nullptr;
+             for(auto* u:ptr(st.player_units[owner]))if(unit_is(u,UnitTypes(type==68?67:61))&&!unit_dying(u)&&u_completed(u)&&!u_order_not_interruptible(u)&&!u_iscript_nobrk(u)&&!ai_attacking(a,u)&&!ai_defence_reserved97(owner,u)) {
+-                if(ai_casting(u))continue;
++                if(ai_casting(u)||!ai_local(owner,u))continue;
+                 if(!first){first=u;continue;}unit_t* pair[]={first,u};af.action_select(owner,pair);
+                 return type==68?af.action_morph_archon(owner):af.action_morph_dark_archon(owner);
+             }
+@@ -1234,12 +1257,12 @@
+                 xy start=a.center;
+                 if(type==149||type==110||type==157) {
+                     unit_t* geyser=nullptr;int distance=0x7fffffff;
+-                    for(auto* g:ptr(st.player_units[11]))if(unit_is(g,UnitTypes::Resource_Vespene_Geyser)){int d=xy_length(g->sprite->position-start);if(melee_ai){d=0x7fffffff;for(auto* base:ai_depots(owner))d=std::min(d,xy_length(g->position-base->position));}if(d<distance){distance=d;geyser=g;}}
++                    for(auto* g:ptr(st.player_units[11]))if(unit_is(g,UnitTypes::Resource_Vespene_Geyser)){int d=xy_length(g->sprite->position-start);if(custom_melee_ai112()){d=0x7fffffff;for(auto* base:ai_depots(owner))d=std::min(d,xy_length(g->position-base->position));}if(d<distance){distance=d;geyser=g;}}
+                     if(!geyser||distance>800)return false;start=geyser->sprite->position-ut->placement_size/2;
+                     if(can_place_building(u,owner,ut,start+ut->placement_size/2,false,false)){af.action_build(owner,order,ut,{size_t(start.x/32),size_t(start.y/32)});++a.built;return true;}
+                 } else {
+-                  a_vector<xy> centers{a.center};
+-                  if(melee_ai){centers.clear();for(auto* base:ai_depots(owner))centers.push_back(base->position);
++                  a_vector<xy> centers{placement112?*placement112:a.center};
++                  if(custom_melee_ai112()&&!placement112){centers.clear();for(auto* base:ai_depots(owner))centers.push_back(base->position);
+                     if(type==156)for(auto* b:ptr(st.player_units[owner]))if(!unit_dying(b)&&u_completed(b)&&ut_requires_psionic_matrix(b)&&!is_in_psionic_matrix(owner,b->position))centers.insert(centers.begin(),b->position);
+                     std::stable_sort(centers.begin(),centers.end(),[&](xy l,xy r){
+                         if(type==125||type==124||type==162||type==143){
+@@ -1250,14 +1273,15 @@
+                   // creep 4 spreads colonies/cannons to the legal perimeter;
+                   // other values fill compactly near the town. Keep normal
+                   // creep/psi/footprint checks authoritative at every candidate.
+-                  int r=!melee_ai&&wide_placement[owner]&&(type==143||type==162)?12-ring:ring;
+-                  if(r<2&&!(ut_resource_depot(ut)&&a.pending))continue;
++                  int r=original_ai112()&&wide_placement[owner]&&(type==143||type==162)?12-ring:ring;
++                  if(r<2&&!placement112&&!(ut_resource_depot(ut)&&a.pending))continue;
+                   for(int dy=-r;dy<=r;++dy)for(int dx=-r;dx<=r;++dx) {
+                     start=a.pending&&ut_resource_depot(ut)?center-ut->placement_size/2:center;
+                     if(std::abs(dx)!=r && std::abs(dy)!=r)continue;
+                     int tx=start.x/32+dx,ty=start.y/32+dy;
+                     if(tx<0||ty<0||tx+ut->placement_size.x/32>int(game_st.map_tile_width)||ty+ut->placement_size.y/32>int(game_st.map_tile_height))continue;
+                     xy pos=xy(tx*32,ty*32)+ut->placement_size/2;
++                    if(placement112&&get_region_at(pos)!=get_region_at(*placement112))continue;
+                     if(melee_ai&&!can_place_building(u,owner,ut,pos,false,false))continue;
+                     if(melee_ai&&type==156) {
+                         bool covered=false;for(auto* p:ptr(st.player_units[owner]))if(unit_is(p,UnitTypes::Protoss_Pylon)&&!unit_dying(p)&&xy_length(p->position-pos)<160)covered=true;
+@@ -1533,7 +1557,7 @@
+         }
+     }
+     void ai_spell_research(int owner) {
+-        if(!melee_ai)return; // Campaign scripts decide their own technology.
++        if(!custom_melee_ai112())return; // Scripts decide Original/campaign technology.
+         for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&u_completed(u)&&!ut_hero(u))
+             for(auto tech:{TechTypes::Psionic_Storm,TechTypes::Lockdown,TechTypes::EMP_Shockwave,
+                 TechTypes::Irradiate,TechTypes::Yamato_Gun,TechTypes::Plague,TechTypes::Consume,
+@@ -1566,7 +1590,7 @@
+             const auto* type=get_unit_type(UnitTypes(r.type));
+             if(ut_building(type)||unit_race(type)!=st.players[owner].race
+                 ||!game_st.unit_type_allowed[owner][type->id])continue;
+-            bool home=!ut_worker(type)&&!(melee_ai&&st.players[owner].race!=race_t::terran&&r.priority>=80);
++            bool home=!ut_worker(type)&&!(custom_melee_ai112()&&st.players[owner].race!=race_t::terran&&r.priority>=80);
+             if(ai_count(owner,r.type,false,home)>=r.amount)continue;
+             bool producer=false;
+             for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_build(u,type)){producer=true;break;}
+@@ -1662,7 +1686,7 @@
+             }
+     }
+     void ai_hero_requests(int owner,a_vector<request>& req) {
+-        if(!melee_ai||!game_st.hero_mode||ai_clock<600)return;
++        if(!custom_melee_ai112()||!game_st.hero_mode||ai_clock<600)return;
+         int race=int(st.players[owner].race),worker=race==0?41:race==1?7:64;
+         int workers=ai_count(owner,worker,true);if(workers<6)return;
+         ai_request(req,worker,12,105);
+@@ -1682,7 +1706,7 @@
+         }
+     }
+     std::pair<int,int> ai_hero_construction_budget(int owner) {
+-        if(!melee_ai||!game_st.hero_mode)return {};
++        if(!custom_melee_ai112()||!game_st.hero_mode)return {};
+         std::pair<int,int> cost{};
+         // Construction is paid when the worker reaches its site. Keep those
+         // funds available while it walks, or ordinary training cancels it.
+@@ -1693,7 +1717,7 @@
+         return cost;
+     }
+     std::pair<int,int> ai_train_heroes(int owner,int reservedMinerals,int reservedGas,a_vector<request>& req) {
+-        if(!melee_ai||!game_st.hero_mode||ai_clock<600)return {};
++        if(!custom_melee_ai112()||!game_st.hero_mode||ai_clock<600)return {};
+         int race=int(st.players[owner].race),producers=0,training=0;
+         for(auto* u:ptr(st.player_units[owner]))if(unit_is(u,hero_producer(race))&&!unit_dying(u)&&u_completed(u)
+             &&u_grounded_building(u)&&!unit_is_disabled(u)) {
+@@ -1722,7 +1746,7 @@
+         return budget?std::make_pair(budget->minerals,budget->gas):std::pair<int,int>{};
+     }
+     unit_t* ai_reserved_hero_producer(int owner) {
+-        if(!melee_ai||!game_st.hero_mode)return nullptr;
++        if(!custom_melee_ai112()||!game_st.hero_mode)return nullptr;
+         int race=int(st.players[owner].race);bool pending=false;
+         for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_is(u,hero_producer(race))
+             &&!u->build_queue.empty()&&hero_definition(u->build_queue.front()->id))return nullptr;
+@@ -1737,7 +1761,9 @@
+         auto& a=ai_town(owner);
+         a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());
+         auto req=a.builds;if(index==0)ai_register_blocked_attacks(owner);ai_airlifts(owner,req);
++        ai_player_need_requests112(owner,a,req);
+         if(!a.active)return;
++        if(original_ai112()&&index==0)ai_queue_wanted112(owner);
+         if(a.pending)for(auto* base:ai_depots(owner))if(ai_local(owner,base)){a.pending=false;break;}
+         a.workers.erase(std::remove_if(a.workers.begin(),a.workers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner||!ut_worker(u);}),a.workers.end());
+         ai_old_peons(owner);
+@@ -1763,7 +1789,7 @@
+             ai_count(owner,int(UnitTypes::Terran_Nuclear_Missile))+empty_silos,90);
+         auto allowed_requests=[&](){req.erase(std::remove_if(req.begin(),req.end(),[&](const request& r){return !game_st.unit_type_allowed[owner][UnitTypes(r.type)];}),req.end());};
+         for(int type=0;type<228;++type)if(a.wave[type]||a.defence[type]) ai_request(req,type,a.wave[type]+a.defence[type],50);
+-        if(melee_ai && st.players[owner].race==race_t::terran) {
++        if(custom_melee_ai112() && st.players[owner].race==race_t::terran) {
+             // Campaign scripts start with an established economy. A melee start
+             // has four SCVs, so maintain a working mineral/gas line as it grows.
+             int bases=int(ai_depots(owner).size());
+@@ -1781,7 +1807,7 @@
+             if(bases>1)ai_request(req,110,bases,94);
+             reserveExpansion=ai_expand(owner);ai_support(owner);ai_resume_construction(owner);ai_repair_structures(owner);
+         }
+-        if(melee_ai && st.players[owner].race==race_t::protoss) {
++        if(custom_melee_ai112() && st.players[owner].race==race_t::protoss) {
+             int bases=int(ai_depots(owner).size());
+             ai_request(req,64,std::min(48,20*bases),80);
+             if(ai_clock>2400){ai_request(req,162,bases*(melee_ai_level==0?1:2),88);ai_defence_floor96(a,65,2*bases);}
+@@ -1803,7 +1829,7 @@
+             // that do not occur in the selected campaign army definition.
+             if(ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
+         }
+-        if(melee_ai && st.players[owner].race==race_t::zerg) {
++        if(custom_melee_ai112() && st.players[owner].race==race_t::zerg) {
+             int bases=std::max(1,ai_zerg_bases(owner));
+             // Drones are consumed by construction; replace them normally from
+             // larvae and leave enough larva income for army and Overlords.
+@@ -1821,7 +1847,7 @@
+             reserveExpansion=ai_expand(owner);ai_zerg_support(owner);
+             if(ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
+         }
+-        if(melee_ai && ai_clock>3600+(2-melee_ai_level)*1800) {
++        if(custom_melee_ai112() && ai_clock>3600+(2-melee_ai_level)*1800) {
+             int level=std::min(melee_ai_level+1,1+(ai_clock>14000)+(ai_clock>24000));
+             auto upgrade=[&](int type,int amount=1){if(game_st.max_upgrade_levels[owner][UpgradeTypes(type)]>0)ai_request(a.upgrades,type,std::min(amount,game_st.max_upgrade_levels[owner][UpgradeTypes(type)]),85);};
+             if(st.players[owner].race==race_t::zerg) {
+@@ -1835,7 +1861,7 @@
+                 for(int id:{33,34,38,39,43})upgrade(id);
+             }
+         }
+-        if(melee_ai&&melee_ai_level==2) {
++        if(custom_melee_ai112()&&melee_ai_level==2) {
+             int bases=st.players[owner].race==race_t::zerg?ai_zerg_bases(owner):int(ai_depots(owner).size());
+             if(bases>1&&ai_clock>9000) {
+                 if(st.players[owner].race==race_t::terran){ai_request(req,111,std::min(4,bases+1),81);ai_request(req,113,std::min(3,bases),81);ai_request(req,114,2,80);}
+@@ -1844,7 +1870,8 @@
+             if(ai_clock>6000&&ai_clock%1800==0)ai_attack(owner,true);
+         }
+         int race=int(st.players[owner].race),supply=int(kit_for(st.players[owner].race).supply);
+-        if(a.supply && race>=0 && race<3 && st.supply_available[owner][race]<max_supply95(owner,race) && st.supply_available[owner][race]-st.supply_used[owner][race]<fp1::integer(ai_supply_demand(owner,req)) && ai_count(owner,supply)==ai_count(owner,supply,true))ai_request(req,supply,ai_build_count(owner,supply)+1,140);
++        if(custom_melee_ai112()&&a.supply && race>=0 && race<3 && st.supply_available[owner][race]<max_supply95(owner,race) && st.supply_available[owner][race]-st.supply_used[owner][race]<fp1::integer(ai_supply_demand(owner,req)) && ai_count(owner,supply)==ai_count(owner,supply,true))ai_request(req,supply,ai_build_count(owner,supply)+1,140);
++        if(original_ai112()&&a.supply)ai_supply_requests112(owner,req);
+         int expansionBudget=reserveExpansion?get_unit_type(UnitTypes(race==0?131:race==1?106:154))->mineral_cost:0;
+         auto constructionBudget=ai_hero_construction_budget(owner);
+         auto heroBudget=ai_train_heroes(owner,expansionBudget+constructionBudget.first,constructionBudget.second,req);
+@@ -1856,8 +1883,9 @@
+         auto spendable=[&](int minerals,int gas=0){return st.current_minerals[owner]-minerals>=expansionBudget+constructionBudget.first+heroBudget.first
+             &&(gas==0||st.current_gas[owner]-gas>=constructionBudget.second+heroBudget.second);};
+         unit_t* heroProducer=ai_reserved_hero_producer(owner);
++        if(original_ai112()){if(index==0)ai_spend_requests112(owner,req);return;}
+         bool reserveUpgrade=false;
+-        if(melee_ai && ai_clock%960<360)for(auto r:a.upgrades) {
++        if(custom_melee_ai112() && ai_clock%960<360)for(auto r:a.upgrades) {
+             auto type=UpgradeTypes(r.type);if(player_upgrade_level(owner,type)>=r.amount||!spendable(upgrade_mineral_cost(owner,get_upgrade_type(type)),upgrade_gas_cost(owner,get_upgrade_type(type))))continue;
+             for(auto* u:ptr(st.player_units[owner])) {
+                 if(unit_dying(u)||u==heroProducer||!unit_can_upgrade(u,get_upgrade_type(type),owner))continue;
+@@ -1868,17 +1896,17 @@
+         }
+         int accepted=0;
+         for(auto r:req)if(ai_build_count(owner,r.type,false,!ut_worker(get_unit_type(UnitTypes(r.type)))&&!ut_building(get_unit_type(UnitTypes(r.type)))
+-            &&!(melee_ai&&st.players[owner].race!=race_t::terran&&r.priority>=80))<r.amount) {
++            &&!(custom_melee_ai112()&&st.players[owner].race!=race_t::terran&&r.priority>=80))<r.amount) {
+             const auto* target=get_unit_type(UnitTypes(r.type));
+             if(reserveUpgrade&&r.priority<100&&!(game_st.hero_mode&&hero_definition(target->id)))continue;
+             if(((reserveExpansion&&r.priority<100)||constructionBudget.first||constructionBudget.second||heroBudget.first||heroBudget.second)
+                 &&!spendable(target->mineral_cost,target->gas_cost))continue;
+             bool reserve=false;
+-            if(melee_ai&&r.priority>=86&&!ut_building(target)&&!ut_worker(target))
++            if(custom_melee_ai112()&&r.priority>=86&&!ut_building(target)&&!ut_worker(target))
+                 for(auto* producer:ptr(st.player_units[owner]))if(!unit_dying(producer)&&producer->build_queue.empty()&&unit_can_build(producer,target))reserve=true;
+             // Save for the opening hero's buildings instead of repeatedly
+             // spending their price on workers and delaying the first hero.
+-            if(melee_ai&&game_st.hero_mode&&r.priority>=300&&ut_building(target))
++            if(custom_melee_ai112()&&game_st.hero_mode&&r.priority>=300&&ut_building(target))
+                 for(auto* producer:ptr(st.player_units[owner]))if(!unit_dying(producer)&&producer->build_queue.empty()&&unit_can_build(producer,target))reserve=true;
+             if(ai_produce(owner,r.type)){constructionBudget=ai_hero_construction_budget(owner);if(++accepted>=2)break;}
+             else if(reserve&&!has_available_resources_for(owner,target))break;
+@@ -1999,6 +2027,7 @@
+         if(sent)ai_trace=format("P%d base defence: %d units at frame %d",owner+1,sent,st.current_frame);
+     }
+     #include "campaign_panic97.h"
++    #include "campaign_requests112.h"
+     #include "campaign_resources97.h"
+     #include "campaign_defence97.h"
+     // Editor burrow flags describe waiting ambushers. Ordinary Zerg do not
+--- /dev/null
++++ b/web/campaign_requests112.h
+@@ -0,0 +1,283 @@
++// Included inside campaign_ai. Original AI request semantics on native actions.
++// Retail 1.16.1 witnesses and the deliberate native adaptations are documented
++// in docs/UMS_REQUESTS112.md; no original executable code is included here.
++    void ai_validate_requests112() const {
++        for(int owner=0;owner<8;++owner) {
++            const auto& policy=request_policies112[owner];
++            if(policy.wanted_unit < -1||policy.wanted_unit>=228)throw std::runtime_error("Invalid saved AI wanted unit");
++            if(pending_spending112[owner].size()>63)throw std::runtime_error("Invalid saved AI spending count");
++            std::array<bool,228> seen{};
++            for(const auto& r:pending_spending112[owner]) {
++                if(r.type<0||r.type>=228||r.amount!=1||r.priority<0||r.priority>255||seen[r.type])
++                    throw std::runtime_error("Invalid saved AI pending spending request");
++                seen[r.type]=true;
++            }
++            auto valid=[&](const town& a) {
++                if(a.player_needs112.size()>100)throw std::runtime_error("Invalid saved AI player requests");
++                for(const auto& r:a.player_needs112)if(r.type<0||r.type>=228||r.amount<=0||r.amount>30||r.priority<0||r.priority>255)
++                    throw std::runtime_error("Invalid saved AI player request");
++                auto legacy_valid=[&](const a_vector<request>& requests,int types){for(const auto& r:requests)
++                    if(r.type<0||r.type>=types||r.amount<0||r.priority<0)throw std::runtime_error("Invalid saved AI town request");};
++                legacy_valid(a.builds,228);legacy_valid(a.techs,44);legacy_valid(a.upgrades,61);
++                // Historical builds could contain synthetic goals over 30;
++                // preserve them when importing older saves, without weakening
++                // the new player_need record's original packed-field bounds.
++            };
++            valid(towns[owner]);for(const auto& a:extra_towns[owner])valid(a);
++        }
++    }
++    void ai_build_request112(town& a,int type,int amount,int priority,bool global) {
++        // 4323D0 accepts quantities 0..30; the town has 100 packed request slots.
++        // Zero is the empty-slot marker, not a request to erase a previous goal.
++        if(amount<=0||amount>30)return;
++        if(a.builds.size()+a.techs.size()+a.upgrades.size()+a.player_needs112.size()>=100)return;
++        if(global)a.player_needs112.push_back({type,amount,priority});
++        else a.builds.push_back({type,amount,priority});
++    }
++    int ai_owned_count112(int owner,int type,bool complete=false) {
++        if(type<0||type>=228)return 0;
++        // Train tests objects, not prospective queue entries. Only the two
++        // Siege Tank modes alias in the retail train/wait_force counters.
++        const auto& counts=complete?st.completed_unit_counts[owner]:st.unit_counts[owner];
++        int count=counts[UnitTypes(type)];
++        if(type==5||type==30)count+=counts[UnitTypes(type==5?30:5)];
++        return count;
++    }
++    bool ai_limit_reached112(int owner,int type) {
++        if(type<0||type>=228)return true;
++        const int limit=towns[owner].limits[type];
++        // define_max 0 removes the cap; 255 prohibits this type altogether.
++        return limit==255||(limit>0&&ai_owned_count112(owner,type)>=limit);
++    }
++    void ai_player_need_requests112(int owner,const town& a,a_vector<request>& req) {
++        for(const auto& r:a.player_needs112) {
++            int reserved=0;
++            for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)) {
++                const size_t start=u->current_build_unit?1:0;
++                for(size_t i=start;i<u->build_queue.size();++i)
++                    if(int(u->build_queue[i]->id)==r.type&&int(u->unit_type->id)!=r.type)
++                        reserved+=(r.type==37||r.type==47)?2:1;
++            }
++            const int deficit=r.amount-st.unit_counts[owner][UnitTypes(r.type)]-reserved;
++            if(deficit>0)ai_request(req,r.type,ai_build_count(owner,r.type)+deficit,r.priority);
++        }
++    }
++    void ai_queue_wanted112(int owner) {
++        auto& wanted=request_policies112[owner].wanted_unit;
++        const int type=wanted;wanted=-1;
++        if(type<0||type>=228||ai_limit_reached112(owner,type))return;
++        // Consume the interpreter slot into spending work. Campaign requests
++        // remain here while resources are unavailable; they are not permanent
++        // replacement goals after successful production.
++        auto& pending=pending_spending112[owner];
++        for(const auto& r:pending)if(r.type==type)return;
++        if(pending.size()==63)pending.back()={type,1,50};
++        else pending.push_back({type,1,50});
++    }
++    void ai_wanted_production112(int owner) {
++        ai_queue_wanted112(owner);ai_spend_requests112(owner,{});
++    }
++    void ai_spend_requests112(int owner,const a_vector<request>& main_requests) {
++        // Original spending is player-wide, not a separate unit-before-tech
++        // loop in each town. Persistent goals reconstruct their work; one-shot
++        // wanted requests have explicit saved lifetime until consumed/dropped.
++        struct spending { request r;int town,kind; }; // 0 unit,1 upgrade,2 tech,3 wanted,4 region defence
++        a_vector<spending> jobs;
++        auto add=[&](request r,int index,int kind) {
++            for(auto& j:jobs)if(j.kind==kind&&j.town==index&&j.r.type==r.type&&kind!=4) {
++                j.r.amount=std::max(j.r.amount,r.amount);j.r.priority=std::max(j.r.priority,r.priority);return;
++            }
++            jobs.push_back({r,index,kind});
++        };
++        bool campaign=false;
++        for(size_t index=0;index<=extra_towns[owner].size();++index) {
++            town_scope scope(*this,owner,int(index));auto& a=ai_town(owner);
++            campaign=campaign||a.campaign;if(!a.active)continue;
++            auto req=index==0?main_requests:a.builds;
++            if(index){
++                ai_player_need_requests112(owner,a,req);
++                for(int type=0;type<228;++type)if(a.wave[type]||a.defence[type])ai_request(req,type,a.wave[type]+a.defence[type],50);
++                if(a.supply)ai_supply_requests112(owner,req);
++            }
++            for(auto r:req)add(r,int(index),0);
++            for(auto r:a.upgrades)add(r,int(index),1);
++            for(auto r:a.techs)add(r,int(index),2);
++        }
++        for(auto r:pending_spending112[owner])add(r,-1,3);
++        for(auto& r:regions112[owner])for(int type:{125,124}) {
++            const int flag=type==125?2:16;if(!(r.flags&flag))continue;
++            if(ai_region_has_building112(owner,r.region,type)){r.flags&=~flag;continue;}
++            if(ai_region_has_building112(owner,r.region,type,true))continue;
++            int best=-1,distance=0x7fffffff;const xy center=ai_region_center112(r.region);
++            for(size_t i=0;i<=extra_towns[owner].size();++i) {
++                const auto& a=ai_town(owner,int(i));if(!a.active)continue;
++                int d=xy_length(a.center-center);if(d<distance){distance=d;best=int(i);}
++            }
++            if(best>=0)add({type,r.region,80},best,4);
++        }
++        std::stable_sort(jobs.begin(),jobs.end(),[](const spending& a,const spending& b){return a.r.priority>b.r.priority;});
++        // Retail admits 63 current spending entries. Native jobs retain a goal
++        // instead of one duplicate entry per missing copy of the same unit.
++        auto erase_wanted=[&](int type){auto& p=pending_spending112[owner];p.erase(std::remove_if(p.begin(),p.end(),[&](const request& r){return r.type==type;}),p.end());};
++        action_functions af(st,ai_actions);bool resources_blocked=false;int accepted=0,admitted=0,reserved_minerals=0,reserved_gas=0;
++        for(auto j:jobs) {
++            town_scope scope(*this,owner,std::max(0,j.town));
++            int minerals=0,gas=0;bool feasible=false,satisfied=false;
++            if(j.kind==0||j.kind==3||j.kind==4) {
++                const auto* type=get_unit_type(UnitTypes(j.r.type));
++                if(!game_st.unit_type_allowed[owner][type->id]||ai_limit_reached112(owner,j.r.type)
++                    ||(transports_off95[owner]&&(j.r.type==11||j.r.type==69||j.r.type==84))){if(j.kind==3)erase_wanted(j.r.type);continue;}
++                if(j.kind==0&&ai_build_count(owner,j.r.type)>=j.r.amount)continue;
++                minerals=type->mineral_cost;gas=type->gas_cost;
++                if(j.r.type==68||j.r.type==63) {
++                    int pairs=0;for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&u_completed(u)
++                        &&(j.town<0||ai_local(owner,u))&&int(u->unit_type->id)==(j.r.type==68?67:61))++pairs;
++                    feasible=pairs>=2;
++                } else for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&(j.town<0||ai_local(owner,u))&&unit_can_build(u,type)){feasible=true;break;}
++            } else if(j.kind==1) {
++                const auto type=UpgradeTypes(j.r.type);
++                if(player_upgrade_level(owner,type)>=j.r.amount||st.upgrade_upgrading[owner][type]
++                    ||game_st.max_upgrade_levels[owner][type]<=player_upgrade_level(owner,type))continue;
++                minerals=upgrade_mineral_cost(owner,get_upgrade_type(type));gas=upgrade_gas_cost(owner,get_upgrade_type(type));
++                for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_upgrade(u,get_upgrade_type(type),owner)){feasible=true;break;}
++            } else {
++                const auto type=TechTypes(j.r.type);
++                if(!game_st.tech_available[owner][type]||player_has_researched(owner,type)||st.tech_researching[owner][type])continue;
++                minerals=get_tech_type(type)->mineral_cost;gas=get_tech_type(type)->gas_cost;
++                for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_research(u,get_tech_type(type),owner)){feasible=true;break;}
++            }
++            // A forbidden/unavailable producer or prerequisite is not a bank
++            // reservation. Campaign resource shortages are: 436057/436171.
++            if(!feasible){if(j.kind==3)erase_wanted(j.r.type);continue;}
++            // Satisfied or impossible goals are not active queue entries and
++            // must not occupy the63-slot cap ahead of unfinished lower work.
++            if(++admitted>63)break;
++            if(st.current_minerals[owner]-reserved_minerals<minerals||st.current_gas[owner]-reserved_gas<gas) {
++                if(campaign){resources_blocked=true;break;}
++                if(j.kind==3)erase_wanted(j.r.type);continue;
++            }
++            if(j.kind==0||j.kind==3||j.kind==4) {
++                if(j.kind==3) {
++                    for(size_t index=0;index<=extra_towns[owner].size();++index){town_scope other(*this,owner,int(index));if(ai_town(owner).active&&ai_produce(owner,j.r.type)){satisfied=true;break;}}
++                    if(satisfied)erase_wanted(j.r.type);
++                } else if(j.kind==4) {
++                    const xy center=ai_region_center112(j.r.amount);satisfied=ai_produce(owner,j.r.type,nullptr,&center);
++                } else satisfied=ai_produce(owner,j.r.type);
++            } else if(j.kind==1) {
++                for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_upgrade(u,get_upgrade_type(UpgradeTypes(j.r.type)),owner)) {
++                    af.action_select(owner,u);if(af.action_upgrade(owner,get_upgrade_type(UpgradeTypes(j.r.type)))){satisfied=true;break;}
++                }
++            } else for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&unit_can_research(u,get_tech_type(TechTypes(j.r.type)),owner)) {
++                af.action_select(owner,u);if(af.action_research(owner,get_tech_type(TechTypes(j.r.type)))){satisfied=true;break;}
++            }
++            if(satisfied) {
++                if(++accepted==63)break;
++                // Fill the high-priority deficit across available producers
++                // before admitting lower-priority work. Queues count as real
++                // reservations, so no producer gets a duplicate batch.
++                if(j.kind==0)while(ai_build_count(owner,j.r.type)<j.r.amount) {
++                    if(st.current_minerals[owner]-reserved_minerals<minerals||st.current_gas[owner]-reserved_gas<gas) {
++                        if(campaign)resources_blocked=true;break;
++                    }
++                    if(!ai_produce(owner,j.r.type)){reserved_minerals+=minerals;reserved_gas+=gas;resources_blocked=true;break;}
++                    if(++accepted==63)break;
++                }
++                if(accepted==63||(resources_blocked&&campaign))break;
++            } else {
++                // A valid but temporarily occupied producer keeps its budget;
++                // another producer may spend only the resources above it.
++                reserved_minerals+=minerals;reserved_gas+=gas;resources_blocked=true;
++            }
++        }
++        if(!resources_blocked)for(size_t index=0;index<=extra_towns[owner].size();++index) {
++            town_scope scope(*this,owner,int(index));if(ai_town(owner).active)ai_default_production112(owner);
++        }
++    }
++    void ai_default_production112(int owner) {
++        if(!request_policies112[owner].default_build
++            ||st.current_minerals[owner]<600||st.current_gas[owner]<300)return;
++        action_functions af(st,ai_actions);
++        for(auto* u:ptr(st.player_units[owner])) {
++            if(st.current_minerals[owner]<600||st.current_gas[owner]<300)break;
++            if(unit_dying(u)||!u_completed(u)||!ai_local(owner,u)||!u->build_queue.empty()
++                ||unit_is_disabled(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)
++                ||u->order_type->id==Orders::PlaceAddon||u->secondary_order_type->id==Orders::BuildAddon)continue;
++            auto valid=[&](int type){return !ai_limit_reached112(owner,type)
++                &&game_st.unit_type_allowed[owner][UnitTypes(type)]
++                &&unit_can_build(u,get_unit_type(UnitTypes(type)));};
++            // Original fallback preferences, 433972..433A96. This does not
++            // invent a technology tree or a four-worker opening build order.
++            int type=-1;
++            switch(int(u->unit_type->id)) {
++            case 35: type=valid(38)?38:valid(43)?43:-1;break; // Larva: Hydra, Muta
++            case 111: type=!ai_limit_reached112(owner,0)?0:valid(1)?1:-1;break;
++            case 113: type=valid(3)?3:valid(5)?5:-1;break;
++            case 114: type=!ai_limit_reached112(owner,8)?8:valid(12)?12:-1;break;
++            case 155: type=valid(83)?83:-1;break;
++            case 160: type=valid(66)?66:!ai_limit_reached112(owner,65)?65:-1;break;
++            case 167: type=!ai_limit_reached112(owner,70)?70:valid(72)?72:-1;break;
++            default:break;
++            }
++            if(type<0||!valid(type))continue;
++            const auto* target=get_unit_type(UnitTypes(type));
++            if(!has_available_resources_for(owner,target)||!has_available_supply_for(owner,target,false))continue;
++            af.action_select(owner,u);
++            if(unit_is(u,UnitTypes::Zerg_Larva)?af.action_morph(owner,target):af.action_train(owner,target))++ai_town(owner).trained;
++        }
++    }
++    void ai_supply_requests112(int owner,a_vector<request>& req) {
++        const int race=int(st.players[owner].race);
++        if(race<0||race>=3)return;
++        const int type=int(kit_for(st.players[owner].race).supply);
++        const int available=st.supply_available[owner][race].raw_value;
++        const int used=st.supply_used[owner][race].raw_value;
++        if(st.supply_available[owner][race]>=max_supply95(owner,race))return;
++        // Retail's thirteen half-supply-unit lead is 6.5 displayed supply.
++        // farms_notiming suppresses advance construction until supply is full;
++        // farms_timing restores the advance margin. Pending actual production
++        // is included, preventing repeated manager ticks overbuilding farms.
++        const int margin=request_policies112[owner].farms_timing?12:0;
++        if(available-used>margin)return;
++        if(ai_count(owner,type)>ai_count(owner,type,true))return;
++        ai_request(req,type,ai_build_count(owner,type)+1,available-used>8?120:140);
++    }
++    bool ai_region_has_building112(int owner,int index,int type,bool queued=false) {
++        for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)) {
++            if(int(u->unit_type->id)==type&&int(get_region_at(u->position)->index)==index)return true;
++            if(queued&&ut_worker(u)&&!u->current_build_unit&&!u->build_queue.empty()
++                &&int(u->build_queue.front()->id)==type
++                &&int(get_region_at(u->order_target.pos)->index)==index)return true;
++        }
++        return false;
++    }
++    void ai_request_static_defences112(int owner,bool bunker) {
++        ai_refresh_regions112(owner);
++        int count=0;const int type=bunker?125:124,flag=bunker?2:16,limit=bunker?3:6;
++        for(auto& r:regions112[owner]) {
++            if(!(r.flags&1)||!game_st.regions.regions[size_t(r.region)].walkable()
++                ||ai_region_has_building112(owner,r.region,type))continue;
++            r.flags|=flag;if(++count==limit)break;
++        }
++    }
++    bool ai_static_defences_ready112(int owner,bool bunker) const {
++        const int flag=bunker?2:16;
++        for(const auto& r:regions112[owner])if(r.flags&flag)return false;
++        return true;
++    }
++    void ai_static_defences112(int owner) {
++        // Pending original region flags survive retries, saves and thread exit.
++        // They clear only once a real building exists in that region.
++        for(auto& r:regions112[owner])for(int type:{125,124}) {
++            const int flag=type==125?2:16;
++            if(!(r.flags&flag))continue;
++            if(ai_region_has_building112(owner,r.region,type)){r.flags&=~flag;continue;}
++            if(ai_region_has_building112(owner,r.region,type,true))continue;
++            const xy center=ai_region_center112(r.region);
++            int best=-1,distance=0x7fffffff;
++            for(size_t i=0;i<=extra_towns[owner].size();++i) {
++                const auto& town=ai_town(owner,int(i));if(!town.active)continue;
++                const int d=xy_length(town.center-center);if(d<distance){distance=d;best=int(i);}
++            }
++            if(best>=0){town_scope scope(*this,owner,best);ai_produce(owner,type,nullptr,&center);}
++        }
++    }

@@ -1,0 +1,69 @@
+package org.openbw.androidtest;
+import java.io.*;import java.nio.file.*;import java.util.*;
+public final class ReplayOptions162Test {
+ static int checks;static void check(boolean b,String message){checks++;if(!b)throw new AssertionError(message);}
+ static class RectF{float left,top,right,bottom;RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}float width(){return right-left;}float height(){return bottom-top;}}
+ static class Canvas{List<Integer>colors=new ArrayList<>();void save(){}void restore(){}void clipRect(float l,float t,float r,float b){}void drawRect(float l,float t,float r,float b,Paint p){colors.add(p.color);}void drawBitmap(Object b,Object src,RectF dst,Object p){}}
+ static class Paint{int color;void setColor(int c){color=c;}}static class Color{static int BLACK=0xff000000;}
+ static class Bitmap{}
+ static class NativeArt{static Object PIXELS=new Object();static class Widget{RectF rect(){return new RectF(64,92,350,310);}}static class Layout{Widget get(int n){return new Widget();}}
+  static class Font{int height=12;void draw(Canvas c,String s,float x,float y,int w,int a,int color,int spacing){}List<String>lines(String s,int w){return Arrays.asList(s);}}
+  static class PCX{byte[]pixels={0,1};Bitmap image=new Bitmap();}PCX pcx(String p,boolean a,int t){return new PCX();}}
+ static class NativeGlue{static double ENTER_MS=500;boolean exiting;double elapsed=1000;String name="gluload",paletteName="palnl";NativeArt.Layout layout=new NativeArt.Layout();NativeArt.Font large=new NativeArt.Font(),small=new NativeArt.Font();}
+ static class ReplayMenuLayout160{static NativeArt.Widget list(NativeArt.Layout l){return new NativeArt.Widget();}static boolean hasDetailsPanel(NativeGlue g){return true;}static RectF detailsPanel(){return new RectF(388,55,628,356);}static int actionId(NativeArt.Layout l,boolean ok){return ok?4:5;}}
+ static class RemasteredArt{static boolean hd;static boolean enabled(){return hd;}static boolean drawMenuPanel(Canvas c,Object b,float l,float t,float w,boolean a,Object p){return true;}}
+ static class Button{String label;RectF bounds;Runnable action;boolean enabled;Button(String l,RectF b,Runnable a,boolean e){label=l;bounds=b;action=a;enabled=e;}}
+ static class Activity{int picks,saves;byte[]bytes;long request;List<Runnable>tasks=new ArrayList<>();void runOnUiThread(Runnable r){tasks.add(r);}void pickReplay(){picks++;}void saveReplay(byte[]b,Object surface,long n){saves++;bytes=b;request=n;}void flush(){while(!tasks.isEmpty())tasks.remove(0).run();}}
+ NativeGlue glue=new NativeGlue();NativeArt art=new NativeArt();Paint paint=new Paint();Activity activity=new Activity();NativeReplays replays;
+ File selectedReplay;List<File>replayFiles=new ArrayList<>();List<Button>buttons=new ArrayList<>();List<String>menuCaptions=new ArrayList<>();String page="replays",modal="",replayNotice="",route="";boolean replayValid=true;float replayOffset;int logicalWidth=640,cancels;long replayBrowserGeneration=42;Runnable pendingScreen;
+ ReplayOptions162Test(File root){replays=new NativeReplays(root);}
+ void cancelGesture(){cancels++;}void resetDesktop(boolean b){}void navigate(Runnable r){r.run();}void showCampaign(){route="campaign";}void startReplay(File file){route="play:"+file.getName();}
+ void add(RectF r,Runnable action,boolean enabled){buttons.add(new Button(null,r,action,enabled));}
+ void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int a,int color){}
+ void drawMenuUnavailable(Canvas c,Runnable r){}void drawReplayScrollbar(Canvas c,RectF b){}void drawReplayDetails(Canvas c,int x,int y,int w,int h){}
+ void dimBackground134(Canvas c,int color){paint.setColor(color);c.drawRect(0,0,logicalWidth,480,paint);}
+ void redButton(Canvas c,String label,float x,float y,int w,int h,Runnable r,boolean enabled){redBorder(c,x,y,w,h,false);buttons.add(new Button(label,new RectF(x,y,x+w,y+h),r,enabled));}
+ void replayButton(Canvas c,String label,float x,float y,int w,int h,Runnable r,boolean enabled){redButton(c,label,x,y,w,h,r,enabled);}
+ void replayActionButton(Canvas c,String label,float x,float y,int w,int h,Runnable r,boolean enabled){replayButton(c,label,x,y,w,h,r,enabled);}
+ void replayMenuAction(Canvas c,int id,String label,Runnable action,boolean enabled){redButton(c,label,id==4?441:477,id==4?383:419,132,22,action,enabled);}
+ void selectReplay(File f){selectedReplay=f;}NativeArt.Font replayFont(boolean large){return large?glue.large:glue.small;}void fallback(Canvas c,String m,float x,float y,int n,int col){}
+ void refreshReplays(){try{replayFiles=replays.list();if(!replayFiles.contains(selectedReplay))selectedReplay=replayFiles.isEmpty()?null:replayFiles.get(0);}catch(IOException e){replayMessage(e.getMessage());}}
+ /* METHODS */
+ Button named(String label){for(Button b:buttons)if(label.equals(b.label))return b;throw new AssertionError("Missing control "+label);}
+ void click(String label){Button b=named(label);if(b.enabled)b.action.run();}
+ Canvas browser(){buttons.clear();Canvas c=new Canvas();drawReplayBrowser(c);return c;}
+ Canvas options(){buttons.clear();Canvas c=new Canvas();check(drawReplayDialog(c),"Options handled");return c;}
+ void controls(boolean selected){
+  Canvas c=options();check(buttons.size()==4,"Exactly three replay actions plus Close");
+  for(String label:new String[]{"Import Replay","Export Replay","Delete Replay","Close"}){
+   Button b=named(label);check(b.enabled==(selected||label.equals("Import Replay")||label.equals("Close")),"Availability "+label);
+   check(b.bounds.left>=0&&b.bounds.right<=logicalWidth&&b.bounds.top>=86&&b.bounds.bottom<=388,"Option bounds "+label);
+  }
+  check(c.colors.get(0)==0x38000000&&c.colors.get(1)==0xd0000000,"Custom-game popup backing not used");
+  check(c.colors.contains(0xff861414),"Red popup border missing");
+ }
+ public static void main(String[]args)throws Exception{
+  File root=Files.createTempDirectory("stardroid-replay-options162-").toFile();ReplayOptions162Test h=new ReplayOptions162Test(root);
+  byte[]a=new byte[32],b=new byte[32];Arrays.fill(a,(byte)1);Arrays.fill(b,(byte)2);File first=h.replays.save(a,"First"),second=h.replays.save(b,"Second");
+  h.refreshReplays();h.selectedReplay=first;
+  for(boolean hd:new boolean[]{false,true}){RemasteredArt.hd=hd;h.modal="";h.browser();int named=0;
+   for(Button control:h.buttons)if(control.label!=null){named++;check(Arrays.asList("List options","OK","Cancel").contains(control.label),"Direct replay file action leaked onto backdrop");}
+   check(named==3,"Browser must have List options, OK and Cancel only");
+   h.click("List options");check(h.modal.equals("replay-options162")&&h.buttons.isEmpty()&&h.menuCaptions.isEmpty(),"Opening options must clear underlying hits");
+   h.controls(true);h.click("Close");check(h.modal.isEmpty()&&h.buttons.isEmpty(),"Close stale targets");
+   h.openReplayOptions162();check(h.replayBrowserKey160(27)&&h.modal.isEmpty(),"Escape closes options rather than browser");
+   h.openReplayOptions162();check(h.replayBrowserKey160(13)&&h.modal.isEmpty(),"Enter closes options rather than starting replay");
+  }
+  h.openReplayOptions162();h.options();h.click("Import Replay");check(h.modal.isEmpty()&&h.activity.picks==0,"Import closes before system picker");h.activity.flush();check(h.activity.picks==1&&h.selectedReplay.equals(first),"Import picker route/selection");
+  h.openReplayOptions162();h.options();h.click("Export Replay");check(h.modal.isEmpty()&&h.activity.saves==0,"Export closes before document picker");h.selectedReplay=second;h.replayBrowserGeneration++;h.activity.flush();check(h.activity.saves==1&&Arrays.equals(h.activity.bytes,a)&&h.activity.request==42,"Export bytes/request changed while picker queued");
+  h.selectedReplay=first;h.openReplayOptions162();h.options();h.click("Delete Replay");check(h.modal.equals("replay-delete")&&first.isFile(),"Delete bypassed confirmation");h.options();h.click("Cancel");check(h.modal.equals("replay-options162")&&first.isFile(),"Delete Cancel must return to options");
+  h.options();h.click("Delete Replay");h.options();h.click("Delete");check(!first.exists()&&second.exists()&&h.selectedReplay.equals(second)&&h.modal.equals("replay-options162"),"Confirmed deletion/list refresh/return");
+  Files.delete(second.toPath());h.options();h.click("Export Replay");check(h.modal.equals("replay-notice")&&h.replayNotice.contains("could not be saved")&&h.activity.saves==1,"Failed export error path");
+  h.refreshReplays();h.openReplayOptions162();h.controls(false);h.click("Delete Replay");h.click("Export Replay");check(h.modal.equals("replay-options162")&&h.activity.saves==1,"Empty disabled actions dispatched");
+  h.click("Import Replay");h.activity.flush();check(h.activity.picks==2,"Empty list must still import");
+  h.openReplayOptions162();h.page="game";check(h.drawReplayOptions162(new Canvas())&&h.modal.isEmpty(),"Stale replay options leaked into gameplay");h.openReplayOptions162();check(h.modal.isEmpty(),"Non-replay page can open options");
+  h.page="replays";h.glue.elapsed=0;h.browser();check(h.buttons.isEmpty(),"Entry animation input gate");h.route="";h.replayBrowserKey160(13);check(h.route.isEmpty(),"Entry Enter bypasses gate");
+  h.glue.elapsed=1000;h.replayValid=false;h.browser();check(!h.named("OK").enabled,"Invalid replay start enabled");check(h.named("List options").enabled,"Invalid replay must be deletable/importable");
+  java.lang.System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+ }
+}

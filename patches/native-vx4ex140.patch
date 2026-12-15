@@ -1,0 +1,183 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -9,6 +9,7 @@
+ #include "korean.h"
+ #include "terrain_compat94.h"
+ #include "terrain_compat110.h"
++#include "terrain_assets140.h"
+ #include "eud_state95.h"
+ #include "eud_mouse105.h"
+ #include "eud_commands105.h"
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -18,7 +18,7 @@
+ 	std::array<bitmap_t, 64 / sizeof(bitmap_t)> inverted_bitmap;
+ };
+ struct vx4_entry {
+-	std::array<uint16_t, 16> images;
++	std::array<uint32_t, 16> images;
+ };
+ 
+ struct pcx_image {
+@@ -31,6 +31,7 @@
+ 	a_vector<uint8_t> wpe;
+ 	a_vector<vr4_entry> vr4;
+ 	a_vector<vx4_entry> vx4;
++    bool vx4_extended140 = false;
+ 	pcx_image dark_pcx;
+ 	pcx_image shift_pcx103;
+ 	std::array<pcx_image, 7> light_pcx;
+@@ -212,7 +213,8 @@
+ 	const char* tileset_name = tileset_names.at(tileset_index);
+ 
+ 	load_data_file(vr4_data, format("Tileset/%s.vr4", tileset_name));
+-	load_data_file(vx4_data, format("Tileset/%s.vx4", tileset_name));
++	img.vx4_extended140 = load_terrain_vx4140(vx4_data, format("Tileset/%s", tileset_name), load_data_file);
++    validate_terrain_vr4140(vr4_data);
+ 	load_data_file(img.wpe, format("Tileset/%s.wpe", tileset_name));
+ 
+ 	a_vector<uint8_t> grp_data;
+@@ -236,20 +238,23 @@
+ 		}
+ 	}
+ 	data_reader<true, false> vx4_r(vx4_data.data(), vx4_data.data() + vx4_data.size());
+-	img.vx4.resize(vx4_data.size() / 32);
++	img.vx4.resize(vx4_data.size() / (img.vx4_extended140 ? 64 : 32));
+ 	for (size_t i = 0; i != img.vx4.size(); ++i) {
+ 		for (size_t i2 = 0; i2 != 16; ++i2) {
+-			img.vx4[i].images[i2] = vx4_r.get<uint16_t>();
++			const uint32_t reference = img.vx4_extended140 ? vx4_r.get<uint32_t>() : vx4_r.get<uint16_t>();
++            if (reference / 2 >= img.vr4.size())
++                error("Terrain VX4%s references a missing minitile", img.vx4_extended140 ? "EX" : "");
++            img.vx4[i].images[i2] = reference;
+ 		}
+ 	}
+ 
+ 	// Six collision-compatible SC:R ramp pieces use nearest classic minitile
+ 	// recipes. The original art remains caller supplied; no pixels are bundled.
+-	if (tileset_index == 7 && img.vx4.size() == terrain_compat94::classic_megatiles &&
++	if (!img.vx4_extended140 && tileset_index == 7 && img.vx4.size() == terrain_compat94::classic_megatiles &&
+ 		img.vr4.size() >= terrain_compat94::classic_minitiles) {
+ 		for (const auto& piece : terrain_compat94::pieces) {
+ 			vx4_entry tile{};
+-			tile.images = piece.images;
++			std::copy(piece.images.begin(), piece.images.end(), tile.images.begin());
+ 			img.vx4.push_back(tile);
+ 		}
+ 	}
+@@ -260,13 +265,14 @@
+     load_data_file(cv5_terrain110,format("Tileset/%s.cv5",tileset_name));
+     load_data_file(vf4_terrain110,format("Tileset/%s.vf4",tileset_name));
+     const auto& terrain110=terrain_compat110::definitions.at(tileset_index);
+-    if(terrain110.megatile_count &&
++    if(!img.vx4_extended140 && terrain110.megatile_count &&
+        terrain_compat94::fingerprint(cv5_terrain110)==terrain110.cv5_hash &&
+        terrain_compat94::fingerprint(vf4_terrain110)==terrain110.vf4_hash &&
+        terrain_compat94::fingerprint(vx4_data)==terrain110.vx4_hash &&
+        terrain_compat94::fingerprint(vr4_data)==terrain110.vr4_hash) {
+         for(size_t i=0;i<terrain110.megatile_count;++i) {
+-            vx4_entry tile{};tile.images=terrain110.megatiles[i].images;
++            vx4_entry tile{};const auto& references=terrain110.megatiles[i].images;
++            std::copy(references.begin(),references.end(),tile.images.begin());
+             img.vx4.push_back(tile);
+         }
+     }
+@@ -647,6 +653,7 @@
+ 			const uint32_t address=entry.first,value=entry.second;
+ 			if(address>=0x72100000u&&address-0x72100000u<0x100000u) {
+ 				const size_t offset=address-0x72100000u;
++                if(original.vx4_extended140)error("Classic VX4 memory edits require original classic game data");
+ 				auto& tile=tileset_img.vx4.at(offset/32);
+ 				for(unsigned h=0;h<2;++h) {
+ 					uint16_t ref=uint16_t(value>>(16*h));
+--- a/web/eud_terrain96.h
++++ b/web/eud_terrain96.h
+@@ -5,16 +5,17 @@
+ static constexpr uint32_t eud96_vx4_base96=0x72100000u;
+ static constexpr uint32_t eud96_vr4_base96=0x72400000u;
+ mutable std::array<a_vector<uint8_t>,2> eud96_terrain_raw96;
++mutable bool eud96_vx4_extended140 = false;
+ const std::array<a_vector<uint8_t>,2>& eud96_terrain_assets96() const {
+     if(eud96_terrain_raw96[0].empty()||eud96_terrain_raw96[1].empty()) {
+         static const char* names[]={"badlands","platform","install","AshWorld","Jungle","Desert","Ice","Twilight"};
+         if(game_st.tileset_index>=8)eud95_fault("terrain tileset",game_st.tileset_index);
+-        load_data_file(eud96_terrain_raw96[0],format("Tileset/%s.vx4",names[game_st.tileset_index]));
++        eud96_vx4_extended140=load_terrain_vx4140(eud96_terrain_raw96[0],format("Tileset/%s",names[game_st.tileset_index]),load_data_file);
+         load_data_file(eud96_terrain_raw96[1],format("Tileset/%s.vr4",names[game_st.tileset_index]));
+     }
+     // A failed first load must not make a nonempty malformed cache admissible
+     // when save validation or an EUD read retries the accessor.
+-    if(eud96_terrain_raw96[0].empty()||eud96_terrain_raw96[0].size()>0x100000u||eud96_terrain_raw96[0].size()%32||
++    if(eud96_terrain_raw96[0].empty()||eud96_terrain_raw96[0].size()>(eud96_vx4_extended140?0x200000u:0x100000u)||eud96_terrain_raw96[0].size()%(eud96_vx4_extended140?64:32)||
+        eud96_terrain_raw96[1].empty()||eud96_terrain_raw96[1].size()>0x800000u||eud96_terrain_raw96[1].size()%64)
+         eud95_fault("terrain asset layout",0x628444u);
+     return eud96_terrain_raw96;
+@@ -28,6 +29,11 @@
+        (address>=eud96_vr4_base96&&address-eud96_vr4_base96<0x800000u)) {
+         const bool pixels=address>=eud96_vr4_base96;
+         const auto& bytes=eud96_terrain_assets96()[pixels?1:0];
++        // A 32-bit CASC reference cannot be represented in the classic packed
++        // 16-bit emulated table. Fail explicitly instead of shifting addresses
++        // or silently truncating a reference into unrelated graphics.
++        if(!pixels&&eud96_vx4_extended140)
++            eud95_fault("Classic VX4 memory access requires original classic game data",address);
+         const uint32_t offset=address-(pixels?eud96_vr4_base96:eud96_vx4_base96);
+         if(uint64_t(offset)+4>bytes.size())return false;
+         value=eud95_le(bytes.data()+offset);return true;
+@@ -93,7 +99,7 @@
+     if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>eud97_terrain_word_limit97)
+         eud95_fault("saved terrain overlay state",0x6d5ec8u);
+     const auto& raw=eud96_terrain_assets96();
+-    const size_t megatiles=std::min(raw[0].size()/32,game_st.vf4.size()),minitiles=raw[1].size()/64;
++    const size_t megatiles=std::min(raw[0].size()/(eud96_vx4_extended140?64:32),game_st.vf4.size()),minitiles=raw[1].size()/64;
+     for(const auto& entry:words) {
+         unsigned kind;size_t offset;
+         if(!eud97_terrain_locate97(entry.first,kind,offset))eud95_fault("saved terrain overlay address",entry.first);
+--- a/web/eud_terrain99.h
++++ b/web/eud_terrain99.h
+@@ -93,11 +93,11 @@
+     // Save candidates intentionally have no renderer caches. Resolve the same
+     // bounded graphics extent from immutable imports, including the existing
+     // six-piece legacy Twilight recipe used by load_tileset_image_data.
+-    const auto& raw=eud96_terrain_assets96();size_t graphics_megatiles=raw[0].size()/32;
+-    if(game_st.tileset_index==7&&graphics_megatiles==terrain_compat94::classic_megatiles&&
++    const auto& raw=eud96_terrain_assets96();size_t graphics_megatiles=raw[0].size()/(eud96_vx4_extended140?64:32);
++    if(!eud96_vx4_extended140&&game_st.tileset_index==7&&graphics_megatiles==terrain_compat94::classic_megatiles&&
+        raw[1].size()/64>=terrain_compat94::classic_minitiles)graphics_megatiles+=terrain_compat94::pieces.size();
+     const auto& terrain110=terrain_compat110::definitions.at(game_st.tileset_index);
+-    if(game_st.terrain_compat110_available && terrain110.megatile_count &&
++    if(!eud96_vx4_extended140 && game_st.terrain_compat110_available && terrain110.megatile_count &&
+        terrain_compat94::fingerprint(raw[0])==terrain110.vx4_hash &&
+        terrain_compat94::fingerprint(raw[1])==terrain110.vr4_hash)
+         graphics_megatiles+=terrain110.megatile_count;
+--- /dev/null
++++ b/terrain_assets140.h
+@@ -0,0 +1,28 @@
++#ifndef BWGAME_TERRAIN_ASSETS140_H
++#define BWGAME_TERRAIN_ASSETS140_H
++namespace bwgame {
++// Modern SD terrain stores one uint32 reference per minitile. Legacy VX4
++// stores uint16 references. The flip bit is bit0 in both formats. These are
++// file widths, never sizeof(host_struct), and must not redefine EUD memory.
++template<typename Loader>
++bool load_terrain_vx4140(a_vector<uint8_t>& bytes, const a_string& stem, Loader&& load) {
++    bool extended = false;
++    try { load(bytes, stem + ".vx4"); }
++    catch (const std::exception& failure) {
++        // Missing optional legacy data permits the modern format. A corrupt
++        // existing legacy archive/member must retain its real decoding error.
++        const std::string message = failure.what();
++        if (message.find(": file not found") == std::string::npos) throw;
++        bytes.clear(); load(bytes, stem + ".vx4ex"); extended = true;
++    }
++    const size_t stride = extended ? 64 : 32;
++    if (bytes.empty() || bytes.size() % stride || bytes.size() / stride > 32768)
++        error("Invalid terrain VX4%s record layout", extended ? "EX" : "");
++    return extended;
++}
++inline void validate_terrain_vr4140(const a_vector<uint8_t>& bytes) {
++    if (bytes.empty() || bytes.size() % 64 || bytes.size() > 0x800000u)
++        error("Invalid terrain VR4 record layout");
++}
++}
++#endif

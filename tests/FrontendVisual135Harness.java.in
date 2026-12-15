@@ -1,0 +1,111 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Actual imported art, production menu geometry and extracted Surface mapping. */
+public class RemasteredUiHarness {
+  static int checks,renders,menuRenders,storyRenders,centerComparisons,hitChecks;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  static void near(float a,float b,String reason){check(Math.abs(a-b)<.02f,reason+": "+a+" != "+b);}
+  static void png(Bitmap image,java.nio.file.Path file)throws Exception{ImageIO.write(image.image,"png",file.toFile());renders++;}
+  static int colorPixels(Bitmap image,int from,int to){int n=0;for(int y=0;y<image.getHeight();y++)for(int x=from;x<to;x++)if((image.getPixel(x,y)&0xffffff)!=0)n++;return n;}
+  static void equalCenter(Bitmap small,Bitmap wide,String reason){
+    int offset=(wide.getWidth()-small.getWidth())/2,different=0;
+    for(int y=0;y<small.getHeight();y++)for(int x=0;x<small.getWidth();x++)if(small.getPixel(x,y)!=wide.getPixel(x+offset,y))different++;
+    check(different==0,reason+" changed "+different+" central pixels");centerComparisons++;
+  }
+  static final class Surface {
+    int logicalWidth=640,physicalWidth=1280,physicalHeight=960,maxBitmapWidth,maxBitmapHeight;
+    boolean activeGame,menuBehindModal,desktopMouseActive,desktopInside;
+    String page="main",modal="",desktopPrimary="";
+    float desktopX,desktopY,frontendWidth131=640;
+    Bitmap world,title;double nextDt;
+    NativeGlue glue;
+    NativeResults results;
+    RemasteredStory story;
+    final List<Integer> buttons=new ArrayList<>(),menuCaptions=new ArrayList<>();
+    void allocateWorldBitmap(){}
+    void flushMenuButtons(){}
+    void syncSelectionOcclusion113(boolean value){}
+    void drawGamepadCursor(Canvas c){}
+    void drawPointer(Canvas c,float x,float y,boolean world){}
+    boolean gamepadWorld(float x,float y){return false;}
+    boolean gpuWorldVisible132(){return false;} // Frontend screens have no in-game GPU world layer.
+    final NativeArt art=new NativeArt();NativeHud hud;Paint paint=new Paint();
+    static class Campaign{String message="",objectives="";int messageRevision,talking=-1;int[]portraits={-1,-1,-1,-1};boolean transmission;double transmissionPosition,spokenLength,messageDuration=10000,remaining;void replay(){}}
+    Campaign campaign=new Campaign();List<NativePortrait>briefMovies=new ArrayList<>(Arrays.asList(null,null,null,null));
+    int lastBriefRevision=-1;double clock=1000,transmissionStart,transmissionLength,briefManualUntil,briefDrawTime;float briefScroll,briefManual=-1;
+    void text(Canvas c,String s,float x,float y,float w,int align,int color){font().draw(c,s,x,y,(int)w,align,color,0);}
+    NativeArt.Font font(){return glue==null?hud.large:glue.button;}
+    void button(Canvas c,String s,float x,float y,float w,float h,Runnable r,boolean e){text(c,s,x,y,w,1,2);}
+    void startMission(){}void leaveBriefing(){}void navigate(Runnable r){}void chooseGame(int n){}
+    void glueButton(Canvas c,int id,String s,Runnable r){glue.label(c,id,s,true);}
+    void queueMenuButton(RectF r,Runnable action,boolean enabled,String s,java.util.function.Consumer<String> draw){draw.accept(s);}
+    void draw(Canvas c,double dt){
+      if(glue!=null){glue.draw(c,dt,frontendWidth131);
+        if(glue.name.startsWith("glurdy"))drawBriefing(c);
+        else if(glue.name.equals("glumain")){for(int id:new int[]{3,5,2,9,4,8})glue.label(c,id,null,true);}
+        else {for(int id:new int[]{5,6,7,8,9,10,11})glue.label(c,id,null,true);}
+        if(modal.equals("choose"))drawGameChooser(c);
+      }else if(story!=null)story.draw(c,frontendWidth131);
+      else if(hud!=null)hud.draw(c,Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888),logicalWidth,1,clock);
+    }
+    Bitmap render(int width,int height){physicalWidth=width;physicalHeight=height;Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);renderCanvas(new Canvas(image),nextDt);nextDt=0;return image;}
+    float screenX(float x){float scale=Math.min(physicalWidth/(float)logicalWidth,physicalHeight/480f);return (physicalWidth-logicalWidth*scale)/2+x*scale;}
+    float screenY(float y){float scale=Math.min(physicalWidth/(float)logicalWidth,physicalHeight/480f);return (physicalHeight-480*scale)/2+y*scale;}
+    /* PRODUCTION_SURFACE_METHODS */
+  }
+  static void hits(Surface surface,NativeGlue glue){
+    for(NativeArt.Widget w:glue.layout.widgets){
+      RectF r=w.hit();float x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+      near(surface.lx(surface.screenX(x)),x,"Pointer X moved "+glue.name+" "+w.id);
+      near(surface.ly(surface.screenY(y)),y,"Pointer Y moved "+glue.name+" "+w.id);
+      if(r.width()>0&&r.height()>0)check(r.contains(surface.lx(surface.screenX(x)),surface.ly(surface.screenY(y))),"Visible widget lost hit target");
+      hitChecks++;
+    }
+  }
+  static final int[][] sizes={{640,480},{1280,720},{1536,709}};
+  static boolean baseline;
+  static void metric(String value){System.out.println("METRIC "+value);}
+  static int dimMismatch(Bitmap before,Bitmap after,int left,int right){int bad=0;for(int y=1;y<before.getHeight()-1;y++)for(int x=left;x<right;x++){int a=before.getPixel(x,y),b=after.getPixel(x,y);for(int shift:new int[]{0,8,16})if(Math.abs(((b>>shift)&255)*2-((a>>shift)&255))>3){bad++;break;}}return bad;}
+  static int outside(Bitmap b,int left,int right){int n=0;for(int y=0;y<b.getHeight();y++)for(int x=0;x<b.getWidth();x++)if((x<left||x>=right)&&(b.getPixel(x,y)&0xffffff)!=0)n++;return n;}
+  static Surface menu(String name,String pal){Surface s=new Surface();s.glue=new NativeGlue(s.art,name,pal,true);s.glue.elapsed=s.glue.animationElapsed=1000;return s;}
+  static void close(Surface s){if(s.glue!=null)s.glue.close();if(s.hud!=null)s.hud.close();for(NativePortrait p:s.briefMovies)if(p!=null)p.close();}
+  static String card(){StringBuilder b=new StringBuilder("Terran Marine");for(int i=0;i<9;i++){String[] f=new String[19];Arrays.fill(f,"");f[0]=Character.toString((char)('a'+i));f[1]="Order "+i;f[2]="1";f[3]="-1";f[10]=Integer.toString(228+i);f[18]=Integer.toString(i);b.append('\n').append(String.join("\t",f));}return b.toString();}
+  static void commandChecks(Surface s,int race,float scale,int physical){int n=0;for(NativeHud.Hit h:s.hud.hits)if(h.slot>=0){n++;check(h.rect.width()>0&&h.rect.height()>0,"Empty command hit");check(h.rect.left>=0&&h.rect.top>=0&&h.rect.right<=s.logicalWidth+.1f&&h.rect.bottom<=480.1f,"Command off screen");metric("{\"commandRace\":"+race+",\"hd\":"+RemasteredArt.enabled()+",\"scale\":"+scale+",\"physicalWidth\":"+physical+",\"slot\":"+h.slot+",\"rect\":["+h.rect.left+","+h.rect.top+","+h.rect.right+","+h.rect.bottom+"]}");}check(n==9,"Nine visible command buttons required");}
+  static int graphic(NativeHud hud,String prefix){int count=hud.portraitData.length/12;for(int id=0;id<count;id++){int i=NativeArt.u32(hud.portraitData,id*4)-1;if(i>=0&&i<hud.portraitNames.length&&NativeArt.normal(hud.portraitNames[i]).startsWith(prefix))return id;}throw new AssertionError("Missing portrait "+prefix);}
+
+  static NativeArt wireArt;static int wireRace;static int wirePixels;static int groups;
+  // Actual GRP shape with deterministic green/orange/red damage colors supplied
+  // at the native decoder boundary. Production RemasteredArt.wire then maps the
+  // real DDS masks from these same colors.
+  static void wire(Bitmap bitmap,int slot){
+    byte[] data=wireArt.read("unit/wirefram/"+(bitmap.getWidth()==64?"wirefram":"grpwire")+".grp");int id=new int[]{37,0,65}[wireRace],at=6+id*8,ox=data[at]&255,oy=data[at+1]&255,w=data[at+2]&255,h=data[at+3]&255,base=NativeArt.u32(data,at+4),side=bitmap.getWidth();int[]pix=new int[side*side];
+    int[] shades={0xff30ff40,0xffffb020,0xffff3020};for(int y=0;y<h;y++){int p=base+NativeArt.u16(data,base+y*2),x=0;while(x<w){int control=data[p++]&255,n=(control&128)!=0?control&127:(control&64)!=0?control&63:control;if((control&128)!=0){x+=n;continue;}int repeat=(control&64)!=0?data[p++]&255:-1;for(int i=0;i<n;i++,x++){int index=repeat<0?data[p++]&255:repeat;int color=shades[(slot+index/4)%shades.length];if(ox+x<side&&oy+y<side){pix[(oy+y)*side+ox+x]=color;wirePixels++;}}}}
+    bitmap.setPixels(pix,0,side,0,0,side,side);
+  }
+  static void group(int count,int race){wireRace=race;StringBuilder b=new StringBuilder();for(int i=0;i<count;i++){if(i>0)b.append('\n');b.append(100+i).append("\t0\t0\t0\t0\t").append(new int[]{37,0,65}[race]).append("\t").append(new int[]{13,19,25,31}[i%4]);}NativeBridge.texts.put(3,b.toString());NativeBridge.values.put(6,count==1?64:32);}
+  static void groupChecks(Surface s,int count,int race,float scale,int physical){ArrayList<RectF>rects=new ArrayList<>();for(NativeHud.Hit hit:s.hud.hits)if(hit.selectUnit>=100&&hit.selectUnit<112)rects.add(hit.rect);check(rects.size()==count,"Missing group unit");boolean row=true;for(int i=0;i<rects.size();i++){RectF r=rects.get(i);NativeHud.Hit selected=s.hud.hit((r.left+r.right)/2,(r.top+r.bottom)/2);check(selected!=null&&selected.selectUnit==100+i,"Group hit identity");if(!baseline&&s.hud.largeGroupIcons&&count>1)check(r.left>=168-.02&&r.right<=378+s.hud.extra+.02&&r.top>=398-.02&&r.bottom<=466.02,"Large group crossed inner panel trim");check(r.width()>0&&r.height()>0,"Empty group wire");check(r.left>=138&&r.right<=410+s.hud.extra+.1f&&r.top>=380&&r.bottom<=480,"Group outside information panel");if(i>0){RectF p=rects.get(i-1);row&=Math.abs(p.top-r.top)<.02&&Math.abs(p.bottom-r.bottom)<.02;if(!baseline&&s.hud.largeGroupIcons){check(r.left>=p.right-.02,"Group icons overlap");near(p.top,r.top,"One horizontal group row");}}}if(!baseline&&s.hud.largeGroupIcons&&count>1)check(row,"Large group wrapped");metric("{\"groupRace\":"+race+",\"hd\":"+RemasteredArt.enabled()+",\"large\":"+s.hud.largeGroupIcons+",\"scale\":"+scale+",\"physicalWidth\":"+physical+",\"count\":"+count+",\"oneRow\":"+row+",\"rects\":"+new org.json.JSONArray(rects.stream().map(r->Arrays.asList(r.left,r.top,r.right,r.bottom)).toArray())+"}");groups++;}
+  static void label(Surface s,int id,java.nio.file.Path file)throws Exception{Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);s.glue.label(new Canvas(b),id,null,true);png(b,file);NativeArt.Widget w=s.glue.layout.get(id);int selectedHeight=s.glue.button.height;try{java.lang.reflect.Method choose=NativeGlue.class.getDeclaredMethod("labelFont",NativeArt.Widget.class);choose.setAccessible(true);selectedHeight=((NativeArt.Font)choose.invoke(s.glue,w)).height;}catch(NoSuchMethodException old){}metric("{\"labelScreen\":\""+s.glue.name+"\",\"id\":"+id+",\"widget\":["+w.x+","+w.y+","+w.w+","+w.h+"],\"buttonHeight\":"+selectedHeight+"}");}
+  public static void main(String[] args)throws Exception{
+    baseline=args.length>4&&args[4].equals("baseline");NativeBridge.root=Paths.get(args[0]);java.nio.file.Path generation=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);RemasteredArt.configure(generation.toFile());NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+    for(boolean hd:new boolean[]{true,false}){RemasteredArt.configure(hd?generation.toFile():null);String prefix=hd?"hd":"classic";
+      String[] names={"glumain","glurdyz","glurdyt","glurdyp"},pals={"palmm","palrz","palrt","palrp"};
+      for(int m=0;m<names.length;m++){Surface s=menu(names[m],pals[m]);if(m>0){s.page="briefing";s.hud=new NativeHud(s.art,m-1,new org.json.JSONObject());s.campaign.message="My Queen, pardon me for interrupting, but the visitors you have been expecting have arrived.";s.campaign.objectives="- Rescue all hives from destruction.";NativeBridge.values.put(11,graphic(s.hud,new String[]{"ukerr/","tmarine/","utassadar/"}[m-1]));s.campaign.portraits[0]=0;s.campaign.talking=0;s.campaign.remaining=10000;}
+        for(int[]sz:sizes){png(s.render(sz[0],sz[1]),out.resolve(prefix+"-"+names[m]+"-"+sz[0]+"x"+sz[1]+".png"));hits(s,s.glue);menuRenders++;}
+        if(m==0)for(int id:new int[]{2,3,4,5,8,9})label(s,id,out.resolve(prefix+"-label-main-"+id+".png"));else label(s,13,out.resolve(prefix+"-label-start-"+m+".png"));
+        if(hd&&(m==1||m==3)){s.glue.animationElapsed=0;s.glue.hot=-1;for(int step=0;step<16;step++){String phase=step<4?"idle":step<12?"hover":"return";s.glue.hot=step>=4&&step<12?13:-1;s.nextDt=step==0?0:250;Hd2Movie.trace.clear();png(s.render(1536,709),out.resolve("sequence-"+names[m]+"-"+String.format("%02d",step)+"-"+phase+".png"));metric("{\"sequence\":\""+names[m]+"\",\"step\":"+step+",\"phase\":\""+phase+"\",\"draws\":"+new org.json.JSONArray(Hd2Movie.trace)+"}");}}
+        close(s);
+      }
+      NativeBridge.texts.put(0,card());NativeBridge.values.put(1,0);NativeBridge.values.put(40,73);
+      for(int race=0;race<3;race++){Surface s=new Surface();s.page="game";s.activeGame=true;s.hud=new NativeHud(s.art,race,new org.json.JSONObject());wireArt=s.art;wireRace=race;NativeBridge.values.put(11,graphic(s.hud,new String[]{"zdrone/","tmarine/","pdragoon/"}[race]));
+        for(float scale:new float[]{.75f,1,1.5f})for(int[]sz:sizes){s.hud.commandScale=scale;s.logicalWidth=Math.max(640,Math.round(sz[0]*480f/sz[1]));NativeBridge.texts.remove(3);s.render(sz[0],sz[1]);s.clock+=500;Bitmap frame=s.render(sz[0],sz[1]);png(frame,out.resolve(prefix+"-commands-race"+race+"-"+sz[0]+"x"+sz[1]+"-scale"+Math.round(scale*100)+".png"));commandChecks(s,race,scale,sz[0]);
+          for(boolean large:new boolean[]{false,true}){s.hud.largeGroupIcons=large;for(int count=1;count<=12;count++){group(count,race);int before=wirePixels;Bitmap f=s.render(sz[0],sz[1]);check(wirePixels>before,"Empty damage-wire fixture");groupChecks(s,count,race,scale,sz[0]);if((count==8&&!large)||(large&&(count==1||count==8||count==12)&&(sz[0]==1536||scale==1)))png(f,out.resolve(prefix+"-group-race"+race+"-"+sz[0]+"x"+sz[1]+"-scale"+Math.round(scale*100)+"-"+(large?"large":"compact")+"-n"+count+".png"));}}
+        }NativeBridge.texts.remove(3);s.hud.commandScale=1;s.logicalWidth=640;NativeArt.Widget edited=s.hud.commandLayout.get(1);RectF before=s.hud.commandRect(0,640);edited.x+=3;edited.y+=2;RectF after=s.hud.commandRect(0,640);near(after.left-before.left,3,"Map command X edit preserved");near(after.top-before.top,2,"Map command Y edit preserved");s.render(640,480);NativeHud.Hit target=null;for(NativeHud.Hit h:s.hud.hits)if(h.slot==0)target=h;check(target!=null,"Map-edited command target");near(target.rect.left,after.left,"Map-edited command draw/hit X");near(target.rect.top,after.top,"Map-edited command draw/hit Y");metric("{\"mapEditedRace\":"+race+",\"hd\":"+hd+",\"delta\":[3,2],\"rect\":["+target.rect.left+","+target.rect.top+","+target.rect.right+","+target.rect.bottom+"]}");edited.x-=3;edited.y-=2;close(s);
+      }NativeBridge.values.remove(1);NativeBridge.values.remove(40);NativeBridge.texts.remove(0);NativeBridge.texts.remove(3);
+    }
+    check(wirePixels>10000,"Damage-wire pixel coverage");System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"menuRenders\":"+menuRenders+",\"groupLayouts\":"+groups+",\"damageWirePixels\":"+wirePixels+",\"hitChecks\":"+hitChecks+"}");
+  }
+}

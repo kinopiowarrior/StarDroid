@@ -1,0 +1,56 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -236,6 +236,7 @@
+     bool retail_parity254 = true;
+     bool retail_parity255 = true;
+     bool retail_parity256 = true;
++    bool retail_parity257 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -4971,7 +4972,11 @@
+ 			u->order_state = 1;
+ 		} else {
+ 			if (unit_is_at_move_target(u)) {
+-                if(campaign_transport256(u) && u->order_queue.empty() && loaded_units(u).empty()) {
++                // A completed computer move hands control to ComputerAI. It
++                // can select PickupIdle on its next turn. Keep the former
++                // forced eight-tick wait only for older replay headers.
++                if(!game_st.retail_parity257 && campaign_transport256(u) &&
++                   u->order_queue.empty() && loaded_units(u).empty()) {
+                     set_unit_order(u,get_order_type(Orders::PickupIdle));
+                     u->order_process_timer=8;
+                 } else order_done(u);
+@@ -6460,8 +6465,14 @@
+         // An idle computer transport can have an explicit pickup in the queue.
+         if(!u->order_target.unit && u->order_queue.empty() && campaign_transport256(u)
+             && !u_loaded(u) && loaded_units(u).empty()) {
+-            u->order_type=get_order_type(Orders::ComputerAI);
+-            u->main_order_timer=15;
++            if(game_st.retail_parity257) {
++                // Normal activation clears the order-process delay and keeps
++                // the remaining ComputerAI timer. No pending order is replaced.
++                set_unit_order(u,get_order_type(Orders::ComputerAI));
++            } else {
++                u->order_type=get_order_type(Orders::ComputerAI);
++                u->main_order_timer=15;
++            }
+             return;
+         }
+ 		unit_t* target = u->order_target.unit;
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -31,6 +31,13 @@
+             || !ai_transport_available_home117(u->owner,u,true) || ai_attacking_any115(u->owner,u)
+             || ai_assault_member158(u->owner,u))return;
+         return_to_base256(u,Orders::Move,true);
++        // A free guard already at its base resumes the unit's idle order.
++        // Active moves, loaded ships and outstanding pickups retain priority.
++        if(game_st.retail_parity257 && u->order_type->id==Orders::ComputerAI &&
++           !u->order_target.unit && u->order_queue.empty() && campaign_post254(u->owner,u) &&
++           u->unit_type->return_to_idle->id==Orders::PickupIdle) {
++            set_unit_order(u,u->unit_type->return_to_idle);
++        }
+     }
+     void return_to_base256(unit_t* u, Orders order, bool opening) {
+         const int current=int(get_region_at(u->position)->index);

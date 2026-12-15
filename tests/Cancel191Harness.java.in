@@ -1,0 +1,79 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.nio.file.*;
+import org.json.*;
+import android.graphics.RectF;
+class Cancel191Harness {
+  static int checks, failures;
+  static boolean baseline;
+  static void check(boolean ok,String why){checks++;if(!ok){failures++;System.out.println("FAIL "+why);}}
+  static NativeHud.Hit findCancel(NativeSurface s,String card,int type){
+    for(int page=0;page<6;page++){
+      // First call admits changed card rows; subsequent page selection stays live.
+      s.hud.commandHitForSlot(8,card,type);s.hud.page=page;
+      for(int slot=0;slot<9;slot++){NativeHud.Hit h=s.hud.commandHitForSlot(slot,card,type);if(h!=null&&h.fields!=null&&h.fields[0].equals("\u001b")){h.rect=new RectF(0,0,40,40);return h;}}
+    }
+    throw new AssertionError("No Cancel binding");
+  }
+  static NativeSurface surface(JSONObject maps){NativeSurface s=new NativeSurface();s.hud=new NativeHud(maps);return s;}
+  static void dispatch(NativeSurface s,NativeHud.Hit hit,int route){
+    if(route==0){ // Touch's common exact production dispatch, before its legacy-key fallback.
+      boolean handled=s.activateCardCommand105(hit);
+      if(!handled){int key=hit.fields[0].charAt(0);NativeBridge.command(2,key,key==27?41:0,0,0);}
+    }else if(route==1)s.activateDesktopHud(hit);
+    else s.desktopGridCommand("qweasdzxc".charAt(hit.slot));
+  }
+  static String row(String key,String label,int slot){String[] r=new String[19];Arrays.fill(r,"-1");r[0]=key;r[1]=label;r[2]="1";r[16]="0";r[17]="123";r[18]=""+slot;return String.join("\t",r);}
+  public static void main(String[] args)throws Exception{
+    baseline=Boolean.parseBoolean(args[2]);JSONObject maps=new JSONObject(new String(Files.readAllBytes(Paths.get(args[1])),"UTF-8"));
+    int scenarios=0;
+    for(int type:new int[]{7,41,64})for(String menu:new String[]{"1","2","placement"})for(int route=0;route<3;route++){
+      String card=new String(Files.readAllBytes(Paths.get(args[0],type+"-"+menu+".card")),"UTF-8");
+      String root=new String(Files.readAllBytes(Paths.get(args[0],type+"-root.card")),"UTF-8");
+      NativeSurface s=surface(maps);
+      for(int repeat=0;repeat<3;repeat++){
+        NativeBridge.reset(card,root,type,menu.equals("placement")?2:0);
+        NativeHud.Hit h=findCancel(s,card,type);s.placement=true;s.hint="Requires building";
+        dispatch(s,h,route);scenarios++;
+        check(NativeBridge.escapes==1,"worker="+type+" menu="+menu+" route="+route+" repeat="+repeat+" Cancel never reached engine");
+        check(NativeBridge.card.equals(root)&&NativeBridge.cursor==0,"Cancel did not immediately restore root");
+        if(!baseline){
+          check(!s.placement&&s.hint.isEmpty(),"Placement/tooltip remained after Cancel");
+          int before=NativeBridge.escapes;dispatch(s,h,route==2?0:route);
+          check(NativeBridge.escapes==before,"Stale/repeated local Cancel cancelled production");
+        }
+      }
+    }
+    if(!baseline){
+      for(int route=0;route<3;route++){
+        NativeSurface s=surface(maps);String card="Build\tHP 60/60\t\n"+row("x","Thing",-1)+"\n\u001b\tCancel\t1\t-1";
+        NativeBridge.reset(card,"root",7,0);NativeHud.Hit malformed=findCancel(s,card,7);dispatch(s,malformed,route);
+        check(NativeBridge.commands.isEmpty(),"Malformed short native Escape bypassed guard route="+route);
+      }
+      for(int slot:new int[]{-1,8}){
+        NativeSurface s=surface(maps);String card="Terran building\tHP\t\n"+row("\u001b","Cancel",slot);NativeBridge.reset(card,"root",106,0);
+        NativeHud.Hit h=findCancel(s,card,106);check(!h.localCancel191,"Native production Cancel marked local");
+        s.activateDesktopHud(h);int[] c=NativeBridge.commands.get(0);
+        check(c[0]==(slot<0?2:35),"Native/authored production Cancel wrong dispatch");
+        if(slot>=0)check(c[1]==0&&c[2]==123,"Authored Cancel lost exact index/token");
+      }
+      String build="Build\tHP\t\n"+row("x","Thing",-1);
+      {NativeSurface s=surface(maps);NativeBridge.reset(build,"root",7,0);NativeHud.Hit h=findCancel(s,build,7);
+       NativeBridge.pendingCard="Terran Barracks\tHP\t\n"+row("\u001b","Cancel",-1);
+       dispatch(s,h,0);check(NativeBridge.escapes==0&&NativeBridge.commands.isEmpty(),"Queued selection was not flushed before stale Cancel guard");}
+
+      for(int mode=0;mode<4;mode++){
+        NativeSurface s=surface(maps);NativeBridge.reset(build,"root",7,0);NativeHud.Hit h=findCancel(s,build,7);
+        s.observer=mode==0;s.defeated=mode==1;s.replayGame=mode>=2;s.replayMapControls105=mode==3;
+        dispatch(s,h,0);check(NativeBridge.commands.isEmpty(),"Spectator/replay synthetic Cancel emitted command");
+      }
+      NativeSurface s=surface(maps);StringBuilder longCard=new StringBuilder("Build\tHP\t");for(int n=0;n<12;n++)longCard.append('\n').append(row("x","Building"+n,-1));
+      NativeBridge.reset(longCard.toString(),"root",7,0);NativeHud.Hit pageCancel=findCancel(s,longCard.toString(),7);check(s.hud.page>0&&pageCancel.localCancel191,"Paged synthetic Cancel lost identity");dispatch(s,pageCancel,1);check(NativeBridge.escapes==1,"Paged Cancel did not close");
+      NativeHud.Hit a=new NativeHud.Hit(),b=new NativeHud.Hit();a.rect=b.rect=new RectF(0,0,40,40);a.fields=b.fields=new String[]{"\u001b","Cancel","1","-1"};a.localCancel191=true;
+      CommandHover hover=new CommandHover();hover.begin(a,10,10,0);check(hover.release(Arrays.asList(b),10,10,1)==null,"Hover crossed local/native action identity");
+      hover.begin(a,10,10,0);check(hover.release(Arrays.asList(a),10,10,1)==a,"Ordinary Cancel click rejected");
+    }
+    System.out.println("RESULT {\"checks\":"+checks+",\"failures\":"+failures+",\"workerRouteCases\":"+scenarios+",\"baseline\":"+baseline+"}");
+    if(failures!=0)System.exit(1);
+  }
+}

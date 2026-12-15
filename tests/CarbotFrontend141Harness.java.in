@@ -1,0 +1,35 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Actual imported Cartooned menus, campaign selectors and briefing room animations. */
+public class RemasteredUiHarness {
+  static int checks,renders,layers;
+  static void check(boolean v,String why){checks++;if(!v)throw new AssertionError(why);}
+  static void wire(Bitmap b,int n){}
+  public static void main(String[] args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);Path generation=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));
+    Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);RemasteredArt.configure(generation.toFile());
+    check(CarbotPack141.isRenderDirectory(generation.toFile()),"Actual validated Cartooned view required");
+    String[] names={"glumain","glucmpgn","gluexpcmpgn","glurdyz","glurdyt","glurdyp"};String[] pals={"palmm","palcs","palcs","palrz","palrt","palrp"};
+    for(int i=0;i<names.length;i++){
+      NativeGlue g=new NativeGlue(new NativeArt(),names[i],pals[i],true);g.elapsed=1000;g.animationElapsed=1000;
+      check(RemasteredArt.replacement(g.background.image)!=null,"Classic background fallback: "+g.name);
+      check(g.layout.widgets.size()>=5,"Missing original menu layout: "+g.name);
+      check(g.paletteName.equals(pals[i]),"Wrong room palette: "+g.name);
+      for(NativeGlue.Layer l:g.layers){check(l.movie.hasHdMovie(),"Classic animated fallback: "+g.name+" "+l.spec.name);layers++;}
+      for(int width:new int[]{640,853})for(int hover:new int[]{-1,g.name.startsWith("glurdy")?13:g.name.equals("glumain")?2:6}){
+        g.hot=hover;Bitmap b=Bitmap.createBitmap(width*2,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.drawColor(0xff000000);c.scale(2,2);c.translate((width-640)/2f,0);Hd2Movie.trace.clear();g.draw(c,250,width);
+        int[] labels=g.name.startsWith("glurdy")?new int[]{65535,13,14,20}:g.name.equals("glumain")?new int[]{3,5,2,9,4,8}:new int[]{5,6,7,8,9,10,11};
+        for(int id:labels)g.label(c,id,null,true);
+        check(!Hd2Movie.trace.isEmpty(),"No animated Cartooned menu content: "+g.name);
+        ImageIO.write(b.image,"png",out.resolve(g.name+"-"+width+"-"+(hover<0?"idle":"hover")+".png").toFile());renders++;
+      }
+      g.close();
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"menuScreens\":6,\"hdAnimationLayers\":"+layers+"}");
+  }
+}

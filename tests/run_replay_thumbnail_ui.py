@@ -47,7 +47,7 @@ harness=re.sub(r' void redButton\(Canvas c[^\n]+\n','',harness)
 harness=harness.replace('void pickNativeMap(){}','void pickNativeMap(){}int imports,exports;void pickReplay(){imports++;}void saveReplay(byte[] bytes,ReplayThumbnailUiTest view,long request){exports++;}void recordReplay(byte[] bytes,ReplayThumbnailUiTest view,long request){view.replayRecorded(request,\"Replay saved\");}')
 harness=harness.replace('int selections,imports;','''int selections,imports,logicalWidth=640,starts;File started;
  Path fixtureRoot;NativeReplays replays;List<File>replayFiles=Collections.emptyList();File selectedReplay,playingReplay;
- List<Integer>replayPlayers=new ArrayList<>(),replayRaces=new ArrayList<>();NativeArt art;Object commandMaps;int missionRace=1,musicCalls;void music(String phase){musicCalls++;}String replayDetails="",replayNotice="";boolean replayValid,replayExpansion,replayPaused;
+ List<Integer>replayPlayers=new ArrayList<>(),replayRaces=new ArrayList<>();Map<Integer,String>replayNames=new HashMap<>();boolean replayMapSettings;int replayRecordedPlayer;NativeArt art;Object commandMaps;int missionRace=1,musicCalls;void music(String phase){musicCalls++;}String replayDetails="",replayNotice="";boolean replayValid,replayExpansion,replayPaused;
  float replayOffset,menuHoverX=-1,menuHoverY=-1;int replayRate=1;double accumulator;Paint paint=new Paint();
  NativeResults results,replaySaveScreen;long replaySaveRequest,replayBrowserGeneration;Runnable replayAcknowledgement;boolean replayGame=true,replaySeeking;
  NativeArt.Font replayLargeSource,replaySmallSource,replayLargeGreen,replaySmallGreen;Bitmap replayThumbnail;boolean replayPreviewUnavailable;final NativeMapPreview mapPreviews=new NativeMapPreview();
@@ -56,6 +56,7 @@ harness=harness.replace('int selections,imports;','''int selections,imports,logi
  float cameraBottom(float x){return 376;}
 
  void startReplay(File f){started=f;starts++;}void showCampaign(){}void navigate(Runnable action){action.run();}void drawMenuUnavailable(Canvas c,Runnable action){}
+ static class Campaign {void poll(){}}Campaign campaign;void clearReplayPresentation(){}
 ''')
 text=(src/'NativeSurface.java').read_text()
 def production(name):
@@ -198,10 +199,10 @@ sources['org/openbw/androidtest/NativeBridge.java']=sources['org/openbw/androidt
  static byte[] replayInfo(byte[] bytes){if(bytes[0]==(byte)255)throw new IllegalArgumentException("Invalid replay data");return "17280\t1\t2\tLost Temple\n0\t1\tPlayer One\n1\t2\tPlayer Two".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);}''')
 for name,text in sources.items():
  target=b/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(text)
-real=[src/n for n in ['NativeReplays.java','NativeMapPreview.java','NativeArt.java','NativeGlue.java','NativeResults.java','CommandHint.java','MenuLabels.java','ClassicFontCipher.java','GameLanguage.java','PortText.java']]
+real=[src/n for n in ['NativeReplays.java','NativeMapPreview.java','NativeMapInfo.java','NativeArt.java','NativeGlue.java','NativeResults.java','CommandHint.java','MenuLabels.java','ClassicFontCipher.java','GameLanguage.java','PortText.java']]
 subprocess.run(['javac','-d',str(b/'classes'),*[str(b/n) for n in sources],*map(str,real)],check=True)
 with tempfile.TemporaryDirectory(prefix='stardroid-replay-thumbnail-ui-') as fixture_root:
  result=subprocess.run(['java','-Djava.awt.headless=true','-cp',str(b/'classes'),'org.openbw.androidtest.ReplayThumbnailUiTest',str(assets),str(b),str(r/'app/src/main/assets/native/ui-languages.tsv'),fixture_root,str(legacy)],capture_output=True,text=True)
 print(result.stdout+result.stderr,end='');result.check_returncode()
-files=[src/'MainActivity.java',src/'NativeSurface.java',src/'NativeReplays.java',src/'NativeMapPreview.java',src/'NativeArt.java',src/'NativeGlue.java',r/'app/src/main/assets/native/ui-languages.tsv',Path(__file__)]
+files=[src/'MainActivity.java',src/'NativeSurface.java',src/'NativeReplays.java',src/'NativeMapPreview.java','NativeMapInfo.java',src/'NativeArt.java',src/'NativeGlue.java',r/'app/src/main/assets/native/ui-languages.tsv',Path(__file__)]
 (r/'validation'/f'{args.report_prefix}.json').write_text(json.dumps({'passed':True,'physicalAndroid':False,'canvas':'AWT shim using production native artwork/menu/input methods; replay parser/clock mocked','methods':names+['touch'],'result':result.stdout.strip(),'sourceSha256':{str(f.relative_to(r)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files}},indent=2)+'\n')

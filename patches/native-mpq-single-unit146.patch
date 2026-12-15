@@ -1,0 +1,52 @@
+--- a/data_loading.h
++++ b/data_loading.h
+@@ -1113,6 +1113,15 @@
+ 		data_start = uint32_t(uint32_t(archive_offset) + be.data_offset);
+ 		if (data_start > r.size()) error("mpq: %s: file data outside archive", filename);
+ 		const size_t available = r.size() - data_start;
++		const bool single_unit = (be.flags & 0x01000000) != 0;
++		if (single_unit) {
++			if (be.compressed_size > available) error("mpq: %s: file data outside archive", filename);
++			// Single-unit files have no sector-offset table. Compression and
++			// encryption cover one complete file, including files larger than
++			// the archive's ordinary sector size. Keep raw unencrypted reads
++			// chunked so existing Classic core imports do not use more memory.
++			if (be.flags & (0x300 | 0x10000)) this->sector_size = sector_size = std::max(size_t(1), size_t(be.size));
++		}
+ 
+ 		// A large valid sector exponent must not allocate beyond this file.
+ 		// Encrypted final raw sectors can include up to three cipher pad bytes.
+@@ -1128,6 +1137,12 @@
+ 				error("mpq: %s: invalid raw file size", filename);
+ 			for (size_t offset = 0; offset < be.size; offset += sector_size)
+ 				compressed_sectors.push_back(offset);
++			compressed_sectors.push_back(be.compressed_size);
++			return;
++		}
++		if (single_unit) {
++			if (be.size && !be.compressed_size) error("mpq: %s: empty compressed file", filename);
++			compressed_sectors.push_back(0);
+ 			compressed_sectors.push_back(be.compressed_size);
+ 			return;
+ 		}
+@@ -1191,16 +1206,17 @@
+ 		// Some classic installers pad the last encrypted raw sector to a whole
+ 		// cipher word (e.g. Russian BrooDat orders.dat: 62 bytes stored as 64).
+ 		// Do not interpret its first data byte as a compression mask.
+-		const bool padded_raw = (be.flags & 0x10000) && current_sector_size < sector_size
++		const bool final_or_single_unit = current_sector_size < sector_size || (be.flags & 0x01000000);
++		const bool padded_raw = (be.flags & 0x10000) && final_or_single_unit
+ 			&& sector_data_size > current_sector_size
+ 			&& sector_data_size == ((current_sector_size + 3) & ~size_t(3));
+-		if ((sector_data_size == current_sector_size || padded_raw) && sector_data_size <= sector_size) {
++		if ((sector_data_size == current_sector_size && sector_data_size <= sector_size) || padded_raw) {
+ 			if (be.flags & 0x10000) make_encrypted_reader(r, sector_data_size, key + (uint32_t)current_sector, crypt_table).get_bytes(sector_data.data(), sector_data_size);
+ 			else r.get_bytes(sector_data.data(), sector_data_size);
+ 			// Padding can also make a compressed tail as large as a raw one.
+ 			// Accept that rare classic-installer case only with an exact PKWARE
+ 			// decode, valid end marker and no more than three zero pad bytes.
+-			if ((be.flags & 0x10200) == 0x10200 && current_sector_size < sector_size
++			if ((be.flags & 0x10200) == 0x10200 && final_or_single_unit
+ 				&& sector_data_size >= 4 && sector_data[0] == 8 && sector_data[1] == 0) {
+ 				a_vector<uint8_t> decoded(current_sector_size);
+ 				bool valid = false;

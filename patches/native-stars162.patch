@@ -1,0 +1,23 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1200,6 +1200,20 @@
+         if (use_hd2_terrain) {
+             hd2_terrain.select(terrain_pack->directory, game_st.tileset_index);
+             hd2_terrain.begin_frame(st.current_frame, screen_pos.x, screen_pos.y, int(game_st.map_tile_width)*32);
++            // This fresh prepass proves full opaque coverage before stars are
++            // submitted. It uses the identical base-tile/creep selection below;
++            // unknown or translucent terrain cannot hide a star.
++            if(hd2_details.gpu_active()&&hd2_terrain.begin_star_occlusion162(int(screen_width),int(screen_height))) {
++                const auto bounds162=screen_tile_bounds();
++                for(int y162=bounds162.from.y;y162<bounds162.to.y;++y162)
++                    for(int x162=bounds162.from.x;x162<bounds162.to.x;++x162) {
++                        const size_t at162=size_t(y162)*game_st.map_tile_width+size_t(x162);
++                        size_t tile162=st.tiles_mega_tile_index[at162]&0x7fff;
++                        if(st.tiles[at162].flags&tile_t::flag_has_creep)
++                            tile162=terrain_cv5_megatile97(1,creep_random_tile_indices[at162]);
++                        hd2_terrain.star_opaque_tile162(tile162,x162,y162);
++                    }
++            }
+             hd2_terrain.draw_stars(hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
+         }
+         else hd2_terrain.release();

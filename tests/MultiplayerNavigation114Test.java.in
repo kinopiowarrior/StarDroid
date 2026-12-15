@@ -1,0 +1,57 @@
+import java.util.*;
+
+final class MultiplayerNavigation114Test {
+  String page="main",modal="",selectedProfile="Player",cinematic="";
+  boolean registryForMultiplayer,nearbyExpansion=true,expansion;
+  final List<String> profiles=new ArrayList<>(Arrays.asList("Player","Second"));
+  final Prefs prefs=new Prefs();
+  static final class Prefs {
+    boolean expansion;
+    Prefs edit(){return this;}
+    Prefs putBoolean(String key,boolean value){if(!key.equals("expansion"))throw new AssertionError(key);expansion=value;return this;}
+    void apply(){}
+  }
+  void navigate(Runnable next){next.run();}
+  void showRegistry(){page="registry";}
+  void showNearby(){page="nearby";}
+  void showCampaign(){page="campaign";}
+  void showMain(){page="main";}
+  void playCinematic(String file,boolean bw,Runnable next,boolean explain){cinematic=file;next.run();}
+
+  /* PRODUCTION_METHODS */
+
+  static int checks;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  public static void main(String[] args){
+    for(int option=0;option<2;option++){
+      MultiplayerNavigation114Test ui=new MultiplayerNavigation114Test();
+      ui.expansion=option==0; // Multiplayer selection must not alter campaign preference.
+      ui.openMultiplayer114();
+      check(ui.page.equals("main")&&ui.modal.equals("multiplayer-choose"),"Expansion first");
+      ui.chooseGame(option);
+      check(ui.page.equals("registry")&&ui.modal.isEmpty(),"Player ID follows expansion");
+      check(ui.nearbyExpansion==(option==1),"Chosen multiplayer expansion retained");
+      check(ui.expansion==(option==0),"Campaign expansion preserved");
+      ui.selectedProfile="Second";
+      ui.acceptPlayerId114();
+      check(ui.page.equals("nearby")&&ui.modal.isEmpty(),"ID opens connections without another chooser");
+      check(ui.selectedProfile.equals("Second")&&ui.nearbyExpansion==(option==1),"ID and expansion retained");
+    }
+    MultiplayerNavigation114Test ui=new MultiplayerNavigation114Test();
+    ui.nearbyExpansion=false;ui.openMultiplayer114();ui.chooseGame(2);
+    check(ui.page.equals("main")&&ui.modal.isEmpty()&&!ui.nearbyExpansion,"Cancel stays at main without changing expansion");
+    ui.openMultiplayer114();ui.chooseGame(1);ui.selectedProfile="";ui.acceptPlayerId114();
+    check(ui.page.equals("registry"),"Missing ID cannot enter multiplayer");
+    ui.selectedProfile="unknown";ui.acceptPlayerId114();
+    check(ui.page.equals("registry"),"Unsaved ID cannot enter multiplayer");
+    for(int option=0;option<2;option++){
+      ui=new MultiplayerNavigation114Test();ui.registryForMultiplayer=true;ui.modal="choose";ui.chooseGame(option);
+      check(!ui.registryForMultiplayer&&ui.page.equals("registry"),"Single player clears multiplayer flow");
+      check(ui.expansion==(option==1)&&ui.prefs.expansion==(option==1),"Single player expansion preference retained");
+      ui.acceptPlayerId114();check(ui.page.equals("campaign"),"Single player ID leads to campaign");
+      ui=new MultiplayerNavigation114Test();ui.modal="intro-choose";ui.chooseGame(option);
+      check(ui.cinematic.equals(option==1?"smk/starxintr.smk":"smk/starintr.smk"),"Introduction chooser unchanged");
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

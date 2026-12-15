@@ -1,0 +1,63 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -188,6 +188,11 @@
+         if (size<4 || t.pc < 4 || n<1 || n>4 || uint64_t(t.pc)+unsigned(n)>size || uint64_t(t.pc)+unsigned(n)>ai_script_word96(unsigned(t.file),0)) { ai_fail(t,"invalid script read"); return 0; }
+         uint32_t v=0;for(int i=0;i<n;++i)v|=uint32_t(ai_script_byte96(unsigned(t.file),size_t(t.pc++)))<<(8*i);
+         return v<=0x7fffffffu?int(v):-1-int(~v);
++    }
++    virtual void ai_debug_text109(int sender,const a_string& text) {
++        a_string line=sender>=0&&sender<12?rep.player_names[sender]:a_string();
++        line+=':';line+=char(sender==my_player?7:2);line+=' ';line+=text;
++        post_message(std::move(line));
+     }
+     void ai_start(int owner, uint32_t id, int location) {
+         if (owner < 0 || owner >= 8) return;
+@@ -593,6 +598,24 @@
+             case 34: ai_read(t,1);break; // default_min is superseded by explicit build requests
+             case 35: break; // No implicit opening build order in this implementation.
+             case 36: t.done=true;break;
++            case 39: { // debug: WORD destination, inline NUL text, then jump.
++                const int dest=ai_read(t,2);if(t.done)break;
++                if(dest<4||uint32_t(dest)>=ai_script_word96(unsigned(t.file),0)){
++                    ai_fail(t,"invalid debug destination",op);break;
++                }
++                // Retail0045C3B7 uses the classic AIScript source for this
++                // inline message, even when the running thread is in BWScript.
++                size_t at=size_t(t.pc);const size_t end=std::min<size_t>(ai_script_size96(0),ai_script_word96(0,0));
++                a_string text;bool ended=false;
++                while(text.size()<65536){
++                    if(at<4||at>=end){ai_fail(t,"debug message bounds",op);break;}
++                    const int byte=ai_script_byte96(0,at++);
++                    if(!byte){ended=true;break;}text+=char(byte);
++                }
++                if(t.done)break;
++                if(!ended){ai_fail(t,"unterminated debug message",op);break;}
++                ai_trace=text;ai_debug_text109(t.owner,text);t.pc=dest;break;
++            }
+             case 37:
+                 st.players[t.owner].controller=player_t::controller_rescue_passive;
+                 a.active=false;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -603,6 +603,21 @@
+ 	}
+ #include "eud_runtime95.h"
+ #include "eud_text96.h"
++    void ai_debug_text109(int sender,const a_string& text) override {
++        if(!game_st.eud_enabled95){campaign_ai::ai_debug_text109(sender,text);return;}
++        if(sender<0||sender>=8)return;
++        // AI debug output is visible on each client's screen, independently of
++        // chat recipient masks. Retail0048D1C0 prefixes the sender's name and
++        // colors the sender's own view7, others2; every line expires after7s.
++        const auto& name=st.eud95.player_names96[sender];
++        const a_string prefix(name.begin(),std::find(name.begin(),name.end(),uint8_t(0)));
++        for(unsigned recipient=0;recipient<8;++recipient){
++            a_string line=prefix+":";line+=char(recipient==unsigned(sender)?7:2);line+=' ';line+=text;
++            auto& index=st.eud95.text_index96[recipient];eud96_store_text(recipient,index,line);
++            st.eud95.text_deadlines96[recipient][index]=eud96_text_now96()+7000u;
++            index=index>=10?0:index+1;
++        }
++    }
+ #include "eud_ai96.h"
+ #include "eud_legacy96.h"
+ #include "eud_speed97.h"

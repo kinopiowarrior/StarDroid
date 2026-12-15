@@ -1,0 +1,1336 @@
+{
+  "version": "1.9.61",
+  "build": 242,
+  "selected": [
+    "ai",
+    "audio",
+    "campaign",
+    "combat",
+    "compatibility",
+    "effects",
+    "hud",
+    "nexus",
+    "pc-menu",
+    "retail225",
+    "retail226",
+    "retail227",
+    "retail228",
+    "retail229",
+    "retail230",
+    "retail231",
+    "retail232",
+    "retail233",
+    "retail234",
+    "retail235",
+    "retail236",
+    "retail237",
+    "retail238",
+    "retail239",
+    "retail240",
+    "retail241",
+    "retail242",
+    "startups"
+  ],
+  "checks": [
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.51,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 52.26,
+      "output": ""
+    },
+    {
+      "name": "Compile retail241",
+      "status": "passed",
+      "seconds": 72.86,
+      "output": ""
+    },
+    {
+      "name": "241 targeting, alerts, campaign actions and spell validation",
+      "status": "passed",
+      "seconds": 115.78,
+      "output": "alerts 546 cases, 173 changes\nactions 2192 cases, 680 changes\n3648 targeting scenes. 380 Medic and 172 Defiler differences resolved. 688 intentional Mind Control differences retained.\n123 extra target types, 5412 states, 113652 spell validity checks\n185 EUD mode pairs unchanged\nPassed 241 with live PC routine comparisons"
+    },
+    {
+      "name": "Compile retail235",
+      "status": "passed",
+      "seconds": 215.56,
+      "output": ""
+    },
+    {
+      "name": "235 mission items and hidden orders",
+      "status": "passed",
+      "seconds": 4.89,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nChanged 1131 of 27000 pickup combinations\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 48156 item, flag and pickup checks"
+    },
+    {
+      "name": "PC objective and transport pickup",
+      "status": "passed",
+      "seconds": 1.12,
+      "output": "PASS 27000 PC objective and worker cases, 1131 previous differences\nPASS 15 PC hidden objectives, 10 loaded orders and rejected pickup\nPASS 2704 PC three-worker pickup contests"
+    },
+    {
+      "name": "Compile retail231",
+      "status": "passed",
+      "seconds": 93.84,
+      "output": ""
+    },
+    {
+      "name": "231 new engine checks",
+      "status": "passed",
+      "seconds": 13.78,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nIrradiate eligibility changes 216\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nAI landing corrections 28\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 13658 combat and cargo checks"
+    },
+    {
+      "name": "PC passengers, damage and computer drop orders",
+      "status": "passed",
+      "seconds": 0.52,
+      "output": "PASS {'T': 228, 'V': 12768, 'prior_eligibility_misses': 216, 'S': 432, 'seat_checks': 3888, 'U': 64, 'prior_landing_misses': 28, 'X': 16, 'destruction': 48, 'combat_scores': 40}"
+    },
+    {
+      "name": "Compile retail229",
+      "status": "passed",
+      "seconds": 64.59,
+      "output": ""
+    },
+    {
+      "name": "229 new engine checks",
+      "status": "passed",
+      "seconds": 50.57,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 256806 worker recovery, voices and AI script checks"
+    },
+    {
+      "name": "PC interrupted harvest",
+      "status": "passed",
+      "seconds": 0.47,
+      "output": "PASS 13824 PC worker resume cases, 36 accepted"
+    },
+    {
+      "name": "PC selection and order voice choices",
+      "status": "passed",
+      "seconds": 3.02,
+      "output": "PASS 77568 voice choices and random states"
+    },
+    {
+      "name": "PC scripted movement and spells",
+      "status": "passed",
+      "seconds": 0.42,
+      "output": "PASS 8192 wander destinations, 3731 prior differences, 162 spell centers and allied help"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.45,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 0.54,
+      "output": ""
+    },
+    {
+      "name": "Compile retail225",
+      "status": "passed",
+      "seconds": 45.08,
+      "output": ""
+    },
+    {
+      "name": "225 command, combat, trigger, AI and minimap cases",
+      "status": "passed",
+      "seconds": 30.07,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #308-314 cursor packets, costs and target checks\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #305-307,315-316 AI reaction and pre-hit controls\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #319-328 AI script branch and guard controls\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #317-318,329-330,339-342 morph, rescue and scripted presentation\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #338,344,357-359,362-363 clocks, indexed pixels and geometry\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #348-356 supply, power, replay, resources, cargo and HP\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #360-361 minimap priority and replay color\n435 checks, 0 failing groups"
+    },
+    {
+      "name": "Compile retail_hud224",
+      "status": "passed",
+      "seconds": 44.66,
+      "output": ""
+    },
+    {
+      "name": "HUD contracts",
+      "status": "passed",
+      "seconds": 5.98,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=5, fog_player=0\nPASS 63 resource HUD checks: three refinery races, depleted gas, four raw resources, Protoss caster\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=9, fog_player=0\nSTOCK 763 Kills:\nSTOCK 795 Minerals:\nSTOCK 796 Vespene Gas:\nSTOCK 797 Depleted\nPASS 235 live, replay and scenario HUD checks, including resource contracts"
+    },
+    {
+      "name": "run_hud224.py",
+      "status": "passed",
+      "seconds": 0.95,
+      "output": "PASS 12 production HUD presentation cases"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.46,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 0.46,
+      "output": ""
+    },
+    {
+      "name": "Compile retail240",
+      "status": "passed",
+      "seconds": 53.19,
+      "output": ""
+    },
+    {
+      "name": "240 spell decisions, launch timing and campaign speakers",
+      "status": "passed",
+      "seconds": 177.18,
+      "output": "PASS timer 800 snapshots, continuation and rule guards\nPASS pairs 7688\nPASS states 7392\nPASS late 4466\nPASS bonus 25400\nPASS edge 1608\nPASS solo 920\nPASS speaker 385\nPASS same 208\nPASS 9583 indexed cases in 48067 scenes with live PC checks"
+    },
+    {
+      "name": "Compile retail234",
+      "status": "passed",
+      "seconds": 71.72,
+      "output": ""
+    },
+    {
+      "name": "234 new engine checks",
+      "status": "passed",
+      "seconds": 27.13,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 32504 cloak, warp, dispatch, fighter and order checks"
+    },
+    {
+      "name": "PC effects, orders, hangars, retaliation and construction feedback",
+      "status": "passed",
+      "seconds": 1.83,
+      "output": "PASS 5904 cloak frames, 162 warp frames, 2736 scripted orders, 15 death effects\nPASS 43092 PC underground order decisions, 41993 insertion branches\nPASS PC dispatch, escort movement, pursuit, handoffs and hangar cleanup {'INACTIVE': 138, 'ESCORT': 48, 'CHASE': 64, 'HANDOFF': 48, 'HANGAR': 12}\nPASS 3008 PC retaliation states and 64 suspended orders\nPASS 24 PC construction notices and add-on allocation failures"
+    },
+    {
+      "name": "Compile retail228",
+      "status": "passed",
+      "seconds": 55.37,
+      "output": ""
+    },
+    {
+      "name": "228 new engine checks",
+      "status": "passed",
+      "seconds": 28.53,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 125 script, cloak, burrow and placement checks"
+    },
+    {
+      "name": "Compile native_combat_orders224",
+      "status": "passed",
+      "seconds": 62.7,
+      "output": ""
+    },
+    {
+      "name": "Combat and Braxis island order",
+      "status": "passed",
+      "seconds": 14.31,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'The Battle of Braxis' 4096x4096, slot 1 of 1, units=15, fog_player=1\nPASS 325 combat/order checks"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.53,
+      "output": ""
+    },
+    {
+      "name": "Original PC menu, music and score routines",
+      "status": "passed",
+      "seconds": 0.09,
+      "output": "{\"executableSha256\": \"ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46\", \"scope\": \"Original x86 routines with clock, display callbacks and sound device supplied by the fixture.\", \"hoverMilliseconds\": [1000, 1200], \"enabledMenuCues\": [166, 166, 165], \"mutedClickCues\": [], \"scoreEndingMsByRawTarget\": {\"0\": 20, \"4\": 40, \"1000\": 720}, \"briefingFadeCentibels\": [-1209, -1219, -1234, -1254, -1279, -1309, -1344, -1384, -1429, -1479, -1534, -1594, -1659, -1729, -1804, -1884, -1969, -2059, -2154, -2254, -2359, -2469, -2584, -2704, -2829, -2959, -3094, -3234, -3379, -3529, -3684, -3844, -10000]}"
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 52.91,
+      "output": ""
+    },
+    {
+      "name": "Compile retail237",
+      "status": "passed",
+      "seconds": 65.57,
+      "output": ""
+    },
+    {
+      "name": "237 spell selection and EMP release",
+      "status": "passed",
+      "seconds": 23.6,
+      "output": "PC dispatcher checked in 16 profiles per case, with separate EMP validation\nPASS 171 cases, 103 related examples, 2029 stable decisions, 274 legacy controls"
+    },
+    {
+      "name": "Compile retail230",
+      "status": "passed",
+      "seconds": 113.19,
+      "output": ""
+    },
+    {
+      "name": "230 new engine checks",
+      "status": "passed",
+      "seconds": 8.87,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nChanged 3223 indexed results and 16583 scenario results\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 180651 area, order and rescue checks"
+    },
+    {
+      "name": "PC area rules and rescue edges",
+      "status": "passed",
+      "seconds": 4.32,
+      "output": "PC areas {0: 60192, 1: 60192} previous differences {0: 3223, 1: 0} remaining {}\nPASS 32 carrier exits, 8 script area and 16 rescue boundary cases"
+    },
+    {
+      "name": "Compile reader242",
+      "status": "passed",
+      "seconds": 87.31,
+      "output": ""
+    },
+    {
+      "name": "Write 242 continuation",
+      "status": "passed",
+      "seconds": 2.76,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0"
+    },
+    {
+      "name": "Read 242 continuation",
+      "status": "passed",
+      "seconds": 7.66,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nPASS origin 242 recorded checksums at 300/450/600: 1918909733 / 1734245426 / 3574890450; saved-game continuation, current-schema re-save, linear replay, backward seek, recording disabled after restore"
+    },
+    {
+      "name": "StarDroid-1.9.60 host backend 2",
+      "status": "passed",
+      "seconds": 38.54,
+      "output": ""
+    },
+    {
+      "name": "Compile writer241",
+      "status": "passed",
+      "seconds": 100.9,
+      "output": ""
+    },
+    {
+      "name": "Write original 241 continuation",
+      "status": "passed",
+      "seconds": 2.39,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0"
+    },
+    {
+      "name": "Read 241 continuation in 242",
+      "status": "passed",
+      "seconds": 7.68,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nPASS origin 241 recorded checksums at 300/450/600: 1918909733 / 1734245426 / 3574890450; saved-game continuation, current-schema re-save, linear replay, backward seek, recording disabled after restore"
+    },
+    {
+      "name": "Compile retail_campaign_startups223",
+      "status": "passed",
+      "seconds": 83.07,
+      "output": ""
+    },
+    {
+      "name": "64 campaign starts and two extended checks",
+      "status": "passed",
+      "seconds": 177.02,
+      "output": "openbw_init: map 'Terran Tutorial' 2048x2048, slot 1 of 1, units=19, fog_player=1\nCHECKPOINT\t50\t600\t600\t600\t0\nopenbw_init: map 'T1) Wasteland' 2048x2048, slot 1 of 1, units=12, fog_player=1\nCHECKPOINT\t1\t600\t600\t600\t0\nopenbw_init: map 'T2) Backwater Station' 2048x2048, slot 1 of 1, units=11, fog_player=1\nCHECKPOINT\t2\t600\t600\t600\t0\nopenbw_init: map 'T3) Desperate Alliance' 3072x3072, slot 1 of 1, units=34, fog_player=1\nCHECKPOINT\t3\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 4096x4096, slot 0 of 1, units=12, fog_player=0\nCHECKPOINT\t4\t600\t600\t600\t0\nopenbw_init: map 'T5) The Antigan Revolt' 3072x3072, slot 0 of 1, units=9, fog_player=0\nCHECKPOINT\t5\t600\t600\t600\t0\nopenbw_init: map 'T6) New Year's Day' 3072x3072, slot 0 of 1, units=8, fog_player=0\nCHECKPOINT\t6\t600\t600\t600\t0\nopenbw_init: map 'T8) The Trump Card' 4096x3072, slot 0 of 1, units=39, fog_player=0\nCHECKPOINT\t8\t600\t600\t600\t0\nopenbw_init: map 'T8) The Trump Card' 4096x3072, slot 0 of 1, units=39, fog_player=0\nCHECKPOINT\t8\t1600\t1600\t1600\t0\nopenbw_init: map 'The Big Push' 4096x4096, slot 0 of 1, units=22, fog_player=0\nCHECKPOINT\t9\t600\t600\t600\t0\nopenbw_init: map 'T11) New Gettysburg' 4096x3072, slot 0 of 1, units=18, fog_player=0\nCHECKPOINT\t11\t600\t600\t2\t0\nopenbw_init: map 'T12) The Hammer Falls' 4096x4096, slot 1 of 1, units=32, fog_player=1\nCHECKPOINT\t12\t600\t600\t600\t0\nopenbw_init: map 'Z1) Among the Ruins' 2048x2048, slot 3 of 1, units=19, fog_player=3\nCHECKPOINT\t101\t600\t600\t600\t0\nopenbw_init: map 'Z2) Egression' 3072x3072, slot 3 of 1, units=17, fog_player=3\nCHECKPOINT\t102\t600\t600\t600\t0\nopenbw_init: map 'staredit\\wav\\Z3B00zad.wav' 2048x3072, slot 3 of 1, units=21, fog_player=3\nCHECKPOINT\t103\t600\t600\t600\t0\nopenbw_init: map 'Z4) Agent of the Swarm' 3072x3072, slot 3 of 1, units=28, fog_player=3\nCHECKPOINT\t104\t600\t600\t299\t0\nopenbw_init: map 'Assimilation' 4096x4096, slot 3 of 1, units=9, fog_player=3\nCHECKPOINT\t105\t600\t600\t600\t0\nopenbw_init: map 'Z6) The Dark Templar' 4096x4096, slot 3 of 1, units=23, fog_player=3\nCHECKPOINT\t106\t600\t600\t600\t0\nopenbw_init: map 'Z7) The Culling' 4096x4096, slot 3 of 1, units=20, fog_player=3\nCHECKPOINT\t107\t600\t600\t600\t0\nopenbw_init: map 'Z8) The Dark Templar' 4096x4096, slot 3 of 1, units=36, fog_player=3\nCHECKPOINT\t108\t600\t600\t600\t0\nopenbw_init: map 'Z9) The Invasion of Aiur' 4096x4096, slot 3 of 1, units=21, fog_player=3\nCHECKPOINT\t109\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 4096x8192, slot 3 of 1, units=21, fog_player=3\nCHECKPOINT\t110\t600\t600\t600\t0\nopenbw_init: map 'P1) First Strike' 3072x3072, slot 7 of 1, units=8, fog_player=7\nCHECKPOINT\t201\t600\t600\t600\t0\nopenbw_init: map 'P2) Into the Flames' 3072x2048, slot 7 of 1, units=12, fog_player=7\nCHECKPOINT\t202\t600\t600\t600\t0\nopenbw_init: map 'P3) Higher Ground' 4096x3072, slot 7 of 1, units=18, fog_player=7\nCHECKPOINT\t203\t600\t600\t600\t0\nopenbw_init: map 'P4) The Hunt for Tassadar' 4096x4096, slot 7 of 1, units=10, fog_player=7\nCHECKPOINT\t204\t600\t600\t600\t0\nopenbw_init: map 'P5) Choosing Sides' 4096x4096, slot 7 of 1, units=18, fog_player=7\nCHECKPOINT\t205\t600\t600\t600\t0\nopenbw_init: map 'Protoss 06' 4096x4096, slot 7 of 1, units=3, fog_player=7\nCHECKPOINT\t206\t600\t600\t600\t0\nopenbw_init: map 'P7) Homeland' 4096x4096, slot 7 of 1, units=44, fog_player=7\nCHECKPOINT\t207\t600\t600\t30\t0\nopenbw_init: map 'P8) The Trial of Tassadar' 4096x4096, slot 7 of 1, units=19, fog_player=7\nCHECKPOINT\t208\t600\t600\t600\t0\nopenbw_init: map 'P9) Shadow Hunters' 4096x4096, slot 7 of 1, units=15, fog_player=7\nCHECKPOINT\t209\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 6144x6144, slot 1 of 1, units=16, fog_player=1\nCHECKPOINT\t210\t600\t600\t600\t0\nopenbw_init: map 'Escape From Aiur' 4096x3072, slot 2 of 1, units=10, fog_player=2\nCHECKPOINT\t301\t600\t600\t600\t0\nopenbw_init: map 'The Dunes of Shakuras' 3072x3072, slot 5 of 1, units=8, fog_player=5\nCHECKPOINT\t302\t600\t600\t600\t0\nopenbw_init: map 'Legacy of the Xel'Naga' 3072x3072, slot 1 of 1, units=13, fog_player=1\nCHECKPOINT\t303\t600\t600\t600\t0\nopenbw_init: map 'Quest for Uraj' 3072x4096, slot 1 of 1, units=2, fog_player=1\nCHECKPOINT\t304\t600\t600\t600\t0\nopenbw_init: map 'The Battle of Braxis' 4096x4096, slot 1 of 1, units=15, fog_player=1\nCHECKPOINT\t305\t600\t600\t600\t0\nopenbw_init: map 'Return to Char' 4096x4096, slot 1 of 1, units=25, fog_player=1\nCHECKPOINT\t306\t600\t600\t600\t0\nopenbw_init: map 'The Insurgent' 4096x4096, slot 1 of 1, units=39, fog_player=1\nCHECKPOINT\t307\t600\t600\t600\t0\nopenbw_init: map 'Countdown' 6144x6144, slot 1 of 1, units=38, fog_player=1\nCHECKPOINT\t308\t600\t600\t600\t0\nopenbw_init: map 'First Strike' 3072x3072, slot 5 of 1, units=17, fog_player=5\nCHECKPOINT\t401\t600\t600\t600\t0\nopenbw_init: map 'Raid on the Dylarian Shipyards' 6144x4096, slot 6 of 1, units=1, fog_player=6\nCHECKPOINT\t402\t600\t600\t600\t0\nopenbw_init: map 'Ruins of Tarsonis' 3072x4096, slot 6 of 1, units=1, fog_player=6\nCHECKPOINT\t403\t600\t600\t600\t0\nopenbw_init: map 'Assault on Korhal' 4096x4096, slot 6 of 1, units=21, fog_player=6\nCHECKPOINT\t404\t600\t600\t600\t0\nopenbw_init: map 'Emperor's Fall (Ground Zero)' 6144x4096, slot 6 of 1, units=44, fog_player=6\nCHECKPOINT\t405\t600\t600\t600\t0\nopenbw_init: map 'Emperor's Fall (Birds of War)' 6144x4096, slot 6 of 1, units=22, fog_player=6\nCHECKPOINT\t415\t600\t600\t600\t0\nopenbw_init: map 'Emperor's Flight' 4096x4096, slot 6 of 1, units=1, fog_player=6\nCHECKPOINT\t406\t600\t600\t600\t0\nopenbw_init: map 'Patriot's Blood' 6144x4096, slot 2 of 1, units=0, fog_player=2\nCHECKPOINT\t407\t600\t600\t600\t0\nopenbw_init: map 'To Chain the Beast' 6144x6144, slot 6 of 1, units=37, fog_player=6\nCHECKPOINT\t408\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 3072x4096, slot 3 of 1, units=8, fog_player=3\nCHECKPOINT\t501\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 4096x4096, slot 3 of 1, units=1, fog_player=3\nCHECKPOINT\t502\t600\t600\t600\t0\nopenbw_init: map 'The Kel-Morian Combine' 4096x4096, slot 3 of 1, units=28, fog_player=3\nCHECKPOINT\t503\t600\t600\t600\t0\nopenbw_init: map 'The Kel-Morian Combine' 4096x4096, slot 3 of 1, units=28, fog_player=3\nCHECKPOINT\t503\t1600\t1600\t1600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=28, fog_player=3\nCHECKPOINT\t504\t600\t600\t600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=30, fog_player=3\nCHECKPOINT\t514\t600\t600\t600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=32, fog_player=3\nCHECKPOINT\t524\t600\t600\t600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=34, fog_player=3\nCHECKPOINT\t534\t600\t600\t600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=36, fog_player=3\nCHECKPOINT\t544\t600\t600\t600\t0\nopenbw_init: map 'The Liberation of Korhal' 6144x2048, slot 3 of 1, units=38, fog_player=3\nCHECKPOINT\t554\t600\t600\t600\t0\nopenbw_init: map 'True Colors' 4096x6144, slot 3 of 1, units=2, fog_player=3\nCHECKPOINT\t505\t600\t600\t600\t0\nopenbw_init: map 'Fury of the Swarm' 6144x4096, slot 3 of 1, units=69, fog_player=3\nCHECKPOINT\t506\t600\t600\t600\t0\nopenbw_init: map 'The Drawing of the Web' 4096x4096, slot 3 of 1, units=30, fog_player=3\nCHECKPOINT\t507\t600\t600\t600\t0\nopenbw_init: map 'To Slay the Beast' 6144x3072, slot 3 of 1, units=39, fog_player=3\nCHECKPOINT\t508\t600\t600\t600\t0\nopenbw_init: map 'The Reckoning' 4096x3072, slot 3 of 1, units=53, fog_player=3\nCHECKPOINT\t509\t600\t600\t600\t0\nopenbw_init: map 'Omega' 6144x6144, slot 3 of 1, units=42, fog_player=3\nCHECKPOINT\t510\t600\t600\t600\t0\nopenbw_init: map 'Untitled Scenario' 3072x3072, slot 1 of 1, units=1, fog_player=1\nCHECKPOINT\t599\t600\t600\t600\t0\nPASS 64 mission starts at 600 frames and 2 at 1600 frames"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.45,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 0.46,
+      "output": ""
+    },
+    {
+      "name": "Compile retail239",
+      "status": "passed",
+      "seconds": 50.7,
+      "output": ""
+    },
+    {
+      "name": "239 area scoring, designated Medics and controls",
+      "status": "passed",
+      "seconds": 75.37,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS MedicIdle, per-player identity, energy, EUD, range, transfer, save/load and death\nPASS area 580 scenes\nPASS medic 154 scenes\nPASS disabled 137 scenes\nPASS 182 numbered, 81 supplemental, 608 control rows and 291 ordinary Medic comparisons. 15464 live PC dispatches."
+    },
+    {
+      "name": "Compile retail236",
+      "status": "passed",
+      "seconds": 64.11,
+      "output": ""
+    },
+    {
+      "name": "236 spell choices, responses and advisors",
+      "status": "passed",
+      "seconds": 35.24,
+      "output": "PC spell dispatcher, 16 profiles per case, voice and portrait calls verified\nPASS 181 mobile orders, 101 building orders, 84 hero controls, 475 responses and 190 advisor lookups"
+    },
+    {
+      "name": "Compile retail233",
+      "status": "passed",
+      "seconds": 233.74,
+      "output": ""
+    },
+    {
+      "name": "233 new engine checks",
+      "status": "passed",
+      "seconds": 10.62,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 76693 production, placement and targeting checks"
+    },
+    {
+      "name": "PC construction, training, aim and movement range",
+      "status": "passed",
+      "seconds": 1.45,
+      "output": "PASS 5472 PC construction and landing audio/notice decisions\nPASS 530 PC ready notification decisions\nPASS 28820 PC arcs and 8352 movement range pairs, 240 prior misses\nPASS 12 PC flag beacon rejection messages"
+    },
+    {
+      "name": "Compile retail226",
+      "status": "passed",
+      "seconds": 73.43,
+      "output": ""
+    },
+    {
+      "name": "226 targeting, scripts and indexed minimap tests",
+      "status": "passed",
+      "seconds": 12.86,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS target errors, attacks and EUD bypass\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS fog, explicit harvest, smart cast and simulation\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS transport validation and Bunker orders\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS campaign entry, exit, disabled passengers and shared vision\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS indexed pixels and redraw timing\n323 checks, 0 failing groups"
+    },
+    {
+      "name": "Compile retail_campaign_triggers224",
+      "status": "passed",
+      "seconds": 46.17,
+      "output": ""
+    },
+    {
+      "name": "Campaign triggers and original missions",
+      "status": "passed",
+      "seconds": 33.49,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Untitled Scenario' 4096x4096, slot 0 of 1, units=12, fog_player=0\nPASS original mission 4 at 3104,496\nopenbw_init: map 'Assimilation' 4096x4096, slot 3 of 1, units=9, fog_player=3\nPASS original mission 105 at 2400,2800\nPASS 216 campaign trigger/rescue checks"
+    },
+    {
+      "name": "Compile briefing",
+      "status": "passed",
+      "seconds": 1.02,
+      "output": ""
+    },
+    {
+      "name": "Briefing",
+      "status": "passed",
+      "seconds": 0.06,
+      "output": "PASS #228 and #229 MBRF caption, deadline, record dispatch and replay"
+    },
+    {
+      "name": "Briefing, sorting and score clock",
+      "status": "passed",
+      "seconds": 0.06,
+      "output": "PASS #331-337 briefing and score presentation"
+    },
+    {
+      "name": "Results ordering and metadata",
+      "status": "passed",
+      "seconds": 0.04,
+      "output": "PASS #395-398 results across all tabs, sparse slots and metadata"
+    },
+    {
+      "name": "Compile retail_ai224",
+      "status": "passed",
+      "seconds": 52.14,
+      "output": ""
+    },
+    {
+      "name": "AI orders",
+      "status": "passed",
+      "seconds": 25.61,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #233–238 interpreter and manager controls\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #239, #244–245 isolated, connected, occupied and empty regions\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #240 separate child and global area reservation\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #241–242, #246–248 hostile choice, three support and worker races, tank and pickup\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS #243, #249–250 three depot races, unready silo, rescue during construction and transport\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 224 campaign readiness, watched area, detached worker and capture frontier save/restore\nopenbw_init: map 'T3) Desperate Alliance' 3072x3072, slot 1 of 1, units=34, fog_player=1\nopenbw_init: map 'T3) Desperate Alliance' 3072x3072, slot 1 of 1, units=34, fog_player=1\nPASS #235 original Desperate Alliance endgame trigger, both rulesets, frames 500–700"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.48,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 0.4,
+      "output": ""
+    },
+    {
+      "name": "Compile retail238",
+      "status": "passed",
+      "seconds": 50.97,
+      "output": ""
+    },
+    {
+      "name": "238 spell reservations, Queens, Restoration and voice cycles",
+      "status": "passed",
+      "seconds": 96.63,
+      "output": "PASS 640 AI cases, 1120 controls, previous rules and 385 special Queen decisions\nPASS all 4470 voice events across 81 types and forms, plus previous rules\nPASS Countdown checks for two enemy players\nPASS 243 numbered and 478 supplemental cases with live PC comparisons"
+    },
+    {
+      "name": "Compile retail232",
+      "status": "passed",
+      "seconds": 101.12,
+      "output": ""
+    },
+    {
+      "name": "232 new engine checks",
+      "status": "passed",
+      "seconds": 8.43,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\ndifferent transport choices 2808\nopenbw_init: map 'The Battle of Braxis' 4096x4096, slot 1 of 1, units=15, fog_player=1\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 70813 AI routing checks"
+    },
+    {
+      "name": "PC automated transport pickups",
+      "status": "passed",
+      "seconds": 2.68,
+      "output": "PASS {'selections': 23328, 'prior_misses': 2808, 'requests': 9408, 'started': 4608}"
+    },
+    {
+      "name": "Compile retail227",
+      "status": "passed",
+      "seconds": 80.67,
+      "output": ""
+    },
+    {
+      "name": "227 new engine checks",
+      "status": "passed",
+      "seconds": 3.62,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nlate 113 12 228 validity 876 2\nlate 113 12 0 validity -1 -1\nlate 113 12 0 invincible 876 2\nlate 113 12 0 stasis 876 2\nlate 113 12 1 validity -1 -1\nlate 113 12 1 invincible 876 2\nlate 113 12 1 stasis 876 2\nlate 113 12 8 validity -1 -1\nlate 113 12 8 invincible 876 2\nlate 113 12 8 stasis 876 2\nlate 113 12 106 validity -1 -1\nlate 113 12 106 invincible 876 2\nlate 113 12 106 stasis 876 2\nlate 115 1 228 validity 876 2\nlate 115 1 0 validity 876 2\nlate 115 1 0 invincible 876 2\nlate 115 1 0 stasis 876 2\nlate 115 1 1 validity 876 2\nlate 115 1 1 invincible 876 2\nlate 115 1 1 stasis 876 2\nlate 115 1 8 validity -1 -1\nlate 115 1 8 invincible 876 2\nlate 115 1 8 stasis 876 2\nlate 115 1 106 validity 876 2\nlate 115 1 106 invincible 876 2\nlate 115 1 106 stasis 876 2\nlate 120 45 228 validity 876 1\nlate 120 45 0 validity -1 -1\nlate 120 45 0 invincible 876 1\nlate 120 45 0 stasis 876 1\nlate 120 45 1 validity -1 -1\nlate 120 45 1 invincible 876 1\nlate 120 45 1 stasis 876 1\nlate 120 45 8 validity -1 -1\nlate 120 45 8 invincible 876 1\nlate 120 45 8 stasis 876 1\nlate 120 45 106 validity 876 1\nlate 120 45 106 invincible 876 1\nlate 120 45 106 stasis 876 1\nlate 121 45 228 validity 876 1\nlate 121 45 0 validity -1 -1\nlate 121 45 0 invincible 876 1\nlate 121 45 0 stasis 876 1\nlate 121 45 1 validity -1 -1\nlate 121 45 1 invincible 876 1\nlate 121 45 1 stasis 876 1\nlate 121 45 8 validity 876 1\nlate 121 45 8 invincible 876 1\nlate 121 45 8 stasis 876 1\nlate 121 45 106 validity 876 1\nlate 121 45 106 invincible 876 1\nlate 121 45 106 stasis 876 1\nlate 141 9 228 validity 880 2\nlate 141 9 0 validity -1 -1\nlate 141 9 0 invincible 876 2\nlate 141 9 0 stasis 876 2\nlate 141 9 1 validity -1 -1\nlate 141 9 1 invincible 876 2\nlate 141 9 1 stasis 876 2\nlate 141 9 8 validity -1 -1\nlate 141 9 8 invincible 876 2\nlate 141 9 8 stasis 876 2\nlate 141 9 106 validity 877 2\nlate 141 9 106 invincible 876 2\nlate 141 9 106 stasis 876 2\nlate 143 9 228 validity 876 2\nlate 143 9 0 validity -1 -1\nlate 143 9 0 invincible 876 2\nlate 143 9 0 stasis 876 2\nlate 143 9 1 validity -1 -1\nlate 143 9 1 invincible 876 2\nlate 143 9 1 stasis 876 2\nlate 143 9 8 validity -1 -1\nlate 143 9 8 invincible 876 2\nlate 143 9 8 stasis 876 2\nlate 143 9 106 validity 876 2\nlate 143 9 106 invincible 876 2\nlate 143 9 106 stasis 876 2\nlate 145 46 228 validity 876 1\nlate 145 46 0 validity 876 1\nlate 145 46 0 invincible 876 1\nlate 145 46 0 stasis 876 1\nlate 145 46 1 validity 876 1\nlate 145 46 1 invincible 876 1\nlate 145 46 1 stasis 876 1\nlate 145 46 8 validity 876 1\nlate 145 46 8 invincible 876 1\nlate 145 46 8 stasis 876 1\nlate 145 46 106 validity 876 1\nlate 145 46 106 invincible 876 1\nlate 145 46 106 stasis 876 1\nlate 148 67 228 validity 899 3\nlate 148 67 0 validity -1 -1\nlate 148 67 0 invincible 876 3\nlate 148 67 0 stasis 876 3\nlate 148 67 1 validity -1 -1\nlate 148 67 1 invincible 876 3\nlate 148 67 1 stasis 876 3\nlate 148 67 8 validity -1 -1\nlate 148 67 8 invincible 876 3\nlate 148 67 8 stasis 876 3\nlate 148 67 106 validity 877 3\nlate 148 67 106 invincible 876 3\nlate 148 67 106 stasis 876 3\nlate 180 34 228 validity 876 2\nlate 180 34 0 validity -1 -1\nlate 180 34 0 invincible 876 2\nlate 180 34 0 stasis 876 2\nlate 180 34 1 validity -1 -1\nlate 180 34 1 invincible 876 2\nlate 180 34 1 stasis 876 2\nlate 180 34 8 validity -1 -1\nlate 180 34 8 invincible 876 2\nlate 180 34 8 stasis 876 2\nlate 180 34 106 validity 876 2\nlate 180 34 106 invincible 876 2\nlate 180 34 106 stasis 876 2\nlate 182 63 0 validity -1 -1\nlate 182 63 0 invincible 876 3\nlate 182 63 0 stasis 876 3\nlate 182 63 1 validity -1 -1\nlate 182 63 1 invincible 876 3\nlate 182 63 1 stasis 876 3\nlate 182 63 8 validity -1 -1\nlate 182 63 8 invincible 876 3\nlate 182 63 8 stasis 876 3\nlate 182 63 106 validity 877 3\nlate 182 63 106 invincible 876 3\nlate 182 63 106 stasis 876 3\nlate 184 63 1 validity -1 -1\nlate 184 63 1 invincible 876 3\nlate 184 63 1 stasis 876 3\nlate 185 34 228 validity 876 2\nlate 185 34 0 validity -1 -1\nlate 185 34 0 invincible 876 2\nlate 185 34 0 stasis 876 2\nlate 185 34 1 validity -1 -1\nlate 185 34 1 invincible 876 2\nlate 185 34 1 stasis 876 2\nlate 185 34 8 validity -1 -1\nlate 185 34 8 invincible 876 2\nlate 185 34 8 stasis 876 2\nlate 185 34 106 validity 876 2\nlate 185 34 106 invincible 876 2\nlate 185 34 106 stasis 876 2\nPASS 430 cast checks across 145 late orders, local errors, AI and prior rules"
+    },
+    {
+      "name": "Stock mixer, feedback, results and dialogue",
+      "status": "passed",
+      "seconds": 265.81,
+      "output": "PASS 12 overlapping WAVs, independent map gain, overlapping voices, failed and muted recordings, skip, fade and music restart\nPASS menu click/hover overlap, Effects and master mute admission, measured briefing fade, incoming music, trigger music reset\nPASS actual hover debounce, sound channels, active tab, scaled small score, 0/1000 tally timing, Effects zero and four tab totals\nopenbw_init: map 'StarDroid UMS Settings Lab' 2048x2048, slot 0 of 2, units=7, fog_player=0\nPASS 28 stock-data checks for replay fog, original pan, announcements, alerts, portraits, switches and selection\nopenbw_init: map 'StarDroid UMS Settings Lab' 2048x2048, slot 0 of 2, units=7, fog_player=0\nopenbw_init: map 'StarDroid UMS Settings Lab' 2048x2048, slot 0 of 2, units=7, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nopenbw_init: map 'Weave v1' 2048x2048, slot 1 of 2, units=5, fog_player=1\nPASS 85 checks for selection/mixer, construction failures and completion, replay visibility and campaign event focus\nopenbw_init: map 'StarDroid Audio 102' 2048x2048, slot 0 of 3, units=2, fog_player=0\nreplay frame=95 sound=11 duration=0ms nonzeroPCM=0\nPASS 24 campaign pause presentation checks\nPASS 8 NativeCampaign rescue checks: eight-event handover, overlap, immediate portrait, legacy save and briefing"
+    },
+    {
+      "name": "Compile native_target_effects224",
+      "status": "passed",
+      "seconds": 46.97,
+      "output": ""
+    },
+    {
+      "name": "Target effects",
+      "status": "passed",
+      "seconds": 7.67,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 213 explored/unexplored identity boundary and remembered command encoding\nPASS 214 single and grouped self-order, rally building exception\nPASS 215 actual minimap Move/Attack over visible and remembered subjects\nPASS 285 right-click eligibility, mixed groups, and minimap\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 277 both spatial search orders, every opaque overlap pixel\nPASS 278 selected ring drawn at command phases 0,8,16,24 and expiry\nPASS 279 hidden-phase lights of six Terran buildings\nopenbw_init: map 'Weave v1' 2048x2048, slot 0 of 1, units=9, fog_player=0\nPASS 280 Marine and Zealot top/bottom clipping and fully visible controls\nPASS 281 stock Zealot shield and hull join\nPASS 282 caster and Broodling private meter origins\nPASS 284 replay energy preserves local-owner meter\nPASS 283 live/replay selected Pylon power field\n1066 assertions passed"
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 2",
+      "status": "passed",
+      "seconds": 0.43,
+      "output": ""
+    },
+    {
+      "name": "Compile native_nexus215",
+      "status": "passed",
+      "seconds": 54.08,
+      "output": ""
+    },
+    {
+      "name": "Eight-tileset Classic Nexus CPU/GPU comparison",
+      "status": "passed",
+      "seconds": 2.62,
+      "output": "openbw_init: map 'Weave v1' 2048x2048, slot 0 of 2, units=5, fog_player=0\nPassed all five Nexus frames across eight stock tilesets on CPU and llvmpipe (LLVM 19.1.7, 256 bits)"
+    },
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.45,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.61 host backend 1",
+      "status": "passed",
+      "seconds": 0.47,
+      "output": ""
+    },
+    {
+      "name": "Compile retail242",
+      "status": "passed",
+      "seconds": 53.89,
+      "output": ""
+    },
+    {
+      "name": "StarDroid-1.9.60 host backend 2",
+      "status": "passed",
+      "seconds": 0.47,
+      "output": ""
+    },
+    {
+      "name": "Compile original241",
+      "status": "passed",
+      "seconds": 45.94,
+      "output": ""
+    },
+    {
+      "name": "242 order permissions, right clicks and production",
+      "status": "passed",
+      "seconds": 30.71,
+      "output": "PASS independently compiled 1.9.60 profiles match legacy and EUD results\nPASS five load/unload cycles, three larva caps, trap visibility, both Queen command paths and Machine Shop cleanup\nPASS 259607 decisions, 1099 results changed (487 order permissions, 396 context clicks, 216 production checks), 0 remaining in this set. Legacy and EUD match 241. Live PC comparison."
+    }
+  ],
+  "skipped": [],
+  "campaignCheckpoints": [
+    {
+      "id": "terrantutorial",
+      "title": "Boot Camp",
+      "code": 50,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran01",
+      "title": "Wasteland",
+      "code": 1,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran02",
+      "title": "Backwater Station",
+      "code": 2,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran03",
+      "title": "Desperate Alliance",
+      "code": 3,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran04",
+      "title": "The Jacobs Installation",
+      "code": 4,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran05",
+      "title": "Revolution",
+      "code": 5,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran06",
+      "title": "Norad II",
+      "code": 6,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran08",
+      "title": "The Trump Card",
+      "code": 8,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran08",
+      "title": "The Trump Card",
+      "code": 8,
+      "game": "starcraft",
+      "requestedFrames": 1600,
+      "frame": 1600,
+      "aiClock": 1600,
+      "outcome": 0
+    },
+    {
+      "id": "terran09",
+      "title": "The Big Push",
+      "code": 9,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran11",
+      "title": "New Gettysburg",
+      "code": 11,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 2,
+      "outcome": 0
+    },
+    {
+      "id": "terran12",
+      "title": "The Hammer Falls",
+      "code": 12,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg01",
+      "title": "Among the Ruins",
+      "code": 101,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg02",
+      "title": "Egression",
+      "code": 102,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg03",
+      "title": "The New Dominion",
+      "code": 103,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg04",
+      "title": "Agent of the Swarm",
+      "code": 104,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 299,
+      "outcome": 0
+    },
+    {
+      "id": "zerg05",
+      "title": "The Amerigo",
+      "code": 105,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg06",
+      "title": "The Dark Templar",
+      "code": 106,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg07",
+      "title": "The Culling",
+      "code": 107,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg08",
+      "title": "Eye for an Eye",
+      "code": 108,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg09",
+      "title": "The Invasion of Aiur",
+      "code": 109,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg10",
+      "title": "Full Circle",
+      "code": 110,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss01",
+      "title": "First Strike",
+      "code": 201,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss02",
+      "title": "Into the Flames",
+      "code": 202,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss03",
+      "title": "Higher Ground",
+      "code": 203,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss04",
+      "title": "The Hunt for Tassadar",
+      "code": 204,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss05",
+      "title": "Choosing Sides",
+      "code": 205,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss06",
+      "title": "Into the Darkness",
+      "code": 206,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss07",
+      "title": "Homeland",
+      "code": 207,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 30,
+      "outcome": 0
+    },
+    {
+      "id": "protoss08",
+      "title": "The Trial of Tassadar",
+      "code": 208,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss09",
+      "title": "Shadow Hunters",
+      "code": 209,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss10",
+      "title": "Eye of the Storm",
+      "code": 210,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss01",
+      "title": "Escape from Aiur",
+      "code": 301,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss02",
+      "title": "Dunes of Shakuras",
+      "code": 302,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss03",
+      "title": "Legacy of the Xel'Naga",
+      "code": 303,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss04",
+      "title": "The Quest for Uraj",
+      "code": 304,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss05",
+      "title": "The Battle of Braxis",
+      "code": 305,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss06",
+      "title": "Return to Char",
+      "code": 306,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss07",
+      "title": "The Insurgent",
+      "code": 307,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss08",
+      "title": "Countdown",
+      "code": 308,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran01",
+      "title": "First Strike",
+      "code": 401,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran02",
+      "title": "The Dylarian Shipyards",
+      "code": 402,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran03",
+      "title": "Ruins of Tarsonis",
+      "code": 403,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran04",
+      "title": "Assault on Korhal",
+      "code": 404,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran05a",
+      "title": "Emperor's Fall (Ground Zero)",
+      "code": 405,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran05b",
+      "title": "Emperor's Fall (Birds of War)",
+      "code": 415,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran06",
+      "title": "Emperor's Flight",
+      "code": 406,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran07",
+      "title": "Patriot's Blood",
+      "code": 407,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran08",
+      "title": "To Chain the Beast",
+      "code": 408,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg01",
+      "title": "Vile Disruption",
+      "code": 501,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg02",
+      "title": "Reign of Fire",
+      "code": 502,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg03",
+      "title": "The Kel-Morian Combine",
+      "code": 503,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg03",
+      "title": "The Kel-Morian Combine",
+      "code": 503,
+      "game": "broodwar",
+      "requestedFrames": 1600,
+      "frame": 1600,
+      "aiClock": 1600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04a",
+      "title": "The Liberation of Korhal",
+      "code": 504,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04b",
+      "title": "The Liberation of Korhal",
+      "code": 514,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04c",
+      "title": "The Liberation of Korhal",
+      "code": 524,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04d",
+      "title": "The Liberation of Korhal",
+      "code": 534,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04e",
+      "title": "The Liberation of Korhal",
+      "code": 544,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04f",
+      "title": "The Liberation of Korhal",
+      "code": 554,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg05",
+      "title": "True Colors",
+      "code": 505,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg06",
+      "title": "Fury of the Swarm",
+      "code": 506,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg07",
+      "title": "Drawing of the Web",
+      "code": 507,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg08",
+      "title": "To Slay the Beast",
+      "code": 508,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg09",
+      "title": "The Reckoning",
+      "code": 509,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg10",
+      "title": "Omega",
+      "code": 510,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expbonus",
+      "title": "Dark Origin",
+      "code": 599,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    }
+  ],
+  "scope": "Normal 1.9.61 Linux host validation with supplied retail archives, isolated PC operations, separate 1.9.60 compilation and software EGL. Physical Android and live LAN sessions were outside this run.",
+  "additional": {
+    "suitesPassed": 28,
+    "testGroups": [
+      [
+        "retail229",
+        "retail231",
+        "retail235",
+        "retail241"
+      ],
+      [
+        "hud",
+        "retail225"
+      ],
+      [
+        "combat",
+        "retail228",
+        "retail234",
+        "retail240"
+      ],
+      [
+        "compatibility",
+        "pc-menu",
+        "retail230",
+        "retail237",
+        "startups"
+      ],
+      [
+        "ai",
+        "campaign",
+        "retail226",
+        "retail233",
+        "retail236",
+        "retail239"
+      ],
+      [
+        "audio",
+        "effects",
+        "nexus",
+        "retail227",
+        "retail232",
+        "retail238"
+      ],
+      [
+        "retail242"
+      ]
+    ],
+    "testCorrection": "The first run of retail225 failed check 344 at an odd 100 ms tick. The old check assumed a full 20 seconds from either starting phase. PC timing checks in retail241 confirm 19.9 or 20 seconds respectively. Updated the test to assert both deadlines, their preceding milliseconds and the 10 second global clock. No game timer change. The full retail225 rerun passed 435 checks.",
+    "comparison242": {
+      "isolatedPcExeSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+      "pcAnswersSha256": "bd82b1eb608a97cae327630c62fd77ce3915eeb25cfdcec044850610ee330661",
+      "productsSha256": "0ec2968473dc6ae7d651783b867bc9bf7ec0dfc78c6b1eb99733d6c9423d5059",
+      "source241Sha256": "4eb355a6b3358c16baf5ef57bfddb4fc05139da30fb7ba0a771553673b6821e7",
+      "rows": 111839,
+      "decisions": 259607,
+      "changed": 1099,
+      "remaining": 0,
+      "orders": {
+        "decisions": 148554,
+        "changed": 487,
+        "larva": 471,
+        "trap": 4,
+        "pickupIdle": 12
+      },
+      "clicks": {
+        "decisions": 108666,
+        "changed": 396,
+        "queenAndMatriarch": 54,
+        "mineralFlags": 216,
+        "gasFlags": 126
+      },
+      "production": {
+        "decisions": 2387,
+        "changed": 216,
+        "primaryPlacement": 99,
+        "secondaryPlacement": 104,
+        "linkedType": 10,
+        "completedCensus": 3
+      },
+      "tsvSha256": "23fd9d87e778b733cbc16b24b05cf76407d1a15db39427160799e5dbd2dec5f1",
+      "coverage": "Many cases exercise the same rule. Controlled flag and timer combinations include states that may be unreachable during regular play.",
+      "legacy": "Independent 241 output matches the previous rule profile in 242 and both EUD profiles."
+    },
+    "apk": {
+      "sha256": "70ecdc839133cbadb024512b05aac0f8873237f142b1fa22824dfa67642f55c1",
+      "versionCode": 242,
+      "versionName": "1.9.61",
+      "sameSigningCertificateAs241": true,
+      "abi": [
+        "arm64-v8a",
+        "x86_64"
+      ],
+      "zipAlignmentKiB": 16,
+      "v2Verified": true,
+      "v3Verified": true
+    }
+  }
+}

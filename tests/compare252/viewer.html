@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>StarDroid 1.9.71 • Release checks</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0d131c;--paper:#141e2b;--line:#2b394a;--text:#f1f4f8;--dim:#aebed0;--good:#65dfbd;--warn:#ffc479;--blue:#9ebfff;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:var(--bg);font:16px/1.52 Arial,sans-serif;color:var(--text);font-variant-numeric:tabular-nums}
+main{max-width:1010px;padding:0 30px 54px;margin:auto}
+header,.row,nav,.tabs,.slider,.legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding:23px 0 20px}
+.brand{font-weight:740;display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.4px}
+.mark{color:var(--good);width:28px;height:28px}
+nav{gap:21px}a{color:var(--dim);text-decoration:none;font-weight:550;font-size:14px}
+a:hover,summary:hover{color:white}
+.hero{padding:40px 0 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,5.5vw,54px);line-height:1.08;letter-spacing:-.04em;margin:13px 0;text-wrap:balance}
+h2{font-size:clamp(24px,3.5vw,32px);letter-spacing:-.04em;line-height:1.2;margin:7px 0 12px}
+h3{font-size:18px;line-height:1.33;letter-spacing:-.025em}
+p{color:var(--dim);max-width:700px}
+.kicker{font:600 12px/1.4 var(--mono);letter-spacing:.1em;color:var(--good);text-transform:uppercase}
+.muted{color:var(--dim)} .good{color:var(--good)}.warn{color:var(--warn)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin-top:26px;border:1px solid var(--line);background:var(--paper);border-radius:16px;overflow:hidden}
+.metric{padding:18px 23px;min-width:0}
+.metric+.metric{border-left:1px solid var(--line)}
+.metric strong{display:block;font-size:32px;line-height:1.1;margin-bottom:6px;letter-spacing:-.04em}
+.metric span,.minor,figcaption,details{font-size:14px;color:var(--dim)}
+section{padding:36px 0 0;scroll-margin-top:5px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:23px;margin-top:19px;min-width:0}
+.tabs{background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:4px;gap:0}
+button,select{font:inherit;font-weight:600;font-size:14px;cursor:pointer;color:var(--text);border:1px solid var(--line);background:var(--paper);border-radius:9px;padding:10px 15px}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.tabs button{padding:8px 14px;border:0;background:none;color:var(--dim);border-radius:7px}
+.tabs button[aria-pressed=true]{background:var(--good);color:#092820}
+.tabs button:first-child[aria-pressed=true]{background:var(--warn);color:#271905}
+.player{margin:17px 0 15px}
+figure{margin:18px 0 0}
+#plot{display:block;width:100%;height:110px}
+.legend{justify-content:space-between;font:12px var(--mono);color:var(--dim);margin:5px 0 16px}
+#state{font-weight:650;font-size:15px}
+.player{display:flex;align-items:center;gap:12px}#listen{background:#edf4fa;color:#111a25;min-width:86px;border:0}
+#progress{height:5px;flex:1;min-width:20px;background:var(--line);border-radius:5px;overflow:hidden}
+#elapsed{height:100%;width:0;background:var(--good)}
+#seconds{font:12px var(--mono);color:var(--dim)}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+summary{cursor:pointer;color:var(--blue);font-weight:600}
+details p{margin-top:9px}
+code{font:13px/1.5 var(--mono);overflow-wrap:anywhere;color:#cfe0f7}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.4;margin-top:12px}
+th,td{padding:13px 10px;text-align:right;vertical-align:top}
+th{font-weight:550;color:var(--dim);font-size:13px}
+td{border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+td:last-child{color:var(--good);font-weight:650}
+td small{display:block;color:var(--dim);font-size:13px;margin-top:3px}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px}
+.notes p,.block p{font-size:15px;margin-top:6px}
+.panel .minor{margin-top:12px}
+#pc table td:nth-child(2),#pc table td:nth-child(3){white-space:nowrap}
+#case{background:var(--bg);border-radius:11px;margin-top:15px;padding:17px}
+.slider{flex-wrap:nowrap;gap:12px;margin:14px 0 9px}
+button.step{padding:5px 13px;font-size:20px;font-family:Arial,sans-serif}
+input[type=range]{width:100%;min-width:0;flex:1;accent-color:var(--good);height:28px;margin:0}
+button:disabled{opacity:.35;cursor:default}
+#caseText{font-weight:600;line-height:1.4}
+#caseDetail{margin:7px 0 13px;font-size:14px}
+.hashLine{font:13px var(--mono);display:flex;flex-wrap:wrap;gap:5px 20px}
+#caseNum{font:13px var(--mono);color:var(--dim)}
+#group{max-width:100%;font-size:14px;padding:10px}
+.block{border-left:3px solid var(--warn);padding:4px 0 4px 18px;margin-top:19px}
+footer{margin-top:38px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+footer p{margin-top:6px}footer code{font-size:12px}
+@media(max-width:650px){
+ main{padding:0 17px 34px}header{padding:15px 0;gap:11px}nav{gap:16px}
+ .hero{padding-top:29px}.panel{padding:16px}.metrics{margin-top:20px}
+ .metric{padding:15px 10px}.metric strong{font-size:23px}.metric span{display:block;font-size:12px;line-height:1.35}
+ .notes{grid-template-columns:1fr;gap:16px}section{padding-top:30px}
+ td,th{padding:11px 5px}table{font-size:14px}th,td small{font-size:12px}
+ #plot{height:86px}#case{padding:12px}#caseNum{font-size:12px}
+ .row{gap:11px}.kicker{font-size:11px}#group{width:100%}
+}
+@media(max-width:390px){main{padding-inline:12px}.panel{padding:13px}body{font-size:15px}.metric strong{font-size:21px}.metric{padding:13px 7px}td small{font-size:12px}#pc td:first-child{width:41%}th{font-size:11px}table{font-size:13px}#case{padding:10px}}
+</style>
+<main>
+<header><div class="brand"><svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M2 12h5v8H2zm8-8h5v24h-5zm8 4h5v16h-5zm8 5h4v6h-4z" fill="currentColor"/></svg>StarDroid <span class="muted">1.9.71</span></div>
+<nav aria-label="Report sections"><a href="#audio">Audio</a><a href="#graphics">Graphics</a><a href="#pc">PC checks</a><a href="#replays">Replays</a></nav></header>
+<div class="hero">
+<div class="kicker">Normal Android build &nbsp; / &nbsp; 252</div>
+<h1>Graphics, audio &amp; edge cases</h1>
+<p>This build corrects distortion at the screen edge, small lighting differences and how sounds loop, fade and finish. All 422 replay results stayed the same.</p>
+<div class="metrics">
+<div class="metric"><strong>1,123</strong><span>Original sounds tested</span></div>
+<div class="metric"><strong>348</strong><span>Render comparisons</span></div>
+<div class="metric"><strong>1,518</strong><span>New PC scenarios</span></div>
+</div></div>
+
+<section id="audio">
+<div class="kicker">01 &nbsp; / &nbsp; Audio</div>
+<h2>Hear the short-loop fix</h2>
+<p>A track shorter than the first fade step could restart in silence forever. The new mixer keeps the fade running across loop points.</p>
+<div class="panel">
+<div class="row"><h3>10 ms loop &middot; 400 Hz</h3>
+<div class="tabs" aria-label="Choose a recording" role="group"><button id="before" aria-pressed="false">1.9.70</button><button id="after" aria-pressed="true">1.9.71</button></div></div>
+<figure>
+<svg id="plot" role="img" aria-label="Peak sample amplitude every 20 milliseconds" viewBox="0 0 600 100" preserveAspectRatio="none"></svg>
+<div class="legend"><span>0 ms</span><span>200</span><span>400</span><span>600 ms</span></div>
+<figcaption id="state" aria-live="polite"></figcaption>
+</figure>
+<div class="player"><audio id="player" preload="metadata"></audio>
+<button id="listen" aria-label="Play the selected recording">▶ Play</button>
+<div id="progress" aria-hidden="true"><div id="elapsed"></div></div><span id="seconds">0 / 600 ms</span></div>
+<p class="minor">Choose a version, then press play. The bars show peak amplitude every 20 ms. Both recordings use the same generated tone. The old recording is silent.</p>
+<details><summary>Exact mixer results</summary>
+<table><thead><tr><th>Test</th><th>1.9.70</th><th>1.9.71</th></tr></thead>
+<tbody>
+<tr><td>Loop interpolation errors<small>Combinations of rate, length and channels</small></td><td>208</td><td>0</td></tr>
+<tr><td>Clips still active after the last sample</td><td>288</td><td>0</td></tr>
+<tr><td>Channels freed on the last sample<small>64 clips ending together</small></td><td>0</td><td>64</td></tr>
+</tbody></table>
+<p>The mixer passed 2,318 checks across 576 configurations plus 200 randomized mixes. It blends the final sample into the first and starts the next track after the outgoing sample. Each test uses a calculated sample position or an explicit expected result.</p>
+<p>Resampling to 44.1 or 48 kHz allowed a one-unit rounding difference in 16-bit samples. The 200 randomized mixes matched exactly. Memory and undefined-behavior checks also passed on the timing suite.</p>
+</details>
+</div>
+<div class="notes"><div><h3>Game sounds</h3><p>All 1,123 available files decoded, played to the end and passed the loop check at 48 kHz. Another 113 checks covered voices, selection, alerts, construction and replay visibility.</p></div>
+<div><h3>Imported audio</h3><p>22 generated Ogg files tested mono and stereo from 8 to 96 kHz. All 270,336 sample comparisons passed at the beginning, middle and end.</p></div></div>
+<details><summary>Four files unavailable in the original archives</summary><p>The table listed 1,127 distinct paths. Sound IDs 86, 104, 105 and 1066 had no file in the tested data. None appeared in the decoded animation sound commands or unit response ranges. Other uses, including custom scenarios, remain possible.</p></details>
+</section>
+<section id="graphics">
+<div class="kicker">02 &nbsp; / &nbsp; Graphics</div>
+<h2>Pixels at the edge of the screen</h2>
+<p>Classic distortion could sample the next row at the right edge. A forced lower-right cut exposed 21 different pixels in one sprite direction and 29 in the other. The clipped effect now keeps the original pixel.</p>
+<div class="panel">
+<h3>Differences from software rendering</h3>
+<table><thead><tr><th>Test</th><th>1.9.70</th><th>1.9.71</th></tr></thead><tbody>
+<tr><td>Classic edge and fog<small>Frames with differences out of 186</small></td><td>2</td><td>0</td></tr>
+<tr><td>Classic game scenes<small>Frames with differences out of 51</small></td><td>0</td><td>0</td></tr>
+<tr><td>HD terrain lighting<small>Individual color channels</small></td><td>988</td><td>0</td></tr>
+<tr><td>HD team colors and lighting<small>Individual color channels</small></td><td>943</td><td>0</td></tr>
+</tbody></table>
+<p class="minor">The old HD values differed by one brightness step. Higher precision fixed all 1,931 channel differences across the 111 renderer tests.</p>
+<details><summary>What the renderer tests cover</summary>
+<p>The two passes rendered the same scene through the CPU and OpenGL ES paths. The 186 edge and fog tests compared 50,572,080 pixels using original game data. The two old failures used a forced distortion effect. Six of the 186 cuts used the stock distortion image.</p>
+<p>The 111 tests used generated textures for HD lighting and effects, with Classic controls. A separate 27-case Classic suite passed all 765,447 checks. The host used Mesa llvmpipe. These results do not measure phone performance or compare screenshots with a Windows client.</p>
+</details></div>
+</section>
+<section id="pc">
+<div class="kicker">03 &nbsp; / &nbsp; PC 1.16.1</div>
+<h2>What happens on the same frame?</h2>
+<p>All 1,518 new cases matched the observed PC state across 227,970 frames. The tests ran the original PC routines from controlled starting positions and compared units, movement, draw layers, projectiles and effects.</p>
+<div class="panel">
+<h3>Controlled scenarios</h3>
+<table><thead><tr><th>Scenario</th><th>Cases</th><th>Frames</th><th>Differences</th></tr></thead><tbody id="cohorts"></tbody></table>
+<div id="case">
+<div class="row">
+<select id="group" aria-label="Choose a scenario group"></select><output id="caseNum"></output>
+</div>
+<div class="slider"><button class="step" id="prev" aria-label="Previous case">‹</button>
+<input type="range" id="scrub" min="1" value="1" aria-label="Case number"><button class="step" id="next" aria-label="Next case">›</button></div>
+<p id="caseText"></p><p id="caseDetail"></p>
+<div class="hashLine"><span id="native" class="good"></span><span id="reference" class="muted"></span></div>
+<details><summary>How to read this case</summary>
+<p>The two values show the first 12 characters of each unit-state hash. The verifier checks the full hashes for the entire run, plus the other recorded fields. Actor records count the units checked on each frame. The exact test input follows.</p><p><code id="input"></code></p></details>
+</div></div></section>
+<section id="replays">
+<div class="kicker">04 &nbsp; / &nbsp; Replays</div><h2>422 replay results unchanged</h2>
+<p>Both replay streams matched 1.9.70 for every tested game. Of those, 420 agreed with the external SC4J-SCR simulator. Ten reference recordings covered only part of a game.</p>
+<div class="block"><h3 class="warn">Two simulator differences remain</h3>
+<p>In one game, Disruption Web landed at a different position on frame 30,128. In another, Plague affected different units on frame 31,808. Earlier PC checks supported StarDroid at the first changed events. Full PC runs of those two games remain unverified.</p></div>
+</section>
+<footer><div>StarDroid 1.9.71 &nbsp; / &nbsp; ARM64 and x86-64 &nbsp; / &nbsp; Normal Android edition</div>
+<p>Signed with the previous certificate. The simulation, multiplayer protocol and save format stay unchanged. Testing used a host computer. No physical Android device was tested.</p>
+<p>APK SHA-256</p><code id="digest"></code></footer>
+</main>
+<script id="data" type="application/json">%%AUDIT252%%</script>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const data=JSON.parse(get('data').textContent);
+const fmt=n=>n.toLocaleString('en-US');
+const player=get('player');
+let frame=0;
+function updateHead(){
+ const t=Math.round(player.currentTime*1000)||0;
+ get('elapsed').style.width=(t/6)+'%';
+ get('seconds').textContent=t+' / 600 ms';
+ if(!player.paused&&!player.ended)frame=requestAnimationFrame(updateHead);
+}
+player.onplay=()=>{
+ get('listen').textContent='■ Stop';
+ get('listen').setAttribute('aria-label','Stop playback');
+ cancelAnimationFrame(frame);updateHead();
+};
+player.onpause=()=>{
+ get('listen').textContent='▶ Play';
+ get('listen').setAttribute('aria-label','Play the selected recording');
+ cancelAnimationFrame(frame);updateHead();
+};
+player.onended=()=>player.onpause();
+get('listen').onclick=async()=>{
+ if(player.paused){
+  try{player.currentTime=0;await player.play()}
+  catch(e){if(e.name!=='AbortError')get('state').textContent='Audio playback is unavailable in this browser.'}
+ }else{player.pause();player.currentTime=0;player.onpause()}
+};
+function recording(index) {
+ const peaks=data.mixer[index?'new':'old'].peaks;
+ const col=index?'#65dfbd':'#ffc479';
+ get('after').setAttribute('aria-pressed',String(!!index));
+ get('before').setAttribute('aria-pressed',String(!index));
+ player.pause();player.src=data.tracks[index];player.load();player.onpause();get('elapsed').style.background=col;
+ get('plot').innerHTML=[10,50,90].map(y=>'<path stroke="#304052" stroke-width="1" d="M0 '+y+'H600"/>').join('')+
+ peaks.map((p,i)=>{const h=Math.max(2,p/4095*86);return '<rect x="'+(i*20+2)+'" y="'+(50-h/2)+'" width="16" height="'+h+'" rx="2.5" fill="'+col+'"/>'}).join('');
+ get('state').textContent=index?'1.9.71 reaches full level at 180 ms.':'1.9.70 stays silent for the entire recording.';
+ get('state').style.color=col;
+}
+get('before').onclick=()=>recording(0);get('after').onclick=()=>recording(1);recording(1);
+const unit={0:'Marine',1:'Ghost',2:'Vulture',3:'Goliath',5:'Siege Tank',7:'SCV',8:'Wraith',12:'Battlecruiser',30:'Siege Tank in siege mode',37:'Zergling',38:'Hydralisk',39:'Ultralisk',41:'Drone',43:'Mutalisk',64:'Probe',65:'Zealot',66:'Dragoon',70:'Scout'};
+const spells=['Plague','Stasis Field','EMP','Psionic Storm','Ensnare'];
+const suites={duel:'Low-health duels',spells:'Overlapping spells',boarding:'Transport pickups',depletion:'Last minerals'};
+const group=get('group'),range=get('scrub');
+for(const [key,name]of Object.entries(suites)){
+ const r=data.cohorts[key];group.add(new Option(name,key));
+ const tr=get('cohorts').insertRow();
+ for(const value of [name,fmt(r.cases),fmt(r.frames),r.different])tr.insertCell().textContent=value;
+}
+function show(){
+ const list=data.cases[group.value],i=Number(range.value)-1;
+ const [raw,actors,fx,shots,native,pc]=list[i];
+ const [,kind,frames,n,a,b,x,,dx]=raw.split(' ').map(Number);
+ let caption;
+ if(group.value==='duel')caption=unit[a]+' mirror match · '+n+' HP each · '+(dx-x)+' px apart · '+(kind-1500)+' frame cooldown offset';
+ if(group.value==='spells')caption=spells[Math.floor((kind-1510)/10)]+' and '+spells[kind%10]+' · '+unit[b]+(a===0?' standing still':a===1?' moving':' with removal timer '+a)+' · '+(n-1)+' frame offset';
+ if(group.value==='boarding')caption=unit[a]+' targeting '+unit[b]+' entering a '+(kind>=1572?'moving ':'stationary ')+(kind%2?'Dropship':'Shuttle')+' · '+(36+7*n)+' px pickup offset';
+ if(group.value==='depletion')caption=n+' '+unit[a]+'s · '+b+' mineral'+(b===1?'':'s')+' left · '+(kind===1581?'second patch available':'one patch');
+ get('caseText').textContent=caption;
+ get('caseNum').textContent='Case '+(i+1)+' of '+list.length;
+ get('caseDetail').textContent=[fmt(frames)+' frames',fmt(actors)+' actor records',fmt(fx)+' effect images',fmt(shots)+' projectile records'].join(' · ');
+ get('native').textContent='StarDroid '+native;get('reference').textContent='PC '+pc;
+ get('input').textContent=raw;
+ get('prev').disabled=i===0;get('next').disabled=i===list.length-1;
+}
+group.onchange=()=>{range.max=data.cases[group.value].length;range.value=1;show()};
+range.oninput=show;
+get('prev').onclick=()=>{range.stepDown();show()};
+get('next').onclick=()=>{range.stepUp();show()};
+get('digest').textContent=data.apk;group.onchange();
+</script>
+</html>

@@ -1,0 +1,46 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -360,6 +360,7 @@
+ 
+ 	virtual void on_unit_destroy(unit_t* u) {}
+ 	virtual void on_unit_recycled(unit_t* u) {}
++    virtual void on_cancelled_building_replaced(unit_t*, unit_t*) {}
+ 	virtual void on_kill_unit(unit_t* u) {}
+     virtual void trigger_kill_unit(unit_t* u) { kill_unit(u); }
+ 
+@@ -2453,6 +2454,7 @@
+ 					finish_building_unit(drone);
+ 					complete_unit(drone);
+ 					set_unit_hp(drone, prev_hp);
++                    on_cancelled_building_replaced(u, drone);
+ 				} else {
+ 					display_last_error_for_player(u->owner);
+ 				}
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1948,6 +1948,17 @@
+ 	a_string stats_out;
+ 	std::array<int,12> score_killed{}, score_razed{}, score_lost{}, score_buildings_lost{}, score_kills{}, score_razings{};
+ 	a_unordered_set<unsigned> scored_losses;
++    void on_cancelled_building_replaced(unit_t* building, unit_t* drone) override {
++        // Extractors restore their geyser and create a different Drone object.
++        // Replace only that exact local selection/group member, never a nearby
++        // worker. Other players and spectator inspection keep their own view.
++        if (spectator || building->owner != my_player || drone->owner != my_player) return;
++        const auto old_id=get_unit_id(building), new_id=get_unit_id(drone);
++        bool selected=false;
++        for (auto& id:current_selection) if (id==old_id) {id=new_id;selected=true;}
++        for (auto& group:groups) for (auto& id:group) if (id==old_id) id=new_id;
++        if (selected) {menu=0;ready_portrait_serial=0;ready_portrait_type=-1;}
++    }
+ 	void on_unit_recycled(unit_t* u) override {
+ 		// Unit IDs wrap when pool slots are reused. Only the current lifetime
+ 		// needs a duplicate-death guard, matching the state rebuilt on load.
+@@ -2083,6 +2094,7 @@
+ 		if (slot < 0) return;
+ 		sync_selection();
+ 		unit_t* u = primary_selected();
++        if (u && u_grounded_building(u) && !u_completed(u)) { cmd_bare(24); return; }
+ 		if (u && u->build_queue.empty() && unit_is_researching(u)) { cmd_bare(49); return; }
+ 		if (u && u->build_queue.empty() && unit_is_upgrading(u)) { cmd_bare(51); return; }
+ 		cmd_cancel_slot(slot);

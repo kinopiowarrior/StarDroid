@@ -1,0 +1,51 @@
+package org.openbw.androidtest;
+import java.lang.reflect.*;
+import java.util.*;
+public final class SpeedLabels164Test {
+  static int checks;
+  static void need(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+  static void installed(String... pairs)throws Exception {
+    Map<String,String> values=new HashMap<>();
+    for(int i=0;i<pairs.length;i+=2)values.put(pairs[i],pairs[i+1]);
+    Field f=GameLocales149.class.getDeclaredField("importedText");f.setAccessible(true);f.set(null,values);
+  }
+  static void label(String source,String expected) {
+    String value=PortText.text(source);need(value.equals(expected),source+" => "+value);
+    need(PortText.known(source).equals(expected),"known "+source);
+    need(PortText.text(value).equals(expected),"second draw localization "+source);
+  }
+  static final class Canvas {}
+  static final class Font {void draw(Canvas c,String s,float x,float y,int w,int a,int color,int h){}}
+  static final class Hud {Font menuSmall=new Font();}
+  static final class Surface {
+    Hud hud=new Hud();double speed=42,accumulator=13,remembered;int saves;
+    List<String> labels=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
+    void radio(Canvas c,String s,boolean selected,float x,float y,int width,Runnable action){labels.add(PortText.text(s));actions.add(action);}
+    void saveSettings(){saves++;}void rememberGameSpeed161(double value){remembered=value;}
+    @SPEED_METHOD@
+  }
+  public static void main(String[] args)throws Exception {
+    PortText.load(new java.io.FileInputStream(args[0]));PortText.select("en");
+    installed("slowest","slowest","slower","slower","slow","slow","normal","normal","fast","fast","faster","faster","fastest","fastest");
+    for(String key:new String[]{"Slowest","Slower","Slow","Normal","Fast","Faster","Fastest"})label(key,key);
+    need(PortText.text("\u0002Slow").equals("\u0002Slow"),"Existing color marker preserved");
+    need(PortText.known("\u0002Slow").equals("Slow"),"Known caption resolves decorated stock key");
+    Surface s=new Surface();s.drawSpeedOptions136(new Canvas(),0,0);
+    String[] expected={"Slowest","Slower","Slow","Normal","Fast","Faster","Fastest (1x)","2x Fastest","4x Fastest","8x Fastest","16x Fastest"};
+    double[] values={167,111,83,67,56,48,42,21,10.5,5.25,2.625};
+    need(s.labels.equals(Arrays.asList(expected)),"All eleven visible choices");
+    for(int i=0;i<values.length;i++){s.accumulator=13;s.actions.get(i).run();need(s.speed==values[i]&&s.remembered==values[i]&&s.accumulator==0&&s.saves==i+1,"Speed action "+i);}
+    for(String[] row:new String[][]{{"ru","медленно","Медленно"},{"fr","lent","Lent"},{"de","langsam","Langsam"},{"es","lento","Lento"},{"zh","慢速","慢速"},{"ja","遅い","遅い"},{"ko","느림","느림"}}){
+      PortText.select(row[0]);installed("slow",row[1]);label("Slow",row[2]);
+    }
+    PortText.select("en");installed("slow"," \u0002slow","fast","fAst","marine","marine","fast attack","fast attack");
+    need(GameLocales149.installedText("Slow").equals(" \u0002Slow"),"Leading control/space preserved");
+    label("Fast","FAst");label("marine","marine");label("fast attack","fast attack");
+    need(GameLocales149.installedText(null)==null,"Null key");
+    need(GameLocales149.installedText("unknown")==null,"Missing key");
+    installed("slow","");need(GameLocales149.installedText("Slow").isEmpty(),"Empty caption");
+    installed();label("Slow","Slow");label("Fast","Fast");
+    need(PortText.text("Player fast squad").equals("Player fast squad"),"Arbitrary player label untouched");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"speedChoices\":11,\"localizedCases\":7}");
+  }
+}

@@ -93,9 +93,11 @@ window.OpenBWCustom = async function(api) {
   window.openbwCustomStats=()=>({ready,closed,selected,layout:'rez/glucustm.bin',maps:api.maps().map(m=>m.name)});
   paint();sounds.play('swishin');
   // Labels, hit targets and artwork travel together in the entry animation.
+  const cancelPanel=panels.find(({w})=>w.id===3),cancelOffset=480-layout.get(3).y;
   for(const el of [...root.children,...dynamic.children]){
     if(el===dynamic)continue;const left=parseFloat(el.style.left)||0,off=left<380?-640:640;
-    el.animate([{transform:'translateX('+off+'px)'},{transform:'translateX(0)'}],{duration:500,easing:'ease-out'});
+    const bottom=el===cancelPanel?.el||el.id==='custom-cancel';
+    el.animate([{transform:bottom?'translateY('+cancelOffset+'px)':'translateX('+off+'px)'},{transform:'translate(0)'}],{duration:500,easing:'ease-out'});
   }
   setTimeout(()=>{if(!closed)sounds.play('swishlock');},500);
   return{close,importMap};

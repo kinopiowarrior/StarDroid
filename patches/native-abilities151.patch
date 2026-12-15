@@ -1,0 +1,107 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -1296,6 +1296,12 @@
+ 			return 0_fp8;
+ 		}
+ 	}
++
++    // Cloak's status bits describe its fade, not the user's toggle. The order
++    // becomes active immediately, before the sprite is fully transparent.
++    bool unit_cloak_active151(const unit_t* u) const {
++        return u->secondary_order_type && u->secondary_order_type->id == Orders::Cloak;
++    }
+ 
+ 	void set_secondary_order(unit_t* u, const order_type_t* order_type) {
+ 		if (u->secondary_order_type == order_type) return;
+--- a/actions.h
++++ b/actions.h
+@@ -907,10 +907,13 @@
+ 			else if (unit_is_wraith(u)) tech = get_tech_type(TechTypes::Cloaking_Field);
+ 			if (!tech) continue;
+ 			if (!unit_can_use_tech(u, tech)) continue;
+-			if (u_requires_detector(u)) continue;
++            // Several packets may arrive before the first simulation update.
++            // Starting an already-requested cloak must not charge it again.
++            if (unit_cloak_active151(u) || u_requires_detector(u)) continue;
+ 			if (u->energy < fp8::integer(tech->energy_cost)) continue;
+ 			u->energy -= fp8::integer(tech->energy_cost);
+ 			set_secondary_order(u, get_order_type(Orders::Cloak));
++            retval = true;
+ 		}
+ 		return retval;
+ 	}
+@@ -925,6 +928,7 @@
+ 			if (!tech) continue;
+ 			if (!unit_can_use_tech(u, tech)) continue;
+ 			set_secondary_order(u, get_order_type(Orders::Decloak));
++            retval = true;
+ 		}
+ 		return retval;
+ 	}
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1753,7 +1753,7 @@
+         const auto* cloak = get_tech_type(unit_is_wraith(u)
+             ? TechTypes::Cloaking_Field : TechTypes::Personnel_Cloaking);
+         if (unit_tech_available(u, cloak, true)) {
+-            if (u_cloaked(u)) card.push_back({'c', "Decloak", C_DECLOAK, U::None});
++            if (unit_cloak_active151(u)) card.push_back({'c', "Decloak", C_DECLOAK, U::None});
+             else card.push_back({'c', "Cloak", C_CLOAK, U::None,
+                 unit_can_use_tech(u, cloak, my_player), cloak->id});
+         }
+@@ -2844,14 +2844,17 @@
+ 	xy u_pos_of_selected() { unit_t* u = primary_selected(); return u ? u->sprite->position : xy(); }
+ 	UnitTypes landing_type() { unit_t* u = primary_selected(); return u ? u->unit_type->id : UnitTypes::None; }
+ 
+-    bool selected_command_has_energy125(const cmd_t& command) {
++    bool selected_command_has_energy125(const cmd_t& command, bool* energy_shortage = nullptr) {
++        if (energy_shortage) *energy_shortage = false;
+         for (auto id : current_selection) {
+             auto* caster = get_unit(id);
+             if (!caster || caster->owner != my_player || unit_dying(caster)) continue;
+             if (command.act == C_RECHARGE) {
+                 if (unit_is(caster, UnitTypes::Protoss_Shield_Battery)
+-                    && u_completed(caster) && !unit_is_disabled(caster) && !unit_unpowered(caster)
+-                    && caster->energy >= 1_fp8) return true;
++                    && u_completed(caster) && !unit_is_disabled(caster) && !unit_unpowered(caster)) {
++                    if (caster->energy >= 1_fp8) return true;
++                    if (energy_shortage) *energy_shortage = true;
++                }
+                 continue;
+             }
+             auto tech_id = command.tech;
+@@ -2861,11 +2864,15 @@
+                 else if (unit_is_ghost(caster) || unit_is(caster, UnitTypes::Hero_Infested_Kerrigan))
+                     tech_id = TechTypes::Personnel_Cloaking;
+                 else continue;
+-                if (u_requires_detector(caster)) continue;
+             }
+             const auto* tech = get_tech_type(tech_id);
+-            if (unit_can_use_tech(caster, tech, my_player)
+-                && caster->energy >= fp8::integer(tech->energy_cost)) return true;
++            if (!unit_can_use_tech(caster, tech, my_player)) continue;
++            // A stale button can arrive while Cloak is starting/ending or under
++            // an Arbiter. Those no-op packets are not an energy shortage.
++            if (command.act == C_CLOAK && (unit_cloak_active151(caster)
++                || u_requires_detector(caster))) return true;
++            if (caster->energy >= fp8::integer(tech->energy_cost)) return true;
++            if (energy_shortage) *energy_shortage = true;
+         }
+         return false;
+     }
+@@ -2881,9 +2888,13 @@
+             validate_eud_command98(c);
+             // A command belongs to the whole selected group. The action layer
+             // still checks the target and reserves energy for pending smart casts.
++            bool energy_shortage = false;
+             if ((c.act == C_RECHARGE || ((c.act == C_SPELL || c.act == C_CLOAK)
+-                && c.tech != TechTypes::None)) && !selected_command_has_energy125(c)) {
+-                raise_error(E_ENERGY); return true;
++                && c.tech != TechTypes::None)) && !selected_command_has_energy125(c, &energy_shortage)) {
++                // Disabled/dead/unresearched casters are unavailable, not empty.
++                // In particular, a delayed input must not misreport energy.
++                if (energy_shortage) raise_error(E_ENERGY);
++                return true;
+             }
+ 			// Check construction when its button is pressed and again at placement.
+ 			// Landing an existing building costs nothing.

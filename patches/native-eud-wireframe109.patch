@@ -1,0 +1,131 @@
+--- a/web/eud_graphics96.h
++++ b/web/eud_graphics96.h
+@@ -4,6 +4,12 @@
+ static constexpr uint32_t eud96_graphics_base96(unsigned kind) { return 0x71000000u+kind*0x00100000u; }
+ static constexpr size_t eud96_graphics_word_limit96=4096;
+ std::array<a_vector<uint8_t>,3> eud96_graphics_raw96;
++// The opt-in eudplib64 ABI expands the imported descriptors and moves the
++// actual pixel body by four bytes per frame. The map then installs compact
++// eight-byte headers (InitialWireframe) over that arena. This is a bounded
++// virtual resource contract, not a native SC:R pointer or executable layout.
++mutable std::array<a_vector<uint8_t>,3> eud109_graphics_expanded109;
++mutable uint32_t eud109_graphics_profile109=~0u;
+ struct eud96_graphics_cache_entry96 {
+     std::array<uint8_t,8> header{};
+     bool valid=false,fallback=false;
+@@ -22,8 +28,38 @@
+     const_cast<play_ui*>(this)->load_wire_grp();
+     return eud96_graphics_raw96;
+ }
++const std::array<a_vector<uint8_t>,3>& eud109_graphics_memory109() const {
++    const auto& source=eud96_graphics_assets96();
++    const uint32_t profile=st.eud95.options109&2u;
++    if(profile!=eud109_graphics_profile109){
++        for(auto& cache:eud96_graphics_cache96)cache.clear();
++        eud109_graphics_profile109=profile;
++    }
++    if(!profile)return source;
++    for(unsigned kind=0;kind<3;++kind){
++        auto& target=eud109_graphics_expanded109[kind];
++        if(!target.empty())continue;
++        const auto& bytes=source[kind];
++        if(bytes.size()<6||bytes.size()>0x100000u)eud96_graphics_fault96("asset size");
++        const size_t count=uint32_t(bytes[0])|uint32_t(bytes[1])<<8;
++        const size_t begin=6+8*count,delta=4*count;
++        if(!count||count>512||begin>bytes.size()||bytes.size()+delta>0x100000u)
++            eud96_graphics_fault96("expanded frame table");
++        target.assign(bytes.size()+delta,0);
++        std::copy_n(bytes.begin(),6,target.begin());
++        for(size_t frame=0;frame<count;++frame){
++            const size_t from=6+8*frame,to=6+12*frame;
++            std::copy_n(bytes.begin()+from,4,target.begin()+to);
++            const uint64_t offset=uint64_t(eud96_graphics_le96(bytes.data()+from+4))+delta;
++            if(offset>0xffffffffu)eud96_graphics_fault96("expanded pixel offset");
++            for(unsigned byte=0;byte<4;++byte)target[to+4+byte]=uint8_t(offset>>(8*byte));
++        }
++        std::copy(bytes.begin()+begin,bytes.end(),target.begin()+begin+delta);
++    }
++    return eud109_graphics_expanded109;
++}
+ size_t eud96_graphics_header_end96(unsigned kind) const {
+-    const auto& bytes=eud96_graphics_assets96().at(kind);
++    const auto& bytes=eud109_graphics_memory109().at(kind);
+     if(bytes.size()<6||bytes.size()>0x100000u)eud96_graphics_fault96("asset size");
+     const size_t count=uint32_t(bytes[0])|uint32_t(bytes[1])<<8;
+     if(!count||count>512||6+8*count>bytes.size())eud96_graphics_fault96("frame table");
+@@ -33,11 +69,11 @@
+     if(address<eud96_graphics_base96(0)||address>=eud96_graphics_base96(3))return false;
+     kind=(address-eud96_graphics_base96(0))/0x100000u;
+     offset=address-eud96_graphics_base96(kind);
+-    const auto& bytes=eud96_graphics_assets96()[kind];
++    const auto& bytes=eud109_graphics_memory109()[kind];
+     return offset<((bytes.size()+3)&~size_t(3));
+ }
+ uint32_t eud96_graphics_original_word96(unsigned kind,size_t offset) const {
+-    const auto& bytes=eud96_graphics_assets96()[kind];uint32_t value=0;
++    const auto& bytes=eud109_graphics_memory109()[kind];uint32_t value=0;
+     for(unsigned i=0;i<4;++i)if(offset+i<bytes.size())value|=uint32_t(bytes[offset+i])<<(8*i);
+     return value;
+ }
+@@ -52,7 +88,7 @@
+ }
+ bool eud96_readonly_graphics96(uint32_t address,uint32_t& value) const {
+     if(address==0x68c204u||address==0x68c1fcu||address==0x68c1f4u) {
+-        eud96_graphics_assets96();
++        eud109_graphics_memory109();
+         value=eud96_graphics_base96(address==0x68c204u?0:address==0x68c1fcu?1:2);return true;
+     }
+     unsigned kind;size_t offset;
+@@ -60,7 +96,7 @@
+     eud96_graphics_header_end96(kind);
+     // The imported allocation has mutable frame headers, line offsets and RLE
+     // bytes. Only the six-byte file header and alignment padding are immutable.
+-    if(offset+4>6&&offset<eud96_graphics_assets96()[kind].size())return false;
++    if(offset+4>6&&offset<eud109_graphics_memory109()[kind].size())return false;
+     value=eud96_graphics_original_word96(kind,offset);return true;
+ }
+ bool eud96_write_graphics96(uint32_t address,uint32_t value,uint32_t mask) {
+@@ -68,7 +104,7 @@
+     if(!eud96_graphics_locate96(address,kind,offset))return false;
+     eud96_graphics_header_end96(kind);
+     if(address&3)eud96_graphics_fault96("unaligned write");
+-    if(offset+4<=6||offset>=eud96_graphics_assets96()[kind].size())return false;
++    if(offset+4<=6||offset>=eud109_graphics_memory109()[kind].size())return false;
+     uint32_t old=eud96_graphics_word96(kind,offset),next=(old&~mask)|(value&mask);
+     // An aligned word can share immutable bytes with a frame header. Legacy
+     // bit readers temporarily subtract those bytes too; the completed player
+@@ -88,7 +124,7 @@
+     return true;
+ }
+ uint8_t eud103_graphics_byte103(unsigned kind,size_t offset) const {
+-    if(offset>=eud96_graphics_assets96()[kind].size())eud96_graphics_fault96("byte outside allocation");
++    if(offset>=eud109_graphics_memory109()[kind].size())eud96_graphics_fault96("byte outside allocation");
+     return uint8_t(eud96_graphics_word96(kind,offset&~size_t(3))>>(8*(offset&3)));
+ }
+ std::array<uint8_t,8> eud96_graphics_frame_header96(unsigned kind,size_t frame) const {
+@@ -97,7 +133,7 @@
+     return header;
+ }
+ grp_t::frame_t eud96_decode_graphics_frame96(unsigned kind,const std::array<uint8_t,8>& h) const {
+-    const auto& bytes=eud96_graphics_assets96()[kind];
++    const auto& bytes=eud109_graphics_memory109()[kind];
+     grp_t::frame_t frame;frame.offset={size_t(h[0]),size_t(h[1])};frame.size={size_t(h[2]),size_t(h[3])};
+     // Retail 0040AC15/0040AC1B exits before reading line offsets when the
+     // source rectangle has zero height, even if the frame data pointer is bad.
+@@ -139,7 +175,7 @@
+         unsigned kind;size_t offset;
+         if((entry.first&3)||!eud96_graphics_locate96(entry.first,kind,offset))eud96_graphics_fault96("saved overlay address");
+         eud96_graphics_header_end96(kind);
+-        const size_t end=eud96_graphics_assets96()[kind].size();
++        const size_t end=eud109_graphics_memory109()[kind].size();
+         if(offset+4<=6||offset>=end)eud96_graphics_fault96("saved overlay outside mutable allocation");
+         const uint32_t original=eud96_graphics_original_word96(kind,offset);
+         for(unsigned i=0;i<4;++i) {
+@@ -155,6 +191,7 @@
+     if(eud96_graphics_dirty96){eud96_validate_graphics96();eud96_graphics_dirty96=false;}
+ }
+ const grp_t::frame_t& eud96_wire_frame96(unsigned kind,size_t frame,const grp_t& original) {
++    eud109_graphics_memory109();
+     if(st.eud95.graphics_words96.empty())return original.frames.at(frame);
+     const uint32_t base=eud96_graphics_base96(kind);
+     bool edited=false;

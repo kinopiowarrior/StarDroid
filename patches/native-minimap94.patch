@@ -1,0 +1,188 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1675,45 +1675,64 @@
+ 		return true;
+ 	}
+ 
++	xy minimap_dimensions(double scale = 1.0) const {
++		const int largest = std::max(game_st.map_tile_width, game_st.map_tile_height);
++		if (largest <= 0) return {};
++		return {std::max(1, int(game_st.map_tile_width * 128.0 / largest / scale + 0.5)),
++		        std::max(1, int(game_st.map_tile_height * 128.0 / largest / scale + 0.5))};
++	}
++
+ 	rect get_minimap_area() {
+-		size_t minimap_width = std::max(game_st.map_tile_width, game_st.map_tile_height);
+-		size_t minimap_height = std::max(game_st.map_tile_width, game_st.map_tile_height);
+-		if (game_st.map_width < game_st.map_height) {
+-			minimap_width = minimap_width * minimap_width * game_st.map_tile_width / (minimap_height * game_st.map_tile_height);
+-		} else if (game_st.map_height < game_st.map_width) {
+-			minimap_height = minimap_height * minimap_height * game_st.map_tile_height / (minimap_width* game_st.map_tile_width);
+-		}
+-		// OPENBW_NATIVE_MINIMAP
+-		const size_t largest = std::max(minimap_width, minimap_height);
+-		minimap_width = (minimap_width * 128 + largest / 2) / largest;
+-		minimap_height = (minimap_height * 128 + largest / 2) / largest;
+-		if (minimap_scale > 0 && minimap_scale != 1) {
+-			minimap_width = (size_t)(minimap_width / minimap_scale + 0.5);
+-			minimap_height = (size_t)(minimap_height / minimap_scale + 0.5);
+-		}
+-		if (screen_width < minimap_width || screen_height < minimap_height) return {};
+-		int map_screen_x = 4;
+-		int map_screen_y = screen_height - 4 - minimap_height;
+-		rect area;
+-		area.from = {map_screen_x, map_screen_y};
+-		area.to = area.from + xy{(int)minimap_width, (int)minimap_height};
+-		return area;
+-	}
+-
++		if (external_minimap) return {};
++		// OPENBW_NATIVE_MINIMAP: this remains the world-buffer input region.
++		// Android draws a separate 128px bitmap, so zoom never discards HUD detail.
++		auto size = minimap_dimensions(std::max(0.5, minimap_scale));
++		if (screen_width < size_t(size.x + 8) || screen_height < size_t(size.y + 8)) return {};
++		xy from(4, int(screen_height) - 4 - size.y);
++		return {from, from + size};
++	}
++
++	rect get_minimap_bitmap_area() const {
++		auto size = minimap_dimensions();
++		xy from((128 - size.x) / 2, (128 - size.y) / 2);
++		return {from, from + size};
++	}
++
++	rect minimap_viewport(rect area) const {
++		auto size = area.to - area.from;
++		const int width = std::max(1, int(game_st.map_width));
++		const int height = std::max(1, int(game_st.map_height));
++		const int left = std::max(0, std::min(width - 1, screen_pos.x));
++		const int top = std::max(0, std::min(height - 1, screen_pos.y));
++		const int right = std::min(width, left + int(view_width));
++		const int bottom = std::min(height, top + int(camera_height()));
++		xy from = area.from + xy(left * size.x / width, top * size.y / height);
++		xy to = area.from + xy((right * size.x + width - 1) / width,
++		                            (bottom * size.y + height - 1) / height);
++		to.x = std::max(from.x + 1, to.x); to.y = std::max(from.y + 1, to.y);
++		return {from, to};
++	}
++
++	bool external_minimap = false; // Native host composites the fixed-resolution HUD bitmap.
+ 	bool minimap_terrain = true;
+-	// View zoom: the host renders the frame at window/zoom and upscales, so the
+-	// minimap is drawn at 1/scale to come out at a constant on-screen size. The
+-	// click mappings (move_minimap etc.) are ratio-based and adapt automatically.
++	// The input region follows the world zoom; the HUD image resolution does not.
+ 	double minimap_scale = 1;
+ 
+-	virtual void draw_minimap(uint8_t* data, size_t data_pitch) {
+-		auto area = get_minimap_area();
++	// Explicit bounds keep small maps, edge units and oversized viewports inside
++	// both the game canvas and the independent HUD bitmap.
++	virtual void draw_minimap_pixels(uint8_t* data, size_t data_pitch, rect area, bool viewport = true) {
+ 		size_t mw = area.to.x - area.from.x;
+ 		size_t mh = area.to.y - area.from.y;
+ 		size_t tw = game_st.map_tile_width, th = game_st.map_tile_height;
+ 		if (!mw || !mh || area.from == area.to) return;
+-		fill_rectangle(data, data_pitch, area, 0);
+-		line_rectangle(data, data_pitch, {area.from - xy(1, 1), area.to + xy(1, 1)}, (uint8_t)tileset_img.minimap_border_color);
++		auto fill = [&](rect r, uint8_t color) {
++			r.from.x = std::max(r.from.x, area.from.x); r.from.y = std::max(r.from.y, area.from.y);
++			r.to.x = std::min(r.to.x, area.to.x); r.to.y = std::min(r.to.y, area.to.y);
++			if (r.to.x <= r.from.x || r.to.y <= r.from.y) return;
++			for (int y = r.from.y; y < r.to.y; ++y)
++				std::fill(data + y * data_pitch + r.from.x, data + y * data_pitch + r.to.x, color);
++		};
++		fill(area, 0);
+ 
+ 		uint8_t* p = data + data_pitch * (size_t)area.from.y + (size_t)area.from.x;
+ 
+@@ -1764,20 +1783,45 @@
+ 				if (h < 2) h = 2;
+ 				w = std::max<size_t>(1, w * mw / tw);
+ 				h = std::max<size_t>(1, h * mh / th);
+-				xy tp = (u->sprite->position - u->unit_type->placement_size / 2) / 32u;
++				xy tp = (u->sprite->position - u->unit_type->placement_size / 2) / 32;
+ 				rect unit_area;
+-				unit_area.from = area.from + xy((int)((size_t)tp.x * mw / tw), (int)((size_t)tp.y * mh / th));
++				unit_area.from = area.from + xy((int)(int64_t(tp.x) * int64_t(mw) / int64_t(tw)), (int)(int64_t(tp.y) * int64_t(mh) / int64_t(th)));
+ 				unit_area.to = unit_area.from + xy(w, h);
+-				fill_rectangle(data, data_pitch, unit_area, color);
+-			}
+-		}
+-
+-		rect view_rect;
+-		view_rect.from = area.from + xy((int)((size_t)(screen_pos.x / 32u) * mw / tw), (int)((size_t)(screen_pos.y / 32u) * mh / th));
+-		view_rect.to = view_rect.from + xy(std::max<size_t>(1, (size_t)((view_width + 31) / 32u) * mw / tw),
+-		                                   std::max<size_t>(1, (size_t)((camera_height() + 31) / 32u) * mh / th));
+-		line_rectangle(data, data_pitch, view_rect, 255);
+-
++				fill(unit_area, color);
++			}
++		}
++
++		if (viewport) {
++			auto view_rect = minimap_viewport(area);
++			fill({view_rect.from, {view_rect.to.x, view_rect.from.y + 1}}, 255);
++			fill({{view_rect.from.x, view_rect.to.y - 1}, view_rect.to}, 255);
++			fill({view_rect.from, {view_rect.from.x + 1, view_rect.to.y}}, 255);
++			fill({{view_rect.to.x - 1, view_rect.from.y}, view_rect.to}, 255);
++		}
++
++	}
++
++
++	virtual void draw_minimap(uint8_t* data, size_t data_pitch) {
++		auto area = get_minimap_area();
++		if (area.from == area.to) return;
++		draw_minimap_pixels(data, data_pitch, area);
++		line_rectangle(data, data_pitch, {area.from - xy(1, 1), area.to + xy(1, 1)},
++		               (uint8_t)tileset_img.minimap_border_color);
++	}
++
++	std::array<uint8_t, 128 * 128> minimap_indexed{};
++	std::array<uint8_t, 128 * 128 * 4> minimap_rgba_buffer{};
++	const uint8_t* minimap_rgba() {
++		minimap_indexed.fill(0);
++		draw_minimap_pixels(minimap_indexed.data(), 128, get_minimap_bitmap_area());
++		for (size_t i = 0; i < minimap_indexed.size(); ++i) {
++			size_t color = size_t(minimap_indexed[i]) * 4;
++			for (int channel = 0; channel < 3; ++channel)
++				minimap_rgba_buffer[4 * i + channel] = tileset_img.wpe[color + channel];
++			minimap_rgba_buffer[4 * i + 3] = 255;
++		}
++		return minimap_rgba_buffer.data();
+ 	}
+ 
+ 	int replay_frame = 0;
+@@ -2334,7 +2378,7 @@
+ 		draw_callback(data, indexed_surface->pitch);
+ 
+ 		if (draw_ui_elements) {
+-			draw_minimap(data, indexed_surface->pitch);
++			if (!external_minimap) draw_minimap(data, indexed_surface->pitch);
+ 			draw_ui(data, indexed_surface->pitch);
+ 		}
+ 		indexed_surface->unlock();
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -3237,16 +3237,15 @@
+ 	static const int PING_CONV = PING_STEP * PING_NSTEPS;   // 1.2 s sweeping in
+ 	static const int PING_BOX = 48;      // 0.8 s of the landed box blinking
+ 	static const int PING_HALF = 8;      // the landed box is a fixed 17 px square
+-	void draw_minimap(uint8_t* data, size_t data_pitch) override {
+-		ui_functions::draw_minimap(data, data_pitch);
++	void draw_minimap_pixels(uint8_t* data, size_t data_pitch, rect area, bool viewport = true) override {
++		ui_functions::draw_minimap_pixels(data, data_pitch, area, viewport);
+ 		if (alerts.empty()) return;
+-		rect area = get_minimap_area();
+ 		size_t mw = area.to.x - area.from.x, mh = area.to.y - area.from.y;
+ 		size_t tw = game_st.map_tile_width, th = game_st.map_tile_height;
+ 		if (!mw || !mh || area.from == area.to) return;
+-		// Map px -> minimap px under the current minimap_scale.
++		// Map px -> the supplied world-buffer or fixed-resolution HUD minimap.
+ 		auto mini = [&](xy p) {
+-			return area.from + xy((int)((size_t)(p.x / 32) * mw / tw), (int)((size_t)(p.y / 32) * mh / th));
++			return area.from + xy((int)(int64_t(p.x) * int64_t(mw) / int64_t(game_st.map_width)), (int)(int64_t(p.y) * int64_t(mh) / int64_t(game_st.map_height)));
+ 		};
+ 		if (ping_col[0] < 0) {
+ 			ping_col[0] = nearest_palette_color(48, 200, 64);

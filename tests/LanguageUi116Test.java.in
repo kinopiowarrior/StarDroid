@@ -1,0 +1,90 @@
+package org.openbw.androidtest;
+import java.io.*;import java.nio.charset.StandardCharsets;import java.nio.file.*;import java.util.*;
+import android.app.AlertDialog;import android.content.SharedPreferences;
+final class GameLanguage {
+ static boolean russianData;static String installed="en",dataLanguage="en",map="auto";
+ static String installedLanguage(File f){return installed;}
+ static void selectDataLanguage(String s){dataLanguage=s;russianData=s.equals("ru");}
+ static void selectMapText(String s){map=s;}
+ static String mapTextCode(){return map;}
+}
+final class NativeCampaign {NativeCampaign(byte[] b,int p,boolean n){}}
+final class NativeBridge {static byte[] chk(){return new byte[0];}}
+public class LanguageUi116Test {
+ static int checks;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
+ static class Prefs implements SharedPreferences,SharedPreferences.Editor {
+  final HashMap<String,Object> values=new HashMap<>();int applied;
+  public String getString(String k,String d){return (String)values.getOrDefault(k,d);}
+  public boolean getBoolean(String k,boolean d){return (Boolean)values.getOrDefault(k,d);}
+  public SharedPreferences.Editor edit(){return this;}
+  public SharedPreferences.Editor putString(String k,String v){values.put(k,v);return this;}
+  public SharedPreferences.Editor putBoolean(String k,boolean v){values.put(k,v);return this;}
+  public void apply(){applied++;}
+ }
+ final Prefs prefs=new Prefs();int homeRefresh,refreshes;long clock,hintUntil;String hint="";
+ SharedPreferences getSharedPreferences(String n,int mode){return prefs;}
+ File dataDir(){return new File("unused-presenter-data");}
+ void showHome(){homeRefresh++;}
+ // Exact production activity methods are inserted by the runner.
+ @@ACTIVITY@@
+ static class Canvas {}static class Font {}static class Glue {Font small=new Font(),large=new Font();}
+ static class Info {boolean usesEud;}
+ static class Setup {int eudTiming99=2,eudOptions109=0;}
+ static class Nearby {boolean resuming;int localSlot=0;}
+ final Glue glue=new Glue();final Info customMapInfo=new Info();final Setup eudOptionsSetup107=new Setup();final Nearby nearby=new Nearby();
+ boolean eudOptionsRoom107;NativeCampaign campaign;String modal="map-text-language";int logicalWidth=640;
+ static class Rect {float x,y,w,h;Rect(float X,float Y,float W,float H){x=X;y=Y;w=W;h=H;}boolean contains(Rect r){return r.x>=x&&r.y>=y&&r.x+r.w<=x+w&&r.y+r.h<=y+h;}boolean overlaps(Rect r){return x<r.x+r.w&&r.x<x+w&&y<r.y+r.h&&r.y<y+h;}}
+ static class Button extends Rect {String label;Runnable action;boolean selected;Button(String s,float x,float y,int w,int h,Runnable a,boolean v){super(x,y,w,h);label=s;action=a;selected=v;}}
+ Rect panel;final List<Button>buttons=new ArrayList<>();final List<Rect>texts=new ArrayList<>();
+ boolean eudOptionsAvailable107(){return true;}boolean eudProfileEditable107(){return false;}
+ void closeEudOptions107(){modal="";}void refreshMapText107()throws IOException{refreshes++;}
+ void setEudProfile107(int n){}void setEudOptions109(int n){}
+ void drawMapPopupBackground114(Canvas c,float x,float y,int w,int h){panel=new Rect(x,y,w,h);}
+ void uiLine(Canvas c,String t,Font f,float x,float y,int w,int h,int a,int color){texts.add(new Rect(x,y,w,h));}
+ void body(Canvas c,String t,float x,float y,int w,int h){texts.add(new Rect(x,y,w,h));}
+ void drawEudOption107(Canvas c,String label,float x,float y,int w,int h,Runnable r,boolean enabled,boolean selected){buttons.add(new Button(label,x,y,w,h,r,selected));}
+ void redButton(Canvas c,String label,float x,float y,int w,int h,Runnable r,boolean enabled){buttons.add(new Button(label,x,y,w,h,r,false));}
+ // Exact production NativeSurface popup and selection handlers.
+ @@SURFACE@@
+ static void selectors(){
+  String[] codes=PortText.availableLanguages(false);check(codes.length==9,"Expected nine interface languages");codes[0]="broken";check(PortText.availableLanguages(true)[0].equals("en"),"Available codes mutable");
+  String[][] aliases={{"zh-CN","zh"},{"zh_Hans_SG","zh"},{"zh-TW","zh-TW"},{"zh-Hant-HK","zh-TW"},{"zh_HK","zh-TW"},{"zh-MO","zh-TW"},{"ko-KR","ko"},{"ja_JP","ja"},{"en-US","en"},{"ru-RU","ru"},{"DE-de","de"},{"es-ES","es"},{"fr-FR","fr"},{"xx","en"}};
+  for(String[] pair:aliases){PortText.select(pair[0]);check(PortText.language.equals(pair[1]),"Locale normalization "+Arrays.toString(pair));}
+  PortText.select(null);check(PortText.language.equals("en"),"Null locale");
+  String[] names={"English","Русский","Deutsch","Español","Français","简体中文","繁體中文","한국어","日本語"};
+  for(int i=0;i<9;i++){
+   LanguageUi116Test h=new LanguageUi116Test();h.prefs.putBoolean("ui-language-auto",false).putString("ui-language","en").apply();PortText.select("en");h.chooseLanguage();AlertDialog.Builder b=AlertDialog.Builder.last;
+   check(b.labels.length==10,"Picker omits a language");check(b.labels[i+1].equals(names[i]),"Picker label mismatch");b.choose(i+1);
+   check(PortText.language.equals(PortText.availableLanguages(false)[i]),"Picker did not select code");check(h.languageName().equals(names[i]),"Selected native language name");check(!h.prefs.getBoolean("ui-language-auto",true),"Manual selection left auto enabled");check(h.homeRefresh==1&&b.dismissed,"Picker does not refresh/dismiss");
+   h.chooseLanguage();check(AlertDialog.Builder.last.selected==i+1,"Selected radio does not persist");
+  }
+  LanguageUi116Test h=new LanguageUi116Test();GameLanguage.installed="ja";h.chooseLanguage();AlertDialog.Builder.last.choose(0);check(PortText.language.equals("ja")&&GameLanguage.dataLanguage.equals("ja"),"Automatic installed Japanese selection");check(h.prefs.getBoolean("ui-language-auto",false),"Automatic flag not persisted");GameLanguage.installed="zh-TW";h.refreshLanguage();check(PortText.language.equals("zh-TW"),"Automatic refresh misses new installed language");
+ }
+ static void popup(){
+  String[] expected={"auto","western","ru","zh","zh-TW","ko","ja"};
+  for(String ui:new String[]{"zh","zh-TW","ko","ja"})for(int width:new int[]{640,960}){
+   PortText.select(ui);LanguageUi116Test h=new LanguageUi116Test();h.logicalWidth=width;GameLanguage.map="auto";check(h.drawEudOptions107(new Canvas()),"Language popup not drawn");check(h.buttons.size()==8,"Expected seven choices and close");
+   for(Rect r:h.buttons)check(h.panel.contains(r),"Button outside popup");for(Rect r:h.texts)check(h.panel.contains(r),"Text outside popup");
+   for(int i=0;i<h.buttons.size();i++){for(int j=i+1;j<h.buttons.size();j++)check(!h.buttons.get(i).overlaps(h.buttons.get(j)),"Popup hit areas overlap");for(Rect r:h.texts)check(!h.buttons.get(i).overlaps(r),"Popup text overlaps choices");}
+   for(int i=0;i<expected.length;i++){h.buttons.get(i).action.run();check(GameLanguage.map.equals(expected[i]),"Map language callback "+i);check(h.prefs.getString("custom-map-text-language","").equals(expected[i])||expected[i].equals("auto"),"Map language preference");h.buttons.clear();h.texts.clear();h.drawEudOptions107(new Canvas());int selected=0;for(Button b:h.buttons)if(b.selected)selected++;check(selected==1&&h.buttons.get(i).selected,"Map language selection highlight");}
+   String valid=GameLanguage.map;h.setMapTextLanguage107("unknown-language");check(GameLanguage.map.equals(valid),"Unknown map language accepted");
+   h.customMapInfo.usesEud=true;String saved=GameLanguage.map;h.setMapTextLanguage107("zh");check(GameLanguage.map.equals(saved),"EUD language override reintroduced");
+   h.buttons.clear();h.texts.clear();h.modal="eud-options";h.drawEudOptions107(new Canvas());for(Button b:h.buttons)check(!Arrays.asList("Automatic","简体中文","繁體中文","한국어","日本語").contains(b.label),"Language setting leaked into EUD popup");
+  }
+ }
+ static void catalog(Path file)throws Exception{
+  List<String[]>rows=new ArrayList<>();for(String line:Files.readAllLines(file,StandardCharsets.UTF_8)){if(line.isEmpty()||line.startsWith("#"))continue;String[] cells=line.split("\t",-1);check(cells.length==9,"Wrong translation width");for(int i=0;i<cells.length;i++)cells[i]=cells[i].replace("\\n","\n");rows.add(cells);}
+  for(int c=0;c<9;c++){
+   PortText.select(PortText.availableLanguages(false)[c]);
+   for(String[] cells:rows){String value=PortText.text(cells[0]);check(value.equals(cells[c]),"Exact translation mismatch "+PortText.language+" "+cells[0]);check(!value.isEmpty()&&value.indexOf('\uFFFD')<0,"Broken translation");check(PortText.text(value).equals(value),"Repeated translation changes caption: "+PortText.language+" "+value);}
+  }
+  for(String lang:new String[]{"zh","zh-TW","ko","ja"}){
+   PortText.select(lang);check(!PortText.text("List options").equals("List options"),"CJK caption untranslated");String cancel=PortText.text("\u0004C\u0001ancel");check(cancel.equals(PortText.text("Cancel"))&&cancel.indexOf('\u0004')<0,"Latin menu mnemonic remapped into CJK");
+   String command=PortText.preserveHotkey("Attack [\u0003A\u0002]",PortText.text("Attack")+" [A]");check(command.endsWith("[\u0003A\u0002]"),"Command shortcut was lost");
+   String count=PortText.text("Listed maps: 123");check(count.startsWith(PortText.text("Listed maps"))&&count.endsWith("123"),"Map count composition");check(PortText.text("StarDat.mpq").equals("StarDat.mpq"),"Filename translated");
+   check(PortText.text("✓ List options").equals("✓ "+PortText.text("List options")),"Selection marker lost");check(PortText.text("Game files · Ready").equals(PortText.text("Game files")+" · "+PortText.text("Ready")),"Compound label translation");
+  }
+  String prior=PortText.text("List options");boolean rejected=false;try{PortText.load(new ByteArrayInputStream("Broken\trow\n".getBytes(StandardCharsets.UTF_8)));}catch(IOException e){rejected=true;}check(rejected,"Malformed catalog accepted");check(PortText.text("List options").equals(prior),"Failed load replaced catalog");
+ }
+ public static void main(String[]args)throws Exception{Path p=Paths.get(args[0]);PortText.load(Files.newInputStream(p));catalog(p);selectors();popup();System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"interfaceLanguages\":9,\"cjkLanguages\":4,\"mapTextChoices\":7}");}
+}

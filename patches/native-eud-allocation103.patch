@@ -1,0 +1,71 @@
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -4,6 +4,7 @@
+ #include <vector>
+ #include <unordered_map>
+ #include "eud_timing99.h"
++#include "eud_allocation103.h"
+ #include "eud_damage103.h"
+ #include "eud_redraw103.h"
+ #include "web/eud_archive_list101.h"
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -22396,6 +22396,7 @@
+ 			}
+ 		};
+ 		auto read_map_strings = [&](data_reader_le r, bool wide) {
++            eud_string_allocation_size103(r.left()); // Bound raw compiled STR/STRx before allocation.
+             game_st.eud_strings95.assign(r.ptr,r.ptr+r.left()); game_st.eud_wide_strings95=wide;
+ 			size_t stride = wide ? 4 : 2;
+ 			if (r.left() < stride) return;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -335,9 +335,10 @@
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+     const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99;
++    const size_t string_allocation103=eud_string_allocation_size103(game_st.eud_strings95.size());
+     e={};e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+-    while(e.strings.size()&3)e.strings.push_back(0);
++    e.strings.resize(string_allocation103,0);
+     size_t count=0;for(const auto& row:st.running_triggers)count+=row.size();
+     if(count>13000)eud95_fault("trigger allocation limit",eud95_trigger_base);
+     e.triggers.resize(count*2408);size_t offset=0;
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -81,7 +81,7 @@
+     for(const auto& row:st.eud_keys95)for(auto key:row)need(key<=1,"Invalid saved EUD key state");
+     for(const auto& row:st.eud_supply_max95)for(auto supply:row)need(supply.raw_value>=0,"Invalid saved EUD supply limit");
+     for(const auto& p:st.eud_cameras95)need(p.x>=0&&p.y>=0&&p.x<=65535&&p.y<=65535,"Invalid saved EUD camera");
+-    need(e.strings.size()<=32u*1024*1024&&e.triggers.size()<=32u*1024*1024,
++    need(e.strings.size()<=eud_string_bytes_limit103&&e.triggers.size()<=32u*1024*1024,
+          "Saved EUD memory exceeds its limit");
+     need(e.triggers.size()%2408==0,"Invalid saved EUD trigger memory");
+     need(e.dat_overrides.size()<=65536&&e.scratch.size()<=eud_scratch_limit99&&e.button_words.size()<=3566&&e.requirement_words.size()<=1352,"Saved EUD memory table is too large");
+@@ -105,7 +105,7 @@
+         if(game_st.eud_enabled95)eud95_restored_strings=eud95_decode_string_table(game_st.eud_strings95);
+         return;
+     }
+-    need(e.strings.size()==((game_st.eud_strings95.size()+3)&~size_t(3)),"Saved EUD string memory differs from this map");
++    need(e.strings.size()==eud_string_allocation_size103(game_st.eud_strings95.size()),"Saved EUD string memory differs from this map");
+     need(e.memory_hash==(eud95_blob_hash95(e.strings,eud95_string_base)^eud95_blob_hash95(e.triggers,eud95_trigger_base)),
+          "Saved EUD memory hash differs from its bytes");
+     for(const auto& p:e.dat_overrides) {
+--- /dev/null
++++ b/eud_allocation103.h
+@@ -0,0 +1,14 @@
++#pragma once
++#include <cstddef>
++#include <stdexcept>
++namespace bwgame {
++// The native UMS/replay loader already bounds a whole CHK at 64 MiB. Protected
++// maps place compiled programs in STR/STRx, not only human-readable strings.
++// The aggregate save limit remains independently enforced by native_save.
++inline constexpr size_t eud_string_bytes_limit103=64u*1024*1024;
++inline size_t eud_string_allocation_size103(size_t bytes) {
++    if(bytes>eud_string_bytes_limit103)
++        throw std::runtime_error("EUD string allocation exceeds 64 MiB");
++    return (bytes+3)&~size_t(3);
++}
++}

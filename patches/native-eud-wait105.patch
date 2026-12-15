@@ -1,0 +1,24 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13564,7 +13564,10 @@
+ 	}
+ 
+ 	void process_triggers() {
+-		int timer_step = 42;
++        // Retail RunTriggers receives the selected frame-interval DWORD.
++        // Canonical native simulation uses Fastest (slot6); local UI pacing
++        // is separate. Authored zero/large intervals retain unsigned semantics.
++        const uint32_t timer_step = game_st.eud_enabled95 ? st.eud95.speed_intervals97[6] : 42u;
+ 
+ 		for (size_t i = 0; i != 12; ++i) {
+ 			if (!st.trigger_waiting[i]) continue;
+@@ -13576,7 +13579,8 @@
+ 				// Expiration requests the next frame's pass (hyper Wait(0): two frames).
+                 st.trigger_timer = 1;
+ 			} else {
+-				t -= timer_step;
++                const uint32_t remaining = uint32_t(t) - timer_step;
++                memcpy(&t, &remaining, sizeof(t));
+ 			}
+ 		}
+ 

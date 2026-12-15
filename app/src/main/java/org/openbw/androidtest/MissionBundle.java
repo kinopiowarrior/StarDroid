@@ -18,6 +18,10 @@ import java.util.zip.ZipOutputStream;
  * compression/encryption; the companion script rebuilds a readable MPQ without
  * asking Android to decode any Blizzard audio format. No whole-archive copy. */
 public final class MissionBundle {
+    static final class MissingContent extends IOException {
+        final boolean optional;
+        MissingContent(String message, boolean optional) { super(message); this.optional = optional; }
+    }
     public interface Progress { void update(String message); }
     public static final String MISSION = "campaign\\terran\\terran01\\staredit\\scenario.chk";
     private static final int[] CRYPT = makeCrypt();
@@ -47,8 +51,9 @@ public final class MissionBundle {
     }
     private static int hash(String value, int type) {
         int a = 0x7fed7fed, b = 0xeeeeeeee;
-        for (byte v : value.replace('/', '\\').toUpperCase(Locale.ROOT).getBytes(StandardCharsets.ISO_8859_1)) {
+        for (byte v : value.replace('/', '\\').getBytes(StandardCharsets.ISO_8859_1)) {
             int c = v & 255;
+            if (c >= 'a' && c <= 'z') c -= 32;
             a = CRYPT[(type << 8) + c] ^ (a + b);
             b = c + a + b + (b << 5) + 3;
         }
@@ -80,17 +85,19 @@ public final class MissionBundle {
     private static int u16(byte[] a, int i) { return (a[i] & 255) | ((a[i + 1] & 255) << 8); }
     private static int find(byte[] table, int count, String name) {
         long a = hash(name, 1) & 0xffffffffL, b = hash(name, 2) & 0xffffffffL;
-        int start = hash(name, 0) & (count - 1), fallback = -1;
+        int start = hash(name, 0) & (count - 1), fallback = -1, neutral = -1;
         for (int n = 0; n < count; n++) {
             int slot = (start + n) & (count - 1), p = slot * 16;
             long block = u32(table, p + 12);
             if (block == 0xffffffffL) break;
-            if (block != 0xfffffffeL && u32(table, p) == a && u32(table, p + 4) == b) {
-                if (u16(table, p + 8) == 0) return slot;
+            if (block != 0xfffffffeL && u32(table, p) == a && u32(table, p + 4) == b && (table[p + 10] & 255) == 0) {
+                // Match native MPQ admission, including localized-only archives.
+                if (u16(table, p + 8) == 0x409) return slot;
+                if (u16(table, p + 8) == 0) neutral = slot;
                 if (fallback < 0) fallback = slot;
             }
         }
-        return fallback;
+        return neutral >= 0 ? neutral : fallback;
     }
     private static void put(ZipOutputStream zip, String name, byte[] data) throws IOException {
         zip.putNextEntry(new ZipEntry(name)); zip.write(data); zip.closeEntry();
@@ -158,7 +165,7 @@ public final class MissionBundle {
         byte[] hashes = decrypt(rawHashes, hash("(hash table)", 3));
         byte[] blocks = decrypt(rawBlocks, hash("(block table)", 3));
         if (required != null && find(hashes, (int)hashCount, required) < 0)
-            throw new IOException("The selected mission was not found. Choose the matching StarCraft.mpq or BroodWar.mpq campaign archive.");
+            throw new MissingContent("The selected mission was not found. Choose the matching StarCraft.mpq or BroodWar.mpq campaign archive.", false);
         Result result = new Result();
         Map<Integer,Entry> selected = new LinkedHashMap<Integer,Entry>();
         for (String name : names) {
@@ -181,9 +188,9 @@ public final class MissionBundle {
             selected.put(block, e);
         }
         result.files = selected.size();
-        if (ui && result.files == 0) throw new IOException("No original interface files found. Select the large StarCraft.mpq or the original Install.exe.");
-        if (story && result.files == 0) throw new IOException("No original story/movie content found. Choose the large StarCraft.mpq.");
-        if (result.files == 0) throw new IOException("No music tracks found. Select the large StarCraft.mpq or BroodWar.mpq, not StarDat.mpq.");
+        if (ui && result.files == 0) throw new MissingContent("No original interface files found. Select the large StarCraft.mpq or the original Install.exe.", true);
+        if (story && result.files == 0) throw new MissingContent("No original story/movie content found. Choose the large StarCraft.mpq.", true);
+        if (result.files == 0) throw new MissingContent("No music tracks found. Select the large StarCraft.mpq or BroodWar.mpq, not StarDat.mpq.", required == null);
         StringBuilder manifest = new StringBuilder("{\n  \"format\":\"openbw-"+kind+"-bundle-v1\",\n  "+(!music&&!ui&&!story?"\"mission\":\""+mission+"\",\n  ":"")+"\"archiveSize\":");
         manifest.append(u32(header, 8)).append(",\n  \"sourceSize\":").append(fileSize);
         manifest.append(",\n  \"entries\":[\n");

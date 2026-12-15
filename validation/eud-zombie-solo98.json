@@ -1,0 +1,101 @@
+{
+  "analysisVerified": true,
+  "mapCompatibilityPassed": false,
+  "observedScope": "Tested default P1-only solo session; other human slots, including authored P8, were closed.",
+  "blanketSoloBanProven": false,
+  "alternateSoloRolesTested": false,
+  "sourceSha256": "f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+  "originalChkSha256": "8705d59404df461e27afba2be13691e470567c5af659fcab6ad414f2da28f70a",
+  "liveTriggersSha256": "f5072adc7df33dd049875f5aebf4f471cfb6918dfd1d948cb3a2ccd9eb4c94ec",
+  "runReceiptSha256": "ad8c4171906c4d26c822a05fb67b3f01d66dc0690656f1493e8cd08ca3cab5ee",
+  "logSha256": "01cb9ed245a50b7043c9671df22a1694249bb1a54d9fd120555cc3c365efab18",
+  "stateSha256": "df88a2b7bbf5aa061e94c42c7bb8081042c9fa5df1e2b20a34bc847abe8ec7fc",
+  "observedFailureFrame": 123,
+  "observedOriginalDefeatTrigger": 23,
+  "waitMilliseconds": 5000,
+  "placements": [
+    {
+      "record": 403,
+      "ownerZeroBased": 7,
+      "unit": 147,
+      "x": 5233,
+      "y": 6193,
+      "bytes": "e8f933057114311893000000180003000764646400000000000000000000000000000000"
+    },
+    {
+      "record": 682,
+      "ownerZeroBased": 0,
+      "unit": 87,
+      "x": 3138,
+      "y": 4301,
+      "bytes": "805a3405420ccd105700000018000f000064646400000000000000000000000000000000"
+    }
+  ],
+  "objectiveTriggers": [
+    {
+      "originalTriggerZeroBased": 22,
+      "conditionHex": "00ffffff00000000000000005700010200000000",
+      "actionsHex": "00ffffffc620ffff00000000000000000000000000000000000009000400000000ffffff0000000000000000881300000000000000000000000004000400000000ffffff0000000000000000000000000000000000000000000002000400000000000000000000000000000000000000000000000000000000002f0000000000",
+      "ownersHex": "0000000000000000000000000000000000ff00000000000000000000",
+      "originalLiveConditionActionBytesIdentical": true,
+      "liveCopies": [
+        {
+          "address": "0x10009FE8",
+          "flags": 0,
+          "cursor": 0
+        },
+        {
+          "address": "0x1002F9E8",
+          "flags": 0,
+          "cursor": 0
+        }
+      ]
+    },
+    {
+      "originalTriggerZeroBased": 23,
+      "conditionHex": "00ffffff07000000000000009300010200000000",
+      "actionsHex": "00ffffffc720ffff00000000000000000000000000000000000009000400000000ffffff0000000000000000881300000000000000000000000004000400000000ffffff0000000000000000000000000000000000000000000002000400000000000000000000000000000000000000000000000000000000002f0000000000",
+      "ownersHex": "0000000000000000000000000000000000ff00000000000000000000",
+      "originalLiveConditionActionBytesIdentical": true,
+      "liveCopies": [
+        {
+          "address": "0x1000A950",
+          "flags": 9,
+          "cursor": 64
+        },
+        {
+          "address": "0x10030350",
+          "flags": 9,
+          "cursor": 64
+        }
+      ]
+    },
+    {
+      "originalTriggerZeroBased": 24,
+      "conditionHex": "00ffffff00000000600900000000000c00000000",
+      "actionsHex": "00ffffffc820ffff00000000000000000000000000000000000009000400000000ffffff0000000000000000881300000000000000000000000004000400000000ffffff0000000000000000000000000000000000000000000002000400000000000000000000000000000000000000000000000000000000002f0000000000",
+      "ownersHex": "0000000000000000000000000000000000ff00000000000000000000",
+      "originalLiveConditionActionBytesIdentical": true,
+      "liveCopies": [
+        {
+          "address": "0x1000B2B8",
+          "flags": 0,
+          "cursor": 0
+        },
+        {
+          "address": "0x10030CB8",
+          "flags": 0,
+          "cursor": 0
+        }
+      ]
+    }
+  ],
+  "p8PlacedUnitTypes": {
+    "15": 6,
+    "84": 1,
+    "147": 1,
+    "214": 1
+  },
+  "p8Scope": "Initially six Civilians, one Observer, one Overmind With Shell, and one Start Location. Custom role gameplay was not assessed.",
+  "conclusion": "The P8 objective loss trigger executed to completion in the tested P1-only session. The P1-objective and long-timeout loss triggers did not execute. Closing P8 also removes its authored script-controller role; this receipt records the failed tested profile, not an engine bypass or universal solo prohibition."
+}

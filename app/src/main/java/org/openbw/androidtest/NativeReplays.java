@@ -7,7 +7,7 @@ import java.util.*;
 
 /** Owned replay files. Compressed replay contents are validated by the native reader. */
 final class NativeReplays {
-  static final int LIMIT = 32 * 1024 * 1024;
+  static final int LIMIT = 128 * 1024 * 1024;
   interface Validator { void check(byte[] bytes) throws Exception; }
   private static final Set<File> cleanedFolders = new HashSet<File>();
   private final File directory;
@@ -67,7 +67,7 @@ final class NativeReplays {
   }
 
   private static void size(int length) throws IOException {
-    if (length < 16 || length > LIMIT) throw new IOException("Replay must be between 16 bytes and 32 MiB");
+    if (length < 16 || length > LIMIT) throw new IOException("Replay must be between 16 bytes and 128 MiB");
   }
 
   private static String hash(byte[] bytes) throws IOException {
@@ -137,10 +137,10 @@ final class NativeReplays {
     while ((n = input.read(buffer)) != -1) {
       if (n == 0) {
         int one = input.read(); if (one == -1) break;
-        if (out.size() == LIMIT) throw new IOException("Replay exceeds 32 MiB");
+        if (out.size() == LIMIT) throw new IOException("Replay exceeds 128 MiB");
         out.write(one); continue;
       }
-      if (n > LIMIT - out.size()) throw new IOException("Replay exceeds 32 MiB");
+      if (n > LIMIT - out.size()) throw new IOException("Replay exceeds 128 MiB");
       out.write(buffer, 0, n);
     }
     size(out.size());

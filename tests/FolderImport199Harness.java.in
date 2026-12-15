@@ -1,0 +1,203 @@
+package org.openbw.androidtest;
+
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Actual folder dispatch/worker methods, SAF providers and production transactions. */
+public final class FolderImport199Harness {
+  static int checks,cases;
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  interface Task {void run()throws Exception;}
+  static void rejects(String label,Task task,String expected)throws Exception {
+    cases++;
+    try{task.run();throw new AssertionError("Accepted "+label);}
+    catch(IOException failure){check(failure.getMessage().contains(expected),label+": "+failure.getMessage());}
+    System.out.println("PASS "+label);
+  }
+  static class Node {
+    String id,name;boolean directory;Long size;byte[] bytes;List<Node> children=new ArrayList<>();
+    Node(String id,String name,boolean directory,Long size,byte[] bytes){this.id=id;this.name=name;this.directory=directory;this.size=size;this.bytes=bytes;}
+  }
+  static class Provider extends ContentResolver {
+    final Map<String,Node> nodes=new HashMap<>();final Set<String> opened=new HashSet<>();
+    Node root=dir(null,"StarCraft");int next;boolean denied,nullStream,requiresGrant;
+    Node dir(Node parent,String name){Node n=new Node("opaque:"+(next++),name,true,null,null);nodes.put(n.id,n);if(parent!=null)parent.children.add(n);return n;}
+    Node file(Node parent,String name,byte[] data,Long size){Node n=new Node("opaque:"+(next++),name,false,size,data);nodes.put(n.id,n);parent.children.add(n);return n;}
+    void access(){if(denied||requiresGrant&&!ImportDocuments.held)throw new SecurityException("revoked");}
+    public Cursor query(Uri uri,String[] columns,String selection,String[] arguments,String order) {
+      access();List<Node> children=nodes.get(uri.id).children;
+      return new Cursor(){int index=-1;public boolean moveToNext(){return ++index<children.size();}Node row(){return children.get(index);}public String getString(int column){return column==0?row().id:column==1?row().name:row().directory?DocumentsContract.Document.MIME_TYPE_DIR:"application/octet-stream";}public boolean isNull(int column){return row().size==null;}public long getLong(int column){return row().size;}public void close(){}};
+    }
+    public InputStream openInputStream(Uri uri) {
+      access();opened.add(uri.id);if(nullStream)return null;
+      return new FilterInputStream(new ByteArrayInputStream(nodes.get(uri.id).bytes)){
+        public int read(byte[] bytes,int offset,int length)throws IOException{return super.read(bytes,offset,Math.min(length,13));}
+        public int available(){return 0;}
+      };
+    }
+    Uri tree(){return new Uri(root.id,false);}
+    Node casc(Node parent,String name){Node install=name==null?parent:dir(parent,name);Node data=dir(install,"dAtA");file(install,".BUILD.INFO","build".getBytes(),5L);file(data,"data.000","payload".getBytes(),7L);return install;}
+    void classic(Node parent){for(String name:CoreImport175.CORE)file(parent,name,mpq((byte)1),32L);}
+  }
+  static byte[] mpq(byte marker){byte[] data=new byte[32];data[0]='M';data[1]='P';data[2]='Q';data[3]=26;data[31]=marker;return data;}
+  static final RemasteredPack.Progress YES=(m,d,t)->true;
+  final File root,cache,game,graphics,missions;final Provider provider;
+  int cascCalls,home,recovered,refreshed,uiPosts;boolean occupied,destroyed;
+  boolean remasteredCancelRequested,remasteredImportActive;
+  String notice="",dataRecoveryIssue="";Runnable queued;
+  final java.util.concurrent.Executor io=command->queued=command;
+  FolderImport199Harness(File root,Provider provider,File missions)throws IOException {
+    this.root=root;this.provider=provider;this.missions=missions;cache=new File(root,"cache");game=new File(root,"game");graphics=new File(root,"graphics");
+    for(File dir:new File[]{root,cache,game,graphics})Files.createDirectories(dir.toPath());
+    File core=new File(game,"mpq");core.mkdir();for(String name:CoreImport175.CORE)Files.write(new File(core,name).toPath(),mpq((byte)9));
+  }
+  File getNoBackupFilesDir(){return root;}
+  void log(String value){}
+  ContentResolver getContentResolver(){return provider;}
+  File archiveWork170(){return cache;}File gameDataDir(){return game;}
+  boolean busy(){return occupied;}void showHome(){home++;}boolean isDestroyed(){return destroyed;}
+  void runOnUiThread(Runnable task){uiPosts++;task.run();}void recoverGameData(){recovered++;}void refreshLanguage(){refreshed++;}
+  Assets getAssets(){return new Assets();}
+  class Assets {InputStream open(String path)throws IOException{return new FileInputStream(new File(missions,path.substring("missions/".length())));}}
+  RemasteredPack.Result installRemastered145(RemasteredPack.Source source,RemasteredPack.Progress progress)throws IOException {
+    cascCalls++;File target=Files.createTempDirectory(graphics.toPath(),"source-").toFile();source.copyTo(target,progress);
+    check(new File(target,".build.info").isFile()&&new File(target,"Data/data.000").isFile(),"CASC root copied, wrapper removed");
+    RemasteredPack.Result result=new RemasteredPack.Result(target,1);result.contentSummary="CASC routed";return result;
+  }
+  static final class GameDataOperation {
+    static final class Lease {}static boolean active;static int begun,finished;static String message="";
+    static Lease begin(String value){if(active)return null;active=true;begun++;return new Lease();}
+    static void update(Lease lease,String value){check(active,"Progress needs live lease");message=value;}
+    static void finish(Lease lease,String value){check(active,"Finish needs live lease");active=false;finished++;message=value;}
+  }
+  static final class ImportDocuments {
+    static boolean held;static int acquired,released;
+    static final class Grants {void close(){check(held,"Grant released exactly once");held=false;released++;}}
+    static Grants acquire(ContentResolver resolver,List<Uri> uris){check(!held,"No duplicate grant acquisition");held=true;acquired++;return new Grants();}
+    static List<ArchiveImports.Source> sources(ContentResolver resolver,List<Uri> uris){return Collections.emptyList();}
+  }
+  /* METHODS */
+  static Map<String,String> snapshot(File directory)throws Exception {
+    Map<String,String> result=new TreeMap<>();try(java.util.stream.Stream<Path> paths=Files.walk(directory.toPath())){
+      for(Path path:(Iterable<Path>)paths.filter(Files::isRegularFile)::iterator)
+        result.put(directory.toPath().relativize(path).toString(),Base64.getEncoder().encodeToString(Files.readAllBytes(path)));
+    }return result;
+  }
+  void clean(){check(cache.list().length==0,"Temporary folder staging cleaned");check(!new File(game,"content-import.pending").exists(),"No pending transaction");}
+  static FolderImport199Harness app(File work,String name,Provider provider,File missions)throws IOException{return new FolderImport199Harness(new File(work,name),provider,missions);}
+  public static void main(String[] args)throws Exception {
+    File work=new File(args[0]),fixtures=new File(args[1]),missions=new File(args[2]);work.mkdirs();
+    {
+      cases++;PortText.load(new FileInputStream(args[3]));
+      String hint="Select the StarCraft folder containing Data and .build.info, or your original MPQ files.";
+      for(String language:new String[]{"en","ru","de","es","fr","zh","zh-TW","ko","ja"}) {
+        PortText.select(language);String translated=PortText.text(hint);
+        check(!translated.isEmpty()&&(language.equals("en")||!translated.equals(hint)),"Folder hint translated for "+language);
+      }
+      System.out.println("PASS folder hint in all nine interface languages");
+    }
+    {
+      cases++;Provider p=new Provider();p.classic(p.root);Node unrelated=p.file(p.root,"StarCraft.exe",new byte[1],1L);
+      FolderImport199Harness a=app(work,"classic",p,missions);
+      a.importInstallationFolder199(p.tree(),YES);check(CoreImport175.current(a.game),"Whole classic folder imports all three MPQs and receipt");
+      check(a.cascCalls==0&&!p.opened.contains(unrelated.id),"Classic routing skips unrelated executable");a.clean();
+      System.out.println("PASS classic folder accepted by actual Activity dispatch");
+    }
+    for(int wrappers:new int[]{0,1,3}) {
+      cases++;Provider p=new Provider();Node parent=p.root;for(int i=0;i<wrappers;i++)parent=p.dir(parent,"Wrapper "+i);
+      p.casc(parent,null);Node backup=p.dir(p.root,"backup");p.classic(backup);
+      FolderImport199Harness a=app(work,"casc"+wrappers,p,missions);Map<String,String> old=snapshot(a.game);
+      check(a.importInstallationFolder199(p.tree(),YES).contains("CASC routed")&&a.cascCalls==1,"CASC discovered through wrappers");
+      check(snapshot(a.game).equals(old),"Sibling classic backup never merged into CASC");a.clean();
+      System.out.println("PASS CASC root and "+wrappers+" wrappers with opaque document IDs");
+    }
+    {
+      cases++;Provider p=new Provider();Node nested=p.dir(p.dir(p.root,"Outer"),"Original game");p.classic(nested);
+      for(Node n:nested.children)n.size=null;
+      FolderImport199Harness a=app(work,"unknown",p,missions);a.importInstallationFolder199(p.tree(),YES);
+      check(CoreImport175.current(a.game),"Unknown-size short-read MPQs imported from nested folder");a.clean();
+      System.out.println("PASS nested classic files with unknown sizes and short reads");
+    }
+    {
+      cases++;Provider p=new Provider();Node folder=p.dir(p.root,"Original game");byte[] zip=Files.readAllBytes(new File(fixtures,"base.zip").toPath());p.file(folder,"core.zip",zip,null);
+      FolderImport199Harness a=app(work,"nestedzip",p,missions);a.importInstallationFolder199(p.tree(),YES);
+      check(CoreImport175.current(a.game),"Classic nested ZIP still uses existing decoder");a.clean();
+      System.out.println("PASS archive inside selected classic folder");
+    }
+    {
+      Provider p=new Provider();p.casc(p.root,"One");p.casc(p.root,"Two");FolderImport199Harness a=app(work,"ambiguous",p,missions);
+      rejects("multiple complete installations",()->a.importInstallationFolder199(p.tree(),YES),"More than one StarCraft installation");
+      check(p.opened.isEmpty()&&a.cascCalls==0,"Ambiguous roots fail before copy/extraction");a.clean();
+    }
+    {
+      Provider p=new Provider();p.file(p.dir(p.root,"One"),"StarDat.mpq",mpq((byte)1),32L);p.file(p.dir(p.root,"Two"),"STARDAT.MPQ",mpq((byte)2),32L);
+      FolderImport199Harness a=app(work,"duplicate",p,missions);Map<String,String> old=snapshot(a.game);
+      rejects("two classic copies cannot replace the same target",()->a.importInstallationFolder199(p.tree(),YES),"More than one selected item replaces");
+      check(snapshot(a.game).equals(old),"Duplicate target failure preserves prior game files and receipt");a.clean();
+    }
+    for(String failure:new String[]{"bad","cancel","null","truncated","revoked"}) {
+      Provider p=new Provider();p.classic(p.root);if(failure.equals("bad"))p.root.children.get(1).bytes=new byte[32];
+      if(failure.equals("null"))p.nullStream=true;if(failure.equals("truncated"))p.root.children.get(1).size=40L;
+      if(failure.equals("revoked"))p.denied=true;
+      FolderImport199Harness a=app(work,failure,p,missions);Map<String,String> old=snapshot(a.game);
+      RemasteredPack.Progress progress=(m,d,t)->!failure.equals("cancel")||!m.startsWith("Installing validated");
+      String error=failure.equals("bad")?"not a valid MPQ":failure.equals("cancel")?"cancelled":failure.equals("null")?"Cannot read":failure.equals("truncated")?"incomplete":"access was lost";
+      rejects(failure+" whole-folder import",()->a.importInstallationFolder199(p.tree(),progress),error);
+      check(snapshot(a.game).equals(old),failure+" leaves existing data unchanged");a.clean();
+    }
+    {
+      Provider p=new Provider();FolderImport199Harness a=app(work,"empty",p,missions);
+      rejects("nothing supported found",()->a.importInstallationFolder199(p.tree(),YES),"No supported game files");
+      p.file(p.root,".build.info",new byte[1],1L);
+      rejects("metadata without Data",()->a.importInstallationFolder199(p.tree(),YES),"containing Data and .build.info");a.clean();
+    }
+    for(String name:new String[]{"../escape","bad\\name","..","/absolute"}) {
+      Provider p=new Provider();p.file(p.root,name,new byte[1],1L);FolderImport199Harness a=app(work,"unsafe"+cases,p,missions);
+      rejects("unsafe provider name "+name,()->a.importInstallationFolder199(p.tree(),YES),"Invalid");check(p.opened.isEmpty(),"Unsafe names rejected before copy");a.clean();
+    }
+    {
+      Provider p=new Provider();p.file(p.root,"StarDat.mpq",mpq((byte)1),32L);p.file(p.root,"STARDAT.MPQ",mpq((byte)1),32L);
+      rejects("case-colliding sibling names",()->GameFolderDocuments199.select(p,p.tree(),(m,d,t)->true),"Duplicate");
+      Provider cycle=new Provider();cycle.root.children.add(cycle.root);
+      rejects("provider cycle",()->GameFolderDocuments199.select(cycle,cycle.tree(),(m,d,t)->true),"folder structure");
+      Provider deep=new Provider();Node node=deep.root;for(int i=0;i<18;i++)node=deep.dir(node,"nested");
+      rejects("bounded discovery depth",()->GameFolderDocuments199.select(deep,deep.tree(),(m,d,t)->true),"folder structure");
+      Provider huge=new Provider();huge.file(huge.root,"StarDat.mpq",new byte[1],(512L<<20)+1);
+      FolderImport199Harness a=app(work,"oversized",huge,missions);
+      rejects("declared core file limit",()->a.importInstallationFolder199(huge.tree(),YES),"oversized");check(huge.opened.isEmpty(),"Oversize rejected before source read");a.clean();
+    }
+    // Tiny custom limits exercise actual byte accounting without allocating GiBs.
+    {
+      Provider p=new Provider();p.file(p.root,"one.mpq",new byte[10],null);p.file(p.root,"two.mpq",new byte[10],null);
+      GameFolderDocuments199.Selection selection=GameFolderDocuments199.select(p,p.tree(),(m,d,t)->true);File cache=new File(work,"bounds");cache.mkdirs();
+      rejects("unknown-size aggregate streaming limit",()->ArchiveImports.prepareFolder(selection.files,cache,new ArchiveImports.Limits(100,15,12,10),null,null),"size limit");
+      check(cache.list().length==0,"Aggregate failure cleans staging");
+      rejects("unknown-size per-file streaming limit",()->ArchiveImports.prepareFolder(selection.files,cache,new ArchiveImports.Limits(100,100,9,10),null,null),"size limit");
+      check(cache.list().length==0,"File limit failure cleans staging");
+      rejects("batch entry count",()->ArchiveImports.prepareFolder(selection.files,cache,new ArchiveImports.Limits(100,100,20,1),null,null),"too many game files");
+    }
+    for(String state:new String[]{"success","cancel","failure","destroyed","busy"}) {
+      cases++;Provider p=new Provider();p.classic(p.root);p.requiresGrant=true;
+      FolderImport199Harness a=app(work,"worker-"+state,p,missions);Map<String,String> old=snapshot(a.game);
+      int acquired=ImportDocuments.acquired,released=ImportDocuments.released,begun=GameDataOperation.begun,finished=GameDataOperation.finished;
+      a.occupied=state.equals("busy");a.beginRemasteredImport140(Collections.singletonList(p.tree()),true);
+      if(state.equals("busy")){check(a.queued==null&&ImportDocuments.acquired==acquired,"Busy guard opens no grant/worker");continue;}
+      check(ImportDocuments.held&&GameDataOperation.active&&a.remasteredImportActive,"Lease and URI grant retained before worker");
+      if(state.equals("cancel"))a.remasteredCancelRequested=true;
+      if(state.equals("failure"))p.root.children.get(1).bytes=new byte[32];
+      if(state.equals("destroyed"))a.destroyed=true;
+      a.queued.run();check(!ImportDocuments.held&&!GameDataOperation.active&&!a.remasteredImportActive,"Worker releases lease/grant on "+state);
+      check(ImportDocuments.acquired==acquired+1&&ImportDocuments.released==released+1&&GameDataOperation.begun==begun+1&&GameDataOperation.finished==finished+1,"Balanced lifecycle on "+state);
+      if(state.equals("cancel")||state.equals("failure"))check(snapshot(a.game).equals(old),"Worker failure/cancel leaves current data unchanged");
+      else check(CoreImport175.current(a.game),"Successful worker imports core receipt");
+      check(a.recovered==(state.equals("destroyed")?0:1),"Destroyed Activity gets no UI recovery");a.clean();
+      System.out.println("PASS actual Activity folder worker "+state+" lifecycle");
+    }
+    System.out.println("RESULT {\"passed\":true,\"cases\":"+cases+",\"checks\":"+checks+"}");
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "pairedWindowsRecordings": 70,
+  "observations": {
+    "empty10": 236398,
+    "empty11": 236398
+  },
+  "activeEudRecordings": [],
+  "unresolvedEudDigests": [],
+  "recordingsWithAiSample12": [],
+  "sc4jScrCommit": "49b5d9ce539f5eeda80ba8d5a217a2200bdcb464",
+  "schema": "SCRECBIN 0.1",
+  "inventoryCommand": "tests/inventory_eud203.py SCR_NATIVE_REPLAY_DIRECTORY",
+  "ordinarySamples": [
+    "7: complete visible and hidden traversal lists",
+    "10 and 11: canonical empty samples on ordinary maps"
+  ],
+  "portableFields": {
+    "9": "cycle, eight wait flags, eight timers, replay flag",
+    "10": "runtime interpreter presence, excluding Win64 object and vtable addresses",
+    "11": "same-address served DWORD or captured memory-head DWORD when available",
+    "12": "region count, elapsed seconds, unit set and fourteen portable fields per unit; excludes native AI object records and routing tables"
+  },
+  "rawDecoderControls": "tests/test_state203_extra.py",
+  "authoredEud": {
+    "test": "tests/state203_eud.cpp",
+    "generator": "tests/create_eud_vm95.py",
+    "fixtures": {
+      "eud95-ordinary-eud.scx": "13a4ff083883bb71353a9fe326269e637bd860a83c12d8b999192033709ee2b9",
+      "eud95-players.scx": "df400b9f39e283612fc8c7926643db467f3e5dab3b903f58db7267d9aa876219"
+    },
+    "observations": [
+      "frame 2: changing Current Player to owner 1 redirected a 200-value SetDeaths, leaving owner 0 at zero for that counter",
+      "frame 64: two complete runs agreed in every projected sample, including owner 0 death counter 50 = 7"
+    ]
+  },
+  "limits": "The public Windows replay recordings have no active EUD samples or AI group 12. Semantic tests with independently constructed raw rows verify the decoder. Positive local EUD tests establish simulator behavior without an independent Windows comparison."
+}

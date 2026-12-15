@@ -1,0 +1,359 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -355,7 +355,6 @@
+                    int eud_slot95 = -1, eud_icon95 = -1, eud_build_order96 = -1, eud_cancel_slot96 = -1; bool eud_tower_attack97=false;
+                    uint32_t eud_action98=0;uint16_t eud_action_arg98=0,eud_set98=0,eud_entry98=0;
+                    int eud_target_unit98=-1,eud_target_ground98=-1,eud_stop_packet98=-1; };   // authored EUD layout; ordinary cards use defaults
+-    virtual void validate_eud_command98(const cmd_t&) {}
+     // Stable local identity for a displayed command. Affordability and enabled
+     // state are intentionally excluded: the live engine checks those at dispatch.
+     int command_token(const cmd_t& c) {
+@@ -697,18 +696,37 @@
+ 		cmds.select(&id, 1);
+ 	}
+ 
+-	unit_t* primary_selected() {
+-        if(observer159 || defeated_observer169)for(auto id:current_selection)if(auto* u=get_unit(id))
+-            if(!unit_dying(u)&&!unit_hidden_by_fog(u))return u;
+-        // Keep morph buttons available after one selected larva becomes an egg.
+-        if(single_larva_morph)for(auto id:current_selection)if(auto* u=get_unit(id))
+-            if(u->owner==my_player&&!unit_dying(u)&&unit_is(u,UnitTypes::Zerg_Larva))return u;
+-		for (auto uid : current_selection) {
+-			unit_t* u = get_unit(uid);
+-			if (u && u->owner == my_player) return u;
+-		}
+-		return nullptr;
+-	}
++    // Retail 0x49A350. A tie keeps the earlier selection slot.
++    bool portrait_precedes216(const unit_t* candidate, const unit_t* active) const {
++        if (!active) return true;
++        const bool disabled=unit_is_disabled(candidate);
++        if (disabled!=unit_is_disabled(active)) return !disabled;
++        return uint8_t(candidate->unit_type->sublabel + candidate->rank_increase) >
++               uint8_t(active->unit_type->sublabel + active->rank_increase);
++    }
++
++    unit_t* primary_selected() {
++        unit_t* active=nullptr;
++        unit_t* larva=nullptr;
++        const bool observing=observer159 || defeated_observer169;
++        for (auto id : current_selection) {
++            auto* unit=get_unit(id);
++            if (!unit || unit_dying(unit) || u_loaded(unit)) continue;
++            if (observing ? unit_hidden_by_fog(unit) : unit->owner!=my_player) continue;
++            if (portrait_precedes216(unit,active)) active=unit;
++            if (unit_is(unit,UnitTypes::Zerg_Larva)) {
++                if (!larva) larva=unit;
++            }
++        }
++        return !observing && single_larva_morph && larva ? larva : active;
++    }
++
++    void on_disabling_effect216(unit_t* unit) override {
++        // A real spell transition removes this member from the local group.
++        // A lone selected unit, stored control groups and replay input survive.
++        if (!spectator && unit->owner==my_player && current_selection.size()>1)
++            current_selection_remove(unit);
++    }
+ 
+     void on_addon_order_accepted(unit_t* builder, const unit_type_t* addon) override {
+         if (!builder || builder->owner != my_player || spectator || campaign_speech_muted
+@@ -1855,7 +1855,9 @@
+ 	}
+ 	const char* card_for_unit(unit_t* u, UnitTypes id) {
+ 		using U = UnitTypes;
+-        if (id == U::Protoss_Interceptor) return unit_name(id);
++        // A disabled mobile can still be inspected individually, with the
++        // original blank card until the disabling effect ends.
++        if (id == U::Protoss_Interceptor || (!ut_building(u) && unit_is_disabled(u))) return unit_name(id);
+         if(unit_is_flag_beacon105(u)){
+             if (!u->ctf_placed105 && scenario_elapsed_seconds() < 600) {
+                 cmd_t c{'p', "Place Flag Beacon", C_BUILD, id, true};
+@@ -2024,7 +2042,7 @@
+     }
+ 
+ 	// Rebuild the context command card for the current selection (all three races).
+-    virtual bool custom_card95(unit_t*) { return false; }
++#include "eud_buttons95.h"
+ 	void refresh_card() {
+ 		card.clear();
+ 		card_text.clear();
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -1,6 +1,18 @@
+-// Included inside campaign_ui. Classic BUTTON data is interpreted, never called.
++// Shared by melee and campaign UI. Classic BUTTON data is interpreted, never called.
+ // Layout/callback identities: BoomerangAide/GPTP structures.h and buttonsets.cpp.
+ #include "eud_stock_buttons96.h"
++static constexpr uint32_t eud95_trigger_base=0x10000000u;
++static constexpr uint32_t eud95_string_base=0x191943c8u;
++static uint32_t eud95_le(const uint8_t* p) { return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24; }
++static void eud95_put(uint8_t* p,uint32_t n) {for(int i=0;i<4;++i)p[i]=uint8_t(n>>(8*i));}
++std::string eud95_fault_message(const char* operation,uint32_t address) const {
++    char text[240];snprintf(text,sizeof text,"EUD compatibility: unsupported %s at 0x%08X (trigger 0x%08X, player %d, frame %d).",operation,address,st.eud95.current,st.eud95.owner+1,st.current_frame);
++    return text;
++}
++[[noreturn]] void eud95_fault(const char* operation,uint32_t address) const {
++    throw std::runtime_error(eud95_fault_message(operation,address));
++}
++
+ static constexpr uint32_t eud95_buttons_base=0x5187e8u;
+ static constexpr uint32_t eud95_buttons_end=eud95_buttons_base+250u*12u;
+ static constexpr size_t eud97_button_word_limit97=(eud95_buttons_end-eud96_stock_buttons_base96)/4u;
+@@ -125,7 +137,7 @@
+     char message[192];std::snprintf(message,sizeof(message),"EUD button set %u entry %u has unsupported %s 0x%08X (argument %u).",id,index,stage,identity,arg);
+     throw std::runtime_error(message);
+ }
+-void validate_eud_command98(const cmd_t& c) override {
++void validate_eud_command98(const cmd_t& c) {
+     if(c.eud_slot95<0)return;
+     const eud95_button b{0,0,0,c.eud_action98,0,c.eud_action_arg98,0,0};
+     if(!eud98_button_action98(b))eud98_button_fault98(c.eud_set98,c.eud_entry98,"action",b.action,b.act_arg);
+@@ -142,88 +154,46 @@
+     if(next==original)words.erase(a);else words[a]=next;
+     return true; // Raw fields are decoded only by their actual consumer.
+ }
+-// Original first-button addresses are layout identities, never host pointers.
+-// Numeric facts from stardraft-editor/stardraft src/data/dat_extras.inc.
++// The desktop compares the address of the first BUTTON in each BUTTONSET.
++// Read it from the same stock or map-edited table used for drawing.
+ uint32_t eud95_button_identity95(unsigned id) const {
+-    if(id>=250)eud95_fault("selected button set",0x68c14cu);
+-    auto found=st.eud95.button_words.find(eud95_buttons_base+id*12+4);
+-    if(found!=st.eud95.button_words.end())return found->second;
+-    static constexpr uint32_t original[250]={
+-        0x5177d8u,0x517ab8u,0x517c10u,0x515dd0u,0x000000u,0x517c88u,0x000000u,0x5178e0u,0x517d18u,0x517da8u,
+-        0x5177d8u,0x515ea0u,0x517e48u,0x000000u,0x000000u,0x515dd0u,0x517b70u,0x515dd0u,0x000000u,0x517ec0u,
+-        0x5177d8u,0x517d18u,0x517da8u,0x517c88u,0x000000u,0x517c88u,0x000000u,0x515dd0u,0x517e48u,0x517e48u,
+-        0x517c88u,0x000000u,0x5177d8u,0x000000u,0x517850u,0x515f58u,0x51600cu,0x5161e0u,0x516270u,0x515dd0u,
+-        0x515dd0u,0x516020u,0x515ea0u,0x516310u,0x515dd0u,0x516430u,0x5164e8u,0x515dd0u,0x515dd0u,0x516430u,
+-        0x5165a0u,0x516630u,0x5164e8u,0x5161e0u,0x5161e0u,0x515dd0u,0x515dd0u,0x515ea0u,0x515dd0u,0x51600cu,
+-        0x5171e8u,0x516f18u,0x515dd0u,0x517260u,0x516c78u,0x515dd0u,0x515dd0u,0x516e78u,0x515dd0u,0x515ea0u,
+-        0x515dd0u,0x5170c8u,0x516fa8u,0x000000u,0x515dd0u,0x515dd0u,0x515dd0u,0x515dd0u,0x515dd0u,0x517158u,
+-        0x515dd0u,0x517038u,0x516fa8u,0x517038u,0x515dd0u,0x000000u,0x5170c8u,0x517158u,0x515dd0u,0x515dd0u,
+-        0x515dd0u,0x000000u,0x000000u,0x515dd0u,0x515dd0u,0x515dd0u,0x515dd0u,0x51600cu,0x5171e8u,0x517b70u,
+-        0x517b70u,0x000000u,0x517e48u,0x5163a0u,0x5166f8u,0x000000u,0x517f38u,0x518000u,0x518014u,0x000000u,
+-        0x000000u,0x518068u,0x518640u,0x518148u,0x518328u,0x518430u,0x518238u,0x518510u,0x518588u,0x000000u,
+-        0x5186d0u,0x000000u,0x518480u,0x5185d8u,0x515f2cu,0x51803cu,0x000000u,0x000000u,0x000000u,0x000000u,
+-        0x518748u,0x5167b0u,0x516818u,0x5168d0u,0x516970u,0x516a78u,0x516b48u,0x5169d8u,0x516ae0u,0x516bb0u,
+-        0x516c00u,0x516988u,0x516a14u,0x516a50u,0x515f2cu,0x000000u,0x515f2cu,0x000000u,0x000000u,0x000000u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x516c3cu,0x5172f0u,0x000000u,0x000000u,0x000000u,0x51770cu,
+-        0x517358u,0x000000u,0x515f2cu,0x517448u,0x517470u,0x5174c0u,0x517560u,0x5173d0u,0x000000u,0x5175b0u,
+-        0x517640u,0x5176a8u,0x5176f8u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x5187d4u,0x5187d4u,0x5187d4u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,
+-        0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x000000u,0x515c60u,
+-        0x515c74u,0x515c88u,0x515c9cu,0x515cc4u,0x515cd8u,0x515d00u,0x515d14u,0x515d50u,0x5160d8u,0x517998u,
+-        0x516d08u,0x516168u,0x517a50u,0x516dc0u,0x515d68u,0x515e38u,0x517748u,0x5161e0u,0x515be8u,0x515c24u,
+-    };
+-    return original[id];
++    if (id>=250) eud95_fault("selected button set",0x68c14cu);
++    return eud96_button_word96(st.eud95,eud95_buttons_base+id*12+4);
+ }
+ unsigned eud95_connected_button95(unsigned id) const {
+-    auto found=st.eud95.button_words.find(eud95_buttons_base+id*12+8);
+-    if(found!=st.eud95.button_words.end()){
+-        if(found->second!=0xffffu&&found->second>=250)eud95_fault("connected button set",eud95_buttons_base+id*12+8);
+-        return found->second;
+-    }
+-    // The only original connectedUnit pairs (GPTP updateButtonSetEx).
+-    return id==16?1u:id==19?2u:0xffffu;
+-}
+-bool eud95_read_current_buttonset95(uint32_t& value) const {
+-    const int owner=eud105_local_owner105();
+-    if(owner<0||owner>=8)return false;
+-    // Rendering, local targeting/submenus and replay controls must never leak
+-    // into the executing player's deterministic selected-unit state.
+-    const auto& selected=current_action_state.selection[owner];
+-    std::array<unsigned,12> ids{};unsigned count=0,workers=0,cloakables=0,ground_zerg=0,burrowers=0;
+-    for(const auto* u:selected){
+-        if(!u||unit_dead(u))continue;
+-        ids[count++]=eud95_native_buttonset95(u);
+-        workers+=ut_worker(u);cloakables+=(unsigned(u->unit_type->flags)&0x200u)!=0;
+-        ground_zerg+=!u_flying(u)&&(u->unit_type->group_flags&GroupFlags::Zerg)!=0;
+-        burrowers+=ut_can_burrow(u);
+-    }
+-    if(!count){value=228;return true;}
+-    if(count==1){value=ids[0];return true;}
+-    // GPTP updateButtonSetEx compares data identity, then connected sets, then
+-    // specializes mixed worker/cloaker/ground-Zerg groups. Portrait rank is a
+-    // separate classic routine; accept a group only when every possible active
+-    // portrait produces the same result rather than inventing local priority.
+-    auto resolve=[&](unsigned portrait){
+-        unsigned active=portrait,result=228;
+-        for(unsigned i=0;i<count;++i){unsigned id=ids[i];
+-            if(id!=active&&eud95_button_identity95(id)!=eud95_button_identity95(active)&&eud95_connected_button95(id)!=active){
+-                if(eud95_connected_button95(active)==id){active=id;result=id;}
+-                else result=244;
+-            }
+-        }
+-        if(result!=228){
+-            if(workers==count)result=245;
+-            else if(cloakables==count)result=246;
+-            else if(burrowers&&ground_zerg==count)result=247;
+-        }
+-        return result==228?portrait:result;
+-    };
+-    value=resolve(ids[0]);
+-    for(unsigned i=1;i<count;++i)if(resolve(ids[i])!=value)eud95_fault("ambiguous selected portrait button set",0x68c14cu);
+-    return true;
++    const auto address=eud95_buttons_base+id*12+8;
++    const unsigned connected=eud96_button_word96(st.eud95,address);
++    if (connected!=0xffffu && connected>=250) eud95_fault("connected button set",address);
++    return connected;
++}
++// Retail updateButtonSetEx (0x458BC0) compares button-list identity and
++// connected sets before choosing a shared group card. Keep the portrait and
++// command set separate: the speaking unit often has abilities the group lacks.
++template<typename Range, typename AsUnit>
++unsigned selection_buttonset216(const Range& selected, const unit_t* portrait, AsUnit as_unit) const {
++    unsigned active=eud95_native_buttonset95(portrait), result=228;
++    unsigned count=0, workers=0, cloakables=0, ground_zerg=0, burrowers=0;
++    for (const auto& item : selected) {
++        const auto* unit=as_unit(item);
++        if (!unit || unit_dead(unit) || u_loaded(unit)) continue;
++        ++count;
++        workers+=ut_worker(unit);
++        cloakables+=(unsigned(unit->unit_type->flags)&0x200u)!=0;
++        ground_zerg+=!u_flying(unit) && (unit->unit_type->group_flags & GroupFlags::Zerg);
++        burrowers+=ut_can_burrow(unit);
++        const unsigned id=eud95_native_buttonset95(unit);
++        if (id==active || eud95_button_identity95(id)==eud95_button_identity95(active)
++            || eud95_connected_button95(id)==active) continue;
++        if (eud95_connected_button95(active)==id) {active=id;result=id;}
++        else result=244;
++    }
++    if (result!=228) {
++        if (workers==count) return 245;
++        if (cloakables==count) return 246;
++        if (burrowers && ground_zerg==count) return 247;
++        return result;
++    }
++    return eud95_native_buttonset95(portrait);
+ }
+ a_deque<a_string> eud95_button_labels;
+ bool eud97_button_can_attack97(const unit_t* u) const {
+@@ -418,20 +388,43 @@
+             return false;
+         });return result;
+     }
+-    case 0x4292c0:case 0x429210:
+-        if(!unit_tech_available(u,get_tech_type(TechTypes(b.req_arg)),true))return -1;
+-        if((b.requirement==0x429210)!=u_cloaked(u))return -1;
+-        return unit_can_use_tech(u,get_tech_type(TechTypes(b.req_arg)))?1:0;
++    case 0x4292c0:case 0x429210:{
++        // The mixed cloak rows have a zero DAT argument. Retail resolves
++        // Personnel Cloaking or Cloaking Field separately for each caster.
++        const bool decloak=b.requirement==0x429210;
++        const bool matched=any_selected([&](auto* selected){
++            const bool wraith=unit_is_wraith(selected);
++            const bool ghost=unit_is_ghost(selected) || unit_is(selected,UnitTypes::Hero_Infested_Kerrigan);
++            const bool passive=u_status_flag(selected,unit_t::status_flag_passively_cloaked) && !u_burrowed(selected);
++            const auto tech=wraith?TechTypes::Cloaking_Field:TechTypes::Personnel_Cloaking;
++            const bool eligible=(wraith || ghost) && !passive && unit_can_use_tech(selected,get_tech_type(tech));
++            return decloak ? !eligible || !u_requires_detector(selected)
++                           : eligible && !u_requires_detector(selected);
++        });
++        return matched!=decloak ? 1 : -1;
++    }
+     default:throw std::runtime_error("EUD reached an unsupported button requirement.");
+     }
+ }
+-bool custom_card95(unit_t* u) override {
+-    if(!game_st.eud_enabled95||!st.eud95.initialized)return false;
++bool custom_card95(unit_t* u) {
++    const bool authored=game_st.eud_enabled95 && st.eud95.initialized;
++    const bool group=current_selection.size()>1 && !pending_build && !targeting && !menu
++        && !playback100.active;
++    if (!authored && !group) return false;
+     unsigned id=eud95_native_buttonset95(u);
++    bool larva_mode=false, merge_mode=false;
++    if (group) {
++        // Optional port mechanics intentionally offer a command that the PC
++        // group set omits. Authored maps still get their actual buttons.
++        larva_mode=single_larva_morph && unit_is(u,UnitTypes::Zerg_Larva);
++        merge_mode=hero_merge_ready(u) && std::any_of(current_selection.begin(),current_selection.end(),
++            [&](unit_id source){return hero_merge_pair(u,get_unit(source));});
++        if (!larva_mode && !merge_mode)
++            id=selection_buttonset216(current_selection,u,[&](unit_id source){return get_unit(source);});
++    }
+     if(menu>=1000)id=unsigned(menu-1000);
+     else if(menu==2&&unit_is(u,UnitTypes::Terran_SCV))id=242;
+     else if(menu)return false;
+-    uint32_t at=eud95_buttons_base+id*12;
+     // Requirement edits change permission checks, not which buttons exist.
+     // The generated native fallback enumerates newly permitted production and
+     // spells, which can invent commands and push the real card beyond nine
+@@ -439,7 +432,8 @@
+     // active, even if this particular BUTTONSET has not been edited.
+     const bool authored_requirements111=!st.eud95.requirement_words.empty();
+     const bool per_unit169=st.eud_fields169&&u->eud_buttonset169!=0xffff;
+-    if(id>=250||(!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
++    const bool use_stock_group=group && !larva_mode && !merge_mode;
++    if(id>=250||(!use_stock_group&&!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
+         return false;
+     }
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -697,7 +697,18 @@
+ #include "eud_legacy96.h"
+ #include "eud_speed97.h"
+ #include "eud_player96.h"
+-#include "eud_buttons95.h"
++bool eud95_read_current_buttonset95(uint32_t& value) const {
++    const int owner=eud105_local_owner105();
++    if(owner<0||owner>=8)return false;
++    // Scripts read the executing owner's synchronized selection, independently
++    // of the focused player, local cursor, and one-larva UI preference.
++    const auto& selected=current_action_state.selection[owner];
++    const unit_t* portrait=nullptr;
++    for (auto* unit : selected)
++        if (unit && !unit_dead(unit) && !u_loaded(unit) && portrait_precedes216(unit,portrait)) portrait=unit;
++    value=selection_buttonset216(selected,portrait,[](const unit_t* unit){return unit;});
++    return true;
++}
+ 
+ };
+ }
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -102,8 +102,6 @@
+     for(size_t i=0;i<selection.size();++i)if(selection[i]&&selection[i]->sprite==sprite)return int(i);
+     return -1;
+ }
+-static constexpr uint32_t eud95_trigger_base=0x10000000u;
+-static constexpr uint32_t eud95_string_base=0x191943c8u;
+ // Older eudplib reads a dword by subtracting its bits, then restoring it.
+ // These values cannot change the engine clock or original archive identity.
+ // A temporary shadow supports that read algorithm; it must be restored before
+@@ -118,15 +116,6 @@
+     // an incomplete bit-reader or a half-written/foreign/cyclic linked graph.
+     result=eud_archive_list101::search_order(links);
+     return links!=eud_archive_list101::default_links();
+-}
+-static uint32_t eud95_le(const uint8_t* p) { return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24; }
+-static void eud95_put(uint8_t* p,uint32_t n) {for(int i=0;i<4;++i)p[i]=uint8_t(n>>(8*i));}
+-std::string eud95_fault_message(const char* operation,uint32_t address) const {
+-    char text[240];snprintf(text,sizeof text,"EUD compatibility: unsupported %s at 0x%08X (trigger 0x%08X, player %d, frame %d).",operation,address,st.eud95.current,st.eud95.owner+1,st.current_frame);
+-    return text;
+-}
+-[[noreturn]] void eud95_fault(const char* operation,uint32_t address) const {
+-    throw std::runtime_error(eud95_fault_message(operation,address));
+ }
+ struct eud109_unsupported_memory : std::runtime_error {
+     uint32_t address;bool write;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -14643,7 +14643,9 @@
+ 		}
+ 	}
+ 
++    virtual void on_disabling_effect216(unit_t*) {}
+ 	void set_unit_disabled(unit_t* u) {
++        on_disabling_effect216(u);
+ 		u->eud_buttonset169 = 0xffff;
+ 		if (u->subunit) u_set_status_flag(u->subunit, unit_t::status_flag_disabled);
+ 		stop_unit(u);

@@ -1,0 +1,106 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+
+/** Execute exact graphics settings branches with minimal Android widget adapters. */
+public final class GraphicsOptions141Harness {
+ static int checks;
+ static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+ static final class Canvas{}
+ static final class ColorStateList{static Object valueOf(int color){return null;}}
+ static class LinearLayout{List<Object> children=new ArrayList<>();static final int HORIZONTAL=0;void addView(Object value){children.add(value);}void addView(Object value,Object params){children.add(value);}static class LayoutParams{LayoutParams(int a,int b,int c){}}}
+ static final class RadioButton{int id;boolean enabled=true;RadioButton(Object owner){}void setId(int value){id=value;}String label;void setText(String s){label=s;}void setTextColor(int c){}void setButtonTintList(Object c){}void setEnabled(boolean value){enabled=value;}}
+ static final class RadioGroup extends LinearLayout{int checked;Listener listener;RadioGroup(Object owner){}void setOrientation(int o){}void check(int id){checked=id;if(listener!=null)listener.changed(this,id);}interface Listener{void changed(RadioGroup group,int checked);}void setOnCheckedChangeListener(Listener value){listener=value;}}
+
+ static final class Hd2Catalog{static Set<String> files=Hd2SpritePack.supportedFiles(new int[]{0});}
+ static final class NativeBridge{static boolean eud;static int value(int a,int b){return a==41&&eud?1:0;}static void command(int a,int b,int c,int d,int e){}static void setRemasteredEffects(boolean b){}}
+ static final class NativeArt{static void setSmoothGraphics(boolean b){}}
+ static final class RendererSettings{static final int CPU=0,GPU=1;}
+ static final class ZoomPolicy113{static float limit(boolean a,float b){return b;}static float next(float b){return b;}}
+ static final class AppDiagnostics{static void recordFailure(String text,Exception error){throw new AssertionError(error);}}
+ static final class Widget{final String label;final Runnable action;boolean enabled=true;Widget(String l,Runnable a){label=l;action=a;}void setEnabled(boolean value){enabled=value;}}
+ static final class Hud{final Font menuSmall=new Font();static final class Font{void draw(Canvas c,String s,float x,float y,int w,int a,int color,int extra){}}}
+ static final class Game {
+  boolean multiplayerGame;int updates,applied,saves;String preparedHd2Directory="",activeHd2Directory="",hint="";long clock,hintUntil;boolean showGraphicsSwitch;
+  final ArrayList<Widget> buttons=new ArrayList<>();final Activity activity=new Activity();
+  void graphicsSettingsChanged133(){updates++;}
+  void applyHd2Selection(){applied++;activeHd2Directory=Hd2SpritePack.enabled(activity.hd2SpriteRoot())?preparedHd2Directory:"";}
+  /* GAME_METHODS */
+ }
+ static final class Activity {
+  Game game;boolean importing,remasteredImportActive,remasteredCancelRequested;int refresh,renderers;String notice="";final List<Widget> actions=new ArrayList<>();final List<String> textLabels=new ArrayList<>();LinearLayout panel;
+  boolean busy(){return importing;}File root;File hd2SpriteRoot(){return root;}
+  LinearLayout section(LinearLayout parent,String title){panel=new LinearLayout();parent.addView(panel);return panel;}
+  void text(LinearLayout panel,String s,int size,int color){textLabels.add(s);}
+  Widget button(LinearLayout panel,String title,Runnable run){Widget b=new Widget(title,run);actions.add(b);panel.addView(b);return b;}
+  void pickRemasteredGraphics(){}void showHome(){refresh++;}void showRendererSettings(LinearLayout p){renderers++;}
+  /* ACTIVITY_METHODS */
+ }
+ static final class Options {
+  int logicalWidth=640;String nearbyStatus="Different game files: STARDAT.MPQ, BROODAT.MPQ, patch_rt.mpq.\nImport the same copy of each listed file on both devices.";
+  final List<Widget> buttons=new ArrayList<>();String shown="",preparedHd2Directory="",modal="video";int returned;
+  final Hud hud=new Hud();int rendererMode,fps=60;boolean orderLines,wide,overCamera,allowZoom=true,smoothGraphics=true,showGraphicsSwitch,enhancedEffects=true,largeGroupIcons;float zoom=1;
+  void showMain(){returned++;}void saveSettings(){}void resizeWorld(){}void setRendererMode(int mode){rendererMode=mode;}void setWideMode(int mode){}
+  void panel(Canvas c,float x,float y,float w,float h){}void text(Canvas c,String text,float x,float y,float w,int a,int color){}
+  void body(Canvas c,String text,float x,float y,float w,float h){shown=text;}
+  void button(Canvas c,String text,float x,float y,float w,float h,Runnable run,boolean enabled){buttons.add(new Widget(text,run));}
+  void toggle(Canvas c,String text,boolean checked,float x,float y,Runnable run){buttons.add(new Widget(text,run));}
+  void option(Canvas c,String text,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  void radio(Canvas c,String text,boolean checked,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  void navigationOption(Canvas c,String text,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  Widget find(String text){for(Widget w:buttons)if(w.label.equals(text))return w;return null;}
+  /* ERROR_METHOD */
+  void video(){Canvas c=new Canvas();float x=0,y=0;buttons.clear();/* VIDEO */}
+ }
+ static RadioGroup group(Activity a,int id){for(Object v:a.panel.children)if(v instanceof RadioGroup){RadioGroup r=(RadioGroup)v;for(Object c:r.children)if(((RadioButton)c).id==id)return r;}return null;}
+ static void unavailable(RunnableIO action,String why)throws Exception {try{action.run();throw new AssertionError(why);}catch(IOException expected){checks++;}}
+ interface RunnableIO{void run()throws Exception;}
+ static File fixture(File parent,String name,boolean hd,boolean carbot)throws Exception {
+  File root=new File(parent,name);root.mkdirs();File pack=new File(root,"pack-fixture");pack.mkdirs();
+  if(hd)Files.write(new File(pack,"main_000.anim").toPath(),new byte[]{1});
+  if(carbot){new File(pack,"carbot-render141").mkdirs();Files.write(new File(pack,"carbot-ready141").toPath(),new byte[]{1});}
+  Hd2SpritePack.select(root,pack,false,false);return root;
+ }
+ static void selectState(File root,boolean hd,boolean carbot,String why){Hd2SpritePack.Selection s=Hd2SpritePack.selection(root);check(s.enabled==hd&&s.carbot==carbot,why);}
+ public static void main(String[]args)throws Exception {
+  File all=new File(args[0]);all.mkdirs();int cases=0;
+  for(boolean installed:new boolean[]{false,true})for(boolean carbot:new boolean[]{false,true})for(boolean mp:new boolean[]{false,true})for(boolean busy:new boolean[]{false,true})for(boolean hd:new boolean[]{false,true}){
+   File root=fixture(all,"ui-"+(cases++),installed,carbot);Hd2SpritePack.setEnabled(root,hd);
+   Activity a=new Activity();a.root=root;a.game=new Game();a.game.activity.root=root;a.game.multiplayerGame=mp;a.importing=busy;a.showBattlefieldSprites(new LinearLayout());
+   check(a.renderers==1,"CPU/GPU controls removed with HD modes");check(a.actions.size()==1&&a.actions.get(0).label.equals("Import Remastered graphics"),"Graphics diagnostics shown or import missing");
+   RadioGroup modes=group(a,1),styles=group(a,11);check((modes!=null)==installed,"Mode radios shown without installed HD");check((styles!=null)==(installed&&carbot),"Carbot radio presence does not match usable data");
+   if(modes!=null){check(modes.children.size()==2&&modes.checked==(hd?2:1),"Mode pair/check wrong");for(Object v:modes.children)check(((RadioButton)v).enabled==!busy,"Busy or multiplayer mode gating wrong");
+    byte[] before=Files.readAllBytes(new File(root,"current").toPath());modes.check(hd?1:2);
+    if(busy){check(Arrays.equals(before,Files.readAllBytes(new File(root,"current").toPath()))&&a.game.updates==0,"Busy mode wrote selection");}
+    else{selectState(root,!hd,false,"Mode change did not persist");check(a.game.updates==1,"Mode change did not enqueue renderer update");}}
+   if(styles!=null){check(styles.children.size()==2&&styles.checked==11,"Style pair/check wrong");check(((RadioButton)styles.children.get(0)).label.equals("Remastered")&&((RadioButton)styles.children.get(1)).label.equals("Carbot"),"Style labels wrong");for(Object v:styles.children)check(((RadioButton)v).enabled==!busy,"Style controls incorrectly disabled for multiplayer or enabled while busy");
+    boolean priorEnabled=Hd2SpritePack.enabled(root);int updates=a.game.updates;styles.check(12);
+    if(busy){selectState(root,hd,false,"Busy style wrote selection");check(a.game.updates==updates,"Busy style enqueued change");}
+    else{selectState(root,priorEnabled,true,"Style altered Classic/HD enable state");check(a.game.updates==updates+1,"Style did not refresh renderer");styles.check(12);check(a.game.updates==updates+1,"Reselecting style redundantly refreshed renderer");modes.check(1);selectState(root,false,true,"Classic lost chosen HD artwork");modes.check(2);selectState(root,true,true,"HD did not restore Carbot artwork");styles.check(11);selectState(root,true,false,"Remastered artwork not restored");}
+   }
+  }
+  for(boolean installed:new boolean[]{false,true})for(boolean mp:new boolean[]{false,true})for(boolean eud:new boolean[]{false,true}){
+   File root=fixture(all,"switch-"+(cases++),installed,true);Hd2SpritePack.setCarbot(root,true);NativeBridge.eud=eud;Game g=new Game();g.activity.root=root;g.multiplayerGame=mp;g.preparedHd2Directory=installed?"carbot-fixture":"";g.switchGraphics(true);
+   check((g.applied==1)==(installed&&!eud),"Local multiplayer switch or missing-data/EUD guard wrong");
+   if(installed&&!eud){selectState(root,true,true,"On-screen HD switch lost Carbot style");g.switchGraphics(false);check(g.applied==2&&g.activeHd2Directory.isEmpty(),"Classic switch failed");selectState(root,false,true,"On-screen SD switch forgot style");}
+   Options o=new Options();o.preparedHd2Directory=g.preparedHd2Directory;o.video();check((o.find("Show SD/HD switch")!=null)==(installed&&!eud),"Switch setting shown without usable HD");check(o.find("Graphics diagnostics")==null&&o.find("Carbot")==null,"Unrequested in-game Carbot or diagnostics control");check(o.find("Large unit group icons")!=null,"Unrelated Video option lost");
+  }
+  NativeBridge.eud=false;
+  File stale=fixture(all,"stale",true,true);Activity old=new Activity();old.root=stale;old.game=new Game();old.showBattlefieldSprites(new LinearLayout());new File(Hd2SpritePack.current(stale),"carbot-ready141").delete();group(old,11).check(12);selectState(stale,false,false,"Stale style UI wrote unavailable Carbot");check(old.game.updates==0,"Stale style UI queued invalid artwork");
+  pointerTests(all);
+  Options error=new Options();error.buttons.add(new Widget("old",()->{}));error.drawNearbyError139(new Canvas());check(error.buttons.size()==1&&error.buttons.get(0).label.equals("Return to menu"),"Multiplayer diagnostics restored");check(error.shown.equals(error.nearbyStatus),"Specific multiplayer errors lost");error.buttons.get(0).action.run();check(error.returned==1,"Return to menu broken");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"uiCases\":32,\"liveSwitchCases\":8}");
+ }
+ static void pointerTests(File all)throws Exception {
+  File root=fixture(all,"pointers",true,true),pack=Hd2SpritePack.current(root);Path pointer=new File(root,"current").toPath();
+  for(String value:new String[]{"classic\npack-fixture","hd2\npack-fixture"}){Files.write(pointer,value.getBytes(StandardCharsets.US_ASCII));Hd2SpritePack.Selection s=Hd2SpritePack.selection(root);check(s.directory.equals(pack)&&!s.carbot&&s.enabled==value.startsWith("hd2"),"Legacy two-line pointer failed");}
+  Files.write(pointer,"classic\npack-fixture".getBytes(StandardCharsets.US_ASCII));Hd2SpritePack.setCarbot(root,true);selectState(root,false,true,"Selecting style enabled HD unexpectedly");check(Hd2SpritePack.selection(root).renderDirectory().equals(new File(pack,"carbot-render141")),"Wrong Carbot render root");Hd2SpritePack.setEnabled(root,true);selectState(root,true,true,"Reloaded pointer lost style");Hd2SpritePack.setEnabled(root,false);selectState(root,false,true,"Classic toggle lost style");
+  for(String value:new String[]{"bogus\npack-fixture","hd2\n../escape","hd2\npack-fixture\nunknown","hd2\npack-fixture\ncarbot\n","hd2\npack-missing"}){Files.write(pointer,value.getBytes(StandardCharsets.US_ASCII));Hd2SpritePack.Selection s=Hd2SpritePack.selection(root);check(s.directory==null&&!s.enabled&&!s.carbot,"Malformed pointer accepted: "+value);}
+  Hd2SpritePack.select(root,pack,true,true);new File(pack,"carbot-ready141").delete();selectState(root,true,false,"Removed Carbot did not fall back to Remastered");check(Hd2SpritePack.selection(root).renderDirectory().equals(pack),"Removed Carbot render path escaped base");byte[] before=Files.readAllBytes(pointer);unavailable(()->Hd2SpritePack.setCarbot(root,true),"Unavailable style accepted");check(Arrays.equals(before,Files.readAllBytes(pointer)),"Unavailable style changed persistent pointer");
+  Files.write(new File(pack,"carbot-ready141").toPath(),new byte[]{1});Hd2SpritePack.select(root,pack,false,true);File next=new File(root,"pack-next");next.mkdirs();new File(next,"carbot-render141").mkdir();Files.write(new File(next,"carbot-ready141").toPath(),new byte[]{1});Hd2SpritePack.select(root,next,true);selectState(root,true,true,"New complete generation did not preserve Carbot preference");File plain=new File(root,"pack-plain");plain.mkdirs();Hd2SpritePack.select(root,plain,true);selectState(root,true,false,"New HD-only generation retained invalid Carbot");Hd2SpritePack.select(root,pack,false,true);selectState(root,false,true,"Explicit import rollback lost old style/enable state");
+  File absent=new File(all,"absent");absent.mkdirs();unavailable(()->Hd2SpritePack.setEnabled(absent,true),"Enabled absent HD");unavailable(()->Hd2SpritePack.setCarbot(absent,true),"Selected absent Carbot");
+  Path blocked=new File(root,"pending-pointer").toPath();Files.createDirectory(blocked);Files.write(blocked.resolve("keep"),new byte[]{3});before=Files.readAllBytes(pointer);unavailable(()->Hd2SpritePack.setCarbot(root,false),"Write failure silently accepted");check(Arrays.equals(before,Files.readAllBytes(pointer)),"Failed pointer write destroyed prior selection");check(Files.exists(blocked.resolve("keep")),"Failed pointer write removed unrelated data");
+ }
+}

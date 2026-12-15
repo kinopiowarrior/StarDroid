@@ -40,7 +40,7 @@ run(java/'java.exe','-cp',bt/'lib/d8.jar','com.android.tools.r8.D8','--release',
 unsigned=build/'unsigned.apk';shutil.copyfile(build/'resources.apk',unsigned)
 with zipfile.ZipFile(unsigned,'a') as z:
     for p in sorted((build/'dex').glob('*.dex')):z.write(p,p.name,compress_type=zipfile.ZIP_DEFLATED)
-    for group in ('native','missions'):
+    for group in ('native','missions','ums'):
         for p in sorted((root/'app/src/main/assets'/group).rglob('*')):
             if p.is_file():z.write(p,'assets/'+p.relative_to(root/'app/src/main/assets').as_posix(),compress_type=zipfile.ZIP_DEFLATED)
     for name in ('COPYING','NOTICE.txt'):z.write(root/'vendor/libsmacker'/name,'assets/libsmacker-'+name,compress_type=zipfile.ZIP_DEFLATED)

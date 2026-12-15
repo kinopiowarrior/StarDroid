@@ -1,0 +1,29 @@
+--- a/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/combat/ProjectilePhase.java
++++ b/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/combat/ProjectilePhase.java
+@@ -423,6 +423,7 @@
+                 }
+ 
+                 if (bullet.targetUnit == target) {
++                    rememberTargetPosition(bullet);
+                     bullet.targetUnit = null;
+                 }
+             }
+@@ -1530,6 +1531,18 @@
+         }
+     }
+ 
++    // A unit may move again after launch. Keep impact coordinates separate
++    // from the movement destination, which can include a miss offset.
++    private static void rememberTargetPosition(@NotNull Bullet bullet) {
++        if (bullet.targetUnit != null) {
++            Sprite sprite = bullet.targetUnit.getSpriteOrNull();
++            if (sprite != null) {
++                bullet.targetX = sprite.getX();
++                bullet.targetY = sprite.getY();
++            }
++        }
++    }
++
+     /**
+      * Leaves the init state once the bullet's script signaled it, choosing the state and animation of the weapon behavior.
+      *

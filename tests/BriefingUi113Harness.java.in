@@ -1,0 +1,32 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.util.*;import java.nio.file.*;import javax.imageio.ImageIO;
+final class BriefingUi113Harness {
+ static class Campaign {String message="",objectives="";int messageRevision;boolean transmission;double transmissionPosition,spokenLength,messageDuration=10000;}
+ NativeGlue glue;Campaign campaign=new Campaign();int lastBriefRevision=-1,descriptionPercent=150;
+ double clock=1000,transmissionStart,transmissionLength,briefDrawTime,briefManualUntil;float briefManual=-1,briefScroll;
+ /* PRODUCTION_BRIEFING_DRAW */
+ /* PRODUCTION_SCROLL_LIMIT */
+ Bitmap draw(){Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);drawBriefingText(new Canvas(b));return b;}
+ static void verifyLine(BriefingUi113Harness h,Bitmap actual,int line,String label){
+  NativeArt.Widget box=h.glue.layout.get(65526);List<String>lines=h.glue.dialogue.lines(h.campaign.message,box.w);Bitmap expected=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(expected);c.translate(h.glue.shift(box),0);c.clipRect(box.rect());h.glue.dialogue.draw(c,lines.get(line),box.x,box.y-h.briefScroll+line*19,box.w,0,2,19);
+  int count=0;for(int y=0;y<480;y++)for(int x=0;x<640;x++)if((expected.getPixel(x,y)>>>24)!=0){count++;Ui113Harness.check(expected.getPixel(x,y)==actual.getPixel(x,y),label+" glyph clipped or replaced");}
+  Ui113Harness.check(count>20,label+" is not visible");
+ }
+ static int run(NativeArt art,java.nio.file.Path out)throws Exception {
+  int renders=0;
+  for(String race:new String[]{"z","t","p"}) {
+   BriefingUi113Harness h=new BriefingUi113Harness();h.glue=new NativeGlue(art,"glurdy"+race,"palr"+race,false);h.glue.elapsed=1000;
+   h.campaign.message="Raynor: This briefing must preserve the speaker and every line at the largest interface size.\n";
+   for(int i=1;i<=18;i++)h.campaign.message+="Briefing instruction "+i+": protect your forces and complete the objective.\n";
+   h.campaign.message+="Final briefing line: Raynor is ready.";
+   Bitmap first=h.draw();verifyLine(h,first,0,"Briefing speaker");
+   NativeArt.Widget box=h.glue.layout.get(65526);Ui113Harness.check(h.briefScrollLimit(box)>0,"Long briefing lacks scrollable extent");
+   h.descriptionPercent=100;Bitmap normal=h.draw();for(int y=0;y<480;y++)for(int x=0;x<640;x++)Ui113Harness.check(first.getPixel(x,y)==normal.getPixel(x,y),"Global gameplay text scale changed briefing clipping");
+   ImageIO.write(first.image,"png",out.resolve("briefing-"+race+"-first-150.png").toFile());renders++;
+   Bitmap last=first;for(int i=0;i<150;i++){h.clock+=100;last=h.draw();}
+   Ui113Harness.near(h.briefScroll,h.briefScrollLimit(box),"Briefing final scroll endpoint");verifyLine(h,last,h.glue.dialogue.lines(h.campaign.message,box.w).size()-1,"Briefing final line");
+   ImageIO.write(last.image,"png",out.resolve("briefing-"+race+"-last-150.png").toFile());renders++;h.glue.close();
+  }
+  return renders;
+ }
+}

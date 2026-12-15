@@ -1,0 +1,31 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -946,7 +946,7 @@
+ 			{U::Terran_Science_Vessel, T::Irradiate, O::CastIrradiate, true, "Irradiate", 'i'},
+ 			{U::Terran_Science_Vessel, T::EMP_Shockwave, O::CastEMPShockwave, false, "EMP Shockwave", 'e'},
+ 			{U::Terran_Battlecruiser, T::Yamato_Gun, O::FireYamatoGun, true, "Yamato Gun", 'y'},
+-			{U::Terran_Medic, T::Healing, O::HealMove, true, "Heal", 'e'},
++			{U::Terran_Medic, T::Healing, O::HealMove, true, "Heal", 'a'},
+ 			{U::Terran_Medic, T::Restoration, O::CastRestoration, true, "Restoration", 'r'},
+ 			{U::Terran_Medic, T::Optical_Flare, O::CastOpticalFlare, true, "Optical Flare", 'f'},
+ 			{U::Protoss_High_Templar, T::Psionic_Storm, O::CastPsionicStorm, false, "Psionic Storm", 't'},
+@@ -1977,6 +1977,8 @@
+ 			card_text += '\t'; card_text += (active_act >= 0 && (int)c.act == active_act) ? '1' : '0';
+ 			int command_icon = icon;
+ 			if (c.upg != UpgradeTypes::None) command_icon = get_upgrade_type(c.upg)->icon;
++            // Retail Medic BUTTON uses a cast icon distinct from Academy research.
++            else if (c.act == C_SPELL && c.tech == TechTypes::Restoration) command_icon = 367;
+ 			else if (c.tech != TechTypes::None) command_icon = get_tech_type(c.tech)->icon;
+ 			else if (c.act == C_CLOAK) command_icon = get_tech_type(unit_is_wraith(sel) ? TechTypes::Cloaking_Field : TechTypes::Personnel_Cloaking)->icon;
+ 			else if (c.act == C_DECLOAK) command_icon = get_tech_type(unit_is_wraith(sel) ? TechTypes::Cloaking_Field : TechTypes::Personnel_Cloaking)->icon + 1;
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -489,7 +489,7 @@
+         case 0x4234b0:c.act=C_TRAIN;c.ut=UnitTypes(b.act_arg);fallback=unit_name(c.ut);break;
+         case 0x423790:c.act=C_MORPH;c.ut=UnitTypes(b.act_arg);fallback=unit_name(c.ut);break;
+         case 0x423a40:c.act=C_SPELL;c.tech=TechTypes::None;fallback="Nuclear Strike";c.key='n';break;
+-        case 0x4239e0:c.act=C_SPELL;c.tech=TechTypes::Healing;fallback="Heal";c.key='e';break;
++        case 0x4239e0:c.act=C_SPELL;c.tech=TechTypes::Healing;fallback="Heal";c.key='a';break;
+         case 0x423aa0:c.act=C_RECHARGE;fallback="Recharge Shields";c.key='r';break;
+         case 0x423390:
+             c.act=C_FIGHTER;c.ut=unit_is_carrier(u)?UnitTypes::Protoss_Interceptor:unit_is_reaver(u)?UnitTypes::Protoss_Scarab:UnitTypes::None;

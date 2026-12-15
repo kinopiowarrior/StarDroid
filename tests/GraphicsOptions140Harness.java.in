@@ -1,0 +1,73 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+
+/** Execute exact graphics settings branches with minimal Android widget adapters. */
+public final class GraphicsOptions140Harness {
+ static int checks;
+ static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+ static final class Canvas{}
+ static final class ColorStateList{static Object valueOf(int color){return null;}}
+ static class LinearLayout{List<Object> children=new ArrayList<>();static final int HORIZONTAL=0;void addView(Object value){children.add(value);}void addView(Object value,Object params){children.add(value);}static class LayoutParams{LayoutParams(int a,int b,int c){}}}
+ static final class RadioButton{int id;boolean enabled=true;RadioButton(Object owner){}void setId(int value){id=value;}void setText(String s){}void setTextColor(int c){}void setButtonTintList(Object c){}void setEnabled(boolean value){enabled=value;}}
+ static final class RadioGroup extends LinearLayout{int checked;Listener listener;RadioGroup(Object owner){}void setOrientation(int o){}void check(int id){checked=id;if(listener!=null)listener.changed(this,id);}interface Listener{void changed(RadioGroup group,int checked);}void setOnCheckedChangeListener(Listener value){listener=value;}}
+ static final class Hd2SpritePack{static int count,writes;static boolean enabled;static int installedCount(File root,Set<String> files){return count;}static boolean enabled(File root){return enabled;}static void setEnabled(File root,boolean value)throws IOException{enabled=value;writes++;}}
+ static final class Hd2Catalog{static Set<String> files=new HashSet<>();}
+ static final class NativeBridge{static boolean eud;static int value(int a,int b){return a==41&&eud?1:0;}static void command(int a,int b,int c,int d,int e){}static void setRemasteredEffects(boolean b){}}
+ static final class NativeArt{static void setSmoothGraphics(boolean b){}}
+ static final class RendererSettings{static final int CPU=0,GPU=1;}
+ static final class ZoomPolicy113{static float limit(boolean a,float b){return b;}static float next(float b){return b;}}
+ static final class AppDiagnostics{static void recordFailure(String text,Exception error){throw new AssertionError(error);}}
+ static final class Widget{final String label;final Runnable action;boolean enabled=true;Widget(String l,Runnable a){label=l;action=a;}void setEnabled(boolean value){enabled=value;}}
+ static final class Hud{final Font menuSmall=new Font();static final class Font{void draw(Canvas c,String s,float x,float y,int w,int a,int color,int extra){}}}
+ static final class Game {
+  boolean multiplayerGame;int updates,applied,saves;String preparedHd2Directory="",activeHd2Directory="",hint="";long clock,hintUntil;boolean showGraphicsSwitch;
+  final ArrayList<Widget> buttons=new ArrayList<>();final Activity activity=new Activity();
+  void graphicsSettingsChanged133(){updates++;}
+  void applyHd2Selection(){applied++;activeHd2Directory=Hd2SpritePack.enabled?preparedHd2Directory:"";}
+  /* GAME_METHODS */
+ }
+ static final class Activity {
+  Game game;boolean importing,remasteredImportActive,remasteredCancelRequested;int refresh,renderers;String notice="";final List<Widget> actions=new ArrayList<>();LinearLayout panel;
+  boolean busy(){return importing;}File hd2SpriteRoot(){return new File("hd-fixture");}
+  LinearLayout section(LinearLayout parent,String title){panel=new LinearLayout();parent.addView(panel);return panel;}
+  void text(LinearLayout panel,String s,int size,int color){}
+  Widget button(LinearLayout panel,String title,Runnable run){Widget b=new Widget(title,run);actions.add(b);panel.addView(b);return b;}
+  void pickRemasteredGraphics(){}void showHome(){refresh++;}void showRendererSettings(LinearLayout p){renderers++;}
+  /* ACTIVITY_METHODS */
+ }
+ static final class Options {
+  int logicalWidth=640;String nearbyStatus="Different game files: STARDAT.MPQ, BROODAT.MPQ, patch_rt.mpq.\nImport the same copy of each listed file on both devices.";
+  final List<Widget> buttons=new ArrayList<>();String shown="",preparedHd2Directory="",modal="video";int returned;
+  final Hud hud=new Hud();int rendererMode,fps=60;boolean orderLines,wide,overCamera,allowZoom=true,smoothGraphics=true,showGraphicsSwitch,enhancedEffects=true,largeGroupIcons;float zoom=1;
+  void showMain(){returned++;}void saveSettings(){}void resizeWorld(){}void setRendererMode(int mode){rendererMode=mode;}void setWideMode(int mode){}
+  void panel(Canvas c,float x,float y,float w,float h){}void text(Canvas c,String text,float x,float y,float w,int a,int color){}
+  void body(Canvas c,String text,float x,float y,float w,float h){shown=text;}
+  void button(Canvas c,String text,float x,float y,float w,float h,Runnable run,boolean enabled){buttons.add(new Widget(text,run));}
+  void toggle(Canvas c,String text,boolean checked,float x,float y,Runnable run){buttons.add(new Widget(text,run));}
+  void option(Canvas c,String text,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  void radio(Canvas c,String text,boolean checked,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  void navigationOption(Canvas c,String text,float x,float y,float w,Runnable run){buttons.add(new Widget(text,run));}
+  Widget find(String text){for(Widget w:buttons)if(w.label.equals(text))return w;return null;}
+  /* ERROR_METHOD */
+  void video(){Canvas c=new Canvas();float x=0,y=0;buttons.clear();/* VIDEO */}
+ }
+ static RadioGroup modes(Activity a){for(Object v:a.panel.children)if(v instanceof RadioGroup)return(RadioGroup)v;return null;}
+ public static void main(String[]args)throws Exception {
+  for(int installed:new int[]{0,999})for(boolean mp:new boolean[]{false,true})for(boolean busy:new boolean[]{false,true}){
+   Hd2SpritePack.count=installed;Hd2SpritePack.enabled=false;Activity a=new Activity();a.game=new Game();a.game.multiplayerGame=mp;a.importing=busy;a.showBattlefieldSprites(new LinearLayout());
+   check(a.renderers==1,"CPU/GPU controls removed with HD modes");check(a.actions.size()==1&&a.actions.get(0).label.equals("Import Remastered graphics"),"Graphics diagnostics still shown or import missing");
+   RadioGroup m=modes(a);check((m!=null)==(installed>0),"Mode radios shown without installed HD");
+   if(m!=null){check(m.children.size()==2,"Graphics modes not exclusive pair");for(Object v:m.children)check(((RadioButton)v).enabled==!busy,"Multiplayer disables graphics choices");if(!busy){int before=Hd2SpritePack.writes;m.check(2);check(Hd2SpritePack.enabled&&Hd2SpritePack.writes==before+1&&a.game.updates==1,"HD radio not applied");m.check(1);check(!Hd2SpritePack.enabled&&a.game.updates==2,"Classic radio not applied");}}
+  }
+  for(boolean installed:new boolean[]{false,true})for(boolean mp:new boolean[]{false,true})for(boolean eud:new boolean[]{false,true}){
+   Hd2SpritePack.enabled=false;NativeBridge.eud=eud;Game g=new Game();g.multiplayerGame=mp;g.preparedHd2Directory=installed?"hd-fixture":"";g.switchGraphics(true);
+   check((g.applied==1)==(installed&&!eud),"Multiplayer local switch or absent-data/EUD guard incorrect");
+   if(installed&&!eud){g.switchGraphics(false);check(g.applied==2&&g.activeHd2Directory.isEmpty(),"Classic switch didn't apply");}
+   Options o=new Options();o.preparedHd2Directory=g.preparedHd2Directory;o.video();
+   check((o.find("Show SD/HD switch")!=null)==(installed&&!eud),"Switch setting shown without usable HD");check(o.find("Graphics diagnostics")==null,"In-game graphics diagnostics still visible");check(o.find("Large unit group icons")!=null,"Unrelated Video option lost");
+  }
+  Options error=new Options();error.buttons.add(new Widget("old",()->{}));error.drawNearbyError139(new Canvas());check(error.buttons.size()==1&&error.buttons.get(0).label.equals("Return to menu"),"New diagnostics button still in multiplayer error");check(error.shown.equals(error.nearbyStatus),"Specific multiplayer error truncated or replaced");error.buttons.get(0).action.run();check(error.returned==1,"Return to menu action broken");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"installedBusyMultiplayerCases\":8,\"liveSwitchEudCases\":8}");
+ }
+}

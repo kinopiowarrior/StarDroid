@@ -1,0 +1,13 @@
+--- a/game_types.h
++++ b/game_types.h
+@@ -668,7 +668,9 @@
+ 	const order_type_t* secondary_order_type = nullptr;
+ 	int damage_overlay_state;
+ 	fp8 hp_construction_rate;
+-	fp8 shield_construction_rate;
++	// Only shielded building initialization replaces this value. Keep a defined
++	// initial value while allowing recycled slots to retain their authored rate.
++	fp8 shield_construction_rate{};
+ 	int remaining_build_time;
+ 	int previous_hp;
+ 	std::array<unit_id, 8> loaded_units;

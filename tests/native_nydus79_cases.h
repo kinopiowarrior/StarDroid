@@ -82,8 +82,8 @@ static void cases(const char* broodwar,const char* starcraft) {
     Pairs second={{{3424,576},{3808,3776}}};
     check_custom(original,all);
     {auto x=original;for(size_t k=0;k<36;++k)std::swap(x[a+k],x[d+k]);check_custom(x,all);}
-    // The exit need not repeat the entrance's declaration.
-    {auto x=original;put16(x,b+10,0);put32(x,b+32,0);check_custom(x,all);}
+    // Both endpoints must repeat the reciprocal serial declaration.
+    {auto x=original;put16(x,b+10,0);put32(x,b+32,0);check_custom(x,second);}
     {auto x=original;put32(x,a+32,0x7ffffffe);put16(x,b+10,0);put32(x,b+32,0);check_custom(x,second);}
     {auto x=original;put32(x,a+32,get32(x,a));put32(x,b+32,get32(x,b));check_custom(x,second);}
     {auto x=original;x[b+16]=11;check_custom(x,second);}
@@ -91,11 +91,13 @@ static void cases(const char* broodwar,const char* starcraft) {
     // A->B<-C has no unique pairing, even when B has no declaration.
     {auto x=original;put16(x,b+10,0);put32(x,b+32,0);put32(x,c+32,get32(x,b));
         put16(x,d+10,0);put32(x,d+32,0);check_custom(x,{});}
-    // A->B->C<->D cannot be resolved by accepting whichever pair comes first.
-    {auto x=original;put32(x,b+32,get32(x,c));check_custom(x,{});}
+    // A->B->C<->D retains only the reciprocal C/D pair.
+    {auto x=original;put32(x,b+32,get32(x,c));check_custom(x,second);}
     {auto x=original;put32(x,d,get32(x,a));check_custom(x,{});}
-    {auto x=original;put16(x,a+10,0x200);put16(x,b+10,0x200);check_custom(x,second);}
+    {auto x=original;put16(x,a+10,0x200);put16(x,b+10,0x200);check_custom(x,all);}
+    {auto x=original;for(size_t p:r)put16(x,p+10,0);check_custom(x,all);}
+    {auto x=original;for(size_t p:r)put16(x,p+10,0xffff);check_custom(x,all);}
     {auto x=original;for(size_t p:r){put16(x,p+10,0);put32(x,p+32,0);}check_custom(x,{});}
-    std::cout<<"PASS custom UMS Nydus links: exact/reordered/one-sided pairs, missing/self/cross-owner/non-Nydus targets, conflicting/duplicate serials and absent/wrong link flags\n";
+    std::cout<<"PASS custom UMS Nydus links: exact/reordered reciprocal pairs, rejected one-sided/missing/self/cross-owner/non-Nydus targets, conflicting/duplicate serials and ignored link flags\n";
 }
 } // namespace nydus79

@@ -1,0 +1,87 @@
+package org.openbw.androidtest;
+
+import android.content.SharedPreferences;
+import java.util.*;
+
+final class MemoryPrefs133 implements SharedPreferences {
+ final Map<String,Integer>values=new HashMap<>();
+ public int getInt(String k,int d){return values.containsKey(k)?values.get(k):d;}
+ public Editor edit(){return new Editor(){String key;int value;public Editor putInt(String k,int v){key=k;value=v;return this;}public void apply(){values.put(key,value);}};}
+}
+class MemoryActivityBase133 {int superTrims,superLows;public void onTrimMemory(int level){superTrims++;}public void onLowMemory(){superLows++;}}
+final class MemoryActivity133 extends MemoryActivityBase133 {
+ MemorySurface133 game;int notices;String last="";
+ void rendererUnavailable(String message){notices++;last=message;}
+ /* ACTIVITY_METHODS */
+}
+final class NativeBridge {
+ static int profiles,trims,profile=-1,steps;static Thread worker;
+ static void owner(){MemoryOrchestration133Harness.check(Thread.currentThread()==worker,"Native memory update escaped render worker");}
+ static void setGraphicsMemoryProfile(int p){owner();profiles++;profile=p;}
+ static void trimGraphicsMemory(){owner();trims++;}
+ static void step(){steps++;}
+ static void command(int a,int b,int c,int d,int e){steps++;}
+ static void reset(){worker=Thread.currentThread();profiles=trims=steps=0;profile=-1;GraphicsMemory133.applies=GraphicsMemory133.trims=0;GraphicsMemory133.profile=-1;AppDiagnostics.failures=AppDiagnostics.pressures=0;}
+}
+final class GraphicsMemory133 {
+ static final int CLASSIC=0,BASE=1,EXPANDED=2;
+ static int selected=EXPANDED,applies,trims,profile=-1;
+ static int select(Object activity,boolean remastered){NativeBridge.owner();return remastered?selected:CLASSIC;}
+ static void apply(int p){NativeBridge.owner();applies++;profile=p;}
+ static void trim(){NativeBridge.owner();trims++;}
+}
+final class GpuPresenter132 {
+ final Thread owner=Thread.currentThread();final Object gate;int trims,closes;Throwable failure;
+ GpuPresenter132(Object gate){this.gate=gate;}
+ void trimHdResources(){MemoryOrchestration133Harness.check(Thread.currentThread()==owner&&Thread.holdsLock(gate),"GL trim lacks worker/current surface gate");trims++;if(failure instanceof Error)throw(Error)failure;if(failure!=null)throw(RuntimeException)failure;}
+ void close(){MemoryOrchestration133Harness.check(Thread.currentThread()==owner,"EGL closed off render worker");closes++;}
+}
+final class LegacyCanvas132 {int closes;void close(){closes++;}}
+final class AppDiagnostics {static int pressures,failures,lastLevel;static void memoryPressure(int level){pressures++;lastLevel=level;}static void recordFailure(String where,Throwable error){failures++;}}
+
+final class MemorySurface133 {
+ final MemoryPrefs133 prefs=new MemoryPrefs133();final MemoryActivity133 activity=new MemoryActivity133();final Object surfaceGate=new Object();final ArrayDeque<Runnable>tasks=new ArrayDeque<>();
+ int graphicsMemoryProfile133=-1,rendererMode=RendererSettings.GPU,surfaceEpoch132=3,presenterEpoch132=3,renderedEpoch132=3;
+ boolean surface=true,gpuFrame132=true,legacySurface132,multiplayerGame;
+ String activeHd2Directory="unchanged-HD-pack";
+ final long simulationHash=0x12345678L;final int selection=42;final double clock=9876;
+ GpuPresenter132 presenter132=new GpuPresenter132(surfaceGate);LegacyCanvas132 legacyCanvas132;
+ MemorySurface133(){activity.game=this;RendererSettings.write(prefs,rendererMode);}
+ void enqueue(Runnable r){tasks.add(r);}void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+ void refresh(boolean hd){refreshGraphicsMemory133(hd);}
+ /* SURFACE_METHODS */
+}
+
+public final class MemoryOrchestration133Harness {
+ static int checks;
+ static void check(boolean okay,String message){checks++;if(!okay)throw new AssertionError(message);}
+ static void ui(Runnable action)throws Exception{final Throwable[]failure=new Throwable[1];Thread thread=new Thread(()->{try{action.run();}catch(Throwable e){failure[0]=e;}},"fixture Android UI");thread.start();thread.join();if(failure[0]!=null)throw new AssertionError(failure[0]);}
+ static void unchanged(MemorySurface133 s,String style){check(s.activeHd2Directory.equals(style)&&s.simulationHash==0x12345678L&&s.selection==42&&s.clock==9876&&NativeBridge.steps==0,"Memory policy changed graphics or gameplay state");}
+ public static void main(String[]args)throws Exception{
+  NativeBridge.reset();MemorySurface133 s=new MemorySurface133();s.refresh(true);
+  check(s.graphicsMemoryProfile133==GraphicsMemory133.EXPANDED&&GraphicsMemory133.profile==2&&NativeBridge.profile==2&&GraphicsMemory133.applies==1&&NativeBridge.profiles==1,"Expanded budget not applied to both consumers");
+  s.refresh(true);check(GraphicsMemory133.applies==1&&NativeBridge.profiles==1&&NativeBridge.trims==0,"Unchanged profile repeatedly purged caches");
+  s.multiplayerGame=true;ui(()->s.activity.onTrimMemory(10));check(s.tasks.size()==1&&NativeBridge.trims==0&&s.presenter132.trims==0&&GraphicsMemory133.profile==2,"Activity trim performed synchronous GL/native work");
+  s.drain();check(s.graphicsMemoryProfile133==1&&GraphicsMemory133.profile==1&&NativeBridge.profile==1&&GraphicsMemory133.trims==1&&NativeBridge.trims==1&&s.presenter132.trims==1,"Multiplayer pressure did not downgrade/release all caches");
+  check(!s.gpuFrame132&&s.renderedEpoch132==-1&&s.rendererMode==RendererSettings.GPU&&RendererSettings.read(s.prefs)==RendererSettings.GPU&&s.activity.notices==0,"Successful trim lost renderer or kept stale frame");unchanged(s,"unchanged-HD-pack");
+  int calls=NativeBridge.profiles;ui(()->s.activity.onTrimMemory(5));check(s.tasks.isEmpty()&&NativeBridge.profiles==calls,"Moderate hint unnecessarily flushed graphics");
+  ui(()->s.activity.onTrimMemory(20));check(s.tasks.size()==1,"UI-hidden callback did not schedule trim");s.drain();check(NativeBridge.profiles==calls&&GraphicsMemory133.trims==2&&NativeBridge.trims==2,"Background trim skipped release or rewrote same profile");
+  ui(()->s.activity.onLowMemory());check(s.tasks.size()==1&&AppDiagnostics.lastLevel==80,"Low-memory callback not scheduled/reported");s.drain();check(GraphicsMemory133.trims==3&&s.activity.superLows==1&&s.activity.superTrims==3,"Activity lifecycle callbacks not delegated");unchanged(s,"unchanged-HD-pack");
+  s.activeHd2Directory="";int trims=NativeBridge.trims,gpuTrims=s.presenter132.trims;s.refresh(false);
+  check(GraphicsMemory133.profile==0&&NativeBridge.profile==0&&s.graphicsMemoryProfile133==0&&NativeBridge.trims==trims+1&&s.presenter132.trims==gpuTrims+1,"Classic selection did not purge HD caches");
+  check(s.rendererMode==RendererSettings.GPU&&s.presenter132.closes==0,"Classic cleanup disabled retained GPU presentation");unchanged(s,"");
+  s.surface=false;gpuTrims=s.presenter132.trims;trims=NativeBridge.trims;ui(s::trimGraphicsMemory133);s.drain();check(NativeBridge.trims==trims+1&&s.presenter132.trims==gpuTrims&&s.rendererMode==RendererSettings.GPU,"Absent Surface used stale EGL/reset preference");
+  s.surface=true;s.surfaceEpoch132++;ui(s::trimGraphicsMemory133);s.drain();check(s.presenter132.trims==gpuTrims&&s.rendererMode==RendererSettings.GPU,"Stale Surface epoch used EGL/reset preference");
+  MemoryActivity133 noGame=new MemoryActivity133();ui(()->{noGame.onTrimMemory(80);noGame.onLowMemory();});check(noGame.superTrims==1&&noGame.superLows==1,"No-game memory callback crashed/omitted parent callback");
+  for(boolean oom:new boolean[]{false,true}){
+   NativeBridge.reset();MemorySurface133 failed=new MemorySurface133();failed.multiplayerGame=true;failed.refresh(true);GpuPresenter132 context=failed.presenter132;
+   context.failure=oom?new OutOfMemoryError("trim fixture"):new IllegalStateException("trim fixture");ui(failed::trimGraphicsMemory133);check(context.trims==0,"Failed GL trim ran on callback thread");failed.drain();
+   check(context.trims==1&&context.closes==1&&failed.presenter132==null&&failed.legacySurface132,"Failed trim retained invalid EGL context");
+   check(failed.rendererMode==RendererSettings.CPU&&RendererSettings.read(failed.prefs)==RendererSettings.CPU&&failed.activity.notices==1,"Failed trim did not synchronize CPU fallback once");unchanged(failed,"unchanged-HD-pack");
+   ui(failed::trimGraphicsMemory133);failed.drain();check(context.trims==1&&context.closes==1&&failed.activity.notices==1,"Repeated trim retried failed context/notified twice");
+  }
+  NativeBridge.reset();MemorySurface133 classicFailure=new MemorySurface133();classicFailure.activeHd2Directory="";classicFailure.presenter132.failure=new IllegalStateException("Classic trim fixture");classicFailure.refresh(false);
+  check(classicFailure.graphicsMemoryProfile133==0&&classicFailure.rendererMode==RendererSettings.CPU&&classicFailure.presenter132==null&&GraphicsMemory133.profile==0,"Classic transition cleanup failure retained HD resources/mode");unchanged(classicFailure,"");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"queuedWorkerCleanup\":true,\"surfaceEpochGuard\":true,\"multiplayerTrimAllowed\":true,\"styleAndSimulationRetained\":true,\"classicPurgesHd\":true,\"failureFallsBackOnce\":true}");
+ }
+}

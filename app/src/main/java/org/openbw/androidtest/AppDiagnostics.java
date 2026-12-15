@@ -21,6 +21,7 @@ final class AppDiagnostics {
   private static volatile String savedNativeTrace = "No native stack captured yet.";
   private static volatile String exits = "Android exit history is loading; reopen Diagnostics shortly.";
   private static volatile String session = "Starting";
+  private static volatile String details159 = "Detailed diagnostic recording is off. Enable it in Diagnostics before reproducing a problem.";
   private static volatile String trim = "No memory-pressure callback in this process.";
   private static volatile boolean foreground;
   private static boolean installed;
@@ -53,6 +54,7 @@ final class AppDiagnostics {
 
   static void foreground(boolean value) { foreground = value; }
   static void session(String value) { session = ExitReport.bounded(value, 3500); }
+  static void details159(String value) { details159 = ExitReport.bounded(value, 60000); }
   static void memoryPressure(int level) {
     trim = new Date() + ": onTrimMemory level " + level + "; foreground=" + foreground;
   }
@@ -64,6 +66,12 @@ final class AppDiagnostics {
           + " (" + BuildConfig.VERSION_CODE + ")\nForeground: " + foreground
           + "\n" + memory() + "\n" + trim + "\n" + session;
       savedFailure = ExitReport.failure(heading, context, error);
+      // Keep the actual exception/stack first. Remaining space may retain the
+      // newest local events, never at the cost of the established crash report.
+      String history159 = details159;
+      if (history159.length() > 3000) history159 = history159.substring(history159.length() - 3000);
+      savedFailure += ExitReport.bounded("\nRecent diagnostic snapshot:\n" + history159,
+          Math.max(0, ExitReport.LIMIT - savedFailure.length()));
       if (lastFailure != null) {
         out = lastFailure.startWrite();
         out.write(savedFailure.getBytes(StandardCharsets.UTF_8));
@@ -98,7 +106,8 @@ final class AppDiagnostics {
     return "\nMemory now (not memory at the previous close):\n" + memory() + system
         + "\n" + trim + "\n\nPrevious process exits reported by Android:\n" + exits
         + "\n\nLast captured native stack (check its timestamp):\n" + savedNativeTrace
-        + "\n\nLast saved Java/renderer failure (check its timestamp):\n" + savedFailure + "\n";
+        + "\n\nLast saved Java/renderer failure (check its timestamp):\n" + savedFailure
+        + "\n\nDetailed diagnostic history:\n" + details159 + "\n";
   }
 
   private static synchronized void retainNativeTrace(String text) {

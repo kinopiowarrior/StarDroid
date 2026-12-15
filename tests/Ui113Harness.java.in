@@ -1,0 +1,150 @@
+package org.openbw.androidtest;
+import android.graphics.*;import android.view.*;import java.util.*;import java.io.*;import java.nio.file.*;import javax.imageio.ImageIO;import org.json.*;
+public final class Ui113Harness {
+ static int checks;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static void near(float a,float b,String why){check(Math.abs(a-b)<.01f,why+" "+a+" vs "+b);}
+ static class Button {RectF rect;Runnable action,longAction;boolean enabled=true,vertical,placementButton,controlGroup;java.util.function.Consumer<Float>slider;Button(RectF r){rect=r;action=()->{};}}
+ static class Controls {float pinchSpeed=1;int selectionButton=1;boolean pinchZoom=true,confirmBuild,minimapOrders,doubleTap,holdSelect,controlGroups;long miniHoldMs=400,doubleTapMs=250,holdMs=450;float panFactor(){return 1;}String dragGesture(long t){return "box";}}
+ static class Hover {void cancel(){}void begin(NativeHud.Hit h,float x,float y,long t){}void move(float x,float y,long t,float d){}NativeHud.Hit release(List<NativeHud.Hit>h,float x,float y,long t){return null;}}
+ static class Camera{void reset(){}}
+ static class Glue{NativeArt.Dialog layout;int hot;}
+ static class Desktop{int buttons;}
+ static class DesktopSettings{boolean wheelZoom=true,gridHotkeys;}
+ NativeHud hud;Glue glue;List<Button>buttons=new ArrayList<>();Button pressed;Controls controls=new Controls();Hover commandHover=new Hover();Camera cameraPan=new Camera(),eudDesktopScroll102=new Camera(),eudTouchScroll102=new Camera(),eudPadScroll102=new Camera();
+ int[] selectionMask113;NativeHud selectionMaskHud113;
+ int logicalWidth=640,resourcePercent=100,commandPercent=100,touchPercent=100,descriptionPercent=100;
+ String gesture="",scrollingList="",page="game",modal="",hint="",desktopPrimary="",padDragPage="",padDragModal="";Object pendingScreen;
+ boolean wide;int physicalWidth=640,physicalHeight=480;double accumulator;
+ boolean activeGame=true,placement,oneShotSelect,targeting,allowZoom=true,desktopInside=true,profileEditing,chatEditing,padPrecision,padNativeDrag,padTouchDrag;
+ float zoom=1,pinchZoom,pinchDistance,downX,downY,lastX,lastY,lastTapX,lastTapY,listStart,listVelocity,briefManual,briefScroll,mapOffset,missionOffset,profileOffset,replayOffset,desktopX,desktopY,padX,padY;
+ long downAt,lastTapAt,listMoveTime,desktopLastClickAt,padClickAt;double clock,briefManualUntil,hintUntil;int hoverButton,hintSupplyRace,desktopNativeButtons,padGroup;
+ int resizes,saves,miniCalls,aimCalls;Bitmap world=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);RectF placementButtonRow;
+ RectF mapViewport=new RectF(40,130,400,240),missionViewport=new RectF(),profileViewport=new RectF();List<String>profiles=new ArrayList<>();float mapDetailsLineHeight=16;
+ Desktop desktop=new Desktop();DesktopSettings desktopSettings=new DesktopSettings();GamepadControls gamepad=new GamepadControls();Map<Integer,Integer>gamepadHeld=new HashMap<>();
+ int controlGroupRows(){return 1;}float controlGroupScale(){return 1.5f;}
+ float lx(float x){return x;}float ly(float y){return y;}float physicalScale(){return 1;}
+ Object eudInput95;boolean replayGame;EudPointer105 eudPointer105=new EudPointer105();void eudPointerEvent105(int event,float x,float y){NativeBridge.command(44,event,(int)x,(int)y,1);}
+ void cancelGesture(){gesture="";pressed=null;NativeBridge.command(5,0,0,0,0);}
+ void updateHover(float x,float y,boolean leave){}float currentListOffset(){return 0;}void setListOffset(float n){}void panCamera(double x,double y){}
+ float briefScrollLimit(NativeArt.Widget w){return 0;}void syncControls(){}void saveSettings(){saves++;}void sfx(String s){}
+ void mini(float x,float y,boolean order){miniCalls++;}void aim(float x,float y){aimCalls++;}void placeBuilding(){}void centerPortrait(int n){}boolean activateCardCommand105(NativeHud.Hit h){return false;}
+ float mapMaxOffset(){return 0;}float missionMaxOffset(){return 0;}float replayMaxOffset(){return 0;}RectF replayListBounds(){return new RectF();}void scrollMapDetails(float n){}
+ boolean gamepadActionHeld(int a){return gamepadHeld.containsKey(a);}boolean gamepadDirection(int key){return false;}void back(){}void openMenu(){}void gamepadSettingsBack(){}void controlGroup(int n,boolean b){}
+ void resetGamepadDrag(){if(padNativeDrag)NativeBridge.command(5,0,0,0,0);padNativeDrag=padTouchDrag=false;}
+ void gamepadTouch(int a,long t){touch(new MotionEvent(a,padX,padY,t));}
+ /* PRODUCTION_METHODS */
+ void tap(float x,float y){touch(new MotionEvent(0,x,y,1000));touch(new MotionEvent(1,x,y,1050));}
+ static int commands(int code){int n=0;for(int[]c:NativeBridge.commands)if(c[0]==code)n++;return n;}
+ static int mouseUps(){int n=0;for(int[]c:NativeBridge.commands)if(c[0]==1&&c[1]==0)n++;return n;}
+ static void clear(){NativeBridge.commands.clear();}
+ void drawHud(){hud.commandScale=commandPercent/100f;hud.resourceScale=resourcePercent/100f;hud.descriptionScale=descriptionPercent/100f;hud.draw(new Canvas(Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888)),world,logicalWidth,zoom,0);}
+ static int pixels(Bitmap b,int color){int n=0;for(int y=0;y<b.getHeight();y++)for(int x=0;x<b.getWidth();x++)if(b.getPixel(x,y)==color)n++;return n;}
+ static void png(Bitmap b,java.nio.file.Path p)throws Exception{ImageIO.write(b.image,"png",p.toFile());}
+ public static void main(String[]args)throws Exception {
+  NativeBridge.root=Paths.get(args[0]);java.nio.file.Path out=Paths.get(args[1]);PortText.load(Files.newInputStream(Paths.get(args[2])));
+  NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+  NativeBridge.values.put(9,128);NativeBridge.values.put(10,64);NativeBridge.values.put(5,1);
+  Ui113Harness h=new Ui113Harness();NativeArt art=new NativeArt();int renders=0,visibleConsolePixels=0;
+  for(int race=0;race<3;race++) {
+   h.hud=new NativeHud(art,race,new JSONObject());
+   for(int width:new int[]{640,853,1040})for(int scale:new int[]{100,125,150}) {
+    h.logicalWidth=width;h.commandPercent=h.resourcePercent=scale;h.drawHud();
+    Bitmap rendered=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);h.hud.draw(new Canvas(rendered),h.world,width,1,0);
+    // Only lower console art is tested pixel-by-pixel; all nontransparent console
+    // regions over the world must own input, including wide mirrored joins.
+    for(int y=300;y<NativeHud.WORLD_BOTTOM;y++)for(int x=0;x<width;x++) {
+     if((rendered.getPixel(x,y)>>>24)!=0){visibleConsolePixels++;check(h.hud.blocksWorld113(x+.5f,y+.5f,width),"Visible HUD click-through race="+race+" width="+width+" x="+x+" y="+y);}
+    }
+    check(!h.hud.blocksWorld113(width/2,160,width),"World falsely blocked");
+    check(h.hud.blocksWorld113(width-10,4,width),"Resources allow click-through");
+    check(h.hud.blocksWorld113(width-100,480-126*scale/100f+4,width),"Blank scaled command grid allows click-through");
+    check(h.hud.blocksWorld113(12,350,width),"Minimap letterbox allows click-through");
+    check(!h.gamepadWorld(-1,100)&&!h.gamepadWorld(width,100),"Offscreen world selection");
+    clear();h.tap(width-100,480-126*scale/100f+4);check(commands(4)==0,"Tap behind command UI sent native action");
+    clear();h.tap(width-20,4);check(commands(4)==0,"Tap behind resources sent native action");
+    clear();h.tap(width/2,160);check(commands(4)==1,"Visible world tap lost");
+    clear();h.touch(new MotionEvent(0,width/2,160,1100));h.touch(new MotionEvent(2,width/2+20,185,1120));h.touch(new MotionEvent(1,width-20,370,1140));check(mouseUps()==0&&commands(5)>0,"Touch box committed behind UI");
+    clear();h.gesture="";h.touch(new MotionEvent(0,width/2,160,1200));h.touch(new MotionEvent(2,width-20,4,1220));h.touch(new MotionEvent(1,width/2,160,1240));check(commands(4)==0,"Gesture restarted after crossing UI");
+    clear();h.desktopPrimary="world";h.desktopNativeButtons=1;h.desktopX=width-10;h.desktopY=4;h.desktopCursor();check(h.desktopPrimary.isEmpty()&&h.desktopNativeButtons==0&&commands(5)==1,"Mouse drag behind UI not cancelled");
+    clear();h.padX=width/2;h.padY=160;h.gamepadClick(true);check(h.padNativeDrag,"Gamepad world press missing");h.padX=width-10;h.padY=4;h.gamepadClick(false);check(mouseUps()==0&&commands(5)>0,"Gamepad release behind UI selected");
+   }
+   h.hud.close();
+  }
+  h.hud=new NativeHud(art,1,new JSONObject());h.logicalWidth=1040;h.resourcePercent=h.commandPercent=150;h.drawHud();
+  h.buttons.add(new Button(new RectF(8,218,74,284)));clear();h.tap(40,240);check(commands(4)==0,"Selection button tap leaked to world");h.buttons.clear();
+  h.eudInput95=new Object();h.eudPointer105.touchMode=1;clear();h.tap(1030,4);check(commands(33)==0,"EUD touch click started behind UI");
+  clear();h.touch(new MotionEvent(0,500,160,1500));h.touch(new MotionEvent(1,1030,4,1520));check(commands(34)==1&&!h.eudPointer105.touchDown,"EUD held selection crossed UI");h.eudInput95=null;
+  NativeBridge.values.put(52,-200);NativeBridge.values.put(53,60);h.drawHud();check(!h.gamepadWorld(700,100),"EUD-relocated resources allow selection");NativeBridge.values.remove(52);NativeBridge.values.remove(53);h.drawHud();
+  String raynor="Raynor: Why are you doing this, Kerrigan? Look. I know about your past. I mean, I've heard the rumors. I know you were a part of those experiments with the Zerg, that Mengsk came and saved you, but you don't owe him this! Hell, I've saved your butt plenty of times!";
+  String kerrigan="Kerrigan: The Zerg are here. They are attacking the base. It suits you sometimes. Just not ... not now. I don't need to be rescued. I know what I'm doing. The Protoss are coming to destroy the entire planet, not just the Zerg. I know that because ... well I just know it. I am a Ghost, remember? Once we've dealt with the Protoss, we can do something about the Zerg. Arcturus will come around. I know he will.";
+  String custom="Custom map message: Mission objective updated. Protect Raynor and bring all surviving forces to the next checkpoint.\nThis second authored line must stay visible too.\n"+raynor;
+  int messageIndex=0;
+  for(String message:new String[]{raynor,kerrigan,custom}) {
+   for(int width:new int[]{640,853,1040})for(int scale:new int[]{100,125,150}) {
+    h.logicalWidth=width;h.descriptionPercent=h.commandPercent=h.resourcePercent=h.touchPercent=scale;h.controls.controlGroups=true;
+    float left=20+44*scale/100f,right=width-16,top=Math.max(38,18+30*1.5f),bottom=Math.min(360,480-126*scale/100f-10);
+    GameMessageLayout113 layout=GameMessageLayout113.fit(h.hud.small,message,left,top,right,bottom,scale/100f);
+    check(layout.top>=top-.01f&&layout.top+layout.height<=bottom+.01f,"Message clips first/last line");
+    check(layout.left>=left&&layout.left+layout.width*layout.scale<=right+.01f,"Message clips width");
+    String joined=String.join(" ",h.hud.small.lines(message,layout.width));check(joined.contains(messageIndex==1?"Kerrigan:":messageIndex==0?"Raynor:":"Custom map message:"),"Speaker or map prefix missing");
+    Bitmap actual=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);h.drawGameMessage113(new Canvas(actual),message);
+    // The rendered first line must contain pixels; this catches the screenshot's
+    // previous negative top / fixed clipping, not just measuring text lengths.
+    int firstPixels=0,lastPixels=0;
+    for(int y=(int)layout.top;y<Math.ceil(layout.top+(h.hud.small.height+1)*layout.scale);y++)for(int x=(int)left;x<right;x++)if((actual.getPixel(x,y)>>>24)!=0)firstPixels++;
+    for(int y=(int)(layout.top+(layout.lines-1)*layout.lineHeight*layout.scale);y<Math.ceil(layout.top+layout.height);y++)for(int x=(int)left;x<right;x++)if((actual.getPixel(x,y)>>>24)!=0)lastPixels++;
+    check(firstPixels>15&&lastPixels>0,"First/speaker or final line not rendered");
+    if(width==640||width==1040){
+      Bitmap scene=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(scene);Paint ground=new Paint();ground.setColor(0xff30363c);canvas.drawRect(0,0,width,480,ground);
+      h.hud.commandScale=h.commandPercent/100f;h.hud.resourceScale=h.resourcePercent/100f;h.hud.draw(canvas,h.world,width,1,0);
+      h.hud.selectionButton(canvas,new RectF(8,218,8+44*scale/100f,218+44*scale/100f),false);h.drawGameMessage113(canvas,message);
+      png(scene,out.resolve("message-"+messageIndex+"-"+width+"-"+scale+".png"));renders++;
+    }
+   }messageIndex++;
+  }
+  h.logicalWidth=640;h.descriptionPercent=150;h.commandPercent=150;h.hud.descriptionScale=h.hud.commandScale=1.5f;
+  String[] bc={"b","Battlecruiser","0","12","400","300","0","Control Tower, Physics Lab","Heavy air combat ship. Can attack ground and air units.","0","0","0","0","0","12","1"};
+  String description=CommandHint.describe(bc,"Control Tower, Physics Lab");check(description.contains("Control Tower")&&description.contains("Physics Lab"),"Full prerequisites absent");
+  Bitmap tooltip=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);h.hud.tooltip(new Canvas(tooltip),description,640);png(tooltip,out.resolve("battlecruiser-tooltip-150.png"));renders++;
+  for(int scale:new int[]{100,125,150}){float size=44*scale/100f;Bitmap b=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888);h.hud.selectionButton(new Canvas(b),new RectF(8,8,8+size,8+size),false);int minX=100,minY=100,maxX=-1,maxY=-1;
+   for(int y=0;y<100;y++)for(int x=0;x<100;x++)if(b.getPixel(x,y)==0xff52d878){minX=Math.min(x,minX);maxX=Math.max(x,maxX);minY=Math.min(y,minY);maxY=Math.max(y,maxY);}
+   check((maxY-minY+1)/size>.55f&&(maxY-minY+1)/size<.66f,"Cursor does not scale with button");check(Math.abs((minY+maxY)/2f-(8+size/2))<3,"Cursor not vertically centered");png(b,out.resolve("selection-"+scale+".png"));renders++;
+  }
+  // The transmitted native mask covers each drawn HUD point after zoom conversion.
+  h.logicalWidth=1040;h.commandPercent=h.resourcePercent=150;h.drawHud();h.buttons.add(new Button(new RectF(320,250,380,310)));
+  for(float z:new float[]{.5f,1,2,3}) {
+   h.zoom=z;clear();h.syncSelectionOcclusion113(true);check(commands(46)==1&&commands(47)>5,"Native mask not sent");
+   boolean covered=false;int px=(int)(350/z),py=(int)(280/z);
+   for(int[]cmd:NativeBridge.commands)if(cmd[0]==47&&px>=cmd[1]&&px<cmd[3]&&py>=cmd[2]&&py<cmd[4])covered=true;
+   check(covered,"Native mask misses UI unit at zoom "+z);clear();h.syncSelectionOcclusion113(false);check(commands(46)==0,"Unchanged mask resent every frame");
+  }
+  h.buttons.clear();h.zoom=1;
+  for(boolean allowed:new boolean[]{false,true})for(float requested:new float[]{.2f,.5f,1,1.25f,2,8,Float.NaN,Float.POSITIVE_INFINITY}) {
+   float v=ZoomPolicy113.limit(allowed,requested);check(v>=.5&&v<=3,"Zoom range invalid");if(!allowed)near(v,1,"Disabled zoom must always be100%");
+  }
+  h.logicalWidth=640;h.commandPercent=h.resourcePercent=100;h.drawHud();h.desktopX=300;h.desktopY=150;h.zoom=1;
+  for(boolean allowed:new boolean[]{false,true}) {
+   h.allowZoom=allowed;h.zoom=1;h.desktopWheel(2);near(h.zoom,allowed?1.2f:1,"Wheel zoom-in ignores lock");h.desktopWheel(-4);near(h.zoom,allowed?.8f:1,"Wheel zoom-out ignores lock");
+   h.zoom=1;h.gamepadHeld.clear();h.gamepadButton(GamepadControls.ZOOM_IN,true,1);h.gamepadButton(GamepadControls.ZOOM_IN,false,1);near(h.zoom,allowed?1.25f:1,"Gamepad zoom-in ignores lock");h.gamepadButton(GamepadControls.ZOOM_OUT,true,1);h.gamepadButton(GamepadControls.ZOOM_OUT,false,1);h.gamepadButton(GamepadControls.ZOOM_OUT,true,1);h.gamepadButton(GamepadControls.ZOOM_OUT,false,1);near(h.zoom,allowed?.75f:1,"Gamepad zoom-out ignores lock");
+   h.zoom=1;h.gesture="tap";h.touch(new MotionEvent(5,new float[]{220,320},new float[]{160,160},2000));h.touch(new MotionEvent(2,new float[]{170,370},new float[]{160,160},2020));near(h.zoom,allowed?2:1,"Pinch zoom-in ignores lock");h.touch(new MotionEvent(2,new float[]{245,295},new float[]{160,160},2040));near(h.zoom,allowed?.5f:1,"Pinch zoom-out ignores lock");h.touch(new MotionEvent(1,270,160,2050));
+  }
+  for(int width:new int[]{640,1040})for(float z:new float[]{.5f,1,2,3}) {
+   h.physicalWidth=width;h.physicalHeight=480;h.wide=width>640;h.zoom=z;h.resizeWorld();
+   check(h.logicalWidth==width,"Resize changed logical viewport");
+   check(h.world.getWidth()==Math.round(width/z)&&h.world.getHeight()==Math.round(480/z),"Framebuffer disagrees with zoom/input coordinates");
+   check(NativeBridge.resizeWidth==h.world.getWidth()&&NativeBridge.resizeHeight==h.world.getHeight(),"Java/native framebuffer sizes differ");
+   for(float x:new float[]{50,200,350,600}) {
+    int nativeX=(int)(x/z);float shownX=nativeX*width/(float)h.world.getWidth();
+    check(Math.abs(shownX-x)<=z+1,"Click/render mapping differs beyond one native pixel at "+z);
+   }
+  }
+  near(ZoomPolicy113.next(2),.5f,"Menu retains original zoom cycle");
+  renders+=BriefingUi113Harness.run(art,out);
+  System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("visibleConsolePixels",visibleConsolePixels).put("renders",renders).put("raceThemes",3).put("widths",new JSONArray(new int[]{640,853,1040})).put("interfaceScales",new JSONArray(new int[]{100,125,150})).put("fontDiagnostics",art.diagnostics()).toString());
+ }
+}
+class MapDetailsLayout {RectF description=new RectF(),panel=new RectF();MapDetailsLayout(int w){}}
+class GamepadControls {
+ static final int NONE=0,PRECISION=1,CLICK=2,CANCEL=3,MENU=4,ORDER=5,ATTACK=6,STOP=7,HOLD=8,LARVAE=9,PREVIOUS_GROUP=10,NEXT_GROUP=11,RECALL_GROUP=12,ASSIGN_GROUP=13,ZOOM_IN=14,ZOOM_OUT=15;
+ int action(int key){return key;}static int nextGroup(int n,int step){return(n+step+10)%10;}
+}

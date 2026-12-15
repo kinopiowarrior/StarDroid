@@ -1,0 +1,49 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -44,6 +44,13 @@
+     bool melee_ai=false; // Derived from game setup; survives restore on this instance.
+     bool original_ai112() const { return !melee_ai || melee_ai_level==3; }
+     bool custom_melee_ai112() const { return melee_ai && melee_ai_level<3; }
++    virtual bool ai_campaign_session137() const { return false; }
++    bool ai_campaign_defence137(int owner) const {
++        if(!original_ai112())return false;
++        if(ai_campaign_session137()||towns[owner].campaign)return true;
++        for(const auto& town:extra_towns[owner])if(town.campaign)return true;
++        return false;
++    }
+     struct request_policy112 {
+         int wanted_unit=-1;
+         bool default_build=true, farms_timing=true;
+@@ -2106,6 +2113,12 @@
+         if(!base && ut_worker(victim))for(auto* u:ptr(st.player_units[owner]))
+             if(ut_building(u)&&!unit_dying(u)&&units_distance(u,victim)<320){base=true;break;}
+         if(!base)return;
++        // Campaign garrisons already use the engine's local hit/acquisition
++        // response. The fallback below is a supplemental skirmish policy: it
++        // can drain twelve more distant idle guards on every repeated hit.
++        // Only an authored defenceuse/build composition may recruit a campaign
++        // army. Script attack waves and nearby retaliation remain unchanged.
++        if(ai_campaign_defence137(owner)&&!defence_scripted97[owner])return;
+         if(defence_scripted97[owner]||custom_melee_ai112())ai_note_defence97(owner,victim,source);
+         auto& alert=defence_alerts[owner];
+         if(alert.until<=ai_clock || !get_unit(alert.source)) {
+@@ -2116,6 +2129,9 @@
+     }
+     void ai_defend_legacy97(int owner) {
+         auto& alert=defence_alerts[owner];
++        // Also discard a still-pending fallback alert restored from an older
++        // save. Do not rewrite already-issued unit or mission-script orders.
++        if(ai_campaign_defence137(owner)){alert={};return;}
+         if(custom_melee_ai112()&&!base_defence_enabled){alert={};return;}
+         if(alert.until<=ai_clock||alert.wake>ai_clock)return;
+         auto* source=get_unit(alert.source);auto* victim=get_unit(alert.victim);
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -15,6 +15,7 @@
+ 		if (owner == my_player && state && !outcome) outcome = state == 5 ? 3 : state >= 3 ? 1 : 2;
+ 	}
+     int presentation_mission = 0;
++    bool ai_campaign_session137() const override { return presentation_mission!=0; }
+     bool use_map_settings = false;
+     bool network_scenario = false;
+     int scenario_view_player = -1; // Local replay view; never simulation or save state.

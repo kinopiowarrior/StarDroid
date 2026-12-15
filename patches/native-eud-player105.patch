@@ -1,0 +1,61 @@
+--- a/web/eud_player96.h
++++ b/web/eud_player96.h
+@@ -17,9 +17,29 @@
+     value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(byte(offset+i))<<(8*i);return true;
+ }
+ 
++// Only the actual force byte and bounded name storage are mutable. Player IDs,
++// controller and race remain native lifecycle fields. Validate the complete
++// DWORD before committing so a destructive reader can still restore a shadow.
++bool eud105_write_player105(uint32_t address,uint32_t value) {
++    uint32_t old=0;if(!eud96_readonly_player96(address,old))return false;
++    const unsigned player=(address-0x57eee0u)/36,offset=(address-0x57eee0u)%36;
++    for(unsigned i=0;i<4;++i){
++        const unsigned at=offset+i;const uint8_t next=uint8_t(value>>(8*i));
++        if(at<10&&next!=uint8_t(old>>(8*i)))return false;
++        if(at==10&&next>4)return false;
++        if(at==35&&next)return false;
++    }
++    for(unsigned i=0;i<4;++i){
++        const unsigned at=offset+i;const uint8_t next=uint8_t(value>>(8*i));
++        if(at==10)st.players[player].force=next;
++        else if(at>=11)st.eud95.player_names96[player][at-11]=next;
++    }
++    return true;
++}
++
+ // The packed replay header has a second roster at 0x6d0fd1. Maps such as
+ // Survive inspect its names instead of PlayerArray. Use the initial replay
+-// roster and canonical saved names, never a viewer-local display label.
++// roster and its original names, never a viewer-local label or mutable live name.
+ // The single preceding byte is the native replay template's zero extra byte;
+ // the last aligned word includes the first three bytes of player 0's color.
+ bool eud97_readonly_replay_roster97(uint32_t address,uint32_t& value) const {
+@@ -35,7 +55,8 @@
+         if(offset==8)return uint8_t(initial.controller);
+         if(offset==9)return uint8_t(initial.race);
+         if(offset==10)return uint8_t(initial.force);
+-        return st.eud95.player_names96[player][offset-11];
++        const auto& name=rep.player_names[player];
++        return offset-11<name.size()?uint8_t(name[offset-11]):0;
+     };
+     value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(byte(address+i))<<(8*i);
+     return true;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -271,6 +271,15 @@
+         if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {
+             if(reading)eud95_read_shadow.erase(shadow);
+             return;
++        }
++    }
++    if(address>=0x57eee0u&&address<0x57eee0u+12u*36u) {
++        uint32_t old=0;eud96_readonly_player96(address,old);
++        auto shadow=eud95_read_shadow.find(address);
++        const uint32_t candidate=merge(shadow==eud95_read_shadow.end()?old:shadow->second.second);
++        if(eud105_write_player105(address,candidate)) {
++            if(shadow!=eud95_read_shadow.end())eud95_read_shadow.erase(shadow);
++            invalidate_trigger_counts();return;
+         }
+     }
+     if(eud97_write_energy_reader97(address,value,mask))return;

@@ -1,0 +1,63 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Exact production frame-boundary handoff and menu/story refresh methods. */
+public final class GraphicsHandoff141Harness {
+ static int checks;static final List<String> events=new ArrayList<>();
+ static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static final class NativeBridge{
+  static boolean fail,eud;static int calls,trims;static String directory;static boolean enabled;
+  static int value(int a,int b){return a==41&&eud?1:0;}
+  static int setHd2Sprites(String path,boolean hd){events.add("native:"+path+":"+hd);calls++;directory=path;enabled=hd;return fail&&!path.isEmpty()?-1:path.isEmpty()?0:999;}
+  static void trimGraphicsMemory(){events.add("native-trim");trims++;}
+ }
+ static final class ClassicMovies140{static File root;static void configure(File value){root=value;}}
+ static final class RemasteredArt{static File root;static int configures;static void configure(File r){root=r;configures++;events.add("java:"+r);}static boolean enabled(){return root!=null;}}
+ static final class NativeArt{static int serial;final int id=++serial;}
+ static final class AppDiagnostics{static int errors;static void recordFailure(String s,Throwable t){errors++;}}
+ static final class Activity{File root;int unavailable;File hd2SpriteRoot(){return root;}void hd2Unavailable(){unavailable++;}}
+ static final class Presenter{int trims;boolean fail;void trimHdResources(){trims++;events.add("gpu-trim");if(fail)throw new IllegalStateException("injected context cleanup failure");}}
+ static final class Hover{int cancelled;void cancel(){cancelled++;}}
+ static final class NativePortrait{int refreshes;NativeArt art;void refreshGraphics(NativeArt a){art=a;refreshes++;}}
+ static final class NativeHud{int race,page,previous;NativePortrait portrait;NativeArt art;NativeHud(NativeArt a,int r,Object maps,NativePortrait p){art=a;race=r;portrait=p;portrait.refreshGraphics(a);}}
+ static final class StoryPage{int refreshes;}
+ static final class NativeGlue{
+  final NativeArt art;final String name,paletteName;boolean slide,exiting,selectedStart,presentedStartHot;int hot=-1,closes;float viewportSide;double elapsed,animationElapsed;
+  static final class Widget{int id;Widget(int i){id=i;}}
+  static final class Spec{String name;Spec(String n){name=n;}}
+  static final class Layer{Widget widget;Spec spec;double hotTime;boolean wasHot;Layer(int id,String name){widget=new Widget(id);spec=new Spec(name);}}
+  List<Layer> layers=new ArrayList<>();
+  NativeGlue(NativeArt a,String n,String p,boolean s){art=a;name=n;paletteName=p;slide=s;layers.add(new Layer(13,"start"));layers.add(new Layer(13,"hover"));layers.add(new Layer(20,"replay"));}
+  void close(){closes++;events.add("old-menu-close");}
+  /* GLUE_REFRESH */
+ }
+ static final class RemasteredStory{
+  NativeArt art;boolean closed,ready=true;double elapsed=12000,readyElapsed=10500;int index=3,enters,fonts;final List<Integer> pages=Arrays.asList(1,2,3,4,5);
+  void fonts141(){fonts++;}void enter(){enters++;elapsed=readyElapsed=0;ready=false;}
+  /* STORY_REFRESH */
+ }
+ static final class Surface{
+  final Activity activity=new Activity();String activeHd2Directory="",preparedHd2Directory="",activeInterfaceDirectory="";boolean activeGame=true;Object world=new Object(),commandMaps=new Object(),desktopHudHit=new Object(),titleArtwork=new Object();NativeArt art=new NativeArt();NativeHud hud;NativeGlue glue;final List<NativePortrait> briefMovies=new ArrayList<>();final List<StoryPage> story=new ArrayList<>();RemasteredStory remasteredStory;final Map<Integer,String> menuLayouts=new HashMap<>();final Hover commandHover=new Hover();
+  boolean surface=true,gpuFrame132=true,legacySurface132;long presenterEpoch132=2,surfaceEpoch132=2,renderedEpoch132=7;Object surfaceGate=new Object();Presenter presenter132=new Presenter();int resize,titleRefresh,rendererFailures;boolean memoryHd;
+  Surface(){hud=new NativeHud(art,1,commandMaps,new NativePortrait());hud.page=5;hud.previous=8;glue=new NativeGlue(art,"glurdyt","palrt",true);glue.elapsed=333;glue.animationElapsed=12000;glue.hot=13;glue.selectedStart=true;glue.layers.get(1).hotTime=750;glue.layers.get(1).wasHot=true;briefMovies.add(new NativePortrait());briefMovies.add(null);story.add(new StoryPage());remasteredStory=new RemasteredStory();menuLayouts.put(1,"cached");}
+  void refreshGraphicsMemory133(boolean enabled){memoryHd=enabled;events.add("memory:"+enabled);}
+  void allocateWorldBitmap(){resize++;}void refreshTitleArtwork141(){titleRefresh++;}void refreshStoryArtwork141(StoryPage page){page.refreshes++;}
+  void closePresenter132(){presenter132=null;}void rendererFailure132(String reason){rendererFailures++;}
+  /* SURFACE_METHODS */
+ }
+ static File fixture(File parent,String name)throws Exception{File root=new File(parent,name);root.mkdirs();File pack=new File(root,"pack-fixture");pack.mkdirs();Files.write(new File(pack,"main_000.anim").toPath(),new byte[]{1});new File(pack,"carbot-render141").mkdir();Files.write(new File(pack,"carbot-ready141").toPath(),new byte[]{1});Hd2SpritePack.select(root,pack,true,false);return root;}
+ public static void main(String[]args)throws Exception{
+  File all=new File(args[0]);all.mkdirs();File root=fixture(all,"live");Surface s=new Surface();s.activity.root=root;s.applyHd2Selection();String base=Hd2SpritePack.current(root).getAbsolutePath();check(s.activeHd2Directory.equals(base)&&RemasteredArt.root.equals(new File(base)),"Initial HD selection not activated");
+  NativeGlue old=s.glue;NativePortrait portrait=s.hud.portrait;old.elapsed=412;old.animationElapsed=38422;old.hot=13;old.exiting=true;old.selectedStart=true;old.presentedStartHot=true;old.viewportSide=123.5f;old.layers.get(0).hotTime=100;old.layers.get(1).hotTime=750;old.layers.get(1).wasHot=true;s.hud.page=5;s.hud.previous=8;int portraitRefreshes=portrait.refreshes,briefRefreshes=s.briefMovies.get(0).refreshes,resize=s.resize,trims=NativeBridge.trims;double reading=s.remasteredStory.readyElapsed;int storyIndex=s.remasteredStory.index;s.desktopHudHit=new Object();s.gpuFrame132=true;s.renderedEpoch132=88;events.clear();
+  Hd2SpritePack.setCarbot(root,true);s.applyHd2Selection();String cartoon=new File(base,"carbot-render141").getAbsolutePath();check(s.activeHd2Directory.equals(cartoon)&&s.preparedHd2Directory.equals(cartoon),"Carbot native root not selected");check(NativeBridge.directory.equals(cartoon)&&NativeBridge.enabled,"Native selection wrong");check(RemasteredArt.root.equals(new File(cartoon)),"Java selection wrong");check(ClassicMovies140.root.equals(new File(base)),"Classic movie root moved into Carbot view");check(events.indexOf("native-trim")<events.indexOf("native:"+cartoon+":true")&&events.indexOf("gpu-trim")<events.indexOf("native:"+cartoon+":true"),"Old caches retired after new native pack");check(NativeBridge.trims==trims+1&&!s.gpuFrame132&&s.renderedEpoch132==-1,"GPU frame not invalidated");check(s.resize==resize+1&&s.hud.portrait==portrait&&portrait.refreshes==portraitRefreshes+1&&s.hud.page==5&&s.hud.previous==8,"HUD/portrait state lost on style switch");check(s.desktopHudHit==null&&s.commandHover.cancelled>0,"Old HUD input geometry retained");check(s.glue!=old&&old.closes==1&&s.glue.art==s.art,"Menu didn't reopen new artwork/close old decoder");check(s.glue.elapsed==412&&s.glue.animationElapsed==38422&&s.glue.hot==13&&s.glue.exiting&&s.glue.selectedStart&&s.glue.presentedStartHot&&s.glue.viewportSide==123.5f,"Menu transition/hover clock reset");check(s.glue.layers.get(0).hotTime==100&&s.glue.layers.get(1).hotTime==750&&s.glue.layers.get(1).wasHot,"Layer clocks mixed or reset");check(s.menuLayouts.isEmpty()&&s.briefMovies.get(0).refreshes==briefRefreshes+1&&s.titleRefresh>0&&s.story.get(0).refreshes>0,"Existing screen art not invalidated");check(s.remasteredStory.readyElapsed==reading&&s.remasteredStory.index==storyIndex&&!s.remasteredStory.ready,"Story reading position advanced or reset while decoder reopens");
+  trims=NativeBridge.trims;int calls=NativeBridge.calls,configures=RemasteredArt.configures;s.applyHd2Selection();check(NativeBridge.trims==trims&&NativeBridge.calls==calls&&RemasteredArt.configures==configures,"Unchanged selection reloads assets every frame");
+  Hd2SpritePack.setEnabled(root,false);s.applyHd2Selection();check(s.activeHd2Directory.isEmpty()&&s.preparedHd2Directory.equals(cartoon)&&!s.memoryHd&&RemasteredArt.root==null&&!NativeBridge.enabled,"Classic mode kept active HD rendering");check(Hd2SpritePack.selection(root).carbot,"Classic mode discarded preferred artwork");configures=RemasteredArt.configures;Hd2SpritePack.setCarbot(root,false);s.applyHd2Selection();check(s.activeHd2Directory.isEmpty()&&s.preparedHd2Directory.equals(base)&&!s.memoryHd&&RemasteredArt.configures==configures,"Choosing artwork while Classic enabled HD interface");
+  Hd2SpritePack.setEnabled(root,true);NativeBridge.eud=true;s.applyHd2Selection();check(RemasteredArt.root==null&&s.activeInterfaceDirectory.isEmpty(),"EUD map acquired HD interface");NativeBridge.eud=false;s.applyInterfaceGraphicsPolicy();check(RemasteredArt.root.equals(new File(base)),"Non-EUD interface wasn't restored");
+  NativeBridge.fail=true;Hd2SpritePack.setCarbot(root,true);s.applyHd2Selection();check(!Hd2SpritePack.enabled(root)&&s.activeHd2Directory.isEmpty()&&s.preparedHd2Directory.isEmpty()&&s.activity.unavailable==1&&!s.memoryHd&&RemasteredArt.root==null,"Rejected native pack did not safely return to Classic");NativeBridge.fail=false;
+  Surface stale=new Surface();stale.presenterEpoch132=3;stale.releaseGraphicsCaches133();check(stale.presenter132.trims==0&&!stale.gpuFrame132,"Touched stale GL context");Surface absent=new Surface();absent.surface=false;absent.releaseGraphicsCaches133();check(absent.presenter132.trims==0,"Touched absent GL surface");Surface failure=new Surface();failure.presenter132.fail=true;failure.releaseGraphicsCaches133();check(failure.presenter132==null&&failure.legacySurface132&&failure.rendererFailures==1,"GL cleanup failure didn't fall back cleanly");
+  RemasteredStory closed=new RemasteredStory();closed.closed=true;NativeArt a=new NativeArt();closed.refreshGraphics141(a);check(closed.art==null&&closed.enters==0&&closed.fonts==0,"Closed story reopened during refresh");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"physicalAndroidTested\":false}");
+ }
+}

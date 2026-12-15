@@ -1,0 +1,75 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1040,6 +1040,7 @@
+ 		case U::Protoss_Reaver: return 'v'; case U::Protoss_Observer: return 'o';
+ 		case U::Protoss_Scout: return 's'; case U::Protoss_Carrier: return 'c';
+ 		case U::Protoss_Arbiter: return 'a'; case U::Protoss_Corsair: return 'o';
++		case U::Zerg_Infested_Terran: return 'i';
+ 		case U::Zerg_Drone: return 'd'; case U::Zerg_Zergling: return 'z';
+ 		case U::Zerg_Hydralisk: return 'h'; case U::Zerg_Mutalisk: return 'm';
+ 		case U::Zerg_Overlord: return 'o'; case U::Zerg_Queen: return 'q';
+@@ -1705,11 +1706,27 @@
+ 		}
+ 		for (size_t i = 0; i != game_st.tech_types.vec.size(); ++i) {
+ 			const tech_type_t* te = get_tech_type((TechTypes)i);
+-			if (!unit_can_research(u, te)) continue;
++			const bool can = unit_can_research(u, te);
++			// The Den's stock Lurker Aspect button is dim until a Lair or Hive exists.
++			// An authored requirements program still controls its own availability.
++			const bool needs_lair = !can && te->id == TechTypes::Lurker_Aspect
++			    && unit_is(u, UnitTypes::Zerg_Hydralisk_Den) && u_completed(u)
++			    && !unit_is_disabled(u) && !u_hallucination(u) && !unit_is_constructing(u)
++			    && !unit_is_researching(u) && !unit_is_upgrading(u)
++			    && player_tech_available(u->owner, te->id) && !player_has_researched(u->owner, te->id)
++			    && !player_is_researching(u->owner, te->id)
++			    && !player_has_completed_unit(u->owner, UnitTypes::Zerg_Lair)
++			    && !player_has_completed_unit(u->owner, UnitTypes::Zerg_Hive)
++			    && eud95_requirements95(2, unsigned(te->id), u) < 0;
++			if (!can && !needs_lair) continue;
+ 			const char* nm = tech_name(te);
+ 			char k = bw_research_key(te->id);
+ 			if (k) for (auto& c : card) if (c.key == k) { k = 0; break; }
+-			cmd_t research{k ? k : pick_key(nm), nm, C_RESEARCH, UnitTypes::None, true, te->id};
++			cmd_t research{k ? k : pick_key(nm), nm, C_RESEARCH, UnitTypes::None, can, te->id};
++			if (te->id == TechTypes::Lurker_Aspect) {
++				research.eud_icon95 = int(UnitTypes::Zerg_Lurker);
++				if (needs_lair) research.req = UnitTypes::Zerg_Lair;
++			}
+ 			// The Fleet Beacon shows Develop Disruption Web; the Corsair casts
+ 			// it with the adjacent icon from techdata.dat.
+ 			if (te->id == TechTypes::Disruption_Web) research.eud_icon95 = 368;
+@@ -1787,8 +1804,10 @@
+         // Hatchery-family building can still select its independent larvae.
+         // Selection must not issue an order or cancel the research in progress.
+         if (ut_building(u) && (unit_is_researching(u) || unit_is_upgrading(u))) {
+-            if (unit_is_hatchery(u) && u_completed(u) && u_grounded_building(u))
++            if (unit_is_hatchery(u) && u_completed(u) && u_grounded_building(u)) {
+                 card.push_back({pick_key("Select"), "Select Larva", C_SELECT, U::Zerg_Larva});
++                card.push_back({'r', "Set Rally Point", C_RALLY, U::None});
++            }
+             card.push_back({'\x1b', "Cancel", C_CANCEL, U::None, true,
+                 TechTypes::None, UpgradeTypes::None,
+                 uint16_t(unit_is_researching(u) ? 49 : 51)});
+@@ -1907,6 +1926,8 @@
+ 		}
+ 		else if (pending_worker_construction(u))
+ 			cancel_op = 32;   // pending worker build: cancel queue AND its walk to the site
++		else if (unit_is_egg(u))
++			cancel_op = 25; // All three egg BUTTONSETs show Cancel, even a scenario-placed egg.
+ 		else if (unit_race(u) == race_t::zerg && !u_completed(u) && !u->build_queue.empty()
+ 		         && !(game_st.hero_mode && unit_is(u,U::Zerg_Evolution_Chamber)))
+ 			cancel_op = 25;
+@@ -2180,7 +2201,12 @@
+             card_text += format("\t%d\t%d\t%d", energy, supply,
+                 supply && c.ut != UnitTypes::None ? int(unit_race(get_unit_type(c.ut))) : int(unit_race(sel)));
+             // Fields 16/17 identify the exact command behind the host's grid slot.
+-            card_text += format("\t%d\t%d\t%d", int(&c - card.data()), command_token(c), c.eud_slot95);
++            // An unfinished Infested Command Center uses mutation card 234's
++            // second slot for Rally. Its completed, grounded card uses slot six.
++            int slot = c.eud_slot95;
++            if (slot < 0 && c.act == C_RALLY && unit_is(sel, UnitTypes::Zerg_Infested_Command_Center)
++                && !u_completed(sel)) slot = 1;
++            card_text += format("\t%d\t%d\t%d", int(&c - card.data()), command_token(c), slot);
+ 		}
+ 	}
+ 

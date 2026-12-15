@@ -1,0 +1,40 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -369,6 +369,7 @@
+ 	virtual int on_scenario_action(int owner, const trigger::action& a) { return a.time_n; }
+     virtual bool scenario_transmission_applicable(int owner, const trigger::action& a) const { return true; }
+ 	virtual bool scenario_units_paused() const { return false; }
++    virtual int scenario_elapsed_seconds() const { return st.current_frame / 16; }
+ 	virtual int on_scenario_condition(int owner, const trigger::condition& c) const { return -1; }
+     virtual void apply_scenario_unit_properties(unit_t*, int) {}
+ 	virtual void on_scenario_kill(int owner, const unit_t* u) {}
+@@ -19398,7 +19399,7 @@
+ 			return trigger_count_comparison(c, count);
+ 		}
+ 		case 12: // elapsed time
+-			return trigger_count_comparison(c, st.current_frame / 16);
++			return trigger_count_comparison(c, scenario_elapsed_seconds());
+ 		case 14: // opponents
+ 			return trigger_count_comparison(c, trigger_opponent_count(owner, c.group));
+ 		case 23: return false; // never
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -92,12 +92,17 @@
+ 	a_string events;
+ 	std::function<const a_vector<uint8_t>&(int)> sound_file;
+ 	bool scenario_units_paused() const override { return units_paused; }
++    int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+ 	static unsigned u32(const uint8_t* p) { return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24; }
+ 	void campaign_tick() {
+         // Classic trigger time is sixteen simulation frames per game second,
+         // independently of wall-clock game speed. Preserve millisecond storage
+         // for old native saves and the existing presentation interface.
+-        if (!timer_paused && countdown_ms > 0 && (st.current_frame + 1) % 16 == 0) {
++        // Pause Game freezes the game clock but leaves trigger Wait slots running.
++        // Keep the partial second so resuming cannot shorten the countdown.
++        if (units_paused) ++scenario_paused_frames;
++        if (!units_paused && !timer_paused && countdown_ms > 0
++            && (st.current_frame + 1 - scenario_paused_frames) % 16 == 0) {
+             countdown_ms = std::max(0, countdown_ms - 1000);
+             if (!countdown_ms) st.trigger_timer = 1;
+         }

@@ -1,0 +1,145 @@
+[
+  {
+    "filename": "eud99-terrain-runtime.scx",
+    "packPath": "Regression tests/Terrain live memory.scx",
+    "generator": "tests/create_eud_terrain99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-terrain100.json",
+    "nativeStep": "terrain",
+    "authoredBehavior": "Triggers write live VF4 terrain attributes, cached megatiles and tile flags.",
+    "harnessBehavior": "Rendering/minimap comparisons, full terrain-bank boundaries, path-cache separation, movement, save and replay assertions run in the native harness.",
+    "modeNotes": "Small two-player regression scene; not a campaign or a completed community game."
+  },
+  {
+    "filename": "eud99-terrain-odd.scx",
+    "packPath": "Regression tests/Terrain odd 33x33.scx",
+    "generator": "tests/create_eud_terrain99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-terrain100.json",
+    "nativeStep": "terrain",
+    "authoredBehavior": "Provides an original 33x33 map and an inert EUD marker.",
+    "harnessBehavior": "Final-tile WORD/byte/masked writes, adjacent-boundary rejection and saved-state checks are injected by the native harness; they are not automatic in this scene.",
+    "modeNotes": "Use this scene to inspect the odd map dimensions; see the native tests for boundary operations."
+  },
+  {
+    "filename": "eud99-timing.scx",
+    "packPath": "Regression tests/Timing speed and waits.scx",
+    "generator": "tests/create_eud_timing99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-timing100.json",
+    "nativeStep": "timing",
+    "authoredBehavior": "Triggers inspect Classic/Modern timing values, update a death counter and change the fastest speed interval from 21 to 7 to 42 milliseconds around waits.",
+    "harnessBehavior": "Movement commands, provider-rate cases, effective timing assertions, saves and replay comparisons are automated by the native harness.",
+    "modeNotes": "Run with either explicit EUD timing profile; the scene has two authored human slots."
+  },
+  {
+    "filename": "eud99-data-runtime.scx",
+    "packPath": "Regression tests/Shared data memory.scx",
+    "generator": "tests/create_eud_data99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-data100.json",
+    "nativeStep": "data",
+    "authoredBehavior": "Triggers write example words in the bounded BWGame tail and all seven image filename-index columns, then increment a counter after checking the result of a masked write.",
+    "harnessBehavior": "The full 7401-word sweep, collision/generation checks, cached damage consumer, malformed saves, dormant requirements, movement and exact replay checks run in the native harness.",
+    "modeNotes": "Most state changes are internal memory values rather than visible objectives; this is a focused regression scene."
+  },
+  {
+    "filename": "owners99-eud-solo.scx",
+    "packPath": "Regression tests/Closed owners solo.scx",
+    "generator": "tests/create_eud_owners99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-owners100.json",
+    "nativeStep": "owners",
+    "authoredBehavior": "Creates a Valkyrie for closed P5, verifies Command/Bring, gives it to P11, edits the newly allocated CUnit move target, creates for a closed CurrentPlayer and checks All Players filtering.",
+    "harnessBehavior": "Additional selector truth tables, defeated-player cases, native movement, save continuation and replay comparisons run in the native harness.",
+    "modeNotes": "Solo variant: play as P1 and close the second authored human slot. Its authored CUnit target intentionally matches that allocation layout."
+  },
+  {
+    "filename": "owners99-eud-network.scx",
+    "packPath": "Regression tests/Closed owners multiplayer.scx",
+    "generator": "tests/create_eud_owners99.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-owners100.json",
+    "nativeStep": "owners",
+    "authoredBehavior": "Exercises the same closed-owner Create/Give and CUnit edits with both authored human slots occupied.",
+    "harnessBehavior": "Additional selector truth tables, defeated-player cases, native movement, save continuation and replay comparisons run in the native harness.",
+    "modeNotes": "Multiplayer variant: keep P1 and P2 occupied. Its authored CUnit target intentionally differs from the solo scene."
+  },
+  {
+    "filename": "eud-colors99.scx",
+    "packPath": "Regression tests/Authored color 22.scx",
+    "generator": "tests/create_eud_colors99.py",
+    "recipe": "file",
+    "nativeReport": "validation/eud-save100.json",
+    "nativeStep": "native",
+    "authoredBehavior": "The original EUD save-regression scene uses genuine COLR bytes [22,1,2,3,4,22,22,22]. Out-of-palette colors retain the existing bounded owner-color display fallback.",
+    "harnessBehavior": "Movement, saved-state continuation, three replay viewpoints under both timing profiles, accepted color255 headers and rejected malformed/non-UMS color headers are driven by the native harness. Invalid-header tests are not embedded in the map.",
+    "modeNotes": "This scene tests raw color identity and replay admission; it does not reproduce the original executable's adjacent-palette-memory visual effects."
+  },
+  {
+    "filename": "eud100-weapon-staging.scx",
+    "packPath": "Regression tests/Encoded weapon and collision data.scx",
+    "generator": "tests/create_eud_staging100.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-staging100.json",
+    "nativeStep": "data",
+    "authoredBehavior": "Triggers temporarily encode then restore the Marine weapon hit byte before combat and retain an encoded unused weapon byte, incrementing a counter after checking it.",
+    "harnessBehavior": "All 130 weapon bytes and 228 signed collision extents, explicit rejection when an invalid effect is consumed, packed atomic writes, saves and exact replay checks are driven by the native harness.",
+    "modeNotes": "This is an internal-memory regression scene, not a completed community game."
+  },
+  {
+    "filename": "eud-replay-controls100.scx",
+    "packPath": "Regression tests/Replay controls.scx",
+    "generator": "tests/create_eud_replay100.py",
+    "recipe": "single",
+    "nativeReport": "validation/eud-replay100.json",
+    "nativeStep": "native",
+    "authoredBehavior": "Triggers install three stock replay callbacks on a Marine command card. Replay controls remain disabled during live play.",
+    "harnessBehavior": "The harness records this unchanged map and checks authored pause, speed and seek callbacks during playback with exact simulation hashes.",
+    "modeNotes": "Android uses its existing replay panel instead of the map-authored playback layout."
+  },
+  {
+    "filename": "eud100-standalone-flingy.scx",
+    "packPath": "Regression tests/Standalone moving animation.scx",
+    "generator": "tests/create_eud_iscript100.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-iscript100.json",
+    "nativeStep": "iscript",
+    "authoredBehavior": "Triggers replace the iscript catalog; the Marine animation periodically spawns an independent moving flingy, clears the local cursor and repeats after a 100-frame wait.",
+    "harnessBehavior": "Native movement, death, reuse, pool bounds, saved continuation and exact replay viewpoints are asserted by the harness.",
+    "modeNotes": "This scene intentionally changes animation scripts and is intended for compatibility testing. Pan to the center of the 64 by 64 map using the minimap; repeated effects appear around the Marine every 100 frames."
+  },
+  {
+    "filename": "zlib-mixed100.scx",
+    "packPath": "Regression tests/Zlib mixed encrypted archive.scx",
+    "generator": "tests/create_mpq_zlib100.py",
+    "recipe": "codec",
+    "nativeReport": "validation/mpq-zlib100.json",
+    "nativeStep": "regression-map-extraction",
+    "authoredBehavior": "A small original EUD scene is stored in a real encrypted MPQ using zlib and mixed PKWARE/zlib sectors plus a checksum-offset table.",
+    "harnessBehavior": "The native archive reader extracts the exact scene bytes and is checked against independent Python codecs, malformed inputs and output bounds under sanitizers.",
+    "modeNotes": "This verifies archive compatibility. Codec tests do not independently claim additional gameplay or a completed playthrough."
+  },
+  {
+    "filename": "vision100-eud.scx",
+    "packPath": "Regression tests/Parasite and blindness vision.scx",
+    "generator": "tests/create_eud_vision100.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-vision100.json",
+    "nativeStep": "vision",
+    "authoredBehavior": "At authored frame milestones, triggers update an Observer parasite and blindness mask, then clear both masks while advancing a death counter.",
+    "harnessBehavior": "The harness checks real vision, byte and masked writes, all player bits, unchanged neighboring fields, malformed writes, saves and exact replay.",
+    "modeNotes": "This tests supported vision masks; it does not extend sight radii above 11."
+  },
+  {
+    "filename": "session100-eud.scx",
+    "packPath": "Regression tests/Packed session metadata.scx",
+    "generator": "tests/create_eud_session100.py",
+    "recipe": "directory",
+    "nativeReport": "validation/eud-session100.json",
+    "nativeStep": "session",
+    "authoredBehavior": "Eight authored player triggers inspect the packed session word, perform subtract-and-restore reads, and expose race, player count and solo state through death counters.",
+    "harnessBehavior": "The harness verifies owner-local race, human and computer session counts, explicit timing profiles, restored-read validation, saved continuation and exact replay viewpoints.",
+    "modeNotes": "Use solo or multiplayer with the original player slots. This is an internal metadata regression scene."
+  }
+]

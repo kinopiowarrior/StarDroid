@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StarDroid 1.9.69 · Frame comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c141b;color:#f1f4ef;font:16px/1.52 system-ui,sans-serif;--line:#2c4049;--soft:#acc0c8;--teal:#76e3ca;--gold:#ffbf77;color-scheme:dark}
+main,header,footer{max-width:1140px;margin:auto;padding:0 32px}header,footer{display:flex;gap:10px;align-items:center;justify-content:space-between;color:var(--soft);font-size:14px}
+header{padding-top:26px;padding-bottom:24px}header b{color:var(--teal);letter-spacing:2.5px}header span{text-align:right}
+footer{padding-top:24px;padding-bottom:44px}h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.04em;line-height:1.13}h1{font-size:clamp(36px,5.4vw,65px);max-width:930px;margin:.32em 0}
+h2{font-size:clamp(26px,3vw,39px);margin:0 0 14px}h3{font-size:18px;line-height:1.3;margin-bottom:7px}p{color:var(--soft);max-width:46rem}p strong{color:#edf6f5}
+section{padding:34px 0;border-top:1px solid var(--line)}section:first-child{padding-top:28px}
+.tag,.kicker,.meta,thead,tfoot,.small{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:1.3px;text-transform:uppercase;color:var(--soft)}
+.kicker{color:var(--teal);margin-bottom:12px} .small{font-size:11px}
+.metric,.note,.tools,.stack{display:grid;gap:12px}.metric{grid-template-columns:repeat(3,1fr);margin-top:26px}
+.metric>div,.box,.note>article{border:1px solid var(--line);background:#122029;border-radius:14px;padding:20px}
+.metric span{display:block;color:var(--soft);font-size:14px}.metric b{font-size:clamp(27px,3vw,39px);letter-spacing:-.04em;line-height:1.25;}
+.note{grid-template-columns:repeat(3,1fr);margin-top:20px}.note p,details p{font-size:15px}.note>article{border-top:2px solid #4b9f94}
+.box{margin-top:20px}.accent{color:var(--teal)}.amber{color:var(--gold)}.row,.key,.pg{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row,.pg{justify-content:space-between}.row select{max-width:100%}button,select,input{font:inherit;font-size:15px;color:#e5eef2;background:#0c171f;border:1px solid #3d555e;padding:10px 12px;border-radius:8px;min-width:0;max-width:100%;min-height:43px}
+select{font-family:Arial,sans-serif;font-size:15px;height:44px;line-height:1.25;padding:0 33px 0 12px;appearance:none;background:#0c171f url("data:image/svg+xml,%3Csvg width='12' height='9' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 2l5 5 5-5' fill='none' stroke='%23acc0c8' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center}
+button,select,summary,input[type=range]{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:hover{border-color:#8fc9c5}button:disabled{cursor:auto;opacity:.45}button[aria-pressed=true]{background:var(--teal);color:#0a2826;border-color:transparent;font-weight:650}
+.key{font-size:14px;color:var(--soft)}.key i{display:inline-block;height:10px;width:10px;border-radius:100%;margin-right:6px;background:var(--teal)}.key i.other{background:var(--gold)}
+.key span{white-space:nowrap}.plot{height:245px;margin:18px 0 10px;position:relative}canvas{width:100%;height:100%;display:block;border-radius:8px;background:#0c171f}
+#tick{flex:1;width:100%;min-width:80px;accent-color:var(--teal);padding:0;min-height:28px}#counter{min-width:96px;text-align:right;font:600 15px ui-monospace,monospace}
+#step{flex-wrap:nowrap;gap:8px}#step button{padding:8px 14px;font-size:17px}#mode{margin-top:12px}#mode button{font-size:14px}
+.tabs{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}.tools{grid-template-columns:1fr auto;margin-top:14px}.tools select{max-width:240px}
+table{width:100%;border-collapse:collapse;margin:16px 0 10px;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:.76em .6em;border-bottom:1px solid var(--line);vertical-align:middle}th{font-weight:500;color:var(--soft)}
+td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{text-align:right;padding-right:0}td.numeric,th.numeric{text-align:right}
+#values td{font-family:ui-monospace,monospace}#values tr.diff{background:#413223}#values td:first-child{padding-left:6px}
+#values tr:last-child td{border-bottom:0}#values td:nth-child(2),#values th:nth-child(2){color:var(--teal);text-align:right}
+#values td:last-child,#values th:last-child{color:var(--gold);padding-right:6px}
+code,.mono{font:13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}.mono{color:var(--soft)}
+.status{color:var(--teal)}.warn{color:var(--gold)}.pg{color:var(--soft);font-size:14px}.pg button{min-width:80px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}details p{margin-top:10px}summary{font-weight:600}#summary,#description{font-size:14px;margin-top:12px}
+.hist{display:grid;grid-template-columns:124px 1fr;gap:16px;align-items:start;padding:18px 0;border-top:1px solid var(--line)}.hist:first-of-type{border-top:0}
+.hist strong{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.hist p{font-size:15px}a{color:var(--teal)}
+@media(min-width:681px) and (max-width:870px){.note{grid-template-columns:1fr}.metric>div{padding:13px}}
+@media(max-width:680px){
+ main,header,footer{padding-left:17px;padding-right:17px}body{font-size:15px}header,footer{font-size:12px}header{padding-top:18px;padding-bottom:16px}section{padding:25px 0}section:first-child{padding-top:21px}
+ .note,.metric{grid-template-columns:1fr;gap:10px}.metric>div{display:flex;gap:12px;align-items:center;padding:12px 15px;justify-content:space-between}.metric span{text-align:right;line-height:1.25;max-width:50%;font-size:13px}.metric b{font-size:26px}
+ .box,.note>article{padding:14px}.row{gap:9px}.key{font-size:13px;gap:10px}.plot{height:190px}.tools{grid-template-columns:1fr;gap:8px}.tools select{max-width:100%;width:100%}
+ .hist{grid-template-columns:1fr;gap:4px}.hist strong{font-size:24px}.tabs,#mode{gap:6px}#mode .key{flex-wrap:nowrap;gap:6px;width:100%}#mode button{min-height:52px}#track,#channel{width:100%}.tabs button,#mode button{padding:8px;font-size:13px;flex:1}#step button{padding:7px 10px}
+ th,td{font-size:12px;padding:10px 4px;letter-spacing:0}#counter{font-size:13px;min-width:75px}.pg{gap:8px}.pg button{padding:7px;min-width:63px}
+ #list thead{display:none}#list tr{display:grid;grid-template-columns:1fr auto;row-gap:5px;border-bottom:1px solid var(--line);padding:13px 0}
+ #list td{padding:0;border:none;overflow-wrap:anywhere;font-size:13px}#list td:first-child{grid-column:1;font-weight:600}#list td:nth-child(2){grid-column:1/-1;grid-row:2;color:var(--soft);font-size:12px}
+ #list td:nth-child(3){grid-row:3;grid-column:1;text-align:left;color:var(--soft);font-size:12px}#list td:last-child{grid-column:2;grid-row:1;text-align:right}#list td:nth-child(4){grid-column:2;grid-row:3;color:var(--soft);font-size:12px}
+}
+</style></head>
+<body><header><b>STARDROID</b><span>Android 1.9.69 &nbsp; / &nbsp; Build 250</span></header>
+<main>
+<section><div class="kicker">PC 1.16.1 &nbsp; / &nbsp; Gameplay audit</div>
+<h1>What changed, frame by frame</h1>
+<p>Three fixes cover a canceled Refinery, disabled turrets and one-step paths. The earlier siege-tank discrepancy came from how the PC comparison started. Differences in internal bookkeeping remain.</p>
+<div class="metric">
+<div><b id="count"></b><span>Controlled PC sequences</span></div>
+<div><b id="frames"></b><span>PC simulation frames</span></div>
+<div><b>422 / 422</b><span>Desktop replay segments matched</span></div>
+</div>
+<div class="note">
+<article><h3>Fighting Spirit · Frame 6,004</h3><p>A worker reached a canceled Refinery site. The temporary marker now reports an empty type, 228, for one frame. The geyser survives. Restoring a checkpoint on that frame reproduced the next 180 frames.</p></article>
+<article><h3>Lockdown and Stasis</h3><p>The turret now keeps its command-card ID while the vehicle is disabled. Available commands stay the same. All 40 cast sequences passed, including the 24 that exposed the difference.</p></article>
+<article><h3>One-step paths</h3><p>Six Spawn Broodlings tests exposed an empty region list. StarDroid now creates the missing entry and checks for empty lists from older saves. The turn, reuse and save tests passed.</p></article>
+</div></section>
+<section><div class="kicker">01 &nbsp; / &nbsp; Reproduce the tank result</div>
+<h2>One PC setup changed 105 results</h2>
+<p>The first test started with empty unit-search history. A tank could still carry a search marker when another query reused the same number. The PC search then skipped it. Running the PC search routine before the first frame removed the disagreement. StarDroid’s raw records were identical across all five trials.</p>
+<div class="box">
+<div class="row"><select id="track" aria-label="Unit approach">
+<option value="scv">SCV against a tank</option><option value="drones">Two Drones against tanks</option>
+<option value="dragoon">Dragoon against a tank</option><option value="idle">Drones against idle tanks</option></select>
+<div class="key"><span><i></i>StarDroid</span><span><i class="other"></i>PC 1.16.1</span></div></div>
+<div class="row" id="mode"><div class="key">
+<button id="warm" aria-pressed="true">Initialized search</button><button id="cold" aria-pressed="false">Original setup</button></div>
+<select id="channel" aria-label="Chart value"><option value="5">Tank HP</option><option value="0">Unit X</option><option value="1">Unit Y</option><option value="2">Goal X</option><option value="3">Goal Y</option><option value="4">Order ID</option></select></div>
+<div class="plot"><canvas id="chart" role="img" aria-label="Selected value by frame. Exact values appear in the table below."></canvas></div>
+<div class="row" id="step"><button id="back" aria-label="Previous frame">−</button><input type="range" id="tick" aria-label="Frame number" min="1" value="147" max="147"><button id="next" aria-label="Next frame">+</button><output id="counter"></output></div>
+<div class="row"><p id="summary" aria-live="polite"></p><button id="jump">First difference</button></div>
+<table id="values"><thead><tr><th>Measurement</th><th>StarDroid</th><th>PC</th></tr></thead><tbody></tbody></table>
+<p id="description">The chart shows the leading tank’s health or the tracked approaching unit’s state. Select the original setup to inspect the earlier split. A dashed amber line over teal means the values overlap.</p>
+</div>
+<details><summary>See the five search-history controls</summary>
+<table><thead><tr><th>Searches</th><th class="numeric">Cases</th><th class="numeric">Gameplay splits</th><th class="numeric">HP splits</th><th>RNG splits</th></tr></thead>
+<tbody><tr><td>0</td><td class="numeric">105</td><td class="numeric">105</td><td class="numeric">40</td><td>39</td></tr>
+<tr><td>1</td><td class="numeric">105</td><td class="numeric">0</td><td class="numeric">0</td><td>0</td></tr>
+<tr><td>4</td><td class="numeric">105</td><td class="numeric">0</td><td class="numeric">0</td><td>0</td></tr>
+<tr><td>16</td><td class="numeric">105</td><td class="numeric">0</td><td class="numeric">0</td><td>0</td></tr>
+<tr><td>64</td><td class="numeric">105</td><td class="numeric">0</td><td class="numeric">0</td><td>0</td></tr></tbody></table>
+<p>Four searches are used for the main comparison. The 10,092 other previously measured cases kept their original PC digests. In the original setup, 47 of the 105 approaches changed position. Nineteen initialized cases still differ on the primary image record. No measured movement, health or random-state difference remains in those cases.</p>
+<p id="deferred"></p></details>
+</section>
+<section><div class="kicker">02 &nbsp; / &nbsp; What remains</div>
+<h2>Where the records differ</h2>
+<p id="overview"></p>
+<div class="hist"><strong id="role" class="amber"></strong><div><h3>Primary image after removal</h3><p>The PC sometimes retains a reference to an image after removing it from the sprite. StarDroid promotes a remaining image. The ten measured properties of the live layers still agree. Keeping a retired reference could make the game read an unrelated image.</p></div></div>
+<div class="hist"><strong>22 updates</strong><div><h3>Airborne deaths and reused image slots</h3><p>In 17 of the primary-image cases, the PC reused the retired slot for an explosion one tick later. StarDroid kept the death animation as primary. This occurred on 13 Scourge, 7 Mutalisk and 2 Overlord actor updates. Both live layers still had the same images, animation and frame. The Image slots tab lists these events.</p></div></div>
+<div class="hist"><strong id="region" class="amber"></strong><div><h3>Region value on a one-step route</h3><p>Reusing path storage can leave an old number in the region slot. The affected routes agree on the waypoints and destination. We found no change to movement during these sequences. A separate size error in six Spawn Broodlings cases is fixed. Empty lists from older saves are checked before reading a region.</p></div></div>
+<div class="hist"><strong>2 / 20</strong><div><h3>Reaver queue layout</h3><p>In two hangar tests the next Scarab is in a different physical slot from frame 107. Comparing the five slots in production order gives the same result in all 20 tests.</p></div></div>
+<div class="hist"><strong>12</strong><div><h3>Forced damage after removal</h3><p>Calling the damage function after the removal order runs leaves 12 HP in StarDroid and 3 HP on PC. In one artificial building case this also changes random state and live layers. Those tests inject a hit directly. In 96 regular attacks around Broodling or hallucination expiry we saw no corresponding gameplay split.</p></div></div>
+<p>The Reaver and damage findings come from 284 separate stress tests. They are excluded from the main sequence total. A single sequence may show more than one difference.</p>
+</section>
+<section><div class="kicker">03 &nbsp; / &nbsp; Evidence</div><h2>Explore the comparisons</h2>
+<p>Each controlled case has a reproducible numerical key. Search by test name or paste a key into the filter. The source archive includes the checksums and the first difference for each differing field.</p>
+<div class="tabs" id="tabs"><button data-kind="main" aria-pressed="true">PC routines</button><button data-kind="edge" aria-pressed="false">Stress tests</button><button data-kind="reuse" aria-pressed="false">Image slots</button><button data-kind="replay" aria-pressed="false">Replays</button></div>
+<div class="tools"><input type="search" placeholder="Search name or key" id="search" aria-label="Search records"><select id="filter" aria-label="Filter records"></select></div>
+<table id="list"><thead></thead><tbody></tbody></table><div class="pg"><button id="prev">Previous</button><span id="range" aria-live="polite"></span><button id="more">Next</button></div>
+<details><summary>Read the keys and frame numbers</summary>
+<p>Each case lists the initial actor count, test code, duration, group size or timer, two unit types or parameters, starting and target coordinates, random seed and optional order counter. The test family determines the meaning of each parameter. When more than one field differs, the first recorded difference may be an image or region value. A dash indicates no recorded difference.</p>
+<p>The Image slots table identifies the affected actor by its one-based position in the trace and the frame when PC reused the previous reference.</p>
+<p>The replay list starts with the previously unmatched game. Each replay row is a match on both recorded streams through its listed duration. The ten partial rows also have modified pause or restart continuations, shown as extra frames. Those continuations are excluded from the ordinary total.</p></details>
+</section>
+<section><div class="kicker">04 &nbsp; / &nbsp; Method</div><h2>What these tests establish</h2>
+<div class="stack">
+<p><strong>PC 1.16.1 routines.</strong> Each controlled sequence shares an opening state and specified commands. PC x86 code and the native engine then advance independently, one tick at a time. The comparison covers the tracked actors, unit state, global timing and randomness, live image layers and route data. Coverage varies by test. These are controlled simulations, not recordings of the Windows display.</p>
+<p><strong>Replay comparison.</strong> StarDroid reprocessed 412 complete games and 10 partial games, totaling 12,921,557 frames. Each frame contributes to two stream digests checked against the stored SC4J-SCR desktop simulator results. Another 126,227 frames cover modified continuations. The simulator supplied the reference for the temporary site at frame 6,004. There is no direct Windows capture of that tick.</p>
+<p><strong>Scope.</strong> This round focuses on ordinary play. It does not establish pixel, audio, touch, live network or whole-game parity. There was no physical Android test. Strategic AI, UMS and EUD were outside this pass.</p>
+</div>
+<details><summary>Build and data identifiers</summary><p>Signed Android APK · SHA-256<br><code id="apk"></code></p><p>Retail executable · SHA-256<br><code id="exe"></code></p><p>SC4J-SCR revision<br><code id="rev"></code></p></details>
+</section></main><footer><span>StarDroid &nbsp; / &nbsp; 1.9.69</span><a href="#">Back to top</a></footer>
+<script>
+'use strict';
+const data=/*RECORDS*/;
+const $=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US'), set=(id,v)=>{$(id).textContent=v};
+const totals=data.totals;
+set('count',fmt(totals.cases));set('frames',fmt(totals.frames));set('role',fmt(totals.role));set('region',fmt(totals.paths));
+set('overview',fmt(totals.cases-totals.anyDifference)+' sequences matched every recorded field. '+fmt(totals.anyDifference)+' had at least one internal difference. All measured gameplay fields and live image properties agreed across the main set.');
+set('deferred','We delayed the Attack Move command in 92 cases to frame 2, 5 or 9. The 13 preset orders were unchanged. Each run left 67 differences under the original setup, including 21 HP splits. The initialized setup had none across those 315 cases. These controls are excluded from the main total.');
+for(const k of ['apk','exe','rev']) set(k,data[k]);
+const labels=['Approach X','Approach Y','Goal X','Goal Y','Order ID','Tank HP','Random state'];
+let initialized=true,group='main',page=0,shown=[];
+const track=()=>data.tracks.find(q=>q.id===$('track').value)[initialized?'4':'0'];
+const first=rows=>rows.findIndex(([a,b])=>a.some((v,i)=>v!==b[i]))+1;
+const val=(arr,k)=>k===5?arr[k]/256:arr[k];
+const cell=(row,text,cls='')=>{let c=row.insertCell();c.textContent=text;c.className=cls;return c};
+function draw(){
+ let cv=$('chart'), box=cv.getBoundingClientRect(),w=box.width,h=box.height,d=Math.min(3,window.devicePixelRatio||1);
+ cv.width=w*d;cv.height=h*d;let c=cv.getContext('2d');c.scale(d,d);
+ const rows=track(),n=rows.length, k=Number($('channel').value),i=Number($('tick').value)-1;
+ const arr=rows.flat().map(a=>val(a,k)),lo=Math.floor(Math.min(...arr)),hi=Math.max(lo+1,Math.ceil(Math.max(...arr)));
+ const left=47,right=w-17,top=22,bottom=h-28,X=j=>left+(right-left)*j/(n-1),Y=v=>bottom-(bottom-top)*(v-lo)/(hi-lo);
+ c.font='12px monospace';c.textAlign='right';c.fillStyle='#adc2cb';c.strokeStyle='#2c4049';
+ const range=hi-lo,steps=Math.min(4,range);
+ for(let z=0;z<=steps;z++){const t=Math.round(lo+range*z/steps);c.fillText(t,left-8,Y(t)+4);c.beginPath();c.moveTo(left,Y(t));c.lineTo(right,Y(t));c.stroke()}
+ c.textAlign='center';for(let z=0;z<=4;z++){const j=Math.round(z*(n-1)/4);c.fillText(j+1,X(j),h-9)}
+ const colors=['#76e3ca','#ffbf77'];
+ for(let b=0;b<2;b++){
+ c.strokeStyle=colors[b];c.lineWidth=b?2:3.8;c.setLineDash(b?[6,5]:[]);c.beginPath();
+ rows.forEach((r,j)=>{if(j===0)c.moveTo(X(j),Y(val(r[b],k)));else{c.lineTo(X(j),Y(val(rows[j-1][b],k)));c.lineTo(X(j),Y(val(r[b],k)))}});c.stroke()}
+ c.setLineDash([]);c.lineWidth=1;c.strokeStyle='#e1eceb';c.beginPath();c.moveTo(X(i),top-10);c.lineTo(X(i),bottom+3);c.stroke();
+ for(let b=0;b<2;b++){c.fillStyle=colors[b];c.beginPath();c.arc(X(i),Y(val(rows[i][b],k)),b?3:5,0,Math.PI*2);c.fill()}
+}
+function refresh(reset=false){
+ const rows=track(),n=rows.length,slider=$('tick');slider.max=n;if(reset)slider.value=n;
+ const i=Number(slider.value),[a,b]=rows[i-1],j=first(rows);
+ set('counter',i+' / '+n);$('back').disabled=i===1;$('next').disabled=i===n;
+ $('warm').setAttribute('aria-pressed',String(initialized));$('cold').setAttribute('aria-pressed',String(!initialized));
+ $('jump').hidden=!j;set('summary',j?'First tracked difference on frame '+j+'.':'All seven displayed values agree on every frame.');
+ let body=$('values').tBodies[0];body.replaceChildren();
+ for(const k of [5,0,1,2,3,4,6]){let tr=body.insertRow();if(a[k]!==b[k])tr.className='diff';cell(tr,labels[k]);cell(tr,val(a,k));cell(tr,val(b,k))}
+ draw();
+}
+$('track').onchange=()=>refresh(true);$('channel').onchange=draw;$('tick').oninput=()=>refresh();
+$('warm').onclick=()=>{initialized=true;refresh()};$('cold').onclick=()=>{initialized=false;refresh()};
+$('jump').onclick=()=>{$('tick').value=first(track())||1;refresh()};
+$('back').onclick=()=>{$('tick').stepDown();refresh()};$('next').onclick=()=>{$('tick').stepUp();refresh()};
+$('chart').onclick=e=>{const b=e.currentTarget.getBoundingClientRect();$('tick').value=1+Math.round((e.clientX-b.left-47)/(b.width-64)*(track().length-1));refresh()};
+window.addEventListener('resize',draw);
+const limit=10;
+function show(){
+ const list=$('list'),h=list.tHead,b=list.tBodies[0],game=group==='replay',reused=group==='reuse';
+ b.replaceChildren();h.replaceChildren();let head=h.insertRow();
+ for(const [i,title]of (reused?['Unit','Case key','Actor','Frame','Explosion']:game?['Map','Replay ID','Frames','Extra frames','Coverage']:['Test','Case key','Frames','First split','Result']).entries()){
+ let th=document.createElement('th');th.textContent=title;head.append(th);if(i===2||i===3)th.className='numeric'}
+ let start=limit*page,end=Math.min(start+limit,shown.length);
+ for(const r of shown.slice(start,end)){
+ const tr=b.insertRow();cell(tr,r[0]);cell(tr,r[1],'mono');
+ cell(tr,reused?'#'+r[2]:fmt(r[2])+(window.innerWidth<681?' frames':''),'numeric');
+ cell(tr,r[4]?(window.innerWidth<681?(reused?'Frame ':game?'Extra ':'First split '):'')+fmt(r[4]):'—','numeric');
+ cell(tr,r[3],(r[3]==='Match'||r[3]==='Complete')?'status':'warn')}
+ set('range',shown.length?fmt(start+1)+'–'+fmt(end)+' of '+fmt(shown.length):'No results');
+ $('prev').disabled=!start;$('more').disabled=end===shown.length;
+}
+function search(){
+ const text=$('search').value.trim().toLowerCase(),choice=$('filter').value;
+ shown=data[group].filter(r=>(!choice||choice===r[3])&&(!text||r.join(' ').toLowerCase().includes(text)));page=0;show()
+}
+function switchTo(k){
+ group=k;for(let bt of $('tabs').children)bt.setAttribute('aria-pressed',String(bt.dataset.kind===k));
+ $('search').value='';$('search').placeholder=k==='replay'?'Search map or replay ID':'Search test or case key';
+ let pick=$('filter');pick.replaceChildren(new Option(k==='replay'?'All coverage':k==='reuse'?'All explosions':'All results',''));
+ for(let name of [...new Set(data[k].map(v=>v[3]))].sort())pick.add(new Option(name,name));search()
+}
+for(let b of $('tabs').children)b.onclick=()=>switchTo(b.dataset.kind);
+$('filter').onchange=search;$('search').oninput=search;$('prev').onclick=()=>{page--;show()};$('more').onclick=()=>{page++;show()};
+window.addEventListener('resize',show);refresh(true);switchTo('main');
+</script></body></html>

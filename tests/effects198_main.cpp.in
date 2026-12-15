@@ -1,0 +1,14 @@
+int main(int argc, char** argv) {
+    try {
+        need(argc == 2, "Expected terrain fixture directory");
+        palette.prepare(wpe.data());
+        Gpu132Egl context;
+        std::cout << "DRIVER " << context.renderer() << " | " << context.version() << '\n';
+        water_suite165(argv[1]);
+        foliage_suite165(argv[1]);
+        foliage_mapping165();
+        gpu::release();
+        need(!failures && glGetError() == GL_NO_ERROR, "Terrain effects mismatch");
+        std::cout << "EFFECTS checks=" << checks << " cases=" << cases << '\n';
+    } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+}

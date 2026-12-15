@@ -26,10 +26,10 @@ static void sound44(){
  g_ui->st.tech_researched[0][TechTypes::Tank_Siege_Mode]=true;
  action_state state;action_functions af(g_ui->st,state);af.action_select(0,tank);require(af.action_siege(0,false),"Siege command refused");
  for(int i=0;i<400;i++){advance(1);g_ui->poll_events();if(tank->order_type->id==Orders::Sieging)require(g_ui->ready_notifications==before,"Tank ready before siege animation finished");}
- require(g_ui->unit_is_sieged_tank(tank)&&g_ui->ready_notifications==before+1&&g_ui->last_ready_sound==g_ui->find_sound("TTaRdy00"),"Siege ready voice missing");
+ require(g_ui->unit_is_sieged_tank(tank)&&g_ui->ready_notifications==before,"Siege transition repeated tank ready voice");
  before=g_ui->ready_notifications;require(af.action_unsiege(0,false),"Unsiege refused");
  for(int i=0;i<400;i++){advance(1);g_ui->poll_events();}
- require(g_ui->unit_is_unsieged_tank(tank)&&g_ui->ready_notifications==before+1&&g_ui->last_ready_sound==g_ui->find_sound("TTaRdy00"),"Unsiege ready voice missing");
+ require(g_ui->unit_is_unsieged_tank(tank)&&g_ui->ready_notifications==before,"Unsiege transition repeated tank ready voice");
  snapshot();std::cout<<"PASS race placement, landing, SCV/addon completion and both tank transitions\n";close_game();
 }
 static void alerts44(){
@@ -71,16 +71,47 @@ static void ui44(){
  snapshot();std::cout<<"PASS immobile taps, reveal/detection, addon availability and mixed-race supply metadata\n";close_game();
 }
 static void nuke44(){
- start44();auto* ghost=create(1,{1000,1500});select(ghost);require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Empty nuke button missing/not grey");
+ start44();g_ui->rep_on=false;auto* ghost=create(1,{1000,1500});select(ghost);require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Empty nuke button missing/not grey");
  require(g_ui->card_text.find("\t311\t")!=a_string::npos,"Nuke mushroom icon missing");
- auto* silo=create(108,{800,900});auto* ops=create(117);(void)ops;create(109);
- action_state state;action_functions af(g_ui->st,state);af.action_select(0,silo);
- require(af.action_train(0,g_ui->get_unit_type(UnitTypes::Terran_Nuclear_Missile)),"Cannot train nuke");
- for(int i=0;i<2400&&!g_ui->has_ready_nuke(0);i++)advance(1);
- require(g_ui->has_ready_nuke(0),"Trained nuclear missile never ready");select(ghost);require(find("Nuclear Strike")->enabled,"Ready missile does not enable Ghost command");
+ auto* silo=create(108,{800,900});auto* parent=create(106,{660,900});
+ g_ui->connect_addon(parent,silo);create(109);
+ auto stockSilo=[&] {
+  action_state state;action_functions af(g_ui->st,state);af.action_select(0,silo);
+  require(af.action_train(0,g_ui->get_unit_type(UnitTypes::Terran_Nuclear_Missile)),"Cannot train nuke");
+  for(int i=0;i<2400&&!g_ui->has_ready_nuke(0);i++)advance(1);
+  require(g_ui->has_ready_nuke(0),"Trained nuclear missile never ready");
+  select(ghost);require(find("Nuclear Strike")&&find("Nuclear Strike")->enabled,"Ready missile does not enable Ghost command");
+ };
+ stockSilo();
  auto* victim=create(109,ghost->position+xy(0,-288));g_ui->set_unit_owner(victim,1,false);auto hp=victim->hp;xy target=victim->position;
  auto ghostId=g_ui->get_unit_id(ghost),victimId=g_ui->get_unit_id(victim);bool damaged=false;int damage=0;
- g_ui->run_command(find("Nuclear Strike")->key);require(g_ui->pending_spell_order==Orders::NukePaint,"Ghost uses internal missile order");g_ui->issue_target(target);
+ auto tap=[&](const play_ui::cmd_t& entry) {
+  command(35,int(&entry-g_ui->card.data()),g_ui->command_token(entry),0,0);
+  openbw_render(double(g_ui->st.current_frame)*42.0);
+ };
+ auto targetStrike=[&] {
+  g_ui->center_on(target);
+  xy delta=target-g_ui->screen_pos;
+  int x=(fp16::integer(delta.x)*g_ui->view_scale).integer_part(),y=(fp16::integer(delta.y)*g_ui->view_scale).integer_part();
+  command(4,x,y,0,0);
+  openbw_render(double(g_ui->st.current_frame)*42.0);
+  require(!g_ui->targeting,"Touching the strike location did not complete targeting");
+ };
+ tap(*find("Nuclear Strike"));require(g_ui->pending_spell_order==Orders::NukePaint,"Nuclear Strike tap did not enter targeting");targetStrike();
+ for(int i=0;i<500&&ghost->order_type->id!=Orders::NukeTrack;i++)advance(1);
+ require(ghost->order_type->id==Orders::NukeTrack&&ghost->connected_unit,"Ghost did not start guiding the missile");
+ auto missileId=g_ui->get_unit_id(ghost->connected_unit);
+ g_ui->refresh_card();
+ require(g_ui->card.size()==1&&g_ui->card.front().act==play_ui::C_CANCEL&&g_ui->card.front().unit==46&&g_ui->card.front().enabled,
+         "Guiding Ghost lacks the single Cancel Nuclear Strike command");
+ tap(g_ui->card.front());advance(400);
+ auto* missile=g_ui->get_unit(missileId);
+ require(!missile||g_ui->unit_dying(missile),"Cancel Nuclear Strike left the missile airborne");
+ require(ghost->order_type->id!=Orders::NukeTrack&&!ghost->connected_unit&&victim->hp==hp,"Cancel failed to release Ghost or prevent impact");
+ g_ui->refresh_card();require(find("Nuclear Strike")&&!find("Nuclear Strike")->enabled,"Cancelled launch did not restore the Ghost card");
+ std::cout<<"PASS Android Nuclear Strike, world target, Cancel Nuclear Strike and restored Ghost card\n";
+ stockSilo();
+ g_ui->run_command(find("Nuclear Strike")->key);require(g_ui->pending_spell_order==Orders::NukePaint,"Ghost uses internal missile order");targetStrike();
  bool launched=false;int launchFrame=-1;
  for(int i=0;i<1600;i++){
   advance(1);ghost=g_ui->get_unit(ghostId);victim=g_ui->get_unit(victimId);

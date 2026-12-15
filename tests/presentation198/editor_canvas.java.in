@@ -1,0 +1,40 @@
+// android.graphics.Paint
+package android.graphics;
+public class Paint {public int color;public void setColor(int value){color=value;}}
+// android.graphics.Bitmap
+package android.graphics;
+public class Bitmap {public int code;public Bitmap(int c){code=c;}}
+// android.graphics.Canvas
+package android.graphics;
+import java.util.*;
+public class Canvas {
+  public List<String> rects=new ArrayList<>(),glyphs=new ArrayList<>();
+  public void save(){}public void restore(){}public void clipRect(float l,float t,float r,float b){}
+  public void drawRect(float l,float t,float r,float b,Paint p){rects.add(Integer.toHexString(p.color)+":"+(int)l+":"+(int)r+":"+(int)(b-t));}
+}
+// org.openbw.androidtest.NativeArt
+package org.openbw.androidtest;
+import android.graphics.*;
+class NativeArt {static final Paint PIXELS=new Paint();static class Font{int height=12;int advance(int cp){return cp>0xffff?10:4;}Bitmap glyph(int cp,int color){return new Bitmap(cp);}}}
+// org.openbw.androidtest.RemasteredArt
+package org.openbw.androidtest;
+import android.graphics.*;
+class RemasteredArt {static void draw(Canvas c,Bitmap g,float x,float y,Paint p){c.glyphs.add(g.code+":"+(int)x);}}
+// org.openbw.androidtest.FieldTest
+package org.openbw.androidtest;
+import android.graphics.*;import java.util.*;
+class FieldTest {
+  public static void main(String[] args) {
+    EditorField198 field=new EditorField198();NativeArt.Font f=new NativeArt.Font();
+    EditorState198 s=new EditorState198("A😀日B",0,3,1,4,3,4);
+    Canvas c=new Canvas();field.draw(c,f,s,10,5,60,16,3);
+    if(!c.glyphs.equals(Arrays.asList("65:10","128512:14","26085:24","66:28"))
+        || !c.rects.contains("ff315678:14:24:12") || !c.rects.contains("ffffd46b:24:28:2")
+        || !c.rects.contains("ff9ac8db:14:24:1") || !c.rects.contains("fff4e4ab:24:25:12"))
+      throw new AssertionError("Cursor/selection/preedit "+c.rects);
+    c=new Canvas();field.draw(c,f,s,10,5,8,16,3);
+    if(!c.rects.contains("fff4e4ab:16:17:12") || c.glyphs.contains("65:2"))
+      throw new AssertionError("Caret scrolled off field "+c.glyphs);
+    System.out.println("PASS actual field rendering: literal supplementary glyph, selection, cursor scrolling and separate active composing clause");
+  }
+}

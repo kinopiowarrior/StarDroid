@@ -1,0 +1,332 @@
+[
+  {
+    "name": "raw core MPQ",
+    "select": [
+      "StarDat.mpq"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "ZIP core bundle",
+    "select": [
+      "base.zip"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "bad MPQ rollback",
+    "select": [
+      "bad-base.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "duplicate target rollback",
+    "select": [
+      "duplicate-base.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "cancel before commit",
+    "select": [
+      "base.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": true
+  },
+  {
+    "name": "loose prepared media folders",
+    "select": [
+      "media-wrapped.zip"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Zerg01.zip",
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip",
+      "StarDroid-Music-BroodWar.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Cinematics-BroodWar.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "nested prepared ZIPs",
+    "select": [
+      "nested.zip"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Zerg01.zip",
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip",
+      "StarDroid-Music-BroodWar.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Cinematics-BroodWar.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "broken prepared bundle",
+    "select": [
+      "broken-mission.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "duplicate prepared target",
+    "select": [
+      "duplicate-mission.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "interface preservation",
+    "select": [
+      "incomplete-interface.zip"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "original Install.exe",
+    "select": [
+      "Install.exe"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "Install.exe inside ZIP",
+    "select": [
+      "install-wrapped.zip"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "full MPQ transactional export",
+    "select": [
+      "StarCraft.mpq"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Cinematics.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "full MPQ keeps richer interface",
+    "select": [
+      "Preserve.mpq"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip"
+    ],
+    "cancel": false,
+    "preserveInterface": true
+  },
+  {
+    "name": "partial MPQ keeps missing mission",
+    "select": [
+      "Incomplete.mpq"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip"
+    ],
+    "cancel": false,
+    "seed": [
+      "StarDroid-Zerg01.zip"
+    ],
+    "keep": [
+      "StarDroid-Zerg01.zip"
+    ],
+    "warning": "Not present in this archive"
+  },
+  {
+    "name": "damaged mission entry rollback",
+    "select": [
+      "Damaged.mpq"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "missing optional media keeps current files",
+    "select": [
+      "NoMedia.mpq"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Terran01.zip"
+    ],
+    "cancel": false,
+    "seed": [
+      "StarDroid-Music.zip",
+      "StarDroid-Story.zip"
+    ],
+    "keep": [
+      "StarDroid-Music.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "warning": "not present in this archive"
+  },
+  {
+    "name": "broken media is fatal",
+    "select": [
+      "BadMedia.mpq"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "complete game ZIP",
+    "select": [
+      "complete-game.zip"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq",
+      "StarDroid-Terran01.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "RAR5 solid core bundle",
+    "select": [
+      "base-rar5.rar"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "RAR5 nested prepared bundles",
+    "select": [
+      "prepared-rar5.rar"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Zerg01.zip",
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip",
+      "StarDroid-Music-BroodWar.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Cinematics-BroodWar.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "RAR5 loose prepared bundles",
+    "select": [
+      "loose-rar5.rar"
+    ],
+    "success": true,
+    "targets": [
+      "StarDroid-Zerg01.zip",
+      "StarDroid-Terran01.zip",
+      "StarDroid-Music.zip",
+      "StarDroid-Music-BroodWar.zip",
+      "StarDroid-Story.zip",
+      "StarDroid-Cinematics-BroodWar.zip",
+      "StarDroid-Interface.zip"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "RAR5 split core bundle",
+    "select": [
+      "split-rar5.part2.rar",
+      "split-rar5.part1.rar"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "missing RAR5 part",
+    "select": [
+      "split-rar5.part1.rar"
+    ],
+    "success": false,
+    "targets": [],
+    "cancel": false
+  },
+  {
+    "name": "RAR4 solid core bundle",
+    "select": [
+      "base-rar4.rar"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq"
+    ],
+    "cancel": false
+  },
+  {
+    "name": "RAR4 split core bundle",
+    "select": [
+      "split-rar4.rar",
+      "split-rar4.r00"
+    ],
+    "success": true,
+    "targets": [
+      "mpq/STARDAT.MPQ",
+      "mpq/BROODAT.MPQ",
+      "mpq/patch_rt.mpq"
+    ],
+    "cancel": false
+  }
+]

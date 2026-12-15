@@ -1,0 +1,20 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -460,11 +460,16 @@
+         // Their counters, cloak-list links and image modifiers are separate
+         // memory. Native frame, detection and collision consumers read these
+         // bits directly; retain that behavior without synthesizing side effects.
++        // Disabled, speed-upgrade and cooldown-upgrade bits are raw scalar
++        // predicates used by native order, detection and modifier consumers.
++        // Speed caches refresh only on ordinary native update paths; a bit
++        // store is not research, a spell cast or a speed-cache refresh.
+         // Cargo, building/air/burrow and animation-owned flags remain bounded
+         // separately because their host structures have additional contracts.
+         constexpr uint32_t writable = 0x00008000u | 0x00010000u | 0x00020000u |
+             0x00080000u | 0x00200000u | 0x00800000u | 0x04000000u | 0x08000000u |
+-            0x00000001u | 0x00000100u | 0x00000200u | 0x00000800u | 0x00040000u | 0x00100000u;
++            0x00000001u | 0x00000100u | 0x00000200u | 0x00000800u | 0x00040000u | 0x00100000u |
++            0x00000400u | 0x10000000u | 0x20000000u;
+         if ((old ^ value) & ~writable) return false;
+         u->status_flags = int(value); return true;
+     }

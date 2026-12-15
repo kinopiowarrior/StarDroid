@@ -1,0 +1,38 @@
+{
+  "build": 102,
+  "references": [
+    {
+      "file": "teippi-unit.cpp",
+      "repository": "neivv/teippi",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "path": "src/unit.cpp",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.cpp",
+      "sha256": "11a5c4e2fd190316cfd4ce48007a9a188b67211e9ae99e4c06902a5524e7213c",
+      "gitBlobSha1": "8b0286c5c09ca836b69ccee40b9178ae61736c53",
+      "license": "MIT",
+      "use": "Behavior/field reference only; no implementation code copied to production"
+    },
+    {
+      "file": "teippi-unit.h",
+      "repository": "neivv/teippi",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "path": "src/unit.h",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.h",
+      "sha256": "66910b469b1837d24ae0cc3ee7a4a449ff5495459da89b7148007f28572fb2d6",
+      "gitBlobSha1": "66ec223560c19920b7a5b847eeb25ae7e1aa2433",
+      "license": "MIT",
+      "use": "Behavior/field reference only; no implementation code copied to production"
+    },
+    {
+      "file": "teippi-offsets_funcs_1161.h",
+      "repository": "neivv/teippi",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "path": "src/offsets_funcs_1161.h",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/offsets_funcs_1161.h",
+      "sha256": "4b9166d99583143449cf1dd8bb739940f2ce3296b72bff6c6145766df87bbfeb",
+      "gitBlobSha1": "3608a08000bfd04ea96b8add7ba2615a47883dca",
+      "license": "MIT",
+      "use": "Behavior/field reference only; no implementation code copied to production"
+    }
+  ]
+}

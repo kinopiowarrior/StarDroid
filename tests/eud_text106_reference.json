@@ -1,0 +1,96 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "scope": "Classic STR string consumers use the low16 bits; action/objective DWORD storage is retained. This is not evidence for truncating STRx IDs or other action operands. Static reference inspection, not a retail playthrough.",
+  "spans": [
+    {
+      "address": "0x00519E50",
+      "size": 40,
+      "sha256": "0a0e3d016fb6deeb56104a4ddabef729db42fa4f6e0d20d85feb27c356d9f58b",
+      "meaning": "Briefing action table: indices2/3/4/8 select PlaySound/DisplayText/Objectives/Transmission."
+    },
+    {
+      "address": "0x00427DE2",
+      "size": 7,
+      "sha256": "595850f3198e60cf023d0e714e04f5763aa94b3ef6fcc1a97e421f9f4708891b",
+      "meaning": "Briefing dispatcher calls the action-type-indexed table at0x519E50."
+    },
+    {
+      "address": "0x00512800",
+      "size": 52,
+      "sha256": "52a70b330c8da48b28986202a9a2704557739a7c778f5a9289b06da28a2c354c",
+      "meaning": "Game action table: indices7/8/9/12 select Transmission/PlaySound/DisplayText/Objectives."
+    },
+    {
+      "address": "0x0048918C",
+      "size": 17,
+      "sha256": "9d1ba40d7a93512a467881f83fdb47f0b4ab2fb8c5820e83a4412fce881511fb",
+      "meaning": "Game dispatcher calls the action-type-indexed table at0x512800."
+    },
+    {
+      "address": "0x00427F10",
+      "size": 98,
+      "sha256": "2a451ade95526a4d9e1c16c438e1652e621f3271c9abdb3b16232ddbefb7aa2a",
+      "meaning": "Briefing DisplayText reads action+4 as WORD at0x427F1C and indexes a WORD-offset table."
+    },
+    {
+      "address": "0x00427EC0",
+      "size": 27,
+      "sha256": "34e183e32add643bcef6fca2095101bb7c11dbf6e6239a4c72de390e8a777902",
+      "meaning": "Briefing Objectives retains the entire action+4 DWORD in the player objective slot."
+    },
+    {
+      "address": "0x0046CD70",
+      "size": 52,
+      "sha256": "b84bd60da7b438a596829168d68a7b641c7c300d41eb2dcddd26a572a0442acb",
+      "meaning": "Briefing objective presentation reads only the low WORD of the stored DWORD."
+    },
+    {
+      "address": "0x00428134",
+      "size": 59,
+      "sha256": "268f1a9aa9f58e3cc74aca5dc8b0751507679173bae52d25bcf265657d5681e3",
+      "meaning": "Briefing Transmission reads action+4 as WORD at0x428140."
+    },
+    {
+      "address": "0x00427FCD",
+      "size": 27,
+      "sha256": "743b723be43df6ec70611b098153707a85d61aefb49c707ca0ac48ea48310a00",
+      "meaning": "Briefing PlaySound reads action+8 as WORD at0x427FD1 after its full-DWORD nonzero guard."
+    },
+    {
+      "address": "0x004C579C",
+      "size": 61,
+      "sha256": "8e0ece5172f4f012046f6e034a8c6bfb2050fe774fac67a27528362cde888e98",
+      "meaning": "Game DisplayText reads action+4 as WORD at0x4C57AE and indexes the classic string table."
+    },
+    {
+      "address": "0x004C51B0",
+      "size": 22,
+      "sha256": "86d7872b4204ecfce823d77def71285ff48dd558e21754f0fd1808d16e0624a7",
+      "meaning": "Game Objectives retains the entire action+4 DWORD in the player objective slot."
+    },
+    {
+      "address": "0x004C9F35",
+      "size": 18,
+      "sha256": "1773dab12fe5c3d1f327f1c92a5da6a10b98739dde32f5bd6686cffb7252c119",
+      "meaning": "Game objective presentation reads the stored low WORD and calls the shared classic lookup."
+    },
+    {
+      "address": "0x004C79B7",
+      "size": 14,
+      "sha256": "bbd065a7f4f6c6e84ac3e8e09ae5e11a8dfc434708d05da566eaae7358bc298a",
+      "meaning": "Game Transmission reads action+4 as WORD and calls the shared classic lookup."
+    },
+    {
+      "address": "0x004C7811",
+      "size": 27,
+      "sha256": "1c486edfddeca87dc0c57f259bea7fc303512dbefd07603c20c98a34559c20e9",
+      "meaning": "Game PlaySound reads action+8 as WORD and calls the shared classic lookup."
+    },
+    {
+      "address": "0x004BD0C0",
+      "size": 43,
+      "sha256": "a1741eaad3e681af421b381b1839248e0e779ed86d3bebdc50418278a1d77f29",
+      "meaning": "Shared classic string lookup consumes DX, checks and zero-extends AX, then reads a WORD offset."
+    }
+  ]
+}

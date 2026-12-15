@@ -1,0 +1,128 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Exact production status rendering with explicitly bounded font/HD fixtures. */
+public class HudDetails157Harness {
+  static int checks, cases, overlaps, scaledRows, fullSizeRows;
+  static final MessageDigest classicDigest;
+  static {try {classicDigest=MessageDigest.getInstance("SHA-256");}catch(Exception e){throw new RuntimeException(e);}}
+  static void need(boolean ok,String reason){checks++;if(!ok)throw new AssertionError(reason);}
+  static void near(float a,float b,String reason){need(Math.abs(a-b)<.002f,reason+": "+a+" != "+b);}
+  static void u32(byte[] b,int p,int n){for(int i=0;i<4;i++)b[p+i]=(byte)(n>>>(i*8));}
+  static byte[] font(){
+    int base=8+95*4;byte[] b=new byte[base+95*28];
+    b[0]='F';b[1]='O';b[2]='N';b[3]='T';b[4]=32;b[5]=126;b[6]=6;b[7]=8;
+    for(int i=0;i<95;i++){int p=base+i*28;u32(b,8+i*4,p);b[p]=4;b[p+1]=6;b[p+3]=1;Arrays.fill(b,p+4,p+28,(byte)1);}
+    return b;
+  }
+  static Bitmap hd(Bitmap b){
+    Bitmap enlarged=Bitmap.createBitmap(b.getWidth()*2,b.getHeight()*2,Bitmap.Config.ARGB_8888);
+    new Canvas(enlarged).drawBitmap(b,null,new RectF(0,0,enlarged.getWidth(),enlarged.getHeight()),NativeArt.PIXELS);
+    RemasteredArt.replacements.put(b,enlarged);return b;
+  }
+  static NativeHud make(Path assets,int mode,int race)throws Exception{
+    RemasteredArt.replacements.clear();RemasteredArt.hd=mode==1||mode==2;
+    NativeHud h=new NativeHud();h.race=race;
+    h.console=new NativeArt.PCX(Files.readAllBytes(assets.resolve("game/tconsole.pcx")),true,-1);
+    NativeArt.PCX colors=new NativeArt.PCX(Files.readAllBytes(assets.resolve("game/tfontgam.pcx")),false,-1);
+    h.tiny=new NativeArt.Font(font(),colors,h.console.palette,0,8).presentation(false);
+    h.small=h.tiny;
+    byte[] frames=Files.readAllBytes(assets.resolve("unit/cmdbtns/"+"ztp".charAt(race)+"cmdbtns.grp"));
+    h.frames[12]=NativeArt.grp(frames,12,h.console.palette,false,false);
+    need(h.frames[12]!=null,"Missing original upgrade frame");
+    need(h.frames[12].getWidth()<=36&&h.frames[12].getHeight()<=36,"Frame does not fit original cell");
+    NativeArt.PCX tint=new NativeArt.PCX(Files.readAllBytes(assets.resolve("unit/cmdbtns/ticon.pcx")),false,-1);
+    int[] palette=tint.palette.clone();for(int i=0;i<16;i++)palette[i]=tint.palette[tint.pixels[5*16+i]&255];
+    byte[] iconData=Files.readAllBytes(assets.resolve("unit/cmdbtns/cmdicons.grp"));
+    for(int i=0;i<5;i++){h.icons[i]=NativeArt.grp(iconData,new int[]{0,1,2,85,13}[i],palette,false,true);need(h.icons[i]!=null,"Missing original stat icon");}
+    if(mode==1||mode==2){hd(h.console.image);hd(h.frames[12]);for(Bitmap b:h.icons)hd(b);h.consoleBitmap137=h.console.image;}
+    // Mode 3 requests HD with missing console artwork: retain Classic geometry.
+    return h;
+  }
+  static String data(int race,int count,String hp){
+    String head="12\t"+(race==2?hp+"\t"+hp:"-1\t-1")+"\t150\t250\t0\t0\t0\t0\t0\t"+race+"\t0";
+    String[] kinds={"armor","shield","weapon","ammo"};
+    for(int i=0;i<count;i++)head+="\n"+kinds[i]+"\t"+i+"\t3\t2\t1\t1\t1";
+    return head;
+  }
+  static Bitmap bitmap(int width,float scale){return Bitmap.createBitmap(Math.round(width*scale),Math.round(48*scale),Bitmap.Config.ARGB_8888);}
+  static Canvas canvas(Bitmap b,float scale){Canvas c=new Canvas(b);c.scale(scale,scale);c.translate(0,-430);return c;}
+  static void digest(Bitmap b){for(int y=0;y<b.getHeight();y++)for(int x=0;x<b.getWidth();x++){int p=b.getPixel(x,y);for(int s=0;s<32;s+=8)classicDigest.update((byte)(p>>>s));}}
+  static String hex(byte[] bytes){StringBuilder b=new StringBuilder();for(byte v:bytes)b.append(String.format("%02x",v&255));return b.toString();}
+  static void frameCase(NativeHud h,int mode,int width,boolean compact,int count,String hp,float scale,boolean fixed,Path out)throws Exception{
+    h.extra=width-640;h.compactConsole137=compact&&mode>0&&mode<3;h.hits.clear();
+    String details=data(h.race,count,hp),life=(h.race==2?"100/100":hp+"/"+hp);
+    String[] title={"Unit",life};
+    Bitmap before=bitmap(width,scale),after=bitmap(width,scale);
+    h.drawHealth(canvas(before,scale),title,details);
+    float right=h.drawHealth(canvas(after,scale),title,details);
+    h.drawDetails(canvas(after,scale),details,right);
+    need(h.hits.size()==count,"Detail rows lost: "+count);
+    RectF prior=null;
+    for(int i=0;i<count;i++){
+      RectF r=h.hits.get(i).rect;
+      need(r.width()>0&&r.height()>0,"Nonpositive target");
+      near(r.width(),r.height(),"Uniform icon aspect");
+      need(r.contains((r.left+r.right)/2,(r.top+r.bottom)/2),"Tooltip no longer tracks visible icon");
+      need(h.hits.get(i).help.contains(i==3?"Damage: ":"Upgrade level: 3"),"Detail label/level changed");
+      if(mode==0||mode==3){
+        near(r.left,242+h.infoOffset136(.6f)+i*39,"Classic x changed");
+        near(r.top,439,"Classic y changed");near(r.width(),36,"Classic size changed");
+      }else if(fixed){
+        need(r.left>=right+3.999f,"HD frame overlaps health/shields");
+        need(r.right<=h.informationBounds137().right+.002f,"HD frame outside information opening");
+        need(r.top>=439&&r.bottom<=475.002f,"HD frame outside row");
+        if(i==0)need(r.left>=254+h.infoOffset136(.6f)-.002f,"Icon row did not move right");
+        if(prior!=null)need(r.left>=prior.right-.002f,"HD frames/hitboxes overlap");
+      }
+      prior=r;
+    }
+    if(h.hits.get(0).rect.width()<35.99f)scaledRows++;else fullSizeRows++;
+    int changed=0;
+    for(int y=0;y<before.getHeight();y++)for(int x=0;x<before.getWidth();x++){
+      int p=before.getPixel(x,y);if((p>>>24)!=0&&p!=after.getPixel(x,y))changed++;
+    }
+    if(mode>0&&mode<3&&changed>0)overlaps++;
+    if(fixed&&mode>0&&mode<3)need(changed==0,"Detail frame hid health/shield pixels: "+changed);
+    if(mode==0||mode==3)digest(after);
+    if(width==640&&compact&&count==3&&hp.equals("80")&&scale==2)
+      ImageIO.write(after.image,"png",out.resolve("race"+h.race+"-mode"+mode+"-reaver-row.png").toFile());
+    cases++;
+  }
+  static void filters(NativeHud h,boolean fixed){
+    h.extra=0;h.compactConsole137=RemasteredArt.hd;
+    String rows="\narmor\t0\t3\t1\t0\t1\t1\nshield\t1\t3\t1\t0\t1\t1\nweapon\t2\t3\t1\t0\t1\t1";
+    h.hits.clear();h.drawDetails(canvas(bitmap(640,1),1),"0\t-1\t-1\t-1\t-1\t0\t0\t8\t0\t0\t0\t0"+rows,235);
+    need(h.hits.size()==1&&h.hits.get(0).help.contains("Armor"),"Supply filtering changed");
+    h.hits.clear();h.drawDetails(canvas(bitmap(640,1),1),"0\t-1\t-1\t-1\t-1\t1\t0\t0\t0\t0\t0\t0"+rows,235);
+    need(h.hits.size()==2,"Armed building lost shield/weapon details");
+    h.hits.clear();h.drawDetails(canvas(bitmap(640,1),1),"0\t-1\t-1\t-1\t-1\t1\t0\t0\t0\t0\t0\t0\narmor\t0\t3\t1\t0\t1\t1",235);
+    need(h.hits.isEmpty(),"Unarmed building gained detail icons");
+    h.hits.clear();h.drawDetails(canvas(bitmap(640,1),1),"",235);need(h.hits.isEmpty(),"Empty card gained icons");
+    if(fixed&&RemasteredArt.hd){
+      h.drawDetails(canvas(bitmap(640,1),1),data(2,4,"80"),10000);
+      need(h.hits.size()==4,"Impossible custom text lost row");RectF previous=null;
+      for(NativeHud.Hit hit:h.hits){RectF r=hit.rect;need(r.width()>=18&&r.right<=392,"Impossible custom text broke bounds");if(previous!=null)need(r.left>=previous.right,"Impossible custom text reversed targets");previous=r;}
+    }
+  }
+  public static void main(String[] args)throws Exception{
+    Path out=Paths.get(args[0]),assets=Paths.get(args[1]);boolean fixed=args[2].equals("fixed");
+    for(int race=0;race<3;race++)for(int mode=0;mode<4;mode++){
+      NativeHud h=make(assets,mode,race);
+      for(int width:new int[]{640,853,1040})for(boolean compact:new boolean[]{false,true})
+        for(int count=1;count<=4;count++)for(String hp:new String[]{"80","1000","32767"})
+          for(float scale:new float[]{1,1.5f,2})frameCase(h,mode,width,compact,count,hp,scale,fixed,out);
+      filters(h,fixed);
+    }
+    need(fullSizeRows>0,"All frames were shrunk");
+    if(fixed)need(scaledRows>0,"Wide custom readout did not exercise bounded scaling");
+    System.out.println("RESULT {\"passed\":true,\"cases\":"+cases+",\"checks\":"+checks+
+      ",\"overlaps\":"+overlaps+",\"fullSizeRows\":"+fullSizeRows+",\"scaledRows\":"+scaledRows+
+      ",\"classicRasterSha256\":\""+hex(classicDigest.digest())+"\"}");
+  }
+}

@@ -1,0 +1,403 @@
+[
+  {
+    "code": "401",
+    "seed": 3116620912,
+    "pc_end": 4000,
+    "sd_end": 4000,
+    "pairs": 3991,
+    "gaps": [
+      83,
+      99,
+      176,
+      942,
+      1012,
+      1070,
+      1124,
+      1125,
+      1306,
+      3014
+    ],
+    "unit_totals": [
+      3783,
+      181
+    ],
+    "composition": [
+      3813,
+      181
+    ],
+    "stocks": [
+      3827,
+      155
+    ],
+    "stage": [
+      124,
+      3066
+    ],
+    "random": [
+      3954,
+      5
+    ],
+    "timer": [
+      6,
+      384
+    ],
+    "thread_head": [
+      936,
+      5
+    ],
+    "init_seed": 1797266301,
+    "setup_draws": 987,
+    "unpaired_pc": 0,
+    "all_fields_match": 37
+  },
+  {
+    "code": "505",
+    "seed": 3835111527,
+    "pc_end": 750,
+    "sd_end": 750,
+    "pairs": 750,
+    "gaps": [
+      147
+    ],
+    "unit_totals": [
+      45,
+      137
+    ],
+    "composition": [
+      72,
+      137
+    ],
+    "stocks": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      615,
+      131
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      2,
+      368
+    ],
+    "init_seed": 1797266599,
+    "setup_draws": 1856,
+    "unpaired_pc": 0,
+    "all_fields_match": 135
+  },
+  {
+    "code": "50",
+    "seed": 2968630244,
+    "pc_end": 1000,
+    "sd_end": 1000,
+    "pairs": 1000,
+    "gaps": [
+      880
+    ],
+    "unit_totals": [
+      0,
+      null
+    ],
+    "composition": [
+      0,
+      null
+    ],
+    "stocks": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      0,
+      null
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "init_seed": 1797266742,
+    "setup_draws": 154,
+    "unpaired_pc": 0,
+    "all_fields_match": 1000
+  },
+  {
+    "code": "9",
+    "seed": 1457289415,
+    "pc_end": 360,
+    "sd_end": 360,
+    "pairs": 361,
+    "gaps": [],
+    "unit_totals": [
+      0,
+      null
+    ],
+    "composition": [
+      0,
+      null
+    ],
+    "stocks": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      1,
+      176
+    ],
+    "timer": [
+      1,
+      176
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "init_seed": 1797266866,
+    "setup_draws": 869,
+    "unpaired_pc": 0,
+    "all_fields_match": 360
+  },
+  {
+    "code": "8",
+    "seed": 467123268,
+    "pc_end": 2668,
+    "sd_end": 2668,
+    "pairs": 2656,
+    "gaps": [
+      389,
+      632,
+      1728,
+      1729,
+      2086,
+      2087,
+      2128,
+      2323,
+      2325,
+      2326,
+      2357,
+      2455,
+      2514
+    ],
+    "unit_totals": [
+      2129,
+      168
+    ],
+    "composition": [
+      2488,
+      168
+    ],
+    "stocks": [
+      2488,
+      168
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      2620,
+      23
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      2,
+      365
+    ],
+    "init_seed": 1797266920,
+    "setup_draws": 740,
+    "unpaired_pc": 0,
+    "all_fields_match": 27
+  },
+  {
+    "code": "8b",
+    "seed": 1409416225,
+    "pc_end": 3100,
+    "sd_end": 3100,
+    "pairs": 3099,
+    "gaps": [
+      2741,
+      2924
+    ],
+    "unit_totals": [
+      2898,
+      168
+    ],
+    "composition": [
+      2931,
+      168
+    ],
+    "stocks": [
+      2931,
+      168
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      3072,
+      21
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      2,
+      365
+    ],
+    "init_seed": 1797267157,
+    "setup_draws": 740,
+    "unpaired_pc": 0,
+    "all_fields_match": 25
+  },
+  {
+    "code": "510",
+    "seed": 3915284894,
+    "pc_end": 5000,
+    "sd_end": 5000,
+    "pairs": 4998,
+    "gaps": [
+      4112,
+      4697,
+      4698
+    ],
+    "unit_totals": [
+      4860,
+      113
+    ],
+    "composition": [
+      4860,
+      113
+    ],
+    "stocks": [
+      4931,
+      67
+    ],
+    "stage": [
+      3190,
+      1808
+    ],
+    "random": [
+      4970,
+      23
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "init_seed": 1797268122,
+    "setup_draws": 2716,
+    "unpaired_pc": 0,
+    "all_fields_match": 26
+  },
+  {
+    "code": "501",
+    "seed": 843177399,
+    "pc_end": 500,
+    "sd_end": 500,
+    "pairs": 501,
+    "gaps": [],
+    "unit_totals": [
+      1,
+      366
+    ],
+    "composition": [
+      1,
+      366
+    ],
+    "stocks": [
+      0,
+      null
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      442,
+      4
+    ],
+    "timer": [
+      0,
+      null
+    ],
+    "thread_head": [
+      0,
+      null
+    ],
+    "init_seed": 1797268052,
+    "setup_draws": 4079,
+    "unpaired_pc": 0,
+    "all_fields_match": 59
+  },
+  {
+    "code": "8c",
+    "seed": 3180996073,
+    "pc_end": 2751,
+    "sd_end": 2751,
+    "pairs": 2748,
+    "gaps": [
+      1276,
+      1277,
+      1278,
+      1281
+    ],
+    "unit_totals": [
+      2337,
+      168
+    ],
+    "composition": [
+      2580,
+      168
+    ],
+    "stocks": [
+      2586,
+      162
+    ],
+    "stage": [
+      0,
+      null
+    ],
+    "random": [
+      2720,
+      21
+    ],
+    "timer": [
+      1,
+      1280
+    ],
+    "thread_head": [
+      2,
+      363
+    ],
+    "init_seed": 1797273373,
+    "setup_draws": 740,
+    "unpaired_pc": 0,
+    "all_fields_match": 27
+  }
+]

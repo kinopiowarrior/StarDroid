@@ -1,0 +1,12 @@
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -609,7 +609,8 @@
+         if (u->owner != g_ui->my_player) continue;
+         owned = true;
+         if (g_ui->u_completed(u) && !g_ui->ut_building(u) && !g_ui->ut_worker(u) &&
+-            !g_ui->unit_is(u, UnitTypes::Zerg_Larva) && !g_ui->unit_is_egg(u) && g_ui->command_can_attack(u)) return 3;
++            !g_ui->unit_is(u, UnitTypes::Zerg_Larva) && !g_ui->unit_is_egg(u) && g_ui->command_can_attack(u)
++            && (!target || g_ui->unit_target_is_enemy(u,target))) return 3;
+     }
+     return owned ? 1 : 0;
+ }

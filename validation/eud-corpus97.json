@@ -1,0 +1,2620 @@
+{
+  "build": 97,
+  "createdUtc": "2026-10-30T11:00:53.485917+00:00",
+  "complete": true,
+  "passed": false,
+  "allMapsPassed": false,
+  "boundedAcceptancePassed": true,
+  "counts": {
+    "totalOriginalMapFiles": 19,
+    "existingCallerMaps": 5,
+    "internetMapFiles": 14,
+    "recoveredEarlierOriginalFiles": 5,
+    "additionalNewFiles": 9,
+    "additionalNewFamilies": 8,
+    "diagnosticInputsAttempted": 19,
+    "diagnostic1200FramePasses": 15,
+    "boundedGameplayProfilePasses": 15,
+    "existingCallerProfilePasses": 5,
+    "internetProfilePasses": 10,
+    "multiplayerOnlyProfilePasses": 3,
+    "startupBlockedMaps": 4,
+    "additionalProfileFailureMaps": 0,
+    "processRunsAttempted": 43,
+    "processRunsPassed": 43,
+    "profileRunsAttempted": 42,
+    "profileRunsPassed": 42,
+    "excludedAuthoredSoloRejections": 1,
+    "excludedDiagnosticReplayFrames": 32,
+    "profilePassesByMode": {
+      "smoke": 15,
+      "solo": 12,
+      "viewpoints": 15
+    },
+    "humanViewpointsChecked": 71,
+    "exactReplayFramesChecked": 77454
+  },
+  "binarySha256": "5eafaef82e6a2a87bea72135abe1bc73ef1f29226390bce6b7f6d074ddebd151",
+  "sourceSha256": {
+    "native-engine/actions.h": "eba24d7660fda144cc368bc0a5bf9a2e72761025a44ab9b9afce1972c234f842",
+    "native-engine/bwenums.h": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+    "native-engine/bwgame.h": "d1f60dd93c5b024733765028d48e816d6f6dc2363d23e3cadf427ee82259c8d1",
+    "native-engine/circular_vector.h": "f8f5bedc30d76563639fca4abf6346ab538ce8811c9056a60419ee78744dcc68",
+    "native-engine/containers.h": "2194c3b780a39f703881c90baed28cbcf9ef3b9f67acea6a1992d913f5e75ca1",
+    "native-engine/data_loading.h": "3d12d4c0b882d812d8165b9d95219186a0508c38fb41bc3cf30ca3ba520dd26f",
+    "native-engine/data_types.h": "f61690304192f3f1c94c1e3b932f05906b306dc42ee73596c2620387fac60572",
+    "native-engine/eud_build_state97.h": "e91593b74e1d6c37c3fc2551a9a23da8df5c46a7eb8d054a4c114c0e7ff4a304",
+    "native-engine/eud_memory95.h": "adbab573ec1893d2a54343a0580f2f46e1cf2f6c961724cad8d8916b5bc7483f",
+    "native-engine/eud_owners95.h": "1e9902410a6cf999d9804a67ba4267b14e940e5d47a866e74100e11346d85a76",
+    "native-engine/eud_pools95.h": "68445529a4257265c2ebe025a46d9f15d2bf655d744fd700a73655dfb761bf68",
+    "native-engine/eud_requirement_data95.h": "e9d425c59c216223f2f6ed05680af241040ba1480eda9399a890f4c433134277",
+    "native-engine/eud_requirements95.h": "9ebdf03d84bbb197d37763193628c6e9d372927be37e85c094b30041a90354ac",
+    "native-engine/eud_state95.h": "7518ed697a757a9b3db4d4d1dc05d71fc103cce8778735e428b8cfcdc64692c2",
+    "native-engine/eud_unit95.h": "8db59c6858e24554aef4796ea703114d8985c107e380f11fd814b961444b2e02",
+    "native-engine/eud_unit_info96.h": "4f12cd919bef16f336cfd61bef7739b8b80a76df3330739efa6cd0223f1723ab",
+    "native-engine/game_types.h": "969f1520da1eadbeeed3ffe430e95080a74a9c3c32d00d103320e8890ad2a11f",
+    "native-engine/intrusive_list.h": "104b93bfa2917560c5e38967e1b5babb331ee3f21ee9251c2aab71a54767afb7",
+    "native-engine/korean.h": "ad16286e3087b26c2315b7a45dabcce2897ac5fe1276ecd12a9590b270715a44",
+    "native-engine/replay.h": "0089b1b3e3667c71a492c93a6340d3adf5d9f7799e27bb62fd0960e9fe11fb5b",
+    "native-engine/replay_saver.h": "0a4b9987a53ce2d3ff702da4fbad9e64fcd2c9886d92b8aa48cb33250fe81913",
+    "native-engine/static_vector.h": "ddd88713cafc5d93f2c8cbc049279261aed3760bf13f5b08bbe954903b3fb997",
+    "native-engine/strf.h": "7348fbc3366ae8ad7049a203ec684fcb474865c8a025d52700d8339eca3b9769",
+    "native-engine/sync.h": "a4c2cae3b6183a2146798b3b931f19d0ba7a321e9f2ddfdfc7a745441576a5b4",
+    "native-engine/sync_server_asio_local.h": "f08c408b68a61a57a842fef15f0bf1276f9dec8958f2545d5b30e2f0ad831f68",
+    "native-engine/sync_server_asio_posix_stream.h": "1d6961d2c724727f75e6ff1c1eec4ba55b724d22d03c1b55cd7242ee5d4e16ea",
+    "native-engine/sync_server_asio_socket.h": "fe2a5299b9ee9cc8d906cdb68741dc85b512514a5064a24f14d5befa23deed0d",
+    "native-engine/sync_server_asio_tcp.h": "0e1fca553dd1dc62bb3bd5037a8f95a0569e52b9577b410af6bcecdb4dba2bdc",
+    "native-engine/terrain_compat94.h": "0c47b66eeb1cfd55e9392a3c1db182840eb9038a4d6bd6c637e23dd9b79ebd65",
+    "native-engine/ui/common.h": "d6c45d3a47357ba94279c754ad3d94faae4ce528c660e1d651ae7259d6eb24ae",
+    "native-engine/ui/native_sound.h": "c93f192025bb2109cb61737538d214265e4bbb8e12175b9d2f83ba14776812f4",
+    "native-engine/ui/native_window.h": "9f04edbe6e869962bc0da62e135166d4d535180512244f521a8b943d90247093",
+    "native-engine/ui/native_window_drawing.h": "52eaa67b768d2c0bdaee0be64bcfdcd3ae79b414463749e4806cb588049ef072",
+    "native-engine/ui/ui.h": "09efa26c46621917a2f7a51a6b3caa690cb9c1fa97bcd8890898303a2c368e69",
+    "native-engine/util.h": "779cd2d92761c144b2cd31a4f5d36de468b102652bffe5a19e9150c07ba6f3e1",
+    "native-engine/web/campaign.h": "b8903ad55167a31da41430565569dd022e0185c62e226e47fcadfc5465e15d32",
+    "native-engine/web/campaign_ai.h": "67f70b4611f60e25ef2eda4df7fdf9f62fa638192fff0ac7098f13c87137f136",
+    "native-engine/web/campaign_catalog.h": "47be1b51c739e6b82c3172c80d045ceb59c956ddc0d74111998b0b8c4d81083b",
+    "native-engine/web/campaign_defence97.h": "2d80ff815f175762746e23259de896690ea7de01064994e846496f8270bf9975",
+    "native-engine/web/campaign_panic97.h": "3c681af014eeb75e5b5bb2e3969435bd67ec850b3e17ae23e87452b96d058852",
+    "native-engine/web/campaign_resources97.h": "40ccea4aa187dde828e6b649e951ddd964283f12ba55f77926522b5fa61dfd30",
+    "native-engine/web/eud_ai96.h": "090185b039fc98f04c284f38d0dbaddf3b946f97bc9e0b3641d55e04ac359b2e",
+    "native-engine/web/eud_archive95.h": "90fb6173452ec7201422ac9d292fc1d1b61031b233def01a5a1b7f26fbd30d1c",
+    "native-engine/web/eud_buttons95.h": "edff3e1c1896f044cb61c21400444d500efee410f386af2f4b6a45a17d9e6dba",
+    "native-engine/web/eud_graphics96.h": "3b0d80f703981379fbacf96df0936783d40f7f70870b3116ee16cbd3dc76fb5e",
+    "native-engine/web/eud_legacy96.h": "8f811b4954080c73342eab7e192005aa16449deead70f2eec7a494c25d31cfb3",
+    "native-engine/web/eud_player96.h": "6fa80cd2985e3cfcef61490020fbb4c3c6c5ab1de6656cb0108f3b7db4ef76f3",
+    "native-engine/web/eud_portrait97.h": "d91a134a98baf2c5834ea13c6a29d67aff5fc404cffb19e9abafa9643c73a7cf",
+    "native-engine/web/eud_restore95.h": "46d2cfaa7cff621b0756c0f89384883ad6b9054bd431982bf01ea9ae6a9c1191",
+    "native-engine/web/eud_retail96.h": "c0e161f11046dd37c22a90a61c9ee3516b636b264b0f14d15fa00aba4cb54ddf",
+    "native-engine/web/eud_runtime95.h": "1c1c935713211922260f7dbf4996ac71670af4e9c08ddbffa3dc96f977677651",
+    "native-engine/web/eud_session97.h": "448df69dd7ccb31f2b749b0927614a31ea4cdb456231290327ea846c9535d776",
+    "native-engine/web/eud_speed97.h": "5cf6f583b1480cab9023d17500ea0f4091787a1edf1df338a56590ef33d210eb",
+    "native-engine/web/eud_stattext96.h": "00b94b49dc22e928ea155bda81c5cf1af0968a149eb7c2928e14fec9d196db0c",
+    "native-engine/web/eud_stock_buttons96.h": "1aaefc51835671fce052d1eaabb8098630380fc64816953911d8ac236366d956",
+    "native-engine/web/eud_terrain96.h": "2c58c9b5c8bf52abb0f06ba26462a88c967354106127f36f0450f07f4d42528c",
+    "native-engine/web/eud_text96.h": "882d7c149a1a041ee26c7d08721c71dc10477ac5a470a71d71a333fde41e487b",
+    "native-engine/web/eud_views97.h": "1a29868ee03fe0f2fd0d22c9283bc8852a0d5451d6af983f49aa7e1e1ba49fd3",
+    "native-engine/web/sandbox.h": "385b91f83faa51af0659431f345357b0c8a0e9ab8f0bdf2e4bfb65ecf94220f8",
+    "native/audio.h": "b80165e910ca4a2a0db0869526ed624d2692e82a46c032682339d1afd707db99",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "c2cc019abf1cf3ab739e2bb8d7259d8fc4c588062dc4734e06b135d1210aa4ff",
+    "native/replay.h": "464c74b147acac34d113405e07f780b30c0aeda5b010de061dfd90b0dbca9ad3",
+    "native/save_state.h": "06da4faaff5ba6fbf8995dc23b38b341df8a4d602eed118b51c62a7b3e82118f",
+    "native/ums_compat.h": "3d4055ecedf26d512848ede1b5c77a7ff3d52087a8df5e912046713412c70d19",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "4bb3bf723a3668a81e337fbd46f4d85c8458250f656a7a5784d062b4f28b3fb1",
+    "native/runtime.cpp": "0a921738e844e1a2d59d05b071d5d56e99fe9399eeffbdcfd086ad8be514d46d",
+    "vendor/libsmacker/smacker.h": "4bcf855b32bc6a69ca2d6df65bcbf628d939ad89866313553eb5f2de598e29c8",
+    "vendor/libsmacker/smk_malloc.h": "ccb52a95f587a9b7968433280c198ddadc726288d454102729d638f9d5d82353",
+    "vendor/libsmacker/smacker.c": "d2a9adda0f8d36e952cdb44ec2fefbbe1f4146319272e779eed15f6c06a813a5",
+    "tests/run_eud_maps97.py": "06854fe116c70ef8e0342097f0260427a4892747780860c0013b056c688d1fc2",
+    "tests/eud_maps97_sources.json": "5039a66de15aefa36619a5451d4b57e97a32d5308cf97bfdc44d7a8096f64f2c",
+    "tests/native_eud_maps97.cpp": "321afe59afb36c58a59a178d0c4d535c46618b18d6b707efee5f581dc6cfe3b1",
+    "tests/native_ums_integration89.cpp": "6df2e61e2e3a51781f7aec8a8edd765dd6a85b42634ab0110289ed8128ab50dd"
+  },
+  "sourcesUnchangedDuringRuns": true,
+  "originalInputsUnchangedDuringRuns": true,
+  "originalUploadArchiveSha256": {
+    "scbw_potatos-defense-eud_26379_v1_6.zip": "196e7eb10eb44fba91536ee58b86075f2374b4054ff0387d19fc8dbad61505cf",
+    "scbw_starcraft-co-op-pack_34529_v1_0.zip": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5"
+  },
+  "manifest": {
+    "path": "tests/eud_maps97_sources.json",
+    "sha256": "5039a66de15aefa36619a5451d4b57e97a32d5308cf97bfdc44d7a8096f64f2c"
+  },
+  "rawReports": [
+    {
+      "label": "probe",
+      "path": "validation/eud-corpus97/probe-report.json",
+      "sha256": "148a068d9d6ea3557c1b2a5d2fa95c125beab0d10703d958412c3b6486819ec0",
+      "originalPath": "/work/work/maps97/third97/report.json"
+    },
+    {
+      "label": "original5",
+      "path": "validation/eud-corpus97/original5-report.json",
+      "sha256": "eac3cd3b97202e175b89d96b98a0d316785bdb6b0094fb9f0ccd7040989c9da6",
+      "originalPath": "/work/project/StarDroid-1.1.1-UMS-test97/validation/eud-original5-97.json"
+    },
+    {
+      "label": "internet",
+      "path": "validation/eud-corpus97/internet-report.json",
+      "sha256": "e5f4927d8b1dc5a3d1cfd13d54986793862cdb8deda2550647481a33cd026e05",
+      "originalPath": "/work/project/StarDroid-1.1.1-UMS-test97/validation/eud-internet-97.json"
+    },
+    {
+      "label": "mp-roles",
+      "path": "validation/eud-corpus97/mp-roles-report.json",
+      "sha256": "d77ab697515d7b8bd6d44ecc8df09a72c9f1504c44987a869343d7a3c172aed7",
+      "originalPath": "/work/project/StarDroid-1.1.1-UMS-test97/validation/eud-mp-roles-97.json"
+    }
+  ],
+  "maps": [
+    {
+      "index": 0,
+      "filename": "God Tower Defense.scx",
+      "sha256": "bc410351725a8dee05b69effcccb023e2735a04bde0bb11b56179db8ece8a5b6",
+      "origin": "internet community original",
+      "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/God%20Tower%20Defense.scx",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": false,
+        "exitCode": 1,
+        "seconds": 2.89,
+        "log": "validation/eud-corpus97/probe-map0-probe.log",
+        "logSha256": "7976bdddf40927ea33e876ce0acee7838243e55d7c4d1f9997f7ef45ad9f4bec",
+        "summaries": [],
+        "failure": "openbw_init: map 'GodTowerDefense4 VZ001' 4096x4096, slot 0 of 8, units=4, fog_player=0\nPHASE loaded viewpoint=0 humans=4 solo=0 units=108\nFAIL: EUD compatibility: unsupported memory read at 0x006D0F78 (trigger 0x19C1FC28, player 1, frame 2).\n"
+      },
+      "profile": {
+        "requiredModes": [],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": false,
+      "status": "blocked during startup",
+      "runs": [],
+      "sourceRepository": "zidrave/starcraft.maps",
+      "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+      "repositoryPath": "God Tower Defense.scx",
+      "gitBlobSha": "41487aef1fad3c500e28b43c48939ebfb502ecfa",
+      "size": 1981609,
+      "acquiredUtc": "2026-10-30T08:34:36.701441+00:00",
+      "blocker": {
+        "address": "0x006D0F78",
+        "kind": "unmapped canonical host-name data",
+        "detail": "The map reads retail GameData.host_name[25]. A shared canonical host identity is not implemented; local viewpoint, room title and map title are not substituted.",
+        "evidence": "docs/EUD_STARTUP_GUARDS97.md",
+        "receipt": "validation/eud-startup-guards97.json"
+      }
+    },
+    {
+      "index": 1,
+      "filename": "Tank Defense Kai SE EUD v5.2.scx",
+      "sha256": "db0c18e29ef3c28b8c8745f4acb2ad54008c84801a54c295c744f2b22789f526",
+      "origin": "internet community original",
+      "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/Tank%20Defense%20Kai%20SE%20EUD%20v5.2.scx",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 5.983,
+        "log": "validation/eud-corpus97/probe-map1-probe.log",
+        "logSha256": "6a82c07d4c169eb6d5a475d4800d2f9d0d585b43b4c90bc4063ee23af8c9f197",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 6407674,
+            "createdLiveUnits": 89,
+            "eudReads": 7201752,
+            "eudWrites": 11332970,
+            "eudExecuted": 6441101,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 11032,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 12.765,
+          "log": "validation/eud-corpus97/internet-map0-smoke.log",
+          "logSha256": "52c1c693bdb0550cc0eaba45ec37fcd9add9539f8aba3c2d5341ba7dff1cbf13",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 179,
+              "peakUnits": 245,
+              "finalUnits": 245,
+              "eudReads": 7201752,
+              "eudWrites": 11332970,
+              "eudExecutedTriggers": 6441101,
+              "eudPayloadTriggers": 6407674,
+              "createdLiveUnits": 89,
+              "payloadTriggersAfterStartup": 220152,
+              "createdUnitsAfterStartup": 85,
+              "createdEnemyUnitsAfterStartup": 47,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11032,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 364,
+              "saveContinuationFrame": 844,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1216,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 8.673,
+          "log": "validation/eud-corpus97/internet-map0-solo.log",
+          "logSha256": "746de8d8e6a1f3640150d8fd3da8a993922c1a3eabba362c17919275e17109b4",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 179,
+              "peakUnits": 214,
+              "finalUnits": 182,
+              "eudReads": 5640401,
+              "eudWrites": 8796345,
+              "eudExecutedTriggers": 4984922,
+              "eudPayloadTriggers": 4973840,
+              "createdLiveUnits": 63,
+              "payloadTriggersAfterStartup": 184140,
+              "createdUnitsAfterStartup": 62,
+              "createdEnemyUnitsAfterStartup": 53,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11032,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 362,
+              "saveContinuationFrame": 842,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1216,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 23.127,
+          "log": "validation/eud-corpus97/internet-map0-viewpoints.log",
+          "logSha256": "4e247c0aff41755b2338b9773431a7a76c7eeefdd69773e4d5a3c6f8da36adf8",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 4,
+              "viewpointIndependent": true,
+              "checks": 28
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "sourceRepository": "zidrave/starcraft.maps",
+      "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+      "repositoryPath": "Tank Defense Kai SE EUD v5.2.scx",
+      "gitBlobSha": "c945ca9bdd6ae5dc096fe0c638ab749154e751fe",
+      "size": 3696840,
+      "acquiredUtc": "2026-10-30T08:34:36.807303+00:00"
+    },
+    {
+      "index": 2,
+      "filename": "炮塔防御1.9.scx",
+      "sha256": "0bffdb15adb314514ec5a0fb64c79aa96dcc161bf2bb8f0aece7be03c2dc5028",
+      "origin": "internet community original",
+      "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/%E7%82%AE%E5%A1%94%E9%98%B2%E5%BE%A11.9.scx",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 14.671,
+        "log": "validation/eud-corpus97/probe-map2-probe.log",
+        "logSha256": "04fb5fe32c9b3d8bd40784ba3cf2b8a1cfb1664313c58d1cc4068321bf364ed8",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 8828635,
+            "createdLiveUnits": 158,
+            "eudReads": 9369747,
+            "eudWrites": 15195992,
+            "eudExecuted": 8913397,
+            "frameMilliseconds": 21,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 29.435,
+          "log": "validation/eud-corpus97/internet-map1-smoke.log",
+          "logSha256": "1df36eab163a13014e932e7d6829a5c3a867681fa3174138b9e27297eaf6d9b4",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 35,
+              "peakUnits": 193,
+              "finalUnits": 193,
+              "eudReads": 9942200,
+              "eudWrites": 15663585,
+              "eudExecutedTriggers": 9175550,
+              "eudPayloadTriggers": 9090788,
+              "createdLiveUnits": 158,
+              "payloadTriggersAfterStartup": 3818375,
+              "createdUnitsAfterStartup": 144,
+              "createdEnemyUnitsAfterStartup": 144,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 21,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 22.108,
+          "log": "validation/eud-corpus97/internet-map1-solo.log",
+          "logSha256": "bdb78f37bc0c551e8dd1a703e76116a3ad449dec8ecbd25e3dba16f6c43524fa",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 5,
+              "peakUnits": 151,
+              "finalUnits": 151,
+              "eudReads": 8526930,
+              "eudWrites": 12788448,
+              "eudExecutedTriggers": 7441775,
+              "eudPayloadTriggers": 7415382,
+              "createdLiveUnits": 146,
+              "payloadTriggersAfterStartup": 2615841,
+              "createdUnitsAfterStartup": 144,
+              "createdEnemyUnitsAfterStartup": 144,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 21,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 102.286,
+          "log": "validation/eud-corpus97/internet-map1-viewpoints.log",
+          "logSha256": "0a239397753037a592c9d0b8829ae37065da207a89d00a38161305aa5131bcc7",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 7,
+              "viewpointIndependent": true,
+              "checks": 46
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "sourceRepository": "zidrave/starcraft.maps",
+      "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+      "repositoryPath": "炮塔防御1.9.scx",
+      "gitBlobSha": "8099e678a6d6d3d253d0c81b10f406548f7b496a",
+      "size": 342368,
+      "acquiredUtc": "2026-10-30T08:34:41.987237+00:00"
+    },
+    {
+      "index": 3,
+      "filename": "갓타워디펜스5V0.10.scx",
+      "sha256": "dff74734db1debdfb55e4212b3b22c5f193ced495ae7cf1965908c7d0d15ea78",
+      "origin": "internet community original",
+      "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/%EA%B0%93%ED%83%80%EC%9B%8C%EB%94%94%ED%8E%9C%EC%8A%A45V0.10.scx",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": false,
+        "exitCode": 1,
+        "seconds": 2.947,
+        "log": "validation/eud-corpus97/probe-map3-probe.log",
+        "logSha256": "4dbd5455107bb72d36b4df31f68f5e30fbb9828682ee50b82cd1d65a57fd2345",
+        "summaries": [],
+        "failure": "openbw_init: map '갓 타워 디펜스5 V0.10' 4096x4096, slot 0 of 8, units=5, fog_player=0\nPHASE loaded viewpoint=0 humans=4 solo=0 units=116\nFAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19AC8D4C, player 1, frame 2).\n"
+      },
+      "profile": {
+        "requiredModes": [],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": false,
+      "status": "blocked during startup",
+      "runs": [],
+      "sourceRepository": "zidrave/starcraft.maps",
+      "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+      "repositoryPath": "갓타워디펜스5V0.10.scx",
+      "gitBlobSha": "46fe1b798a0b483569ee6a110300e0173c90f065",
+      "size": 2920556,
+      "acquiredUtc": "2026-10-30T08:34:42.090377+00:00",
+      "blocker": {
+        "address": "0x00000000",
+        "kind": "unresolved literal null-memory guard",
+        "detail": "The unchanged compiled STR payload contains Memory(0, Exactly, 0), with Defeat on the true branch. Its intent is unresolved; address zero is not fabricated.",
+        "evidence": "docs/EUD_STARTUP_GUARDS97.md",
+        "receipt": "validation/eud-startup-guards97.json"
+      }
+    },
+    {
+      "index": 4,
+      "filename": "G4Dqc2dr-EUD릴레이케리건키우기5.9.scx",
+      "sha256": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/G4Dqc2dr",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 17.019,
+        "log": "validation/eud-corpus97/probe-map4-probe.log",
+        "logSha256": "e109ea455db8bdcd5a83b21dd1536b704d1d8a79b7c0f82650593ac865886c40",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 6290027,
+            "createdLiveUnits": 214,
+            "eudReads": 10441164,
+            "eudWrites": 13994409,
+            "eudExecuted": 6295144,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 35.037,
+          "log": "validation/eud-corpus97/internet-map2-smoke.log",
+          "logSha256": "faa0f3b5629c56500ef96922f853b94e7171c49be78962df66179c76a4df2080",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 562,
+              "peakUnits": 695,
+              "finalUnits": 685,
+              "eudReads": 10445756,
+              "eudWrites": 14000387,
+              "eudExecutedTriggers": 6297730,
+              "eudPayloadTriggers": 6292614,
+              "createdLiveUnits": 215,
+              "payloadTriggersAfterStartup": 5111673,
+              "createdUnitsAfterStartup": 164,
+              "createdEnemyUnitsAfterStartup": 81,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 28.035,
+          "log": "validation/eud-corpus97/internet-map2-solo.log",
+          "logSha256": "77da16d2254f993586861657eec4a79b05a11a795a0ee36b120327911575039d",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 558,
+              "peakUnits": 677,
+              "finalUnits": 674,
+              "eudReads": 10005672,
+              "eudWrites": 13417350,
+              "eudExecutedTriggers": 6022370,
+              "eudPayloadTriggers": 6019374,
+              "createdLiveUnits": 177,
+              "payloadTriggersAfterStartup": 4973510,
+              "createdUnitsAfterStartup": 130,
+              "createdEnemyUnitsAfterStartup": 81,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 62.828,
+          "log": "validation/eud-corpus97/internet-map2-viewpoints.log",
+          "logSha256": "f4796a67022db79e1463e1e54545cabc24c23a4e36c0708f1ecb6e3c33497b1f",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 4,
+              "viewpointIndependent": true,
+              "checks": 28
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 1412772,
+      "acquiredUtc": "2026-10-30T08:38:24.612229+00:00"
+    },
+    {
+      "index": 5,
+      "filename": "r3h3hgy5-WW2 War in the East 2.15.scx",
+      "sha256": "5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/r3h3hgy5",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 30.791,
+        "log": "validation/eud-corpus97/probe-map5-probe.log",
+        "logSha256": "9c8e5247b7ec5f59637919d2e95ec196e30479695fc38dfdb1101b3cc03dda9c",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 0,
+            "createdLiveUnits": 78,
+            "eudReads": 21600,
+            "eudWrites": 146,
+            "eudExecuted": 13813,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 62.208,
+          "log": "validation/eud-corpus97/internet-map3-smoke.log",
+          "logSha256": "ebf85974abe7836e58760b59cda831f2ba28a2155d3cdc1641f3ee3018acd40f",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 1154,
+              "peakUnits": 1171,
+              "finalUnits": 1170,
+              "eudReads": 21600,
+              "eudWrites": 146,
+              "eudExecutedTriggers": 13813,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 78,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 61,
+              "createdEnemyUnitsAfterStartup": 61,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1213,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15.532,
+          "log": "validation/eud-corpus97/internet-map3-solo.log",
+          "logSha256": "bdda1a99363873b768fa32a75d734a9d57213e96919504c2eea76034532c8aaa",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 285,
+              "peakUnits": 290,
+              "finalUnits": 290,
+              "eudReads": 3600,
+              "eudWrites": 28,
+              "eudExecutedTriggers": 5011,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 66,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 61,
+              "createdEnemyUnitsAfterStartup": 61,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1213,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 212.08,
+          "log": "validation/eud-corpus97/internet-map3-viewpoints.log",
+          "logSha256": "ccaa4e86e6071126e7e1f75a74d83227f608d96b757b2ba1fdc5f17065f66886",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 7,
+              "viewpointIndependent": true,
+              "checks": 46
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 287156,
+      "acquiredUtc": "2026-10-30T08:38:24.405265+00:00"
+    },
+    {
+      "index": 6,
+      "filename": "xk9hpy5k-[미궁]_이브이와_함께_춤을F.v.scx",
+      "sha256": "2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/xk9hpy5k",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 17.94,
+        "log": "validation/eud-corpus97/probe-map6-probe.log",
+        "logSha256": "5986e7787a06fc962bb5ce47d7d9734ef5010d04ba9e9be4160e28e96316cfdd",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 30884147,
+            "createdLiveUnits": 412,
+            "eudReads": 34009489,
+            "eudWrites": 58136426,
+            "eudExecuted": 30897656,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 20,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 9317,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 38.566,
+          "log": "validation/eud-corpus97/internet-map4-smoke.log",
+          "logSha256": "f4e56028c34e401dcf71c583e7e02b0a46e967c4678966a25a4817161bb7d8f9",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 163,
+              "peakUnits": 575,
+              "finalUnits": 575,
+              "eudReads": 34009489,
+              "eudWrites": 58136426,
+              "eudExecutedTriggers": 30897656,
+              "eudPayloadTriggers": 30884147,
+              "createdLiveUnits": 412,
+              "payloadTriggersAfterStartup": 21441825,
+              "createdUnitsAfterStartup": 6,
+              "createdEnemyUnitsAfterStartup": 2,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 20,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 9317,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 484,
+              "saveContinuationFrame": 964,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1217,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 20.86,
+          "log": "validation/eud-corpus97/internet-map4-solo.log",
+          "logSha256": "df3efd7b34d87990e01f0e2d34c5ba013c18ad1fe44f5179f4034a6bd56274a5",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 163,
+              "peakUnits": 570,
+              "finalUnits": 570,
+              "eudReads": 17522559,
+              "eudWrites": 31582691,
+              "eudExecutedTriggers": 16810624,
+              "eudPayloadTriggers": 16805285,
+              "createdLiveUnits": 407,
+              "payloadTriggersAfterStartup": 7598682,
+              "createdUnitsAfterStartup": 1,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 20,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 9317,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 486,
+              "saveContinuationFrame": 966,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1217,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 108.077,
+          "log": "validation/eud-corpus97/internet-map4-viewpoints.log",
+          "logSha256": "360a03af2874584ce1b90d178ae1a1ff793193702e03598ad73561b650fba980",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 6,
+              "viewpointIndependent": true,
+              "checks": 40
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 3730415,
+      "acquiredUtc": "2026-10-30T08:38:13.797544+00:00"
+    },
+    {
+      "index": 7,
+      "filename": "dDzjhH8B-긔엽긔 라바 피해.scx",
+      "sha256": "44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/dDzjhH8B",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 2.93,
+        "log": "validation/eud-corpus97/probe-map7-probe.log",
+        "logSha256": "d6b81ac0f7a8577358a42e5494a20ac872d8f08da7c15f5313c736806e46b9ac",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 0,
+            "createdLiveUnits": 0,
+            "eudReads": 10897,
+            "eudWrites": 53,
+            "eudExecuted": 40402,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 1,
+        "soloScope": "not tested: closing controller slot0 removes authored challenge",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 6.537,
+          "log": "validation/eud-corpus97/mp-roles-map0-smoke.log",
+          "logSha256": "5c19c15776bebe90786d737f3d763f516e31f83946f1df69b39a7737d3a9dc9b",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 1,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 107,
+              "peakUnits": 107,
+              "finalUnits": 107,
+              "eudReads": 11042,
+              "eudWrites": 51,
+              "eudExecutedTriggers": 40692,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 24.464,
+          "log": "validation/eud-corpus97/mp-roles-map0-viewpoints.log",
+          "logSha256": "9d1e9ef97bd572c8666c1acd13d6edbcdbf8079fad50499d909281a1ef6a8e1d",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 8,
+              "viewpointIndependent": true,
+              "checks": 53
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 176275,
+      "acquiredUtc": "2026-10-30T08:38:29.616714+00:00"
+    },
+    {
+      "index": 8,
+      "filename": "97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx",
+      "sha256": "6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/97RxyDYs",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 3.249,
+        "log": "validation/eud-corpus97/probe-map8-probe.log",
+        "logSha256": "35fef857d428a8e190f6a3a0e1a06e2bdded44ed4b6691c3d7039e9e62307040",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 0,
+            "createdLiveUnits": 0,
+            "eudReads": 96000,
+            "eudWrites": 19,
+            "eudExecuted": 9006,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 1,
+        "soloScope": "not tested: closing controller slot0 removes authored challenge",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 7.047,
+          "log": "validation/eud-corpus97/mp-roles-map1-smoke.log",
+          "logSha256": "b2d866a25126e6467a570d16b2f9994659a07d0ac3e3035862bd016c2a081b07",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 1,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 159,
+              "peakUnits": 159,
+              "finalUnits": 159,
+              "eudReads": 96000,
+              "eudWrites": 19,
+              "eudExecutedTriggers": 9006,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 0,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 19.844,
+          "log": "validation/eud-corpus97/mp-roles-map1-viewpoints.log",
+          "logSha256": "994fffa691198d177ac45194f45f2fc01fe203e37a31f11cd516d9ed1fd27336",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 6,
+              "viewpointIndependent": true,
+              "checks": 41
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 1563825,
+      "acquiredUtc": "2026-10-30T08:38:35.286562+00:00"
+    },
+    {
+      "index": 9,
+      "filename": "pjprRs9y-Zerg Special Force Unlimited.scx",
+      "sha256": "2290f9ba7d74123ecc46dfcd74aeaa8ac03886ac0461fd81a88a63aa5f8dc0c5",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/pjprRs9y",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 123.4,
+        "log": "validation/eud-corpus97/probe-map9-probe.log",
+        "logSha256": "607afcd37210c93b4963cd302095b997c3261d9db17b7fa5aeb874c06766afd9",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 9803472,
+            "createdLiveUnits": 189,
+            "eudReads": 10179842,
+            "eudWrites": 17468659,
+            "eudExecuted": 9982195,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 329.488,
+          "log": "validation/eud-corpus97/internet-map5-smoke.log",
+          "logSha256": "c89464657dc652430aafddbc40212ea9023a8f9f19f89ed73610dedeaf56a842",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 1216,
+              "peakUnits": 1400,
+              "finalUnits": 1393,
+              "eudReads": 10191104,
+              "eudWrites": 17508989,
+              "eudExecutedTriggers": 10006691,
+              "eudPayloadTriggers": 9823109,
+              "createdLiveUnits": 190,
+              "payloadTriggersAfterStartup": 661238,
+              "createdUnitsAfterStartup": 190,
+              "createdEnemyUnitsAfterStartup": 164,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 248,
+              "saveContinuationFrame": 728,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1215,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 110.173,
+          "log": "validation/eud-corpus97/internet-map5-solo.log",
+          "logSha256": "de1e5bb4f874dd9c8d8eb874fa0d99f5ee8debd9b326acd7bfe6fe871d063bd3",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 1208,
+              "peakUnits": 1388,
+              "finalUnits": 1381,
+              "eudReads": 6248269,
+              "eudWrites": 10500238,
+              "eudExecutedTriggers": 6057602,
+              "eudPayloadTriggers": 6003134,
+              "createdLiveUnits": 186,
+              "payloadTriggersAfterStartup": 470400,
+              "createdUnitsAfterStartup": 186,
+              "createdEnemyUnitsAfterStartup": 164,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 243,
+              "saveContinuationFrame": 723,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1215,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 634.847,
+          "log": "validation/eud-corpus97/internet-map5-viewpoints.log",
+          "logSha256": "2275f329ed94afada7152d45b976701247e849c414b21924d8bed6a7d3cd5a0d",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 5,
+              "viewpointIndependent": true,
+              "checks": 34
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 479056,
+      "acquiredUtc": "2026-10-30T08:38:29.646984+00:00"
+    },
+    {
+      "index": 10,
+      "filename": "gbgt7z7p-Personal Wall Defense VT5.scx",
+      "sha256": "2af4b3c15876f8d532d4fb21619588f39c7644bff0c33e033eef0ac67935eba8",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/gbgt7z7p",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": false,
+        "exitCode": 1,
+        "seconds": 1.311,
+        "log": "validation/eud-corpus97/probe-map10-probe.log",
+        "logSha256": "52345a7ff1a73fedd0e6102e2c3214c8ab60f84b5753400f2f1414c3e64a9deb",
+        "summaries": [],
+        "failure": "openbw_init: map '\u0004EUD \u0003개인 벽 디펜스 V.T5' 4096x1024, slot 0 of 8, units=6, fog_player=0\nPHASE loaded viewpoint=0 humans=5 solo=0 units=35\nFAIL: EUD compatibility: unsupported memory read at 0x00000000 (trigger 0x19421600, player 1, frame 2).\n"
+      },
+      "profile": {
+        "requiredModes": [],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": false,
+      "status": "blocked during startup",
+      "runs": [],
+      "size": 415056,
+      "acquiredUtc": "2026-10-30T08:38:34.386752+00:00",
+      "blocker": {
+        "address": "0x00000000",
+        "kind": "unresolved literal null-memory guard",
+        "detail": "The unchanged compiled STR payload contains Memory(0, Exactly, 0), with Defeat on the true branch. Its intent is unresolved; address zero is not fabricated.",
+        "evidence": "docs/EUD_STARTUP_GUARDS97.md",
+        "receipt": "validation/eud-startup-guards97.json"
+      }
+    },
+    {
+      "index": 11,
+      "filename": "cVp94t9G-EUD Survive 1.2.scx",
+      "sha256": "482ae9d47a3e9edc102be650026688a2c3ef26369ad93ae1ceee3a76e4a779eb",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/cVp94t9G",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 10.378,
+        "log": "validation/eud-corpus97/probe-map11-probe.log",
+        "logSha256": "7d4855a993e256ff7ec632a749a019e474bf142471995bbebbab96e15cee6a2f",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 0,
+            "createdLiveUnits": 22,
+            "eudReads": 101453,
+            "eudWrites": 759,
+            "eudExecuted": 51229,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "attempt retained but excluded: original trigger448 expressly prohibits single play",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 25.308,
+          "log": "validation/eud-corpus97/internet-map6-smoke.log",
+          "logSha256": "d706148805d6fa964bfb49516c95032dadb7ac84e33722be65e7fbdf9d914cb0",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 682,
+              "peakUnits": 682,
+              "finalUnits": 678,
+              "eudReads": 101453,
+              "eudWrites": 759,
+              "eudExecutedTriggers": 51229,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 22,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 21,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1213,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 1.295,
+          "log": "validation/eud-corpus97/internet-map6-solo.log",
+          "logSha256": "eaffa0987155e315780374cb74be6d807c6c3faf89d27ca185abffece993d1c4",
+          "summaries": [
+            {
+              "frames": 32,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 2,
+              "initialUnits": 646,
+              "peakUnits": 658,
+              "finalUnits": 658,
+              "eudReads": 3797,
+              "eudWrites": 669,
+              "eudExecutedTriggers": 590,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 22,
+              "payloadTriggersAfterStartup": 0,
+              "createdUnitsAfterStartup": 21,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": false,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 0,
+              "saveContinuationFrame": 0,
+              "saveContinuationVerified": false,
+              "replayVerified": true,
+              "replayFrames": 32,
+              "checks": 42,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": false,
+          "includedInGameplayProfile": false,
+          "excludedReason": "Authored multiplayer-only restriction: unchanged Survive trigger448 displays single-play-unavailable and defeats a lone human at frame32; no movement/save/gameplay credit."
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 54.505,
+          "log": "validation/eud-corpus97/internet-map6-viewpoints.log",
+          "logSha256": "5f056fa352cc9228ee5e266ac26413f6479e061d93e881b0fde92f71ea1aeaf8",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 5,
+              "viewpointIndependent": true,
+              "checks": 34
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 1021140,
+      "acquiredUtc": "2026-10-30T08:38:40.078444+00:00",
+      "authoredModeRestriction": {
+        "triggerIndexZeroBased": 448,
+        "condition": "ElapsedTime Exactly2; Bring(Force1, AtMost1, unit215, location7)",
+        "originalMessage": "싱글 플레이 불가능",
+        "diagnosticSoloFrames": 32,
+        "diagnosticSoloOutcome": 2,
+        "gameplayCredit": false,
+        "evidence": "docs/EUD_STARTUP_GUARDS97.md",
+        "receipt": "validation/eud-survive-mode97.json"
+      }
+    },
+    {
+      "index": 12,
+      "filename": "fBBb7Vk4-HeroCraft 2.0.scx",
+      "sha256": "8226d71401e18e059d5b42c6277dd1193eb75873bbac82b14e8d4bb9b890c748",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/fBBb7Vk4",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 179.296,
+        "log": "validation/eud-corpus97/probe-map12-probe.log",
+        "logSha256": "673fabb84449482daf544f82ca041b2b4cbd5b7c9cb62dc103299b441ad59948",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 9749849,
+            "createdLiveUnits": 169,
+            "eudReads": 10304504,
+            "eudWrites": 15046037,
+            "eudExecuted": 9824185,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 75,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 10444,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 438.492,
+          "log": "validation/eud-corpus97/internet-map7-smoke.log",
+          "logSha256": "6d417a9b488c19c508f7310010aafb6085279fe45c8375e15037c088b7201b9d",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 233,
+              "peakUnits": 242,
+              "finalUnits": 242,
+              "eudReads": 10304504,
+              "eudWrites": 15046037,
+              "eudExecutedTriggers": 9824185,
+              "eudPayloadTriggers": 9749849,
+              "createdLiveUnits": 169,
+              "payloadTriggersAfterStartup": 8520254,
+              "createdUnitsAfterStartup": 138,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 75,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10444,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 168.183,
+          "log": "validation/eud-corpus97/internet-map7-solo.log",
+          "logSha256": "3ba398054ee2cba70cf8bf44920f413b0c6441440f7d276857cccdd6631f4da5",
+          "summaries": [
+            {
+              "frames": 1200,
+              "requestedFrames": 1200,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 215,
+              "peakUnits": 218,
+              "finalUnits": 218,
+              "eudReads": 5568325,
+              "eudWrites": 8549977,
+              "eudExecutedTriggers": 5781536,
+              "eudPayloadTriggers": 5735908,
+              "createdLiveUnits": 148,
+              "payloadTriggersAfterStartup": 4551821,
+              "createdUnitsAfterStartup": 138,
+              "createdEnemyUnitsAfterStartup": 0,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 75,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10444,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1200,
+              "checks": 1214,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 679.82,
+          "log": "validation/eud-corpus97/internet-map7-viewpoints.log",
+          "logSha256": "18abcf6de486c1413225f93d9ad3bc76bad56c0acad93c72eeac9a00c6f5aa27",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 4,
+              "viewpointIndependent": true,
+              "checks": 28
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "size": 2021035,
+      "acquiredUtc": "2026-10-30T08:38:44.959140+00:00"
+    },
+    {
+      "index": 13,
+      "filename": "63gTbhtT-Korean Zombie Invasion 2.2.scx",
+      "sha256": "f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+      "origin": "internet community original",
+      "sourceUrl": "https://scmscx.com/map/63gTbhtT",
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": false,
+        "exitCode": 1,
+        "seconds": 0.58,
+        "log": "validation/eud-corpus97/probe-map13-probe.log",
+        "logSha256": "b72653aafadac5bcd64faf7e79fe6cb492b9fe4e906aecbd2a27f83c5b5e3357",
+        "summaries": [],
+        "failure": "openbw_init: map '\u0007한국 \u0004좀비 \u0006침공 \u0001Eud' 8192x8192, slot 0 of 8, units=138, fog_player=0\nPHASE loaded viewpoint=0 humans=7 solo=0 units=854\nFAIL: EUD custom button slot or icon is invalid.\n"
+      },
+      "profile": {
+        "requiredModes": [],
+        "requestedSimulationFrames": 1200,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": false,
+      "status": "blocked during startup",
+      "runs": [],
+      "size": 1855838,
+      "acquiredUtc": "2026-10-30T08:38:45.660719+00:00",
+      "blocker": {
+        "kind": "overlapping authored stock command cards",
+        "receipt": "validation/eud-zombie97-boundary.json",
+        "detail": "Engineering Bay set122 expanded to8 rows at0x518480 overlaps Covert Ops set117 row0 at0x518510. The resulting position0x8900, icon0x42, requirement0x4232F0 and action0 is rejected; no arbitrary slot limit is raised."
+      }
+    },
+    {
+      "index": 14,
+      "filename": "Potatos Defense EUD.scx",
+      "sha256": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc",
+      "origin": "existing caller upload",
+      "sourceUrl": null,
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 5.009,
+        "log": "validation/eud-corpus97/probe-map14-probe.log",
+        "logSha256": "1adf8d304e7bb936e4b9fc99b436590919819fb5d711c1022a7614d42936e9a1",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 1172546,
+            "createdLiveUnits": 3,
+            "eudReads": 2240317,
+            "eudWrites": 2648068,
+            "eudExecuted": 1173011,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 7,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 9653,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 6000,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 44.29,
+          "log": "validation/eud-corpus97/original5-map0-smoke.log",
+          "logSha256": "983f8a2fa7741fdc3c1dacdbc9f95958dab315133b5fc6c29a88168010bec04b",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 194,
+              "peakUnits": 227,
+              "finalUnits": 226,
+              "eudReads": 3116262,
+              "eudWrites": 4535219,
+              "eudExecutedTriggers": 2220761,
+              "eudPayloadTriggers": 2215455,
+              "createdLiveUnits": 109,
+              "payloadTriggersAfterStartup": 1149217,
+              "createdUnitsAfterStartup": 106,
+              "createdEnemyUnitsAfterStartup": 100,
+              "authoredDifficultyMoveIssued": true,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": false,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 7,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 9653,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6019,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 17.213,
+          "log": "validation/eud-corpus97/original5-map0-solo.log",
+          "logSha256": "7019538603cfa0208f2ad7510e7437ca4971d76b09e9f9621bf64ec981e547c3",
+          "summaries": [
+            {
+              "frames": 3054,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 2,
+              "initialUnits": 143,
+              "peakUnits": 171,
+              "finalUnits": 153,
+              "eudReads": 2484931,
+              "eudWrites": 3211184,
+              "eudExecutedTriggers": 1485323,
+              "eudPayloadTriggers": 1483554,
+              "createdLiveUnits": 54,
+              "payloadTriggersAfterStartup": 449414,
+              "createdUnitsAfterStartup": 53,
+              "createdEnemyUnitsAfterStartup": 50,
+              "authoredDifficultyMoveIssued": true,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": false,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 7,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 9653,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 3054,
+              "checks": 3073,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 15.118,
+          "log": "validation/eud-corpus97/original5-map0-viewpoints.log",
+          "logSha256": "30550bbbc3bf0a441a99adbaba168d62b08ca35b7eb98418382d991175bd1281",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 3,
+              "viewpointIndependent": true,
+              "checks": 34
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "archive": "scbw_potatos-defense-eud_26379_v1_6.zip",
+      "archiveSha256": "196e7eb10eb44fba91536ee58b86075f2374b4054ff0387d19fc8dbad61505cf",
+      "size": 255974
+    },
+    {
+      "index": 15,
+      "filename": "Data Rescue(PVE).scx",
+      "sha256": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476",
+      "origin": "existing caller upload",
+      "sourceUrl": null,
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 15.93,
+        "log": "validation/eud-corpus97/probe-map15-probe.log",
+        "logSha256": "d08b4f3676ee79a48fd8091bb3b17b55b5831ab6dfc565dc99d70ac5c8899234",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 30088012,
+            "createdLiveUnits": 17,
+            "eudReads": 41734449,
+            "eudWrites": 66437436,
+            "eudExecuted": 30110761,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 708,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 10979,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 6000,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 159.396,
+          "log": "validation/eud-corpus97/original5-map1-smoke.log",
+          "logSha256": "1c759697269ce9cdab24b245ffc93bd2fd22d9b43e30863f8958ddbd5c3d0764",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 459,
+              "peakUnits": 476,
+              "finalUnits": 476,
+              "eudReads": 189350788,
+              "eudWrites": 306444175,
+              "eudExecutedTriggers": 134282300,
+              "eudPayloadTriggers": 134168351,
+              "createdLiveUnits": 17,
+              "payloadTriggersAfterStartup": 129906810,
+              "createdUnitsAfterStartup": 14,
+              "createdEnemyUnitsAfterStartup": 14,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10979,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 148.197,
+          "log": "validation/eud-corpus97/original5-map1-solo.log",
+          "logSha256": "f5bc0d902872868d1aa2524de54f4315a97dc0eb100df3448b6975189e05d478",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 447,
+              "peakUnits": 462,
+              "finalUnits": 462,
+              "eudReads": 188310271,
+              "eudWrites": 303074534,
+              "eudExecutedTriggers": 132658598,
+              "eudPayloadTriggers": 132592617,
+              "createdLiveUnits": 15,
+              "payloadTriggersAfterStartup": 128357832,
+              "createdUnitsAfterStartup": 14,
+              "createdEnemyUnitsAfterStartup": 14,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10979,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 55.332,
+          "log": "validation/eud-corpus97/original5-map1-viewpoints.log",
+          "logSha256": "75c2739ea02a7a4fccfb3a6cd78c9878654215a070848bc52d5e0be230db7c18",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 3,
+              "viewpointIndependent": true,
+              "checks": 22
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+      "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+      "size": 281215
+    },
+    {
+      "index": 16,
+      "filename": "Operation Blackout(PVE).scx",
+      "sha256": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665",
+      "origin": "existing caller upload",
+      "sourceUrl": null,
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 17.378,
+        "log": "validation/eud-corpus97/probe-map16-probe.log",
+        "logSha256": "51285e53b00f8cc01e19442050bcb8b15c3060e68e075b851b7a883d946f0eeb",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 32219346,
+            "createdLiveUnits": 22,
+            "eudReads": 43341070,
+            "eudWrites": 71239306,
+            "eudExecuted": 32236150,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 708,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 11004,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 6000,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 168.663,
+          "log": "validation/eud-corpus97/original5-map2-smoke.log",
+          "logSha256": "28be3a6d0d0021f0f8a51b606c4420e1be193a621490abc9fdc21bc6820bd854",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 549,
+              "peakUnits": 573,
+              "finalUnits": 573,
+              "eudReads": 197492699,
+              "eudWrites": 330928715,
+              "eudExecutedTriggers": 145172609,
+              "eudPayloadTriggers": 145088605,
+              "createdLiveUnits": 24,
+              "payloadTriggersAfterStartup": 140870120,
+              "createdUnitsAfterStartup": 21,
+              "createdEnemyUnitsAfterStartup": 21,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11004,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 161.082,
+          "log": "validation/eud-corpus97/original5-map2-solo.log",
+          "logSha256": "c6eabc9e39e0ddb8e5259210fb6e3879d7b084050e1e774286d922c626baff01",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 539,
+              "peakUnits": 561,
+              "finalUnits": 561,
+              "eudReads": 196593275,
+              "eudWrites": 328060467,
+              "eudExecutedTriggers": 143773826,
+              "eudPayloadTriggers": 143713818,
+              "createdLiveUnits": 22,
+              "payloadTriggersAfterStartup": 139490576,
+              "createdUnitsAfterStartup": 21,
+              "createdEnemyUnitsAfterStartup": 21,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 11004,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 54.245,
+          "log": "validation/eud-corpus97/original5-map2-viewpoints.log",
+          "logSha256": "d958e8adf1b6264dc9fd8f3a6f6f9fbd5ff19534aaeaa93e0368ed5eab6e8163",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 3,
+              "viewpointIndependent": true,
+              "checks": 22
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+      "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+      "size": 256031
+    },
+    {
+      "index": 17,
+      "filename": "Training(PVE).scx",
+      "sha256": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf",
+      "origin": "existing caller upload",
+      "sourceUrl": null,
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 3.874,
+        "log": "validation/eud-corpus97/probe-map17-probe.log",
+        "logSha256": "4d1dd39032752d626b412d9f41970ab8b832a158e5d4494a7b5c8bd57c669bc1",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 3935414,
+            "createdLiveUnits": 7,
+            "eudReads": 4304933,
+            "eudWrites": 6390186,
+            "eudExecuted": 3935741,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 0,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 0,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 6000,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 30.379,
+          "log": "validation/eud-corpus97/original5-map3-smoke.log",
+          "logSha256": "abd9c1a57af0c9b954849b4263c4556088c027bd05cc4918e890c89276734330",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 179,
+              "peakUnits": 201,
+              "finalUnits": 201,
+              "eudReads": 4434473,
+              "eudWrites": 6554662,
+              "eudExecutedTriggers": 4007195,
+              "eudPayloadTriggers": 4005628,
+              "createdLiveUnits": 22,
+              "payloadTriggersAfterStartup": 87353,
+              "createdUnitsAfterStartup": 22,
+              "createdEnemyUnitsAfterStartup": 22,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": true,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6081,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 26.555,
+          "log": "validation/eud-corpus97/original5-map3-solo.log",
+          "logSha256": "0c88cd1c2003f852cdf2b5673d3b4ecd0baa780cea92246c0c8aa23e14dd855d",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 165,
+              "peakUnits": 187,
+              "finalUnits": 187,
+              "eudReads": 4366180,
+              "eudWrites": 6503422,
+              "eudExecutedTriggers": 3973975,
+              "eudPayloadTriggers": 3973184,
+              "createdLiveUnits": 22,
+              "payloadTriggersAfterStartup": 83493,
+              "createdUnitsAfterStartup": 22,
+              "createdEnemyUnitsAfterStartup": 22,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": true,
+              "wireframeOverlayWords": 0,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 0,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6081,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 11.906,
+          "log": "validation/eud-corpus97/original5-map3-viewpoints.log",
+          "logSha256": "834ad7b96729678732b03c2229a6967d4c3438d1fc8ad54326b3c0b0694571e6",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 3,
+              "viewpointIndependent": true,
+              "checks": 217
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+      "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+      "size": 200416
+    },
+    {
+      "index": 18,
+      "filename": "Wild Jungler(PVE).scx",
+      "sha256": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df",
+      "origin": "existing caller upload",
+      "sourceUrl": null,
+      "bundled": false,
+      "probe": {
+        "mode": "probe",
+        "passed": true,
+        "exitCode": 0,
+        "seconds": 17.27,
+        "log": "validation/eud-corpus97/probe-map18-probe.log",
+        "logSha256": "b1d20951a10c5a66aa8104544b35826d591352cda305e4ebb233ebe6d67c7e5a",
+        "summaries": [
+          {
+            "probeOnly": true,
+            "frames": 1200,
+            "payloadTriggers": 28087598,
+            "createdLiveUnits": 37,
+            "eudReads": 40203013,
+            "eudWrites": 62011775,
+            "eudExecuted": 28105609,
+            "frameMilliseconds": 0,
+            "wireframeOverlayWords": 708,
+            "statTextPointer": 1929379840,
+            "statTextOverlayWords": 10995,
+            "wireframeRasterFallbacks": 0
+          }
+        ]
+      },
+      "profile": {
+        "requiredModes": [
+          "smoke",
+          "solo",
+          "viewpoints"
+        ],
+        "requestedSimulationFrames": 6000,
+        "requestedViewpointFrames": 1200,
+        "inputPlayerSlot": 0,
+        "soloScope": "other human slots closed",
+        "fullPlaythrough": false
+      },
+      "profilePassed": true,
+      "status": "bounded gameplay profile passed",
+      "runs": [
+        {
+          "mode": "smoke",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 149.559,
+          "log": "validation/eud-corpus97/original5-map4-smoke.log",
+          "logSha256": "822ea04b88c6708b3ae3b9d966c734cb6309617947899a734ea2204a4b545141",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": false,
+              "outcome": 0,
+              "initialUnits": 312,
+              "peakUnits": 390,
+              "finalUnits": 390,
+              "eudReads": 183100121,
+              "eudWrites": 288259221,
+              "eudExecutedTriggers": 126095240,
+              "eudPayloadTriggers": 126005229,
+              "createdLiveUnits": 78,
+              "payloadTriggersAfterStartup": 121822378,
+              "createdUnitsAfterStartup": 75,
+              "createdEnemyUnitsAfterStartup": 75,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10995,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "solo",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 127.528,
+          "log": "validation/eud-corpus97/original5-map4-solo.log",
+          "logSha256": "761199f5a51a73f70171013e7eb1d7bb1c95edf871806f0ce24c2c224a3915a9",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "viewpoint": 0,
+              "solo": true,
+              "outcome": 0,
+              "initialUnits": 294,
+              "peakUnits": 370,
+              "finalUnits": 370,
+              "eudReads": 181760486,
+              "eudWrites": 284017805,
+              "eudExecutedTriggers": 124089678,
+              "eudPayloadTriggers": 124035671,
+              "createdLiveUnits": 76,
+              "payloadTriggersAfterStartup": 119855684,
+              "createdUnitsAfterStartup": 75,
+              "createdEnemyUnitsAfterStartup": 75,
+              "authoredDifficultyMoveIssued": false,
+              "frameMilliseconds": 0,
+              "ordinaryGameplayMoveVerified": true,
+              "authoredChatEventVerified": false,
+              "wireframeOverlayWords": 708,
+              "statTextPointer": 1929379840,
+              "statTextOverlayWords": 10995,
+              "wireframeRasterFallbacks": 0,
+              "saveFrame": 240,
+              "saveContinuationFrame": 720,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6014,
+              "fullPlaythrough": false
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        },
+        {
+          "mode": "viewpoints",
+          "passed": true,
+          "exitCode": 0,
+          "seconds": 41.714,
+          "log": "validation/eud-corpus97/original5-map4-viewpoints.log",
+          "logSha256": "33fc12be4164cb21c831f3e3ae0672c41a8da056bc69ef1a85a3307f9d614e5e",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "humanViewpoints": 3,
+              "viewpointIndependent": true,
+              "checks": 22
+            }
+          ],
+          "requiredEvidenceSatisfied": true,
+          "includedInGameplayProfile": true
+        }
+      ],
+      "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+      "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+      "size": 261535
+    }
+  ],
+  "limits": [
+    "All original MPQ/map payloads remain byte-identical and are not bundled in the APK/source.",
+    "Passing profiles verify normal authored-unit movement or Potato EASY/waves, native save continuation and every-frame replay parity.",
+    "Probe-only success is diagnosis and never counts as gameplay compatibility.",
+    "Checks cover bounded initial gameplay, not complete campaigns, wins, every custom command card, all map phases, physical Android play or two-phone networking.",
+    "Other human peers are idle. Larva and Maze preserve their authored human controller slot; Survive explicitly rejects single play. These three have no solo gameplay compatibility claim.",
+    "Four known startup blockers remain explicit failures. No memory-zero stub, arbitrary x86 execution or substituted host identity is used."
+  ]
+}

@@ -1,0 +1,114 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.lang.reflect.*;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production splash composition with installed scripts, fonts and decoded frames. */
+public final class RemasteredUiHarness {
+  static void wire(Bitmap unused,int unit){throw new AssertionError("Splash requested a unit wireframe");}
+  int physicalWidth,physicalHeight,logicalWidth=640;
+  float frontendWidth131;
+  /* STORY137_SURFACE_COORDINATES */
+  static int checks,pages,videos,transitions,draws,renders,scrollCases,stableRegions;
+  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static void near(float actual,float expected,String why){check(Math.abs(actual-expected)<.03f,why+": "+actual+" != "+expected);}
+  static Object field(Object o,String name)throws Exception{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
+  static void set(Object o,String name,Object value)throws Exception{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);f.set(o,value);}
+  static float viewport(int width,int height){return Math.max(640,width/Math.min(width/640f,height/480f));}
+  static Bitmap render(RemasteredStory story,int width,int height)throws Exception {
+    Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+    Canvas canvas=new Canvas(image);canvas.drawColor(Color.BLACK);
+    float scale=Math.min(width/640f,height/480f),view=viewport(width,height);
+    canvas.translate((width-640*scale)/2,(height-480*scale)/2);canvas.scale(scale,scale);
+    float left=(640-view)/2;canvas.clipRect(left,0,640-left,480);
+    story.draw(canvas,view);
+    RemasteredStory.Page page=story.pages.get((Integer)field(story,"index"));
+    if(!page.video.isEmpty()) {
+      RectF expected=RemasteredStory.cover(view,16,9);
+      near(Hd2Movie.lastX,expected.left,"Art x");near(Hd2Movie.lastY,expected.top,"Art y");
+      near(Hd2Movie.lastW,expected.width(),"Art width");near(Hd2Movie.lastH,expected.height(),"Art height");
+      check(expected.left<=left+.01f&&expected.right>=640-left-.01f&&expected.top<=0&&expected.bottom>=480,"Artwork leaves a bar");
+      near(expected.width()/expected.height(),16f/9,"Artwork distorted");
+    }
+    if(!page.text.isEmpty()) {
+      RemasteredStory.Caption caption=(RemasteredStory.Caption)field(story,"caption");
+      near(caption.viewportWidth,view,"Caption viewport");
+      check(caption.left>left&&caption.right<640-left,"Text box not inset");
+      check(caption.width>0&&caption.lineHeight>=22,"Caption became illegible");
+      near(caption.scroll(0),0,"Initial text scrolled");
+      near(caption.scroll(caption.readingDuration()),caption.maxScroll,"Last line not exposed");
+      near(caption.height-caption.maxScroll,Math.min(caption.height,(int)(90/caption.lineHeight)*caption.lineHeight),"Text remains below clip at scroll end");
+    }
+    draws++;return image;
+  }
+  static void unchangedArt(Bitmap a,Bitmap b) {
+    int limit=(int)(360*a.getHeight()/480f)-2;
+    for(int y=0;y<limit;y++)for(int x=0;x<a.getWidth();x++)
+      if(a.getPixel(x,y)!=b.getPixel(x,y))throw new AssertionError("Caption changed artwork at "+x+","+y);
+    checks++;stableRegions++;
+  }
+  static void save(Bitmap b,Path out,String name)throws Exception{ImageIO.write(b.image,"png",out.resolve("story137-"+name+".png").toFile());renders++;}
+  public static void main(String[]args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);Path generation=Paths.get(args[1]),out=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));
+    Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");
+    RemasteredArt.setMemoryLimit(48L<<20);RemasteredArt.configure(generation.toFile());
+    List<Path> scripts=new ArrayList<>();try(java.util.stream.Stream<Path> files=Files.list(generation.resolve("locales/enus/assets/rez"))){files.filter(p->p.toString().endsWith("_hd.txt")).sorted().forEach(scripts::add);}
+    check(scripts.size()==16,"Missing installed story corpus");
+    int[][] sizes={{640,480},{1280,720},{1536,709},{2560,1080}};
+    RemasteredUiHarness input=new RemasteredUiHarness();
+    for(int[] size:sizes) {
+      input.physicalWidth=size[0];input.physicalHeight=size[1];input.frontendWidth131=viewport(size[0],size[1]);
+      RectF bounds=input.frontendBounds131();
+      near(input.lx(size[0]/2f),320,"Center tap x");near(input.ly(size[1]/2f),240,"Center tap y");
+      for(float x:new float[]{.5f,size[0]/2f,size[0]-.5f})for(float y:new float[]{.5f,size[1]/2f,size[1]-.5f})
+        check(bounds.contains(input.lx(x),input.ly(y)),"Visible splash tap cannot advance at "+x+","+y);
+    }
+    for(Path script:scripts) {
+      String opening="rez/"+script.getFileName().toString().replace("_hd.txt",".txt");
+      RemasteredStory story=RemasteredStory.open(opening,new NativeArt(),4,"en");check(story!=null,"Cannot open "+opening);
+      for(int n=0;n<story.pages.size();n++) {
+        RemasteredStory.Page page=story.pages.get(n);pages++;if(!page.video.isEmpty()){videos++;if(page.automatic)transitions++;}
+        for(int[] size:sizes) {
+          set(story,"readyElapsed",0d);Bitmap first=render(story,size[0],size[1]);
+          set(story,"readyElapsed",1000d);Bitmap shown=render(story,size[0],size[1]);
+          if(!page.video.isEmpty())unchangedArt(first,shown);
+          if(size[0]==1536&&opening.equals("rez/estt01x.txt"))save(shown,out,"terran-"+n);
+          if(size[0]==1536&&opening.equals("rez/estp01x.txt"))save(shown,out,"protoss-"+n);
+        }
+        if(n+1<story.pages.size())check(!story.next(),"Skipped remaining pages");
+      }
+      check(story.next(),"Final page stuck");story.close();
+    }
+    check(videos==61&&transitions==16,"Video/transition corpus changed");
+    RemasteredStory story=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),4,"en");
+    RemasteredStory.Page page=story.pages.get(0);String original=page.text;
+    String[] texts={"A short caption.",original,original+"\n\n"+original+"\n\n"+original,
+      "作戦目標\n\n残された人々を集め、故郷の未来を守ってください。部隊を導き、安全な場所へ進んでください。\n"+original,
+      "ЦЕЛИ МИССИИ\n\nСоберите оставшиеся силы и защитите союзников. Продолжайте путь к вратам.\n"+original};
+    for(int k=0;k<texts.length;k++)for(int[]size:sizes) {
+      page.text=texts[k];set(story,"caption",null);set(story,"readyElapsed",1000d);
+      Bitmap first=render(story,size[0],size[1]);RemasteredStory.Caption c=(RemasteredStory.Caption)field(story,"caption");
+      set(story,"readyElapsed",c.readingDuration()/2);Bitmap mid=render(story,size[0],size[1]);
+      set(story,"readyElapsed",c.readingDuration());Bitmap end=render(story,size[0],size[1]);
+      unchangedArt(first,mid);unchangedArt(first,end);scrollCases++;
+      if(k==2&&size[0]==1536){check(c.maxScroll>0,"Long caption not scrolling");save(first,out,"long-start");save(mid,out,"long-middle");save(end,out,"long-end");}
+    }
+    // Zero DISPLAYTIME remains a reader-controlled page after the scroll ends.
+    page.duration=0;set(story,"readyElapsed",60000d);int index=(Integer)field(story,"index");
+    for(int i=0;i<20;i++)check(!story.tick(250),"Reader-controlled page auto-advanced");
+    check((Integer)field(story,"index")==index,"Reader lost current caption");
+    // Timed pages must expose the final line before advancing.
+    page.duration=1000;page.text=original+original+original+original;set(story,"caption",null);set(story,"readyElapsed",0d);render(story,640,480);
+    RemasteredStory.Caption c=(RemasteredStory.Caption)field(story,"caption");
+    set(story,"readyElapsed",c.readingDuration()-251);check(!story.tick(250),"Timed page skipped last line hold");
+    check((Integer)field(story,"index")==index,"Timed page advanced early");story.tick(10);
+    check((Integer)field(story,"index")==index+1,"Timed page never advanced after reading");story.close();
+    RemasteredArt.configure(null);check(RemasteredStory.open("rez/estp01x.txt",new NativeArt(),4,"en")==null,"Classic entered HD presentation");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scripts\":"+scripts.size()+",\"pages\":"+pages+",\"videos\":"+videos+",\"automaticTransitions\":"+transitions+",\"draws\":"+draws+",\"stableArtworkRegions\":"+stableRegions+",\"scrollCases\":"+scrollCases+",\"renders\":"+renders+"}");
+  }
+}

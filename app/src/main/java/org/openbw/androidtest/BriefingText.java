@@ -27,16 +27,14 @@ final class BriefingText {
   }
 
   static float scroll(List<String> lines, double position, double duration, int height) {
-    float distance = Math.max(0, lines.size() * 19 - height);
-    if (distance == 0 || duration <= 0 || position <= 0) return 0;
-    double total = 0;
-    for (String line : lines) total += weight(line);
-    // One continuous crawl. Per-row easing produced a jump/pause for every line.
-    int visible = Math.max(1, height / 19);
-    double firstScreen = 0;
-    for (int i = 0; i < Math.min(visible, lines.size()); i++) firstScreen += weight(lines.get(i));
-    double start = Math.max(0, firstScreen / total * duration - 900);
-    double end = Math.max(start + 1, duration - 500);
-    return (float)(distance * Math.max(0, Math.min(1, (position - start) / (end - start))));
+    // 1.16.1 46CDD0: a four-second lead-in for longer clips, then a
+    // one-pixel timer. The last line can travel to the middle of the box.
+    int content = lines.size() * 19;
+    if (height <= 0 || content < height || duration <= 0 || position <= 0) return 0;
+    int half = height / 2;
+    int distance = Math.max(1, Math.max(half, content - half));
+    int hold = duration > 4000 ? 4000 : 0;
+    long interval = Math.max(1, ((long)duration - hold) / distance);
+    return Math.min(distance, Math.max(0, (long)position - hold) / interval);
   }
 }

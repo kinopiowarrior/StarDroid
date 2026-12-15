@@ -1,0 +1,11 @@
+BUILD-1.9.39.txt
+docs/CHANGES-1.9.39.md
+patches/native-command-cards220.patch
+scripts/build_test220.py
+scripts/seal_normal1939.py
+scripts/source-additions1939.txt
+scripts/source-removals1939.txt
+tests/native_control_groups220.cpp
+validation/android-default220.json
+validation/android-native220.json
+validation/command-cards220.json

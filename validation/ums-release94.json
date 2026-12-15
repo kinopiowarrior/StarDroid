@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "versionCode": 94,
+  "productionSourcesUnchanged": true,
+  "apkJavaSourcesUnchanged": true,
+  "historicalValidationUnchanged": true,
+  "apkSha256": "b6a702c76faa1e290a63e0601511047964daefa93f0440795612144b6be172b0",
+  "reports": {
+    "native-reconstruction94": "a0d56713c5abb30fd17fc8d5a7cde3546a25bd31d12e167bc9aaeffc40bdaeaa",
+    "native-abis94": "c0ebd8bd19674bc81c9f4dad48c5f7c446b583bd8dda254cd838b6918f1be178",
+    "ums-build94": "ba4de834cc2292fc00554e3f76c6e5e58d98fe443116dfd1755e0af54204772d",
+    "capacity94": "c6d06f8811f599fb130d1984c19ef7dfc3999974685f0d4b882e520534080697",
+    "terrain94": "71806f828a4edf9916cfb7d8bf97151f987d06ba0b57773b07adf0be4e03992e",
+    "owners94": "1ac902b9730bd6c14a2ace95981c2dea04799d346ef144d987ff19c96fd942cc",
+    "portrait94": "785132612375c711898ec5090850b3b3834a8e84ef95877e321113ee92e0c112",
+    "minimap94": "b7942d02069523c3894a8580ead517f9f9a9106866c2a69455eb5ef1ad5f1380",
+    "lobby-ui94": "4ac63a8f8864d79e9574598d6bef9f6a341c00d1f8a7be1877d2624b3d475f7a",
+    "lobby-colors94": "6765f17d5da518e94f42e5b51f506baefed31c830e6e593db9604b23ef62431c",
+    "campaign-reveal94": "41b1db41a609f333eca31b5c549226ac70b330a44a79f54285c87d770e1661ed",
+    "font-punctuation94": "0145b1db76fc6044fe1ddc9ef93030d6013548fa6b7b60447512ab54d3a640ae",
+    "ums-retained-regressions94": "0c1e83db586b2e3ee6e3f4b2ffa18ae3d302c54c2c8b5ee47dd42033824e1b79",
+    "ums-retained-integration94": "3b65f2679aaa7e6c57403b0c9ec4ce5d029dd6d2d4e368880673e86cbff66045",
+    "ums-corpus94": "cdc60e1281c0e3e35a4cd2022100d6aed8089dc9939d92005486c5dbd4714516"
+  },
+  "limitations": [
+    "No physical Android or two-phone radio test; no Android Gradle lint.",
+    "Six verified Twilight ramp pieces are supported with legacy assets; not every modern tileset extension.",
+    "Ramp rendering approximates newer artwork using caller-owned classic minitiles.",
+    "Pre-fix saves of this Lurker map require a new match; ordinary older saves remain supported.",
+    "Passive nonstandard-owner compatibility uses neutral colors and excludes memory-overflow effects; active exploits and EUD remain unsupported.",
+    "Community and Lurker runs are bounded simulation checks, not complete winning playthroughs.",
+    "All multiplayer peers need build 94; older native app replays retain their version rejection."
+  ]
+}

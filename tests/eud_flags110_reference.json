@@ -1,0 +1,42 @@
+{
+  "source": "https://github.com/armoha/eudplib/blob/main/src/eudplib/scdata/cunit.py",
+  "blob_sha1": "6049d2158b2fae005072518466e705a1edcbd8b1",
+  "retrieved_date": "2026-11-01",
+  "status_field": {
+    "base": "0x0059CCA8",
+    "stride": 336,
+    "offset": "0x0DC"
+  },
+  "bits": {
+    "Disabled": "0x00000400",
+    "SpeedUpgrade": "0x10000000",
+    "CooldownUpgrade": "0x20000000"
+  },
+  "authoring_apis": [
+    "CUnit.set_speed_upgrade()",
+    "CUnit.clear_speed_upgrade()",
+    "CUnit.statusFlags"
+  ],
+  "raw_semantics": "Eudplib writes the status DWORD through masked SetMemory actions. Those stores do not call upgrade/research/spell/cache-refresh functions.",
+  "native_consumers": [
+    "unit_is_disabled",
+    "unit_can_receive_order",
+    "unit_can_detect",
+    "get_modified_unit_speed",
+    "get_modified_unit_acceleration",
+    "get_modified_unit_turn_rate",
+    "get_modified_weapon_cooldown",
+    "update_unit_speed"
+  ],
+  "limits": [
+    "No whole CUnit/cgive list-transaction support.",
+    "No mutable per-unit currentButtonSet lifecycle support.",
+    "No claim of original-map playthrough completeness.",
+    "Eudplib calls0x8 Disabled and uses it in power/unpower; retail/native disable tests0x400. No remapping or claim of those helper semantics."
+  ],
+  "primary_native_reconstruction": {
+    "header": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.h",
+    "consumer": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.cpp",
+    "contract": "UnitStatus::Disabled=0x400; Unit::IsDisabled tests that bit plus status timers."
+  }
+}

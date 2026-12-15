@@ -1,0 +1,107 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19640,10 +19640,15 @@
+ 			if (trigger_unit_pred(owner, u->worker.powerup, player, uid)) return true;
+ 		}
+ 
+-		if (unit_dying(u)) return false;
+-
+-		if (!trigger_players_pred(owner, player, u->owner)) return false;
+-		if (uid == 229) return true;
++        return trigger_unit_self_pred(owner, u, player, uid);
++    }
++
++    // Finding a location may match a passenger through its transport, but an
++    // action that changes a unit must match that unit itself.
++    bool trigger_unit_self_pred(int owner, const unit_t* u, int player, int uid) const {
++        if (unit_dying(u)) return false;
++        if (!trigger_players_pred(owner, player, u->owner)) return false;
++        if (uid == 229) return true;
+ 		else if (uid == 230) {
+ 			if (u->unit_type->group_flags & GroupFlags::Men) return true;
+ 		} else if (uid == 231) {
+@@ -19816,7 +19821,7 @@
+ 				int uid = a.extra_n;
+ 				int removed = 0;
+ 				std::function<void(unit_t*, bool)> proc = [&](unit_t* u, bool additional) {
+-					if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) return;
++					if (!additional && !unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) return;
+ 
+ 					if (unit_provides_space(u)) {
+ 						for (unit_t* n : loaded_units(u)) {
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -330,16 +330,46 @@
+             return 0;
+         }
+         if(a.type==11){campaign_create(owner,a);return 0;}
+-        if(a.type==23||a.type==43){
+-            if(a.location<1||size_t(a.location)>st.locations.size())return 0;
++        if (a.type == 23 || a.type == 43) {
++            if (a.location < 1 || size_t(a.location) > st.locations.size()) return 0;
++            if (a.type == 43 && a.num_n != 4 && a.num_n != 5 && a.num_n != 6) return 0;
++            const auto& loc = st.locations[a.location - 1];
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&trigger_unit_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+-            int n=0;for(auto* u:targets){if(a.type==23){if(a.num_n && n++>=a.num_n)break;trigger_kill_unit(u);}else{bool value=a.num_n==4||(a.num_n==6&&!u_invincible(u));u_set_status_flag(u,unit_t::status_flag_invincible,value);}}return 0;
++            if (loc.area.from.x <= loc.area.to.x && loc.area.from.y <= loc.area.to.y)
++                for (auto* u : find_units(loc.area))
++                    if (!unit_dying(u) && !ut_turret(u) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
++            // Height is checked on the visible container, not its hidden cargo.
++            // Retail KillAt applies the count to each player; passengers do not
++            // consume it. Snapshot cargo before killing can unlink the child.
++            for (int p : trigger_players(owner, a.group_n)) {
++                int count = 0;
++                std::function<void(unit_t*, bool)> apply = [&](unit_t* u, bool additional) {
++                    if (unit_dying(u) || ut_turret(u)) return;
++                    if (a.type == 43 && (u_hallucination(u) || u->owner != p)) return;
++                    a_vector<unit_t*> children;
++                    if (unit_provides_space(u)) for (auto* child : loaded_units(u)) children.push_back(child);
++                    if (a.type == 23 && ut_worker(u) && u->worker.powerup) children.push_back(u->worker.powerup);
++                    for (auto* child : children) apply(child, true);
++                    if (!trigger_unit_self_pred(owner, u, p, a.extra_n)) return;
++                    if (a.type == 23) {
++                        trigger_kill_unit(u);
++                        if (!additional) ++count;
++                    } else if (a.num_n == 4 || !ut_invincible(u)) {
++                        const bool enabled = a.num_n == 4 || (a.num_n == 6 && !u_invincible(u));
++                        u_set_status_flag(u, unit_t::status_flag_invincible, enabled);
++                    }
++                };
++                for (auto* u : targets) {
++                    if (a.type == 23 && a.num_n && count >= a.num_n) break;
++                    apply(u, false);
++                }
++            }
++            return 0;
+         }
+         if(a.type==39||a.type==42){
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
++            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+             if(a.type==42){for(auto* u:targets)set_doodad_state(u,a.num_n==4||(a.num_n==6&&u_disabled(u)));return 0;}
+             if(a.group2_n<1||size_t(a.group2_n)>st.locations.size())return 0;
+             auto& loc=st.locations[a.group2_n-1];xy dest=(loc.area.from+loc.area.to)/2;int moved=0;
+@@ -403,7 +433,7 @@
+             a_vector<unit_t*> targets;
+             for (auto* u : find_units(loc.area)) {
+                 if (unit_dying(u) || ut_turret(u) || (!unit_is_carrier(u) && !unit_is_reaver(u))) continue;
+-                if (trigger_unit_pred(owner, u, a.group_n, a.extra_n) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
++                if (trigger_unit_self_pred(owner, u, a.group_n, a.extra_n) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
+             }
+             int count = 0;
+             for (auto* u : targets) {
+@@ -426,10 +456,10 @@
+         if(a.type==48||a.type==49||a.type==50||a.type==51){
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
++            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+             int count=0,dest=a.group2_n==13?owner:a.group2_n,pct=std::max(0,std::min(100,a.group2_n));
+             for(auto* u:targets){
+-                if(a.type==50 && !ut_has_energy(u))continue;
++                if(a.type==50 && (!ut_has_energy(u) || u_hallucination(u)))continue;
+                 if(a.num_n&&count++>=a.num_n)break;
+                 // The regular Give Units path restores the new owner's idle order.
+                 // Neutral Hatcheries need InitCreepGrowth to begin producing larvae.

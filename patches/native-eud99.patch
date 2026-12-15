@@ -1,0 +1,589 @@
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -838,6 +838,14 @@
+ 		return restrict_unit_pos_to_bounds(move_target, ut, map_bounds() + rect { { 0, 0 }, { 0, -32 } });
+ 	}
+ 
++	uint16_t terrain_vf4_flags99(size_t megatile,size_t minitile) const {
++		const uint16_t original=game_st.vf4.at(megatile).flags.at(minitile);
++		if(!game_st.eud_enabled95||st.eud95.terrain_words97.empty())return original;
++		const uint32_t address=0x72200000u+uint32_t(megatile*32+minitile*2);
++		auto it=st.eud95.terrain_words97.find(address&~3u);
++		return it==st.eud95.terrain_words97.end()?original:uint16_t(it->second>>(8*(address&3u)));
++	}
++
+ 	bool is_walkable(xy pos) const {
+ 		size_t index = tile_index(pos);
+ 		auto& tile = st.tiles[index];
+@@ -845,8 +853,8 @@
+ 		if (tile.flags & tile_t::flag_partially_walkable) {
+ 			size_t ux = pos.x;
+ 			size_t uy = pos.y;
+-			size_t megatile_index = st.tiles_mega_tile_index[index];
+-			int flags = game_st.vf4.at(megatile_index).flags[uy / 8 % 4 * 4 + ux / 8 % 4];
++			size_t megatile_index = st.tiles_mega_tile_index[index] & 0x7fff;
++			int flags = terrain_vf4_flags99(megatile_index,uy / 8 % 4 * 4 + ux / 8 % 4);
+ 			return flags & vf4_entry::flag_walkable;
+ 		}
+ 		if (tile.flags & tile_t::flag_walkable) return true;
+@@ -12655,7 +12663,7 @@
+ 		size_t megatile_index = terrain_cv5_megatile97(tile_id.group_index(),tile_id.subtile_index());
+ 		size_t ux = pos.x;
+ 		size_t uy = pos.y;
+-		int flags = game_st.vf4.at(megatile_index).flags[uy / 8 % 4 * 4 + ux / 8 % 4];
++		int flags = terrain_vf4_flags99(megatile_index,uy / 8 % 4 * 4 + ux / 8 % 4);
+ 		if (flags & vf4_entry::flag_high) return 2;
+ 		if (flags & vf4_entry::flag_middle) return 1;
+ 		return 0;
+@@ -14990,7 +14998,7 @@
+ 	thingy_t* create_thingy_at_image(const image_t* parent_image, const sprite_type_t* sprite_type, xy offset, int elevation_level) {
+ 		thingy_t* t = create_thingy(sprite_type, parent_image->sprite->position + parent_image->offset + offset, 0);
+ 		if (!t) return nullptr;
+-		t->sprite->elevation_level = elevation_level;
++		t->sprite->elevation_level = uint8_t(elevation_level);
+ 		if (!us_hidden(t)) set_sprite_visibility(t->sprite, tile_visibility(t->sprite->position));
+ 		return t;
+ 	}
+@@ -15078,6 +15086,8 @@
+ 		auto add_image = [&](ImageTypes image_id, xy offset, int order) {
+ 			const image_type_t* image_type = get_image_type(image_id);
+ 			image_t* script_image = image;
++			// Retail image coordinates are signed bytes; preserve wrap after addition.
++			offset = xy(int8_t(offset.x), int8_t(offset.y));
+ 			image_t* image = create_image(image_type, script_image->sprite, offset, order, script_image);
+ 			if (!image) return (image_t*)nullptr;
+ 
+@@ -15162,6 +15172,12 @@
+ 			else{if(pc>=global_st.iscript.program_data.size())iscript_fault98("iscript compiled fetch bounds");opc=*p++-0x808091;}
+ 			int a, b, c;
+ 			switch (opc) {
++			case opc___0c:
++			case opc___3e:
++			case opc___43:
++				// Retail dispatch entries point straight back to fetch. These
++				// reserved values consume no operands and have no effects.
++				break;
+ 			case opc_playfram:
+ 				a = *p++;
+ 				if (noop) break;
+@@ -15233,11 +15249,17 @@
+ 				}
+ 				break;
+ 			case opc_imgoluselo:
++			case opc_imguluselo:
+ 				a = *p++;
+ 				b = *p++;
+ 				c = *p++;
+ 				if (noop) break;
+-				add_image((ImageTypes)a, get_image_lo_offset(image, (size_t)b, (size_t)c), image_order_above);
++				{
++					// LO offsets are relative to this image, not its sprite.
++					// Retail adds and stores both coordinates in signed BYTEs.
++					xy offset = image->offset + get_image_lo_offset(image, (size_t)b, size_t(int8_t(c)));
++					add_image((ImageTypes)a, offset, opc == opc_imgoluselo ? image_order_above : image_order_below);
++				}
+ 				break;
+ 
+ 			case opc_sprol:
+@@ -15252,18 +15274,21 @@
+ 				}
+ 				break;
+ 
++			case opc_highsprol:
+ 			case opc_lowsprul:
+ 				a = *p++;
+-				b = *p++;
+-				c = *p++;
++				b = int8_t(*p++);
++				c = int8_t(*p++);
+ 				if (noop) break;
+-				create_thingy_at_image(image, get_sprite_type((SpriteTypes)a), {b, c}, 1);
++				// Despite its historical name, highsprol uses parent level - 1.
++				create_thingy_at_image(image, get_sprite_type((SpriteTypes)a), {b, c},
++					opc == opc_highsprol ? image->sprite->elevation_level - 1 : 1);
+ 				break;
+ 
+ 			case opc_spruluselo:
+ 				a = *p++;
+-				b = *p++;
+-				c = *p++;
++				b = int8_t(*p++);
++				c = int8_t(*p++);
+ 				if (noop) break;
+ 				if (auto* sprite = get_sprite_type((SpriteTypes)a)) {
+ 					if (iscript_unit && (u_requires_detector(iscript_unit) || u_cloaked(iscript_unit)) && !sprite->image->always_visible) break;
+@@ -15273,8 +15298,8 @@
+ 				break;
+ 			case opc_sprul:
+ 				a = *p++;
+-				b = *p++;
+-				c = *p++;
++				b = int8_t(*p++);
++				c = int8_t(*p++);
+ 				if (noop) break;
+ 				if (auto* sprite = get_sprite_type((SpriteTypes)a)) {
+ 					if (iscript_unit && (u_requires_detector(iscript_unit) || u_cloaked(iscript_unit)) && !sprite->image->always_visible) break;
+@@ -15570,8 +15595,8 @@
+ 				break;
+ 			case opc_grdsprol:
+ 				a = *p++;
+-				b = *p++;
+-				c = *p++;
++				b = int8_t(*p++);
++				c = int8_t(*p++);
+ 				if (noop) break;
+ 				if (unit_type_can_fit_at(get_unit_type(UnitTypes::Terran_Marine), image->sprite->position + image->offset + xy(b, c))) {
+ 					create_thingy_at_image(image, get_sprite_type((SpriteTypes)a), xy(b, c), image->sprite->elevation_level + 1);
+@@ -19751,14 +19776,17 @@
+     }
+ 
+ 	bool trigger_players_pred(int owner, int player, int n) const {
++		// Retail resolves concrete players and Current Player directly. A closed
++		// or defeated slot can still own units created/given by another player's
++		// triggers; only group expansion filters active participants.
++		if (player >= 0 && player < 12) return n == player;
++		if (player == 13) return n == owner;
+ 		// Neutral map objects (including installation doors) participate in
+ 		// explicit-player and All Players trigger queries, not victory slots.
+-		if (n >= 8 && n < 12) return player == n || player == 17;
++		if (n >= 8 && n < 12) return player == 17;
+ 		if (!player_slot_active(n)) return false;
+-		if (player < 12) return n == player; // player index
+ 		switch (player) {
+ 		case 12: return false; // no players
+-		case 13: return n == owner; // current player
+ 		case 14: return owner != n && st.alliances[owner][n] == 0; // enemy
+ 		case 15: return owner != n && st.alliances[owner][n] == 2; // allied victory (outgoing)
+ 		case 16: return owner != n && st.alliances[owner][n] == 1; // neutral
+diff --git a/eud_memory95.h b/eud_memory95.h
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -259,6 +259,17 @@
+     EUD95_INT(0x665E50u, 387, 1, g.sprite_types.vec[130+i].health_bar_size);
+     EUD95_INT(0x665FD8u, 387, 1, g.sprite_types.vec[130+i].selection_circle_vpos);
+     EUD95_INT(0x666570u, 517, 1, g.sprite_types.vec[i].unk0);
++    // Original filename-index DWORDs are mutable map data. Retail loads the
++    // GRP/LO handle arrays separately at startup; changing these indices does
++    // not replace already cached assets. Native damage-overlay guards still
++    // consume the live damage index, as retail 00467384 does.
++    EUD95_INT(0x668AA0u, 999, 4, g.image_types.vec[i].grp_filename_index);
++    EUD95_INT(0x66C538u, 999, 4, g.image_types.vec[i].shield_filename_index);
++    EUD95_INT(0x66B1B0u, 999, 4, g.image_types.vec[i].attack_filename_index);
++    EUD95_INT(0x66A210u, 999, 4, g.image_types.vec[i].damage_filename_index);
++    EUD95_INT(0x667B00u, 999, 4, g.image_types.vec[i].special_filename_index);
++    EUD95_INT(0x666778u, 999, 4, g.image_types.vec[i].landing_dust_filename_index);
++    EUD95_INT(0x66D8C0u, 999, 4, g.image_types.vec[i].lift_off_filename_index);
+     EUD95_INT(0x667718u, 999, 1, g.image_types.vec[i].always_visible);
+     EUD95_INT(0x66C150u, 999, 1, g.image_types.vec[i].is_clickable);
+     EUD95_INT(0x66D4D8u, 999, 1, g.image_types.vec[i].has_iscript_animations);
+diff --git a/eud_requirements95.h b/eud_requirements95.h
+--- a/eud_requirements95.h
++++ b/eud_requirements95.h
+@@ -92,9 +92,11 @@
+     if(e.requirement_words.size()>1352)error("Saved EUD requirement table exceeds its limit");
+     for(auto entry:e.requirement_words){auto mask=eud95_requirement_known_mask95(entry.first);
+         if(!mask||(entry.second&~mask))error("Invalid saved EUD requirement memory address");}
+-    if(e.requirement_words.empty())return;
+-    for(unsigned k=0;k<5;++k)for(unsigned i=0;i<eud95_requirement_kind(k).count;++i){
+-        auto p=eud95_requirement_program(e,k,i);if(p.changed)eud95_check_requirement_program95(p,k);}
++    // These are raw live tables. Authors may stage offsets/programs over
++    // multiple passes, including entries never queried by the game. Validate
++    // storage here; actual consumers below parse and validate the requested
++    // program before evaluating it. Snapshot loading must not execute every
++    // dormant requirement program either.
+ }
+ bool eud95_requirement_predicate95(unsigned code,unsigned arg,unsigned kind,unsigned id,
+         const unit_t* u,bool ignore_research) const {
+diff --git a/eud_state95.h b/eud_state95.h
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -3,10 +3,23 @@
+ #include <cstdint>
+ #include <vector>
+ #include <unordered_map>
++#include "eud_timing99.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+ namespace bwgame {
+ static constexpr unsigned native_network_turn_frames97=4;
++// Aligned DWORDs wholly within the opaque BWGame tail, plus its final two
++// structure-alignment bytes. The preceding mixed player-color DWORD is not
++// admitted. This range is initially zero-filled in the PE and the complete
++// original 96000-byte game block is saved/restored by retail. It is bounded
++// map-owned storage here, not a
++// fallback for unknown addresses. See EUD_DATA99.md and the static witnesses.
++static constexpr uint32_t eud_game_tail_begin99=0x58f44cu;
++static constexpr uint32_t eud_game_tail_end99=0x5967f0u;
++static constexpr uint32_t eud_scratch_limit99=8u+(eud_game_tail_end99-eud_game_tail_begin99)/4u;
++inline bool eud_game_tail_address99(uint32_t address) {
++    return !(address&3u)&&address>=eud_game_tail_begin99&&address<eud_game_tail_end99;
++}
+ inline uint64_t eud95_word_hash95(uint32_t address,uint32_t value) {
+     uint64_t x=(uint64_t(address)<<32)|value;
+     x+=0x9e3779b97f4a7c15ull;x=(x^(x>>30))*0xbf58476d1ce4e5b9ull;
+@@ -34,6 +47,7 @@
+     // Imported CV5/VX4/VR4 deviations; originals and decoded global assets stay immutable.
+     std::unordered_map<uint32_t,uint32_t> terrain_words97;
+     std::array<uint32_t,7> speed_intervals97{{167,111,83,67,56,48,42}};
++    uint32_t timing_profile99=0, provider_rate99=eud_provider_rate_default99;
+     std::array<uint32_t,2> portrait_init_words97{{0x00110026u,0x0000003cu}};
+     uint32_t game_brightness97=31; // Low byte selects world dark.pcx level; upper bytes are padding.
+     bool legacy_tech_flags97=false; // Schema8/9 used interleaved techdata flag columns.
+diff --git a/eud_timing99.h b/eud_timing99.h
+--- /dev/null
++++ b/eud_timing99.h
+@@ -0,0 +1,38 @@
++#pragma once
++#include <cstdint>
++
++namespace bwgame {
++// These are explicit session ABIs, not map detection. Legacy snapshots retain
++// the historical StarDroid batch view; new games select a supported version.
++enum class eud_timing_profile99 : uint32_t {
++    legacy98 = 0,
++    classic1161 = 1,
++    modern_milliframe = 2,
++};
++static constexpr uint32_t eud_provider_rate_default99 = 24;
++inline bool eud99_valid_timing99(uint32_t profile, uint32_t provider_rate) {
++    return profile <= 2 && provider_rate >= 1 && provider_rate <= 24 &&
++           (profile != 0 || provider_rate == eud_provider_rate_default99);
++}
++inline uint32_t eud99_provider_frames99(uint32_t profile, uint32_t provider_rate,
++                                      uint32_t frame_interval, bool network,
++                                      uint32_t legacy_batch) {
++    if (profile == uint32_t(eud_timing_profile99::legacy98))
++        return network ? legacy_batch : 1u;
++    if (profile == uint32_t(eud_timing_profile99::classic1161) && !network)
++        return 1;
++    // Pacing consumes a zero authored interval as one millisecond too. Use
++    // 64-bit arithmetic so the complete raw DWORD table remains readable.
++    const uint64_t interval = frame_interval ? frame_interval : 1u;
++    const uint64_t denominator = interval * provider_rate;
++    if (profile == uint32_t(eud_timing_profile99::classic1161)) {
++        const uint32_t frames = uint32_t(1000u / denominator);
++        return frames ? frames : 1u;
++    }
++    // The modern profile defines nearest milli-frame units, clamped to one
++    // frame. This is a compatibility contract supported by public consumers;
++    // it is not a claim that a modern executable's producer was decompiled.
++    const uint32_t milli_frames = uint32_t((1000000u + denominator / 2u) / denominator);
++    return milli_frames < 1000u ? 1000u : milli_frames;
++}
++}
+diff --git a/eud_unit95.h b/eud_unit95.h
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -326,7 +326,12 @@
+         if ((old ^ value) & 0xffffu) return false;
+         u->energy = fp8::from_raw(uint16_t(value >> 16)); return true;
+     case 0x0a4:
+-        if (((old ^ value) & 0xff00ffffu) || uint8_t(value >> 16) >= 189) return false;
++        if (((old ^ value) & 0xff0000ffu) || uint8_t(value >> 8) >= 32 || uint8_t(value >> 16) >= 189) return false;
++        // Classic unit handles contain five uniqueness bits. Changing those
++        // bits invalidates previously issued handles, just as the retail
++        // byte comparison does; raw unit pointers remain the same. Retain the
++        // higher native generation bits used by the expanded unit pool.
++        u->unit_id_generation = (u->unit_id_generation & ~31u) | uint8_t(value >> 8);
+         u->secondary_order_type = get_order_type(Orders(uint8_t(value >> 16))); return true;
+     case 0x0a8: u->hp_construction_rate = fp8::from_raw(uint16_t(value)); u->shield_construction_rate = fp8::from_raw(uint16_t(value >> 16)); return true;
+     case 0x0ac: u->remaining_build_time = uint16_t(value); u->previous_hp = uint16_t(value >> 16); return true;
+@@ -344,8 +349,11 @@
+     case 0x0dc: {
+         // Structural flags own lists, cargo or animations. Reject changes to
+         // those bits rather than accepting an inconsistent native structure.
++        // Gathering is a collision-policy flag, not cargo/list ownership. A
++        // raw EUD write must not synthesize the ResetHarvestCollision order
++        // queued by the ordinary set_unit_gathering helper.
+         constexpr uint32_t writable = 0x00008000u | 0x00010000u | 0x00020000u |
+-            0x00080000u | 0x00200000u | 0x04000000u | 0x08000000u;
++            0x00080000u | 0x00200000u | 0x00800000u | 0x04000000u | 0x08000000u;
+         if ((old ^ value) & ~writable) return false;
+         u->status_flags = int(value); return true;
+     }
+diff --git a/ui/ui.h b/ui/ui.h
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1076,7 +1076,7 @@
+ 				width = std::min(width, screen_width - screen_x);
+ 				height = std::min(height, screen_height - screen_y);
+ 
+-				size_t index = *megatile_index;
++				size_t index = *megatile_index & 0x7fff;
+ 				if (tile->flags & tile_t::flag_has_creep) {
+ 					index = terrain_cv5_megatile97(1,creep_random_tile_indices[tile_x + tile_y * game_st.map_tile_width]);
+ 				}
+@@ -1824,7 +1824,7 @@
+ 				uint8_t out;
+ 				if (minimap_terrain) {
+ 					size_t index;
+-					if (~st.tiles[ty * tw + tx].flags & tile_t::flag_has_creep) index = st.tiles_mega_tile_index[ty * tw + tx];
++					if (~st.tiles[ty * tw + tx].flags & tile_t::flag_has_creep) index = st.tiles_mega_tile_index[ty * tw + tx] & 0x7fff;
+ 					else index = terrain_cv5_megatile97(1,creep_random_tile_indices[ty * tw + tx]);
+ 					auto* images = &tileset_img.vx4.at(index).images[0];
+ 					auto* bitmap = &tileset_img.vr4.at(*images / 2).bitmap[0];
+diff --git a/web/eud_restore95.h b/web/eud_restore95.h
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -55,6 +55,7 @@
+ void eud95_validate_restore() const {
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    need(eud99_valid_timing99(e.timing_profile99,e.provider_rate99),"Invalid saved EUD timing profile");
+     iscript_validate_state98();
+     eud97_validate_portrait_init97();
+     need(!e.legacy_tech_flags97||(game_st.eud_enabled95&&global_st.techdata_dat.size()==44u*19u),"Invalid saved legacy technology flag baseline");
+@@ -74,7 +75,7 @@
+     need(e.strings.size()<=32u*1024*1024&&e.triggers.size()<=32u*1024*1024,
+          "Saved EUD memory exceeds its limit");
+     need(e.triggers.size()%2408==0,"Invalid saved EUD trigger memory");
+-    need(e.dat_overrides.size()<=65536&&e.scratch.size()<=8&&e.button_words.size()<=3566&&e.requirement_words.size()<=1352,"Saved EUD memory table is too large");
++    need(e.dat_overrides.size()<=65536&&e.scratch.size()<=eud_scratch_limit99&&e.button_words.size()<=3566&&e.requirement_words.size()<=1352,"Saved EUD memory table is too large");
+     if(!game_st.eud_enabled95) {
+         for(const auto& row:st.eud_owner_aux95)for(auto n:row)need(!n,"Unexpected saved EUD ownership counters");
+         for(const auto& row:st.eud_supply_max95)for(auto n:row)need(n==fp1::integer(200),"Unexpected saved EUD supply override");
+@@ -102,7 +103,8 @@
+         need(!(p.first&3u)&&eud95_is_dat_address(p.first)
+              &&eud95_can_write_dword(p.first,p.second),"Invalid saved EUD DAT overlay");
+     }
+-    for(const auto& p:e.scratch)need(p.first>=0x51a280u&&p.first<0x51a2e0u&&(p.first-0x51a280u)%12==0,
++    for(const auto& p:e.scratch)need((p.first>=0x51a280u&&p.first<0x51a2e0u&&(p.first-0x51a280u)%12==0)
++                                  ||(eud_game_tail_address99(p.first)&&p.second!=0),
+                                   "Invalid saved EUD scratch memory");
+     eud95_validate_buttons95(e);
+     eud95_validate_requirements95(e);
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -89,7 +89,7 @@
+     if(eud97_readonly_session97(address,value))return true;
+     if(eud96_readonly_stock_buttons96(address,value))return true;
+     if(eud96_readonly_player96(address,value))return true;
+-    if(eud97_readonly_image_indices97(address,value))return true;
++    // Filename-index columns are writable DAT fields (test99).
+     if(eud97_readonly_replay_roster97(address,value))return true;
+     if(eud96_readonly_terrain96(address,value))return true;
+     if(eud96_read_retail_probe96(address,value))return true;
+@@ -146,6 +146,9 @@
+     uint32_t graphics_value96=0;if(eud96_read_graphics96(address,graphics_value96))return graphics_value96;
+     uint32_t stat_value96=0;if(eud96_read_stattext96(address,stat_value96))return stat_value96;
+     uint32_t terrain_value97=0;if(eud97_read_terrain97(address,terrain_value97))return terrain_value97;
++    if(eud_game_tail_address99(address)) {
++        auto it=e.scratch.find(address);return it==e.scratch.end()?0:it->second;
++    }
+     if(address==0x6509b0u)return e.cp;
+     if(address==0x5993d4u)return e.str_pointer;
+     if(address>=0x51a280u && address<0x51a2e0u) {
+@@ -181,6 +184,11 @@
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+     if(eud95_write_button_word95(address,value,mask))return;
+     if(eud95_write_requirement_word95(address,value,mask))return;
++    if(eud_game_tail_address99(address)) {
++        auto it=e.scratch.find(address);const uint32_t next=merge(it==e.scratch.end()?0:it->second);
++        if(next)e.scratch[address]=next;else if(it!=e.scratch.end())e.scratch.erase(it);
++        return;
++    }
+     if(address==0x6509b0u){e.cp=merge(e.cp);return;}
+     if(address==0x5993d4u){e.str_pointer=merge(e.str_pointer);return;}
+     if(address>=0x51a280u&&address<0x51a2e0u){unsigned p=(address-0x51a280u)/12,field=(address-0x51a280u)%12;
+@@ -214,10 +222,12 @@
+     eud95_fault("memory write",address);
+ }
+ uint32_t eud95_read_bytes(uint32_t address,unsigned n) const {
++    uint32_t terrain99=0;if(eud99_read_megatile_bytes99(address,n,terrain99))return terrain99;
+     if(auto* p=eud95_blob(address,n)){uint32_t result=0;for(unsigned i=0;i<n;++i)result|=uint32_t(p[i])<<(8*i);return result;}
+     uint32_t result=0;for(unsigned i=0;i<n;++i){uint32_t at=address+i;result|=((eud95_read(at&~3u)>>(8*(at&3)))&255u)<<(8*i);}return result;
+ }
+ void eud95_write_bytes(uint32_t address,uint32_t value,unsigned n) {
++    if(eud99_write_megatile_bytes99(address,value,n))return;
+     if(auto* p=eud95_blob(address,n)){
+         // Trigger flags and action cursors are touched on every execution.
+         // Preserve their exact value/hash without rehashing unchanged bytes.
+@@ -266,7 +276,8 @@
+     // Native map loading can report a placement/allocation error before the
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+-    e={};e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
++    const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99;
++    e={};e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());
+     while(e.strings.size()&3)e.strings.push_back(0);
+     size_t count=0;for(const auto& row:st.running_triggers)count+=row.size();
+diff --git a/web/eud_session97.h b/web/eud_session97.h
+--- a/web/eud_session97.h
++++ b/web/eud_session97.h
+@@ -20,9 +20,10 @@
+         return true;
+     }
+     if(address>=0x51ce70u&&address<0x51ce8cu) {
+-        // Retail stores frames per provider turn for all seven speed levels.
+-        // This port's lockstep batch size is fixed independently of pacing.
+-        value=network_scenario?native_network_turn_frames97:1;return true;
++        const auto& e=st.eud95;
++        value=eud99_provider_frames99(e.timing_profile99,e.provider_rate99,
++            e.speed_intervals97[(address-0x51ce70u)/4u],network_scenario,
++            native_network_turn_frames97);return true;
+     }
+     if(address==0x51ce8cu) {
+         // Retail contains -GetTickCount here. The portable EUD ABI deliberately
+diff --git a/web/eud_terrain96.h b/web/eud_terrain96.h
+--- a/web/eud_terrain96.h
++++ b/web/eud_terrain96.h
+@@ -20,6 +20,7 @@
+     return eud96_terrain_raw96;
+ }
+ bool eud96_readonly_terrain96(uint32_t address,uint32_t& value) const {
++    if(eud99_readonly_terrain99(address,value))return true;
+     if(address==0x628444u||address==0x628458u) {
+         eud96_terrain_assets96();value=address==0x628444u?eud96_vr4_base96:eud96_vx4_base96;return true;
+     }
+@@ -49,8 +50,9 @@
+     if(address>=eud96_cv5_base96&&address-eud96_cv5_base96<0x100000u)kind=0;
+     else if(address>=eud96_vx4_base96&&address-eud96_vx4_base96<0x100000u)kind=1;
+     else if(address>=eud96_vr4_base96&&address-eud96_vr4_base96<0x800000u)kind=2;
++    else if(address>=eud99_vf4_base99&&address-eud99_vf4_base99<0x100000u)kind=3;
+     else return false;
+-    offset=address-(kind==0?eud96_cv5_base96:kind==1?eud96_vx4_base96:eud96_vr4_base96);
++    offset=address-(kind==0?eud96_cv5_base96:kind==1?eud96_vx4_base96:kind==2?eud96_vr4_base96:eud99_vf4_base99);
+     uint32_t original=0;return eud96_readonly_terrain96(address,original);
+ }
+ static bool eud97_cv5_byte_writable97(size_t offset) {
+@@ -63,10 +65,12 @@
+     return value;
+ }
+ bool eud97_read_terrain97(uint32_t address,uint32_t& value) const {
++    if(eud99_read_map_tiles99(address,value))return true;
+     unsigned kind;size_t offset;if(!eud97_terrain_locate97(address,kind,offset))return false;
+     value=eud97_terrain_word97(address);return true;
+ }
+ bool eud97_write_terrain97(uint32_t address,uint32_t value,uint32_t mask) {
++    if(eud99_write_map_tiles99(address,value,mask))return true;
+     unsigned kind;size_t offset;if(!eud97_terrain_locate97(address,kind,offset))return false;
+     if(kind==0&&offset%52!=0&&offset%52<20)return false;
+     uint32_t original=0;eud96_readonly_terrain96(address,original);
+@@ -80,9 +84,10 @@
+     }
+     // Temporary subtraction readers may cross a reference's valid range. The
+     // complete pass must restore it or finish with a real, bounded reference.
+-    eud97_terrain_pending97=true;invalidate_terrain_images97();return true;
++    eud97_terrain_pending97=true;if(kind!=3)invalidate_terrain_images97();return true;
+ }
+ void eud97_validate_terrain97() const {
++    eud99_validate_map_tiles99();
+     const auto& words=st.eud95.terrain_words97;
+     if(words.empty())return;
+     if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>eud97_terrain_word_limit97)
+@@ -109,3 +114,5 @@
+ void eud97_finish_terrain97() {
+     if(eud97_terrain_pending97){eud97_validate_terrain97();eud97_terrain_pending97=false;}
+ }
++
++#include "eud_terrain99.h"
+diff --git a/web/eud_terrain99.h b/web/eud_terrain99.h
+--- /dev/null
++++ b/web/eud_terrain99.h
+@@ -0,0 +1,103 @@
++// Included inside campaign_ui. Keep the three retail terrain stores distinct:
++// VF4 attributes, cached displayed megatiles, and packed map-tile state.
++// Native path regions are separate allocations and do not rebuild on raw writes.
++static constexpr uint32_t eud99_vf4_base99=0x72200000u;
++static constexpr uint32_t eud99_megatiles_base99=0x72300000u;
++static constexpr uint32_t eud99_tile_state_base99=0x72320000u;
++const a_vector<uint8_t>& eud99_vf4_asset99() const {
++    const auto& bytes=global_st.tileset_vf4.at(game_st.tileset_index);
++    if(bytes.empty()||bytes.size()>0x100000u||bytes.size()%32)
++        eud95_fault("VF4 asset layout",0x5993d0u);
++    return bytes;
++}
++bool eud99_readonly_terrain99(uint32_t address,uint32_t& value) const {
++    if(address==0x5993d0u){eud99_vf4_asset99();value=eud99_vf4_base99;return true;}
++    if(address==0x628494u){value=eud99_megatiles_base99;return true;}
++    if(address==0x6d1260u){value=eud99_tile_state_base99;return true;}
++    if(address<eud99_vf4_base99||address-eud99_vf4_base99>=0x100000u)return false;
++    const auto& bytes=eud99_vf4_asset99();const size_t offset=address-eud99_vf4_base99;
++    if(offset+4>bytes.size())return false;
++    value=eud95_le(bytes.data()+offset);return true;
++}
++static uint32_t eud99_pack_tile99(const tile_t& tile) {
++    return uint32_t(tile.visible)|(uint32_t(tile.explored)<<8)|(uint32_t(tile.flags)<<16);
++}
++bool eud99_read_map_tiles99(uint32_t address,uint32_t& value) const {
++    if(address&3u)return false;
++    if(address>=eud99_megatiles_base99&&address-eud99_megatiles_base99<0x20000u) {
++        const size_t index=(address-eud99_megatiles_base99)/2;
++        if(index+1>=st.tiles_mega_tile_index.size())return false;
++        value=uint32_t(st.tiles_mega_tile_index[index])|(uint32_t(st.tiles_mega_tile_index[index+1])<<16);return true;
++    }
++    if(address>=eud99_tile_state_base99&&address-eud99_tile_state_base99<0x40000u) {
++        const size_t index=(address-eud99_tile_state_base99)/4;
++        if(index>=st.tiles.size())return false;
++        value=eud99_pack_tile99(st.tiles[index]);return true;
++    }
++    return false;
++}
++bool eud99_read_megatile_bytes99(uint32_t address,unsigned n,uint32_t& value) const {
++    if(address<eud99_megatiles_base99||address-eud99_megatiles_base99>=0x20000u)return false;
++    const size_t offset=address-eud99_megatiles_base99;
++    if(n>4||uint64_t(offset)+n>uint64_t(st.tiles_mega_tile_index.size())*2)
++        eud95_fault("cached terrain byte read",address);
++    value=0;for(unsigned b=0;b<n;++b) {
++        const size_t at=offset+b;
++        value|=uint32_t(uint8_t(st.tiles_mega_tile_index[at/2]>>(8*(at%2))))<<(8*b);
++    }
++    st.eud95.reads+=n;return true;
++}
++bool eud99_write_megatile_bytes99(uint32_t address,uint32_t value,unsigned n) {
++    if(address<eud99_megatiles_base99||address-eud99_megatiles_base99>=0x20000u)return false;
++    const size_t offset=address-eud99_megatiles_base99;
++    // Validate the entire subword before changing its first byte.
++    if(n>4||uint64_t(offset)+n>uint64_t(st.tiles_mega_tile_index.size())*2)
++        eud95_fault("cached terrain byte write",address);
++    st.eud95.writes+=n;
++    for(unsigned b=0;b<n;++b) {
++        const size_t at=offset+b;auto& word=st.tiles_mega_tile_index[at/2];
++        const unsigned shift=8*(at%2);const uint16_t next=uint16_t((word&~(255u<<shift))|(uint32_t(uint8_t(value>>(8*b)))<<shift));
++        if(next!=word){word=next;eud97_terrain_pending97=true;}
++    }
++    return true;
++}
++bool eud99_write_map_tiles99(uint32_t address,uint32_t value,uint32_t mask) {
++    // An odd map area ends with one WORD. A masked DWORD may update only
++    // those real two bytes; never synthesize readable heap padding.
++    if(!(address&3u)&&address>=eud99_megatiles_base99&&address-eud99_megatiles_base99<0x20000u) {
++        const size_t index=(address-eud99_megatiles_base99)/2;
++        if(index<st.tiles_mega_tile_index.size()&&index+1==st.tiles_mega_tile_index.size()) {
++            if(mask&0xffff0000u)eud95_fault("cached terrain masked write boundary",address);
++            auto& word=st.tiles_mega_tile_index[index];const uint16_t next=uint16_t((word&~mask)|(value&mask));
++            if(word!=next){word=next;eud97_terrain_pending97=true;}return true;
++        }
++    }
++    uint32_t old=0;if(!eud99_read_map_tiles99(address,old))return false;
++    const uint32_t next=(old&~mask)|(value&mask);if(next==old)return true;
++    if(address<eud99_tile_state_base99) {
++        const size_t index=(address-eud99_megatiles_base99)/2;
++        st.tiles_mega_tile_index[index]=uint16_t(next);
++        st.tiles_mega_tile_index[index+1]=uint16_t(next>>16);
++    } else {
++        auto& tile=st.tiles[(address-eud99_tile_state_base99)/4];
++        tile.visible=uint8_t(next);tile.explored=uint8_t(next>>8);tile.flags=uint16_t(next>>16);
++    }
++    // Destructive readers may restore a temporarily invalid reference within
++    // this trigger pass. Native consumers use checked access in the meantime.
++    eud97_terrain_pending97=true;return true;
++}
++void eud99_validate_map_tiles99() const {
++    const size_t count=game_st.map_tile_width*game_st.map_tile_height;
++    if(st.tiles.size()!=count||st.tiles_mega_tile_index.size()!=count)
++        eud95_fault("saved terrain tile count",0x6d1260u);
++    // Save candidates intentionally have no renderer caches. Resolve the same
++    // bounded graphics extent from immutable imports, including the existing
++    // six-piece legacy Twilight recipe used by load_tileset_image_data.
++    const auto& raw=eud96_terrain_assets96();size_t graphics_megatiles=raw[0].size()/32;
++    if(game_st.tileset_index==7&&graphics_megatiles==terrain_compat94::classic_megatiles&&
++       raw[1].size()/64>=terrain_compat94::classic_minitiles)graphics_megatiles+=terrain_compat94::pieces.size();
++    const size_t megatiles=std::min(game_st.vf4.size(),graphics_megatiles);
++    for(size_t index=0;index<count;++index)
++        if(size_t(st.tiles_mega_tile_index[index]&0x7fffu)>=megatiles)
++            eud95_fault("cached terrain megatile reference",eud99_megatiles_base99+uint32_t(index*2));
++}

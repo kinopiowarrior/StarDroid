@@ -1,0 +1,70 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;import org.json.JSONObject;
+/** Executes production EUD popup/control methods with original fonts and race panel sprites. */
+public final class EudInput95UiTest {
+ static int checks;static void need(boolean pass,String why){++checks;if(!pass)throw new AssertionError(why);}
+ NativeHud hud;Paint paint=new Paint();String page="game",modal="eud-keys";boolean activeGame=true,replayGame;
+ int logicalWidth=640,groupPercent=100,resourcePercent=100,touchPercent=100;Button pressed;
+ EudInput95 eudInput95=new EudInput95();final boolean[] eudTouchHeld95=new boolean[256];boolean eudAllKeys95;int eudKeyPage95;
+ final ArrayList<Button> buttons=new ArrayList<>();Controls controls=new Controls();Glue glue;
+ static class Controls {int selectionButton=1;boolean controlGroups=true;}
+ static class Glue {Bitmap panel(int w,int h,boolean button){throw new AssertionError("Unexpected menu fallback");}}
+ static class Button {RectF rect;Runnable action,longAction;boolean enabled;Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+ void cancelGesture(){}void queueMenuButton(RectF r,Runnable a,boolean enabled,String label,boolean nav,java.util.function.Consumer<String> draw){buttons.add(new Button(r,a,enabled));draw.accept(label);}
+ /* PRODUCTION_METHODS */
+ static void bounds(EudInput95UiTest h,boolean popup) {
+  EudInput95.Layout l=new EudInput95.Layout(h.logicalWidth,h.eudInput95.keys(h.eudAllKeys95).length);
+  for(int i=0;i<h.buttons.size();i++) {
+   RectF a=h.buttons.get(i).rect;need(a.left>=0&&a.right<=h.logicalWidth&&a.top>=0&&a.bottom<=480,"Button offscreen");
+   if(popup)need(a.left>=l.x&&a.right<=l.x+l.width&&a.top>=l.y&&a.bottom<=l.y+l.height,"Popup button outside panel");
+   for(int j=i+1;j<h.buttons.size();j++){RectF b=h.buttons.get(j).rect;need(Math.min(a.right,b.right)<=Math.max(a.left,b.left)||Math.min(a.bottom,b.bottom)<=Math.max(a.top,b.top),"Popup buttons overlap");}
+  }
+ }
+ Bitmap render(int color) {Bitmap b=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint();p.setColor(color);c.drawRect(0,0,logicalWidth,480,p);buttons.clear();need(drawEudKeys95(c),"Popup route failed");bounds(this,true);return b;}
+ static String commandRow(String key,String label,int slot) {
+  String[] fields=new String[19];Arrays.fill(fields,"-1");fields[0]=key;fields[1]=label;fields[2]="1";fields[3]="0";fields[18]=Integer.toString(slot);return String.join("\t",fields);
+ }
+ static void authoredSlots(NativeHud hud) {
+  String card="Commands";
+  for(int slot=8;slot>=0;slot--)card+="\n"+commandRow(slot==0?"\u001b":"x",slot==1?"Patrol":slot==2?"Hold Position":"Custom "+slot,slot);
+  for(int type:new int[]{0,7,41,64})for(int slot=0;slot<9;slot++) {
+   NativeHud.Hit hit=hud.commandHitForSlot(slot,card,type);
+   need(hit!=null&&!hit.more&&Integer.parseInt(hit.fields[18])==slot,"Authored EUD slot was remapped or worker command was hidden");
+  }
+  String ordinary="Commands\n"+commandRow("p","Patrol",-1)+"\n"+commandRow("h","Hold Position",-1)+"\n"+commandRow("\u001b","Cancel",-1);
+  for(int slot=0;slot<9;slot++) {
+   NativeHud.Hit hit=hud.commandHitForSlot(slot,ordinary,41);
+   need(slot==8?hit!=null&&hit.fields[1].equals("Cancel"):hit==null,"Ordinary worker command layout changed");
+  }
+ }
+ public static void main(String[] args)throws Exception {
+  NativeBridge.root=Paths.get(args[0]);Path out=Paths.get(args[1]);NativeBridge.currentChk=Files.readAllBytes(Paths.get(args[2]));NativeBridge.values.put(41,1);
+  JSONObject maps=new JSONObject(new String(Files.readAllBytes(Paths.get(args[3])),"UTF-8"));
+  EudInput95UiTest h=new EudInput95UiTest();h.refreshEudInput95();need(Arrays.equals(h.eudInput95.keys(false),new int[]{69,81,87,116,118,119}),"Original WW2 keys lost");
+  for(int race=0;race<3;race++) {
+   h.hud=new NativeHud(new NativeArt(),race,maps);need(!h.hud.small.fallback&&!h.hud.large.fallback,"Original fonts unavailable");
+   authoredSlots(h.hud);
+   for(int width:new int[]{320,480,640,854,1600}) {
+    h.logicalWidth=width;h.modal="eud-keys";h.eudAllKeys95=false;h.eudKeyPage95=0;Bitmap map=h.render(0xff36465c);
+    if(width==640||width==320)ImageIO.write(map.image,"png",out.resolve("mapkeys-race"+race+"-width"+width+".png").toFile());
+    h.eudAllKeys95=true;int pages=(h.eudInput95.keys(true).length+new EudInput95.Layout(width).perPage-1)/new EudInput95.Layout(width).perPage;
+    for(int page=0;page<pages;page++){h.eudKeyPage95=page;Bitmap b=h.render(0xff36465c);if(width==640&&race==1)ImageIO.write(b.image,"png",out.resolve("allkeys-page"+page+".png").toFile());}
+    h.eudAllKeys95=false;h.eudKeyPage95=0;
+    Bitmap a=h.render(0xff285aa0),b=h.render(0xffa05a28);EudInput95.Layout l=new EudInput95.Layout(width,h.eudInput95.keys(h.eudAllKeys95).length);int x=(int)(l.x+10),y=(int)(l.y+210);need(a.getPixel(x,y)!=b.getPixel(x,y),"Panel lost translucency");
+   }
+   for(int group:new int[]{75,100,125,150})for(int touch:new int[]{100,125,150})for(int side=0;side<3;side++) {
+    h.logicalWidth=640;h.groupPercent=group;h.touchPercent=touch;h.controls.selectionButton=side;h.buttons.clear();h.modal="";
+    h.drawEudKeysButton95(new Canvas(Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888)));bounds(h,false);need(h.buttons.size()==1,"Map key control missing");
+    RectF rect=h.buttons.get(0).rect;float size=44*touch/100f;if(side==1)need(rect.left>=8+size,"Map key button overlaps move/selection controls");
+    need(rect.top>=4+h.controlGroupRows()*32*h.controlGroupScale()||rect.top>=126,"Map key button overlaps control group row");
+   }
+   h.hud.close();
+  }
+  NativeBridge.calls.clear();h.eudKey95(18,false);need(NativeBridge.last()[0]==39&&NativeBridge.last()[1]==18&&h.modal.isEmpty(),"Touch tap not sent as pulse");
+  h.eudKey95(18,true);need(NativeBridge.last()[0]==38&&NativeBridge.last()[2]==1&&h.eudTouchHeld95[18],"Hold did not press key");
+  h.eudKey95(18,false);need(NativeBridge.last()[0]==38&&NativeBridge.last()[2]==0&&!h.eudTouchHeld95[18],"Tap held key did not release");
+  h.eudKey95(90,true);h.clearEudInput95();need(NativeBridge.last()[0]==40&&!h.eudTouchHeld95[90],"Release all stuck");
+  int before=NativeBridge.calls.size();h.replayGame=true;h.eudKey95(18,false);need(NativeBridge.calls.size()==before,"Replay viewing accepted map keys");
+  System.out.println("PASS "+checks+" EUD original-art popup/HUD checks: 3races/5widths/allpages, no overlapping controls, translucency, tap/hold/release/replay guards, allcontrolgroup/touch sizes and authored command slots");
+ }
+}

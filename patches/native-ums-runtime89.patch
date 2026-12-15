@@ -1,0 +1,322 @@
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -94,7 +94,7 @@
+ 
+ // Build the game with `n` occupied slots. Every peer must pass an identical slot list (and
+ // the same map) or their initial states differ and lockstep is broken from frame 0.
+-static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false) {
++static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr) {
+     if(original_ai_slot>=0)ai_mask|=1u<<original_ai_slot;
+ 	g_loader = new loader_t(data_loading::data_files_directory<loader_t>(""));
+ 
+@@ -102,23 +102,26 @@
+ 	for (size_t k = 0; k != n; ++k) if (slots[k].slot == my_slot) my_race = slots[k].race;
+ 
+ 	game_player player(*g_loader);
+-	if (campaign || ai_mask) {
++	if (campaign || use_map_settings || ai_mask) {
+ 		g_campaign = new campaign_ui(std::move(player), my_slot, my_race);
+ 		g_ui = g_campaign;
+ 		g_campaign->sound_file = mission_sound;
++        g_campaign->use_map_settings = use_map_settings;
+ 	} else g_ui = new play_ui(std::move(player), my_slot, my_race);
+ 	g_ui->exit_on_close = false;
+-	g_ui->competitive = campaign || n > 1;   // victory/defeat only matters with an opponent
++	g_ui->competitive = campaign || use_map_settings || n > 1;   // victory/defeat only matters with an opponent
+ 	g_ui->load_data_file = [](a_vector<uint8_t>& data, a_string filename) {
+ 		(*g_loader)(data, std::move(filename));
+ 	};
+ 	g_ui->init();
+ 
+ 	uint32_t rep_seed0 = 0;   // filled in at the map's setup point (see setup_melee_slots)
++    std::array<bool,12> ums_melee_units{};
+ 	data_loading::mpq_file<data_loading::js_file_reader<>> map_loader("openbw.map");
+ 	// Tee the map's CHK out of the loader: a .rep embeds it verbatim, and it's the only
+ 	// part of the replay we can't reconstruct from the sim afterwards.
+-	if (campaign) {
++	if (campaign || use_map_settings) {
++        if(use_map_settings) g_campaign_prefix = "";
+ 		g_mission = new data_loading::mpq_file<data_loading::js_file_reader<>>("openbw.map");
+ 		(*g_mission)(g_ui->rep_map, g_campaign_prefix + "staredit/scenario.chk");
+ 		game_load_functions load(g_ui->player.st());
+@@ -126,25 +129,52 @@
+ 		// default random-race setup. Mission 1's human is player 2 (slot 1).
+ 		std::array<int, 12> owners{}, races{};
+ 		auto& data = g_ui->rep_map;
++		a_unordered_set<size_t> headers;
+ 		for (size_t p = 0; p + 8 <= data.size();) {
+-			unsigned len = campaign_ui::u32(&data[p + 4]);
+-			if (len > data.size() - p - 8) error("Invalid campaign CHK");
+-			if (!memcmp(&data[p], "UPRP", 4)) g_campaign->properties.assign(data.begin()+p+8,data.begin()+p+8+len);
++			if (headers.size() >= 262144 || !headers.insert(p).second) break;
++			int32_t len = int32_t(campaign_ui::u32(&data[p + 4]));
++			int64_t next = int64_t(p) + 8 + len;
++			if (next < 0 || uint64_t(next) > data.size()) break;
++			if (len >= 0 && !memcmp(&data[p], "UPRP", 4)) g_campaign->properties.assign(data.begin()+p+8,data.begin()+p+8+len);
+ 			if (len >= 12) for (size_t i = 0; i < 12; ++i) {
+ 				if (!memcmp(&data[p], "OWNR", 4)) owners[i] = data[p + 8 + i];
+ 				if (!memcmp(&data[p], "SIDE", 4)) races[i] = data[p + 8 + i];
+ 			}
+-			p += 8 + len;
++			p = size_t(next);
+ 		}
+ 		load.load_map_data(data.data(), data.size(), [&]() {
+-			load.setup_info.victory_condition = 0;
+-			load.setup_info.resource_type = 0;
++			rep_seed0 = g_ui->st.lcg_rand_state;
++            load.setup_info.victory_condition = 0;
++            load.setup_info.tournament_mode = 0;
++            load.setup_info.starting_units = 0;
++            load.setup_info.resource_type = 0;
++            load.setup_info.starting_minerals = 0;
++            load.setup_info.create_melee_units_for_player.fill(false);
+ 			for (size_t i = 0; i < 12; ++i) {
+ 				auto& p = g_ui->st.players[i];
+ 				p.controller = (decltype(p.controller))owners[i];
+ 				p.race = (race_t)races[i];
+ 				if (p.controller == player_t::controller_open) p.controller = player_t::controller_occupied;
+ 				if (p.controller == player_t::controller_computer) p.controller = player_t::controller_computer_game;
++                if(use_map_settings && i<8) {
++                    if(!configured_controllers) error("Missing scenario player settings");
++                    const int controller=configured_controllers[i];
++                    const bool human=owners[i]==player_t::controller_open||owners[i]==player_t::controller_occupied;
++                    const bool computer=owners[i]==player_t::controller_computer||owners[i]==player_t::controller_computer_game;
++                    if((human && controller!=0 && controller!=1)||(computer && controller!=2)||(!human&&!computer&&controller!=0))
++                        error("Scenario player slots differ from the map");
++                    if(human)p.controller=controller==1?player_t::controller_occupied:player_t::controller_inactive;
++                    // Fixed races come from SIDE. User-select/random races were
++                    // resolved once in the lobby and are identical on every peer.
++                    if((human||computer) && (races[i]==5||races[i]==6)) {
++                        bool found=false;
++                        for(size_t k=0;k<n;++k)if(slots[k].slot==int(i)){p.race=slots[k].race;found=true;break;}
++                        if(!found && controller)p.race=race_t::terran;
++                    }
++                    else if(races[i]>=3)p.race=race_t::none;
++                    ums_melee_units[i]=races[i]==5 && (controller==1||controller==2);
++                    load.setup_info.create_melee_units_for_player[i]=ums_melee_units[i];
++                }
+ 			}
+ 		});
+ 
+@@ -194,7 +224,7 @@
+         if(!g_campaign->ai_error.empty())error("Skirmish AI: %s",g_campaign->ai_error.c_str());
+     }
+ 
+-    if(!campaign) {
++    if(!campaign && !use_map_settings) {
+         // Melee computers form a team; FFA gives every occupied slot its own side.
+         for(int i=0;i<8;++i) for(int j=0;j<8;++j)
+             g_ui->st.alliances[i][j] = i==j || (!free_for_all && (ai_mask&(1u<<i)) && (ai_mask&(1u<<j))) ? 1 : 0;
+@@ -203,9 +233,18 @@
+ 	g_ui->wnd.create("OpenBW Web", 0, 0, width, height);
+ 	g_ui->resize(width, height);
+ 	g_ui->set_image_data();
+-	if (campaign) g_ui->seed_explored_structures();
++	if (campaign || use_map_settings) g_ui->seed_explored_structures();
++    if(use_map_settings) {
++        g_ui->my_race=g_ui->st.players[my_slot].race;
++        if(int(g_ui->my_race)<0||int(g_ui->my_race)>2)g_ui->my_race=race_t::terran;
++        g_ui->kit=kit_for(g_ui->my_race);
++    }
+ 	xy start = g_ui->game_st.start_locations[my_slot];
+ 	g_ui->screen_pos = start - xy(width / 2, height / 2);
++    if(use_map_settings && start==xy()) {
++        for(auto* u:ptr(g_ui->st.player_units[my_slot]))if(u->sprite){g_ui->screen_pos=u->sprite->position-xy(width/2,height/2);break;}
++    }
++    g_ui->clamp_viewport();
+ 
+ 	// Seed the replay header from the loaded game. Everything here is fixed at start, so
+ 	// the recording only has to accumulate actions from now on.
+@@ -220,23 +259,23 @@
+ 		r.active_player_count = (int)n;
+ 		r.slot_count = (int)n;
+ 		r.game_speed = 6;                 // "fastest", matching our default step rate
+-		r.game_type = free_for_all ? 3 : 2;                  // melee
++		r.game_type = use_map_settings ? 10 : free_for_all ? 3 : 2;                  // melee
+ 		r.random_seed = rep_seed0;
+ 		r.game_name = "OpenBW Web";
+ 		r.map_name = g_ui->game_st.scenario_name;
+ 		r.player_name = "Player";
+ 		// Must mirror setup_melee_slots, or a replayer rebuilds a different game.
+-		r.setup_info.victory_condition = 1;
++		r.setup_info.victory_condition = use_map_settings ? 0 : 1;
+ 		r.setup_info.tournament_mode = 0;
+ 		r.setup_info.starting_units = 0;
+-		r.setup_info.resource_type = 1;
+-		r.setup_info.starting_minerals = 50;
++		r.setup_info.resource_type = use_map_settings ? 0 : 1;
++		r.setup_info.starting_minerals = use_map_settings ? 0 : 50;
+ 		for (size_t i = 0; i != 12; ++i) {
+ 			r.players[i] = st.players[i];
+-			r.setup_info.create_melee_units_for_player[i] = st.players[i].controller == player_t::controller_occupied || st.players[i].controller == player_t::controller_computer_game;
++			r.setup_info.create_melee_units_for_player[i] = use_map_settings ? ums_melee_units[i] : (st.players[i].controller == player_t::controller_occupied || st.players[i].controller == player_t::controller_computer_game);
+ 		}
+ 		for (size_t k = 0; k != n; ++k)
+-			r.player_names[slots[k].slot] = (int)k == my_slot ? "You" : "Opponent";
++			r.player_names[slots[k].slot] = slots[k].slot == my_slot ? "You" : "Opponent";
+ 		g_ui->rep_on = !campaign && g_ui->rep_map.size() != 0;
+ 	}
+ 
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -10,9 +10,12 @@
+ 	void check_last_standing() override {if(melee_ai)play_ui::check_last_standing();} // Intro triggers may create the player's first units later.
+ 	void on_victory_state(int owner, int state) override {
+ 		if(melee_ai){play_ui::on_victory_state(owner,state);return;}
+-		if (owner == my_player && state && !outcome) outcome = state >= 3 ? 1 : 2;
++		if (owner == my_player && state && !outcome) outcome = state == 5 ? 3 : state >= 3 ? 1 : 2;
+ 	}
+     int presentation_mission = 0;
++    bool use_map_settings = false;
++    bool network_scenario = false;
++    int scenario_view_player = -1; // Local replay view; never simulation or save state.
+     a_string score_faction_name(int owner) const override {
+         // Melee slot names come from participants, never the map editor's forces.
+         if(melee_ai||owner<0||owner>=8)return {};
+@@ -70,6 +73,17 @@
+ 	int objectives = 0;
+ 	int countdown_ms = 0;
+ 	bool timer_paused = false;
++    bool timer_visible = false;
++    int scenario_paused_frames = 0;
++    struct scenario_leaderboard {
++        int type=0,text=0,location=0,unit=0;
++        uint32_t goal=0;
++        bool computers=true;
++    };
++    std::array<scenario_leaderboard,8> scenario_boards{};
++    std::array<int,8> scenario_objectives{};
++    std::array<bool,8> scenario_speech_muted{};
++
+ 	std::array<std::array<int,233>,12> deaths{};
+ 	std::array<std::array<int,8>,12> scores{};
+ 	a_unordered_set<unsigned> counted_deaths;
+@@ -165,7 +179,45 @@
+ 		}
+ 		return rate ? int(uint64_t(bytes) * 1000 / rate) : 0;
+ 	}
++
++    uint64_t scenario_board_value(const scenario_leaderboard& b,int p) const {
++        int type=b.type>=33&&b.type<=37?b.type-16:b.type;
++        if(type==17||type==18||type==20) {
++            if(b.unit<0||b.unit==228||b.unit>232)return 0;
++            if(type==20)return uint32_t(kills[p][b.unit]);
++            if(type==18) {
++                if(b.location<1||size_t(b.location)>st.locations.size())return 0;
++                return uint32_t(trigger_command_count(trigger_bring_count(st.locations[b.location-1]),p,p,b.unit,false));
++            }
++            return uint32_t(trigger_command_count(st,p,p,b.unit,false));
++        }
++        if(type==21)return uint32_t(scenario_score(p,b.unit));
++        if(type==19||type==40) {
++            int resource=type==40?2:b.unit;uint64_t value=0;
++            if(resource==0||resource==2)value+=uint32_t(st.current_minerals[p]);
++            if(resource==1||resource==2)value+=uint32_t(st.current_gas[p]);
++            return value;
++        }
++        return 0;
++    }
++    a_string scenario_leaderboard_text(int viewer=-1) const {
++        if(viewer<0)viewer=my_player;
++        if(viewer<0||viewer>=8)return {};
++        const auto& b=scenario_boards[viewer];if(!b.type)return {};
++        a_vector<std::pair<uint64_t,int>> rows;
++        for(int p=0;p<8;p++) {
++            if(!score_player_visible(p))continue;
++            auto controller=st.players[p].controller;
++            if(!b.computers&&(controller==player_t::controller_computer_game||controller==player_t::controller_computer||controller==player_t::controller_computer_defeated))continue;
++            rows.emplace_back(scenario_board_value(b,p),p);
++        }
++        std::stable_sort(rows.begin(),rows.end(),[](const auto& a,const auto& b){return a.first>b.first;});
++        a_string result=format("%d\t%d\t%u",b.type,b.text,b.goal);
++        for(const auto& row:rows)result+=format("\n%d\t%d\t%u",row.second,std::max(0,std::min(11,st.players[row.second].color)),row.first);
++        return result;
++    }
+ 	int on_scenario_action(int owner, const trigger::action& a) override {
++        if(a.type==14)timer_visible=true;
+ 		if (a.type == 15 || a.type == 16) { ai_start(owner, a.group2_n, a.type == 16 ? a.location : 0); return 0; }
+ 		if(a.type==13 && a.group2_n>=0 && a.group2_n<256) {
+             auto& value=switches[a.group2_n];
+@@ -249,36 +301,52 @@
+                 else if(u->unit_type->has_shield)set_unit_shield_points(u,fp8::integer(u->unit_type->shield_points*pct/100));
+             }return 0;
+         }
+-        if (owner != my_player) return 0;
+-		if(a.type==28 && a.location>0 && size_t(a.location)<=st.locations.size()) {
+-			const auto& loc=st.locations[a.location-1];xy pos=(loc.area.from+loc.area.to)/2;
+-			alerts.push_back({unit_id(),pos,ALERT_TTL,0});last_event_pos=pos;have_last_event=true;
+-		}
+-		int duration = a.time_n;
+-		if (a.type == 7) {
+-			int voice = sound_duration(a.sound_index);
+-			// Map-only exports omit recordings. Keep their editor-recorded duration
+-			// so dialogue and scripted entrances still run in the original order.
+-			if (!voice && a.sound_index) voice = std::max(0, a.time_n);
+-			// time_n stores the editor WAV length; group2_n is the timing adjustment.
+-			// Adding the WAV length twice made exchanges pause for an extra line.
+-			duration = a.group2_n;
+-			if (a.num_n == 8) duration += voice;
+-			else if (a.num_n == 9) duration = std::max(0, voice - duration);
+-            // Set To, Add and Subtract control the trigger's wait independently
+-            // of the recording. A rescue highlight deliberately uses Set To 0.
+-
+-		}
+-		if (a.type == 5) units_paused = true;
+-		if (a.type == 6) units_paused = false;
+-		if (a.type == 30) campaign_speech_muted = true;
+-		if (a.type == 31) campaign_speech_muted = false;
+-		campaign_control_lock = units_paused;
+-		if (a.type == 12) objectives = a.string_index;
+-		if (a.type == 10 && a.location && a.location <= st.locations.size()) {
+-			const auto& loc = st.locations[a.location - 1];
+-			center_on((loc.area.from + loc.area.to) / 2);
+-		}
++
++        if(owner<0||owner>=8)return 0;
++        if(a.type==32) {
++            auto& enabled=scenario_boards[owner].computers;
++            if(a.num_n==4)enabled=true;else if(a.num_n==5)enabled=false;else if(a.num_n==6)enabled=!enabled;
++            return 0;
++        }
++        if((a.type>=17&&a.type<=21)||(a.type>=33&&a.type<=37)||a.type==40) {
++            auto& b=scenario_boards[owner];b.type=a.type;b.text=a.string_index;b.location=a.location;b.unit=a.extra_n;
++            b.goal=(a.type>=33&&a.type<=37)||a.type==40?uint32_t(a.group2_n):0;
++            return 0;
++        }
++        if(a.type==12)scenario_objectives[owner]=a.string_index;
++        if(a.type==30)scenario_speech_muted[owner]=true;
++        if(a.type==31)scenario_speech_muted[owner]=false;
++        // Pause Game is single-player only. Its simulation state must not
++        // depend on which participant's view this device is rendering.
++        if(!network_scenario&&st.players[owner].controller==player_t::controller_occupied) {
++            if(a.type==5)units_paused=true;
++            if(a.type==6)units_paused=false;
++        }
++        campaign_control_lock=units_paused;
++        int duration=std::max(0,a.time_n);
++        if(a.type==7) {
++            if(use_map_settings&&(a.location<=0||st.players[owner].controller!=player_t::controller_occupied))return 0;
++            // UMS replays carry the editor's WAV duration, not its audio file.
++            // Use that deterministic value for waits on every participant.
++            int64_t voice=use_map_settings?uint32_t(a.time_n):sound_duration(a.sound_index);
++            if(!voice&&a.sound_index)voice=std::max(0,a.time_n);
++            int64_t wait=uint32_t(a.group2_n);
++            if(a.num_n==8)wait+=voice;
++            else if(a.num_n==9)wait=std::max<int64_t>(0,voice-wait);
++            duration=int(std::min<int64_t>(2147483647,wait));
++        }
++        const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++        if(owner!=viewer)return a.type==7?duration:0;
++        objectives=scenario_objectives[owner];
++        campaign_speech_muted=scenario_speech_muted[owner];
++        if(a.type==28 && a.location>0 && size_t(a.location)<=st.locations.size()) {
++            const auto& loc=st.locations[a.location-1];xy pos=(loc.area.from+loc.area.to)/2;
++            alerts.push_back({unit_id(),pos,ALERT_TTL,0});last_event_pos=pos;have_last_event=true;
++        }
++        if(a.type==10 && a.location>0 && size_t(a.location)<=st.locations.size()) {
++            const auto& loc=st.locations[a.location-1];center_on((loc.area.from+loc.area.to)/2);
++        }
++
+ 		char buf[160];
+ 		snprintf(buf, sizeof(buf), "%u\t%u\t%u\t%d\t%u\n", a.type, a.string_index, a.sound_index, duration, a.extra_n);
+ 		events += buf;

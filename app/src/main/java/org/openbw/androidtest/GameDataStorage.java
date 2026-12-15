@@ -36,6 +36,9 @@ final class GameDataStorage {
     File[] entries=root.listFiles();
     if(entries==null)throw new IOException("Game data storage is unavailable.");
     for(File entry:entries)if(ImportedDataMove.imported(entry.getName())&&entry.isDirectory())syncDirectoryTree(entry);
+    File graphics = GraphicsStorage207.destination(root);
+    File active = Hd2SpritePack.current(graphics);
+    if (active != null) { syncDirectoryTree(active); syncDirectory(graphics); }
     syncDirectory(root);
     if(root.getParentFile()!=null)syncDirectory(root.getParentFile());
   }

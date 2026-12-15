@@ -1,0 +1,38 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1334,11 +1334,19 @@
+         hd2_details.present(destination, stride, classic, classic_stride, int(screen_width), int(screen_height), density);
+     }
+ 
++    // Render-thread only. Keep palette/catalog and fog observations, but drop
++    // decoded HD art and render scratch immediately on Classic or pressure trim.
++    void release_hd2_memory133() {
++        hd2_details.release();
++        hd2_terrain.release();
++        hd2_lighting.release();
++    }
++
+     void prepare_hd2_palette() {
+         hd2_palette.ready = false;
+         if (tileset_img.wpe.size() == 1024 && std::atomic_load(&stardroid::remastered::live::active_pack))
+             hd2_palette.prepare(tileset_img.wpe.data());
+-        else hd2_details.release();
++        else release_hd2_memory133();
+     }
+ 
+     bool draw_hd2_image(const image_t* image, uint8_t* data, size_t pitch, size_t player_color,
+@@ -2170,12 +2178,8 @@
+                 const auto& expected=hd2::bodies[id];
+                 if(image->grp->width!=expected.grp_width || image->grp->height!=expected.grp_height ||
+                     image->grp->frames.size()!=expected.frames || image->frame_index>=expected.frames)continue;
+-                const auto& anim=*pack->animations[size_t(pack->source[id])];
+-                const auto& f=anim.frames()[image->frame_index];
+-                if(!f.width || !f.height)continue;
+-                const auto rect=stardroid::remastered::place_frame_hd2(f,
+-                    anim.canvas_width_hd()?anim.canvas_width_hd():uint16_t(expected.grp_width*4),
+-                    anim.canvas_height_hd()?anim.canvas_height_hd():uint16_t(expected.grp_height*4),0,0,false);
++                stardroid::remastered::FramePlacement rect;
++                if(!pack->frame_placement133(id,image->frame_index,rect))continue;
+                 auto center=get_image_center_map_position(image)-screen_pos;
+                 if(image->flags & image_t::flag_y_frozen){
+                     const auto& original=image->grp->frame_at105(image->frame_index);

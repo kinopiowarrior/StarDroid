@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compile the Android C++ engine, original-asset decoders, and computer opponent."""
-import pathlib,subprocess,os,sys
+import concurrent.futures,json,pathlib,subprocess,os,sys
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 os.environ.setdefault('SOURCE_DATE_EPOCH','1791849600')
 abi=sys.argv[1] if len(sys.argv)>1 else 'arm64-v8a'
@@ -23,7 +23,32 @@ def run(*args):
 # Prepare once before parallel ABI builds; normal standalone builds still prepare.
 if '--skip-prepare' not in sys.argv:run(sys.executable,ROOT/'scripts/prepare_native.py')
 base=[cxx,'-std=c++17','-O2','-fPIC','-Wno-deprecated-declarations']
+from build_vpx import build_vpx
+from build_unrar import build_unrar
+vpx_source,vpx_library=build_vpx(abi,tools)
+unrar_source,unrar_library=build_unrar(abi,tools)
+unrar_plan=json.loads((ROOT/'third_party/unrar/BUILD.json').read_text())
+casc=ROOT/'third_party/casclib'
+casc_plan=json.loads((casc/'BUILD.json').read_text())
+casc_objects=ROOT/'build-native/casclib'/abi
+casc_objects.mkdir(parents=True,exist_ok=True)
+casc_flags=['-O2','-fPIC','-Wno-deprecated-declarations','-I'+str(casc/'src')]
+casc_flags += ['-D'+name for name in casc_plan['defines']]
+def compile_casc(name):
+    relative=pathlib.PurePosixPath(name)
+    if relative.is_absolute() or '..' in relative.parts:
+        raise RuntimeError('Invalid CascLib build input')
+    source=casc/name
+    target=casc_objects/(name.replace('/','_')+'.o')
+    compiler=cc if source.suffix=='.c' else cxx
+    language=[] if source.suffix=='.c' else ['-std=c++17']
+    run(compiler,*language,*casc_flags,'-c',source,'-o',target)
+    return target
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    casc_inputs=list(pool.map(compile_casc,casc_plan['sources']))
 run(cc,'-O2','-fPIC','-shared',ROOT/'vendor/libsmacker/smacker.c','-Wl,-soname,libsmacker.so','-Wl,-z,max-page-size=16384','-o',out/'libsmacker.so')
-run(*base,'-shared','-static-libstdc++','-DOPENBW_ENABLE_UI','-DOPENBW_NO_SDL_IMAGE','-DOPENBW_NO_SDL_MIXER','-I'+str(stage),'-I'+str(stage/'ui'),'-I'+str(stage/'web'),ROOT/'native/runtime.cpp',ROOT/'native/generated/wasm_backend.cpp','-L'+str(out),'-lsmacker','-ljnigraphics','-ldl','-Wl,-z,max-page-size=16384','-Wl,-soname,libopenbw.so','-o',out/'libopenbw.so')
-run(bin/('llvm-strip.exe' if windows else 'llvm-strip'),'--strip-unneeded',out/'libopenbw.so',out/'libsmacker.so')
+run(*base,'-shared','-static-libstdc++','-DOPENBW_ENABLE_UI','-DOPENBW_NO_SDL_IMAGE','-DOPENBW_NO_SDL_MIXER','-I'+str(stage),'-I'+str(stage/'ui'),'-I'+str(stage/'web'),'-I'+str(casc/'src'),'-I'+str(vpx_source),ROOT/'native/runtime.cpp',ROOT/'native/gpu_renderer.cpp',ROOT/'native/gpu_presenter132.cpp',ROOT/'native/generated/wasm_backend.cpp',ROOT/'native/remastered/casc_import.cpp',ROOT/'native/remastered/webm_jni.cpp',*casc_inputs,vpx_library,'-L'+str(out),'-lsmacker','-ljnigraphics','-lGLESv3','-lEGL','-landroid','-ldl',*['-l'+name for name in casc_plan['libraries']],'-Wl,-z,max-page-size=16384','-Wl,-soname,libopenbw.so','-o',out/'libopenbw.so')
+# Keep the archive parser separate from the simulation and graphics library.
+run(*base,'-shared','-static-libstdc++','-pthread','-I'+str(unrar_source),*['-D'+name for name in unrar_plan['defines']],ROOT/'native/archive/rar_extract.cpp',ROOT/'native/archive/rar_jni.cpp',unrar_library,*['-l'+name for name in unrar_plan['libraries']],'-Wl,--version-script,'+str(ROOT/'native/archive/exports.map'),'-Wl,--no-undefined-version','-Wl,-z,max-page-size=16384','-Wl,-soname,libstardroid_archive.so','-o',out/'libstardroid_archive.so')
+run(bin/('llvm-strip.exe' if windows else 'llvm-strip'),'--strip-unneeded',out/'libopenbw.so',out/'libsmacker.so',out/'libstardroid_archive.so')
 print('Native libraries ready:',abi)

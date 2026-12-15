@@ -1,0 +1,169 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -347,7 +347,7 @@
+ 	               C_FIGHTER,                 // Carrier interceptor / Reaver scarab
+ 	               C_ARCHON, C_DARCHON,       // High / Dark Templar merges
+ 	               C_SPELL,                   // a targeted spellcaster ability
+-	               C_CANCEL, C_LOAD, C_NYDUS_VIEW, C_RECHARGE, C_EUD_MENU95, C_EUD_UI97, C_EUD_UNKNOWN98, C_EUD_REPLAY100 };     // append: saved command IDs stay stable
++	               C_CANCEL, C_LOAD, C_NYDUS_VIEW, C_RECHARGE, C_EUD_MENU95, C_EUD_UI97, C_EUD_UNKNOWN98, C_EUD_REPLAY100, C_CANCEL_MODE };     // append: saved command IDs stay stable
+ 	struct cmd_t { char key; const char* label; cmd_act act; UnitTypes ut; bool enabled = false;
+ 	               TechTypes tech = TechTypes::None; UpgradeTypes upg = UpgradeTypes::None;
+ 	               uint32_t unit = 0;          // target unit id (C_UNLOAD)
+@@ -1416,7 +1416,11 @@
+             ? "Merges Tassadar and Zeratul. Both remain unavailable until their Archon dies."
+             : "Merges two High Templars into an Archon.";
+ 		case C_DARCHON: return "Merges two Dark Templars into a Dark Archon.";
+-		case C_CANCEL: return "Cancels the current action or closes this command menu.";
++		case C_CANCEL_MODE: return "Cancels the current placement or target.";
++		case C_CANCEL:
++            if (c.unit == 52) return "Cancels construction of this add-on.";
++            if (c.unit == 32 && c.eud_cancel_slot96 == 254) return "Cancels the last item in the production queue.";
++            return "Cancels the current action or closes this command menu.";
+ 		default: return "";
+ 		}
+ 	}
+@@ -1650,7 +1654,7 @@
+ 			if (!game_st.unit_type_allowed[u->owner][id]) continue;
+ 			bool tb = ut_building(t), addon = ut_addon(t), morph = bw_is_building_morph(id);
+             if (ut_flying_building(u) && !u_grounded_building(u) && !addon) continue;
+-			if (addon && building && u->building.addon) continue;
++			if (addon && building && (unit_addon(u) || unit_is_constructing(u))) continue;
+ 			// Producer cards list units plus their addons (addons are buildings, but the
+ 			// producer builds them, not a worker); the worker submenu lists real buildings.
+ 			if (buildings_only ? (!tb || addon || morph) : (tb && !addon && !morph)) continue;
+@@ -1758,6 +1762,14 @@
+ 			card.push_back({'\x1b', "Halt Construction", C_STOP, U::None, true});
+ 			return unit_name(id);
+ 		}
++        // While the child is under construction the parent has a dedicated
++        // command card. Other buildings of the same type are still available.
++        if (unit_is_building_addon(u)) {
++            if (unit_is_factory(u)) card.push_back({'r', "Set Rally Point", C_RALLY, U::None});
++            card.push_back({'\x1b', "Cancel", C_CANCEL, U::None, true,
++                TechTypes::None, UpgradeTypes::None, 52});
++            return unit_name(id);
++        }
+         // Research and upgrades occupy the building's command card, but a
+         // Hatchery-family building can still select its independent larvae.
+         // Selection must not issue an order or cancel the research in progress.
+@@ -1789,20 +1801,16 @@
+ 		} else {
+ 			add_producible(u, false);   // train/morph units, upgrades, research
+ 		}
+-		// Terran buildings that fly: lift off when landed, land when airborne. A lifted
+-		// building can't produce or rally, so it only ever offers Land. Lift Off is grayed
+-		// while the building is busy (training, researching, upgrading, building an addon)
+-		// — mirrors action_liftoff, which would refuse it anyway. Not offered at all until
+-		// the building has finished being built.
+-		if (ut_flying_building(u) && u_completed(u)) {
+-			if (u_grounded_building(u)) {
+-				bool busy = unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)
+-				         || !u->build_queue.empty()
+-				         || (u->secondary_order_type && u->secondary_order_type->id == Orders::BuildAddon
+-				             && u->current_build_unit && !u_completed(u->current_build_unit));
+-				card.push_back({pick_key("Lift"), "Lift Off", C_LIFT, U::None, !busy});
+-			} else card.push_back({pick_key("Land"), "Land", C_LAND, U::None});
+-		}
++        if (ut_flying_building(u) && u_completed(u)) {
++            if (!u_grounded_building(u)) {
++                card.push_back({'m', "Move", C_MOVE, U::None});
++                card.push_back({'s', "Stop", C_STOP, U::None});
++                if (current_selection.size() == 1)
++                    card.push_back({'l', "Land", C_LAND, U::None});
++            } else if (!unit_is_constructing(u)) {
++                card.push_back({'l', "Lift Off", C_LIFT, U::None, true});
++            }
++        }
+ 		if (building && u_grounded_building(u)) {
+             if (unit_is_factory(u)) card.push_back({pick_key("Rally"), "Set Rally Point", C_RALLY, U::None});
+ 			if (id == U::Zerg_Hatchery || id == U::Zerg_Lair || id == U::Zerg_Hive)
+@@ -1864,14 +1872,18 @@
+ 			card.push_back({k ? k : pick_key(sp[i].label), sp[i].label, C_SPELL,
+ 			                U::None, researched, sp[i].tech});
+ 		}
+-		// Cancel whatever this unit is mid-way through: a nuke it's painting, an addon it's
+-		// building, or a Zerg morph. (A production queue is cancelled via its status chips.)
++		// The stock Esc button cancels the last queued unit. The status chips
++		// still allow cancelling an individual queue entry.
+ 		int cancel_op = 0;
+ 		if (unit_is_ghost(u) && u->connected_unit && unit_is(u->connected_unit, U::Terran_Nuclear_Missile))
+ 			cancel_op = 46;
+-		else if (u_grounded_building(u) && u->secondary_order_type->id == Orders::BuildAddon &&
+-		         u->current_build_unit && !u_completed(u->current_build_unit))
+-			cancel_op = 52;
++		else if (u_completed(u) && !u->build_queue.empty() && !ut_building(u->build_queue.front())
++		         && (unit_is_factory(u) || unit_is_reaver(u) || unit_is_carrier(u))) {
++			cmd_t cancel{'\x1b', "Cancel", C_CANCEL, U::None, true,
++			             TechTypes::None, UpgradeTypes::None, 32};
++			cancel.eud_cancel_slot96 = 254;
++			card.push_back(cancel);
++		}
+ 		else if (pending_worker_construction(u))
+ 			cancel_op = 32;   // pending worker build: cancel queue AND its walk to the site
+ 		else if (unit_race(u) == race_t::zerg && !u_completed(u) && !u->build_queue.empty()
+@@ -1899,10 +1911,6 @@
+             if (can_load) card.push_back({'l', "Load", C_LOAD, U::None, true});
+             if (can_unload) card.push_back({'u', "Unload", C_UNLOADALL, U::None, true});
+         }
+-        if (id==U::Zerg_Nydus_Canal && u_completed(u) && u->building.nydus.exit) {
+-            if (u_completed(u->building.nydus.exit) && !unit_is_disabled(u)) card.push_back({'l', "Load", C_LOAD, U::None, true});
+-            card.push_back({'u', "View Exit", C_NYDUS_VIEW, U::None, true});
+-        }
+ 		return unit_name(id);
+ 	}
+ 
+@@ -1935,7 +1943,7 @@
+     // awaiting research, another structure or a second Templar. EUD-authored
+     // button conditions remain authoritative, and return/cancel actions stay usable.
+     bool scenario_command_visible114(const unit_t* u, const cmd_t& c) const {
+-        if (!u || c.eud_slot95 >= 0) return true;
++        if (!u || c.eud_slot95 >= 0 || c.act == C_CANCEL_MODE) return true;
+         using U = UnitTypes; using T = TechTypes;
+         if (ut_building(u) && !u_completed(u)) {
+             // A Hatchery or Lair keeps its larvae while morphing to the next tier.
+@@ -1997,6 +2005,10 @@
+             }
+         }
+ 		else if (u && custom_card95(u)) title = unit_name(u->unit_type->id);
++        else if (u && (pending_build || targeting)) {
++            title = unit_name(u->unit_type->id);
++            card.push_back({'\x1b', "Cancel", C_CANCEL_MODE, UnitTypes::None, true});
++        }
+ 		else if (u && menu == 1) { title = "Build"; add_producible(u, true, 1); }
+ 		else if (u && menu == 2) { title = "Advanced Build"; add_producible(u, true, 2); }
+ 		else if (u) title = card_for_unit(u, u->unit_type->id);
+@@ -2012,6 +2024,15 @@
+ 		for (auto& c : card) {
+             if(c.eud_slot95>=0)continue; // Custom requirement callbacks already evaluated.
+ 			switch (c.act) {
++            case C_ATTACK:
++                c.enabled = std::any_of(current_selection.begin(), current_selection.end(), [&](unit_id id) {
++                    auto* selected = get_unit(id);
++                    if (!selected || selected->owner != my_player) return false;
++                    if (unit_is_reaver(selected)) return unit_scarab_count(selected) != 0;
++                    if (unit_is_carrier(selected)) return unit_interceptor_count(selected) != 0;
++                    return command_can_attack(selected);
++                });
++                break;
+ 			case C_STIM:  c.enabled = unit_can_use_tech(u, get_tech_type(TechTypes::Stim_Packs), my_player); break;
+ 			case C_SIEGE: c.enabled = unit_can_use_tech(u, get_tech_type(TechTypes::Tank_Siege_Mode), my_player); break;
+             case C_ARCHON:
+@@ -2026,7 +2047,7 @@
+ 			case C_RECHARGE: break;
+ 			case C_CANCEL:
+ 				// Landing has a short atomic animation; do not offer a no-op Cancel.
+-				c.enabled = c.unit != 32 || (!u_order_not_interruptible(u) && !u_iscript_nobrk(u));
++				c.enabled = c.unit != 32 || !ut_worker(u) || (!u_order_not_interruptible(u) && !u_iscript_nobrk(u));
+ 				break;
+ 			case C_BUILD: case C_TRAIN: case C_MORPH: case C_MORPHBLDG:
+ 			case C_UPGRADE: case C_RESEARCH: case C_SPELL: case C_CLOAK: case C_BURROW: case C_LIFT: case C_LOAD: case C_UNLOADALL: break;   // enabled already set
+@@ -3187,6 +3208,9 @@
+ 			                      pending_spell_order = s->order; pending_spell_unit = s->targ_unit;
+ 			                      start_target(T_SPELL);
+ 			                  } break;
++            case C_CANCEL_MODE:
++                clear_pending(); targeting = false; menu = 0; refresh_card();
++                break;
+ 			case C_CANCEL:    sync_selection();
+ 			                  if (c.unit == 46) cmds.cancel_nuke();
+ 			                  else if (c.unit == 52) cmds.cancel_addon();

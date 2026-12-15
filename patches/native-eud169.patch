@@ -1,0 +1,136 @@
+--- a/game_types.h
++++ b/game_types.h
+@@ -654,6 +654,8 @@
+ 	int last_event_timer;
+ 	int last_event_color;
+ 	uint16_t unused_0x08c105=0;
++	// 0xffff retains the portable stock card; 0..249 is a map-authored CUnit card.
++	uint16_t eud_buttonset169=0xffff;
+ 	int rank_increase;
+ 	int kill_count;
+ 	int last_attacking_player;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -260,6 +260,7 @@
+ 	// Save/replay capability. Old continuations retain their original EUD ABI.
+ 	// Encoded in snapshot metadata, outside the historical world byte layout.
+ 	bool eud_fields168 = true;
++	bool eud_fields169 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -6622,6 +6623,7 @@
+ 	void order_NukeTrack(unit_t* u) {
+ 		if (!unit_is_ghost(u)) error("order_NukeTrack: unit is not a ghost");
+ 		if (u->order_state == 0) {
++			u->eud_buttonset169 = 0xffff; // Native nuclear targeting replaces the command card.
+ 			sprite_run_anim(u->sprite, iscript_anims::SpecialState1);
+ 			xy pos;
+ 			if (u->connected_unit) pos = u->connected_unit->order_target.pos;
+@@ -7251,6 +7253,7 @@
+ 		increment_unit_counts(u, -1);
+ 		if (u_completed(u)) add_completed_unit(u, -1, false);
+ 		u->unit_type = new_type;
++		u->eud_buttonset169 = 0xffff;
+ 		increment_unit_counts(u, 1);
+ 		if (u_completed(u)) add_completed_unit(u, 1, false);
+ 		set_unit_owner(u, queen->owner, true);
+@@ -14496,6 +14499,7 @@
+ 	}
+ 
+ 	void set_unit_disabled(unit_t* u) {
++		u->eud_buttonset169 = 0xffff;
+ 		if (u->subunit) u_set_status_flag(u->subunit, unit_t::status_flag_disabled);
+ 		stop_unit(u);
+ 		if (unit_is_ghost(u) && u->connected_unit && unit_is(u->connected_unit, UnitTypes::Terran_Nuclear_Missile)) {
+@@ -16659,6 +16663,7 @@
+ 		u->spell_cooldown = 0;
+ 		u->order_target = {};
+ 		u->unit_type = unit_type;
++		u->eud_buttonset169 = 0xffff; // Creation and type replacement install the new stock card.
+ 		u->carrying_flags = 0;
+ 		u->secondary_order_timer = 0;
+ 
+@@ -21041,6 +21046,7 @@
+ 
+ 	void reset() {
+ 		st.eud_fields168 = true;
++		st.eud_fields169 = true;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -29,6 +29,7 @@
+         }
+         return rally?232:231;
+     }
++    if(st.eud_fields169 && u->eud_buttonset169 != 0xffff) return u->eud_buttonset169;
+     // Egg/cocoon/lurker-egg morphs keep their actual unit-type card.
+     return unsigned(u->unit_type->id);
+ }
+@@ -425,6 +426,14 @@
+     case 0x090:
+         if (((old ^ value) & 0x00ff0000u) || uint8_t(value) > 11) return false;
+         u->last_attacking_player = uint8_t(value); u->secondary_order_timer = uint8_t(value >> 8); u->user_action_flags = uint8_t(value >> 24); return true;
++    case 0x094:
++        // The stored card is independent of unit type. Only the low WORD is
++        // admitted: adjacent cloak and movement bytes keep their typed rules.
++        // Special construction, disable and nuclear cards remain engine-owned.
++        if(!st.eud_fields169 || ((old ^ value) & 0xffff0000u) || uint16_t(value)>=250 ||
++           !u_completed(u) || unit_is_disabled(u) || u->order_type->id==Orders::NukeTrack ||
++           (u->ctf_placed105&&unit_is_flag_beacon105(u))) return false;
++        u->eud_buttonset169=uint16_t(value);return true;
+     case 0x098: case 0x09c: case 0x0a0: {
+         if(offset==0x0a0&&!((old^value)&0xffffu)) {
+             u->energy=fp8::from_raw(uint16_t(value>>16));return true;
+@@ -449,6 +458,11 @@
+         if(offset==0x0a0)u->energy=fp8::from_raw(uint16_t(value>>16));
+         return true;
+     }
++    case 0x104:
++        // Original CUnit +0x106 is an unused byte, sometimes map-owned storage.
++        // Preserve collision interval, pathing flags and healer state exactly.
++        if(!st.eud_fields169 || ((old^value)&0xff00ffffu))return false;
++        u->unused_0x106=uint8_t(value>>16);return true;
+     case 0x0a4:
+         if (((old ^ value) & 0xff0000ffu) || uint8_t(value >> 8) >= 32 || uint8_t(value >> 16) >= 189) return false;
+         // Classic unit handles contain five uniqueness bits. Changing those
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -438,7 +438,8 @@
+     // slots. Keep the original BUTTON rows when any authored requirements are
+     // active, even if this particular BUTTONSET has not been edited.
+     const bool authored_requirements111=!st.eud95.requirement_words.empty();
+-    if(id>=250||(!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
++    const bool per_unit169=st.eud_fields169&&u->eud_buttonset169!=0xffff;
++    if(id>=250||(!per_unit169&&!authored_requirements111&&!eud96_changed_buttonset96(st.eud95,id)&&menu<1000)){
+         if(menu>=1000)throw std::runtime_error("EUD requested an unmapped button menu.");
+         return false;
+     }
+--- a/web/eud_graphics96.h
++++ b/web/eud_graphics96.h
+@@ -180,7 +180,11 @@
+         const uint32_t original=eud96_graphics_original_word96(kind,offset);
+         for(unsigned i=0;i<4;++i) {
+             const size_t byte=offset+i;
+-            if(byte<6||byte>=end){if(((entry.second^original)>>(i*8))&255)eud96_graphics_fault96("saved immutable bytes");}
++            if(byte<6||byte>=end){if(((entry.second^original)>>(i*8))&255){
++                if(st.eud_fields169 && !(st.eud95.options109&2u))
++                    eud96_graphics_fault96("saved immutable bytes. This map may require 64-bit wireframes: start a new Use Map Settings game and enable EUD options > 64-bit wireframes. This is separate from Classic/Remastered graphics.");
++                eud96_graphics_fault96("saved immutable bytes");
++            }}
+         }
+     }
+     // A partly constructed/unreferenced frame can be malformed. Keep exact
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -466,7 +466,7 @@
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride) {
+         const unsigned offset=(address-eud95_unit_base)%eud95_unit_stride;
+         if(offset==0x8cu||offset==0x94u||offset==0x98u||offset==0x9cu||offset==0xa0u||
+-           offset==0x114u||offset==0x118u||offset==0x124u){
++           offset==0x104u||offset==0x114u||offset==0x118u||offset==0x124u){
+             auto shadow=eud95_read_shadow.find(address);const bool reading=shadow!=eud95_read_shadow.end();
+             const uint32_t candidate=reading?merge(shadow->second.second):value;
+             if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {

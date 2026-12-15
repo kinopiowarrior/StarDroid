@@ -8,6 +8,9 @@ import org.json.*;
 
 /** Original fonts and optional menu artwork stay private on this device. */
 final class InterfaceData {
+    static final class PreserveExisting extends IOException {
+        PreserveExisting(String message) { super(message); }
+    }
     static final String NAME = "StarDroid-Interface.zip";
     static final String[] FONT_SIZES = {"8","10","12","14","16","16x","32","50"};
     static final String[] MENU_FONTS = {"8","10","14","16","16x"};
@@ -24,6 +27,7 @@ final class InterfaceData {
         // rather than in every installed StarDat/BrooDat version. Keep optional
         // so earlier bundles and core-only installs continue to work.
         names.add("rez\\gluload.bin");
+        names.add("rez\\statlb.bin");
         for (String n : new String[]{"plist.pcx","pinfo.pcx"}) names.add("glue\\load\\" + n);
         for (String n : new String[]{"pcancel.pcx","pok.pcx"}) names.add("glue\\palnl\\" + n);
         return names;
@@ -34,7 +38,7 @@ final class InterfaceData {
             Set<String> previous = new LinkedHashSet<String>();
             try { validate(target); previous.addAll(menuFiles(target)); } catch (IOException ignored) {}
             previous.removeAll(menuFiles(temporary));
-            if (!previous.isEmpty()) throw new IOException("Your existing interface was kept because this replacement lacks previously imported menu files: "
+            if (!previous.isEmpty()) throw new PreserveExisting("Your existing interface was kept because this replacement lacks previously imported menu files: "
                 + String.join(", ", previous) + ".");
         }
         Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

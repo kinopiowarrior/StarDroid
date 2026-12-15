@@ -1,0 +1,219 @@
+--- a/actions.h
++++ b/actions.h
+@@ -57,6 +57,10 @@
+ 
+ struct action_functions: state_functions {
+ 	action_state& action_st;
++    // Playback-only encoding. 0 disables modern commands, 1 uses classic
++    // 11-bit slot fields, 2 uses the 3400-slot 13-bit encoding.
++    // Both retain all generation bits from the recorded 32-bit tag.
++    int replay_unit_tags159 = 0;
+ 	explicit action_functions(state& st, action_state& action_st) : state_functions(st), action_st(action_st) {}
+ 
+ 	bool unit_can_be_multi_selected(const unit_t* u) const {
+@@ -1468,6 +1472,42 @@
+ 		return true;
+ 	}
+ 
++    unit_t* replay_tag159(uint32_t tag) {
++        if (!replay_unit_tags159) error("Modern replay unit tag outside playback");
++        if (!tag || tag == 65535u) return nullptr;
++        const unsigned bits = replay_unit_tags159 == 1 ? 11 : 13;
++        const unsigned field = tag & ((1u << bits) - 1);
++        if (!field || field > (replay_unit_tags159 == 1 ? 1700u : 3400u)) error("Invalid modern replay unit tag");
++        // Preserve StarDroid's stable legacy indices while following SC:R's
++        // physical allocation order: slot zero, then slots 3399 down to one.
++        const unsigned index = replay_unit_tags159 == 1 ? field - 1 : field == 1 ? 0 : field >= 1702 ? field - 1701 : field + 1698;
++        unit_t* u = st.units_container.try_get(index);
++        const unsigned generation_mask = 0xffffffffu >> bits;
++        if (!u || !u->sprite || !u->order_type || unit_dead(u) || (u->unit_id_generation & generation_mask) != (tag >> bits)) return nullptr;
++        return u;
++    }
++    template<typename reader_T>
++    bool read_action_remastered159(int owner, int action, reader_T&& r) {
++        if (!replay_unit_tags159) error("Modern replay command outside playback");
++        if (action >= 99 && action <= 101) {
++            unsigned count = r.template get<uint8_t>();
++            if (count > 12) error("Invalid modern replay selection");
++            static_vector<unit_t*, 12> selected;
++            for (unsigned i = 0; i < count; ++i) selected.push_back(replay_tag159(r.template get<uint32_t>()));
++            if (action == 99) return action_select(owner, selected);
++            if (action == 100) return action_shift_select(owner, selected);
++            return action_deselect(owner, selected);
++        }
++        if (action == 98) return action_unload(owner, replay_tag159(r.template get<uint32_t>()));
++        xy pos{r.template get<int16_t>(), r.template get<int16_t>()};
++        unit_t* target = replay_tag159(r.template get<uint32_t>());
++        auto type = UnitTypes(r.template get<uint16_t>());
++        const unit_type_t* target_type = type == UnitTypes::None ? nullptr : get_unit_type(type);
++        if (action == 96) return action_default_order(owner, pos, target, target_type, r.template get<uint8_t>() != 0);
++        const auto* order = get_order_type(Orders(r.template get<uint8_t>()));
++        return action_order(owner, order, pos, target, target_type, r.template get<uint8_t>() != 0);
++    }
++
+     template<typename reader_T>
+     bool read_action_extended(int owner, int action, reader_T&& r) {
+         auto reference=[&]() {uint32_t raw=r.template get<uint32_t>();
+@@ -1593,6 +1633,8 @@
+ 		int action_id = r.template get<uint8_t>();
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
++        case 96: case 97: case 98: case 99: case 100: case 101:
++            return read_action_remastered159(owner, action_id, r);
+         case 216:return action_cinematic_skip111(owner);
+         case 16:case 17:return on_game_pause104(owner,action_id==16);
+         case 215:{uint32_t closed_at=r.template get<uint32_t>();unsigned remaining=r.template get<uint8_t>();if(remaining>45)error("Invalid drop-window countdown");return on_eud_drop105(owner,closed_at,remaining);}
+--- a/replay.h
++++ b/replay.h
+@@ -35,12 +35,14 @@
+ struct replay_file_reader {
+ 	crc32_t crc32;
+ 	base_reader_T& r;
++    bool remastered159 = false;
+ 	replay_file_reader(base_reader_T& r) : r(r) {
+ 	}
+ 
+ 	void get_bytes(uint8_t* output, size_t output_size) {
+ 		uint32_t crc32_sum = r.template get<uint32_t>();
+ 		size_t segments = r.template get<uint32_t>();
++        if (segments != (output_size + 8191) / 8192) error("replay_file_reader: invalid segment count");
+ 		
+ 		a_vector<uint8_t> compressed_data;
+ 
+@@ -57,7 +59,10 @@
+ 			} else {
+ 				compressed_data.resize(segment_input_size);
+ 				r.get_bytes(compressed_data.data(), segment_input_size);
+-				decompress(compressed_data.data(), segment_input_size, output + output_pos, segment_output_size);
++				if (remastered159) {
++                    if (decompress_zlib100(compressed_data.data(), segment_input_size, output + output_pos, segment_output_size) != segment_output_size)
++                        error("replay_file_reader: incomplete zlib segment");
++                } else decompress(compressed_data.data(), segment_input_size, output + output_pos, segment_output_size);
+ 			}
+ 			output_pos += segment_output_size;
+ 		}
+@@ -92,6 +97,8 @@
+ struct replay_functions: action_functions {
+     std::function<void(unit_t*)> eud95_initial_kill;
+     bool extended_unit_limits = false;
++    bool remastered_scv159 = false;
++    bool remastered_replay159 = false, external_forces159 = false, top_bottom159 = false;
+ 	replay_state& replay_st;
+ 	explicit replay_functions(state& st, action_state& action_st, replay_state& replay_st) : action_functions(st, action_st), replay_st(replay_st) {}
+ 	
+@@ -208,7 +215,10 @@
+         game_load_funcs.eud95_initial_kill = eud95_initial_kill;
+         game_load_funcs.setup_info.extended_unit_limits=extended_unit_limits;
+ 		game_load_funcs.load_map_data(map_buffer.data(), map_buffer.size(), [&]() {
+-			game_load_funcs.setup_info.victory_condition = victory_condition;
++			game_load_funcs.game_st.remastered_replay159 = remastered_replay159;
++            game_load_funcs.game_st.remastered_scv159 = remastered_scv159;
++            if (remastered_replay159 && extended_unit_limits) st.bullets_container.allocation_limit = 400;
++            game_load_funcs.setup_info.victory_condition = victory_condition;
+ 			game_load_funcs.setup_info.starting_units = create_initial_units;
+ 			game_load_funcs.setup_info.tournament_mode = tournament_mode;
+ 			game_load_funcs.setup_info.resource_type = resource_type;
+@@ -216,18 +226,31 @@
+ 			for (size_t i = 0; i != 12; ++i) {
+ 				st.players[i].controller = slot_controller[i];
+ 				st.players[i].race = (race_t)slot_race[i];
+-				st.players[i].force = slot_force[i];
++				if (external_forces159) {
++                    // StarDroid already represents forces as 1..4 (zero is none).
++                    if (slot_force[i] >= 1 && slot_force[i] <= 4) st.players[i].force = slot_force[i];
++                } else st.players[i].force = slot_force[i];
+ 				if (victory_condition == 0 && tournament_mode == 0) {
+ 					if (i >= 8) game_load_funcs.setup_info.create_melee_units_for_player[i] = false;
+ 					else game_load_funcs.setup_info.create_melee_units_for_player[i] = create_melee_units_for_player[i] != 0;
+ 				}
+ 			}
++            if (top_bottom159) {
++                auto active = [&](int slot) { return slot_controller[slot] == player_t::controller_occupied || slot_controller[slot] == player_t::controller_computer_game; };
++                for (int a = 0; a < 8; ++a) if (active(a)) {
++                    for (int b = 0; b < 8; ++b) if (a != b && active(b) && slot_force[a] == slot_force[b]) {
++                        st.alliances[a][b] = 2;
++                        st.shared_vision[a] |= 1u << b;
++                    }
++                }
++            }
+ 			st.lcg_rand_state = random_seed;
+ 		}, initial_processing);
+ 		
+ 		for (size_t i = 0; i != 8; ++i) {
+ 			st.players[i].color = (int)player_color[i];
+ 		}
++
+ 	}
+ 	
+ 	void next_frame() {
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -214,6 +214,10 @@
+ 	bool terrain_compat94_used = false;
+ 
+ 	bool hero_mode = false;
++    // Set only by the admitted Remastered replay loader; ordinary games retain
++    // their existing pools and overflow thresholds.
++    bool remastered_replay159 = false;
++    bool remastered_scv159 = false;
+     bool team_game = false;
+     // Immutable custom/multiplayer setup. Campaigns retain zero/classic rules.
+     unsigned match_options113 = 0;
+@@ -15135,7 +15139,7 @@
+ 	}
+ 
+ 	bullet_t* create_bullet(const weapon_type_t* weapon_type, unit_t* source_unit, xy pos, int owner, direction_t heading) {
+-		if (weapon_type->id == WeaponTypes::Halo_Rockets && eud95_bullet_count() >= 80) return nullptr;
++		if (weapon_type->id == WeaponTypes::Halo_Rockets && eud95_bullet_count() >= (game_st.remastered_replay159 ? st.bullets_container.allocation_limit * 4 / 5 : 80)) return nullptr;
+ 		if (u_cannot_attack(source_unit) && !is_spell(weapon_type)) return nullptr;
+ 		bullet_t* b = st.bullets_container.top();
+ 		if (!b) return nullptr;
+@@ -15182,7 +15186,7 @@
+ 			st.free_thingies.pop_front();
+ 			return r;
+ 		}
+-		if (st.thingies.size() >= 500) return nullptr;
++		if (st.thingies.size() >= (game_st.remastered_replay159 && st.units_container.allocation_limit == 3400 ? 1000u : 500u)) return nullptr;
+ 		return &*st.thingies.emplace(st.thingies.end());
+ 	}
+ 
+@@ -17629,6 +17633,14 @@
+ 		}
+ 	}
+ 
++    bool can_allocate_replay_order159(const unit_t* u, const order_type_t* next) const {
++        if (!game_st.remastered_replay159) return true;
++        if (st.active_orders_size < st.orders_container.allocation_limit * 9 / 10 && u->order_queue_count < 8) return true;
++        const auto current = u->order_type->id;
++        if (current == Orders::Die || current == Orders::ResetHarvestCollision) return true;
++        return game_st.remastered_scv159 && u->order_queue_count >= 8 &&
++            current == Orders::ConstructingBuilding && next->id == Orders::ResetCollision;
++    }
+ 	void set_queued_order(unit_t* u, bool interrupt, const order_type_t* order_type, order_target_t target) {
+ 		if (u->order_type->id == Orders::Die) return;
+ 		while (!u->order_queue.empty()) {
+@@ -17637,6 +17649,7 @@
+ 			if ((!interrupt || !o->order_type->can_be_interrupted) && o->order_type != order_type) break;
+ 			remove_queued_order(u, o);
+ 		}
++        if (!can_allocate_replay_order159(u, order_type)) return;
+ 		if (order_type->id == Orders::Cloak) {
+ 			error("cloak fixme");
+ 		} else {
+@@ -17664,7 +17677,7 @@
+ 			}
+ 		}
+ 		if (queue) {
+-			if (u->order_queue_count < 8 && st.active_orders_size < 1800) {
++			if (u->order_queue_count < 8 && st.active_orders_size < (game_st.remastered_replay159 ? st.orders_container.allocation_limit * 9 / 10 : 1800)) {
+ 				queue_order_back(u, order_type, target);
+ 			}
+ 		} else {
+@@ -20745,6 +20758,7 @@
+ 	state_functions funcs;
+ 	state_copier(const state&st, state& r) : st(st), r(r), funcs(r) {
+         r.units_container.allocation_limit=st.units_container.allocation_limit;
++        r.bullets_container.allocation_limit=st.bullets_container.allocation_limit;
+         r.sprites_container.allocation_limit=st.sprites_container.allocation_limit;
+         r.images_container.allocation_limit=st.images_container.allocation_limit;
+         r.orders_container.allocation_limit=st.orders_container.allocation_limit;

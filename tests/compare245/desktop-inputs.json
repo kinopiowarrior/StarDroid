@@ -1,0 +1,96 @@
+{
+  "inputSha": "c3069592888c15b7195f42aaee55d706b8e97a01e2997690de6d9e39793717ca",
+  "annotations": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05",
+  "edits": {
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-data/src/main/java/org/fogofwarlabs/sc4j/scr/data/format/casc/CascStorage.java": {
+      "sha": "2f1eec82e5f9480cf301ef36d6212923d13d126f599f09336feea31d649c5b3b",
+      "changes": [
+        [
+          68,
+          68,
+          "        if(java.nio.file.Files.isRegularFile(gameRoot.resolve(\"patch_rt.mpq\"))){\n            var archiveStorage=new CascStorage(gameRoot.resolve(\"Data\"),null,null);\n            for(String filename: new String[]{\"patch_rt.mpq\",\"BrooDat.mpq\",\"StarDat.mpq\"})\n                archiveStorage.classic.add(org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive.open(gameRoot.resolve(filename),true));\n            return archiveStorage;\n        }\n\n"
+        ],
+        [
+          99,
+          99,
+          "    private final java.util.List<org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive> classic = new java.util.ArrayList<>();\n"
+        ],
+        [
+          215,
+          215,
+          "        if(!classic.isEmpty()){\n            var path=fileName.replace('/','\\\\');\n            if(path.toLowerCase(java.util.Locale.ROOT).startsWith(\"sd\\\\\"))path=path.substring(3);\n            for(var archive:classic){\n                try{return archive.readFile(path);}catch(java.io.IOException ignored){}\n            }\n            throw new java.io.IOException(\"Missing classic asset: \"+fileName);\n        }\n\n"
+        ]
+      ]
+    },
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/presentation/GameDisplayState.java": {
+      "sha": "0a1dbe7cb03cc3167e9d2daec268519764a995c38c29a2af3d8d06401ef2d6e0",
+      "changes": [
+        [
+          523,
+          524,
+          "            return; // Headless run. No presentation panels.\n"
+        ]
+      ]
+    },
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/presentation/ObserverOverlay.java": {
+      "sha": "a699d2511aac8cdabe106e59d43d76df96a23defa9adf50131c8038509b77ca3",
+      "changes": [
+        [
+          41,
+          42,
+          "    public ObserverOverlay() {\n"
+        ]
+      ]
+    },
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/replay/ReplayInitialization.java": {
+      "sha": "e208b278c26b0f713a80f63440db126d0ebd3c593fb0f91b8a0b4ad95219ad48",
+      "changes": [
+        [
+          269,
+          270,
+          "        this.creationContext = new UnitCreationContext(false, true, false, false, !this.live, this.localPlayer);\n"
+        ]
+      ]
+    },
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/replay/ReplayRuntime.java": {
+      "sha": "9bd3b0079cc212d15e57bfa9d1caecefffe9e1ca272b87777d6661d415e4d92f",
+      "changes": [
+        [
+          574,
+          588,
+          ""
+        ],
+        [
+          608,
+          609,
+          ""
+        ],
+        [
+          617,
+          618,
+          ""
+        ],
+        [
+          635,
+          636,
+          "                                                                  false,\n"
+        ],
+        [
+          709,
+          710,
+          ""
+        ]
+      ]
+    },
+    "sc4j-scr-e7bbdc79f995dbec0dd1da5e634983cca6f2b830/scr-game/src/main/java/org/fogofwarlabs/sc4j/scr/game/replay/ReplayStartup.java": {
+      "sha": "4e9223474477dc2868f7a8b48f96ba1c05cb3f23c0f4647e5b300f164d954c98",
+      "changes": [
+        [
+          233,
+          234,
+          "        ObserverOverlay observer = new ObserverOverlay();\n"
+        ]
+      ]
+    }
+  }
+}

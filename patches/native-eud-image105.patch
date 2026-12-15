@@ -1,0 +1,72 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -20552,6 +20552,7 @@
+ #include "eud_repulse102.h"
+ #include "eud_unit95.h"
+ #include "eud_pools95.h"
++#include "eud_image105.h"
+ #include "eud_memory95.h"
+ #include "eud_owners95.h"
+ #include "eud_requirements95.h"
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -167,6 +167,9 @@
+     uint32_t brightness97=0;if(eud97_read_brightness97(address,brightness97))return brightness97;
+     uint32_t speed_value97=0;if(eud97_read_speed97(address,speed_value97))return speed_value97;
+     uint32_t portrait_value97=0;if(eud97_read_portrait_init97(address,portrait_value97))return portrait_value97;
++    uint32_t image_value105=0;if(eud105_read_image_frame105(address,image_value105)){
++        auto shadow=eud95_read_shadow.find(address);return shadow==eud95_read_shadow.end()?image_value105:shadow->second.second;
++    }
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
+@@ -210,6 +213,13 @@
+     if(eud97_write_speed97(address,value,mask))return;
+     if(eud97_write_brightness97(address,value,mask))return;
+     if(eud97_write_portrait_init97(address,value,mask))return;
++    uint32_t image_old105=0;if(eud105_read_image_frame105(address,image_old105)){
++        auto shadow=eud95_read_shadow.find(address);
++        const uint32_t next=merge(shadow==eud95_read_shadow.end()?image_old105:shadow->second.second);
++        if(eud105_write_image_frame105(address,next))eud95_read_shadow.erase(address);
++        else eud95_read_shadow[address]={image_old105,next};
++        return;
++    }
+     if(eud95_write_pool_dword(address,value,mask))return;
+     if(eud96_write_graphics96(address,value,mask))return;
+     if(eud101_write_minimap101(address,value,mask))return;
+--- /dev/null
++++ b/eud_image105.h
+@@ -0,0 +1,33 @@
++// Included in state_functions. CImage+0x18 contains independent frameset and
++// rendered frame WORDs. No allocation, native pointer or redraw callback is exposed.
++image_t* eud105_image_frame_target105(uint32_t address) const {
++    if(address&3u)return nullptr;
++    const auto layout=eud95_pool_layout95(2);const auto& pool=st.eud95.pools[2];
++    size_t index=0;uint32_t offset=0;
++    if(address>=layout.classic_base&&uint64_t(address)-layout.classic_base<uint64_t(layout.classic_size)*layout.stride){
++        offset=address-layout.classic_base;index=offset/layout.stride;
++        if(eud95_pool_retired95(pool,index))return nullptr;
++    }else if(pool.count&&address>=pool.base&&uint64_t(address)-pool.base<uint64_t(pool.count)*layout.stride){
++        offset=address-pool.base;index=layout.legacy_size+offset/layout.stride;
++    }else return nullptr;
++    if(offset%layout.stride!=0x18u)return nullptr;
++    auto* image=st.images_container.try_get(index);
++    if(!image||!image->sprite||!image->grp)return nullptr;
++    for(const auto& free:st.images_container.free_list)if(&free==image)return nullptr;
++    // A stale parent pointer is insufficient: require its live overlay linkage.
++    for(const auto& attached:image->sprite->images)if(&attached==image)return image;
++    return nullptr;
++}
++bool eud105_read_image_frame105(uint32_t address,uint32_t& value) const {
++    auto* image=eud105_image_frame_target105(address);if(!image)return false;
++    if(image->frame_index_base>65535u||image->frame_index>65535u)return false;
++    value=uint32_t(image->frame_index_base)|(uint32_t(image->frame_index)<<16);return true;
++}
++bool eud105_write_image_frame105(uint32_t address,uint32_t value) {
++    auto* image=eud105_image_frame_target105(address);if(!image)return false;
++    const size_t base=value&65535u,frame=value>>16,count=image->grp->frames.size();
++    // Preserve the independent raw values, within the current GRP. The base
++    // must also remain valid when normal heading progress adds its direction.
++    if(frame>=count||base>=count||image->frame_index_offset>=count-base)return false;
++    image->frame_index_base=base;image->frame_index=frame;return true;
++}

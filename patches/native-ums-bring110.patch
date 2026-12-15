@@ -1,0 +1,24 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19750,8 +19750,11 @@
+ 		r.completed_factory_counts = {};
+ 		r.completed_building_counts = {};
+ 		r.completed_non_building_counts = {};
++		// Retail Bring counts pending Die/state0 units while they remain in the
++		// spatial finder. Remove hides immediately; the next simulation update
++		// retires killed units. Filtering unit_dying here loses same-pass Bring.
+ 		std::function<void(const unit_t*)> add_completed = [&](const unit_t* u) {
+-            if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) return;
++            if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) return;
+ 			++r.completed_unit_counts[u->owner][u->unit_type->id];
+ 			if (unit_provides_space(u)) {
+ 				for (const unit_t* n : loaded_units(u)) add_completed(n);
+@@ -19774,7 +19777,7 @@
+ 		};
+         if (loc.area.from.x <= loc.area.to.x && loc.area.from.y <= loc.area.to.y)
+ 		for (const unit_t* u : find_units(loc.area)) {
+-			if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) continue;
++			if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) continue;
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+ 
+ 			++r.unit_counts[u->owner][u->unit_type->id];

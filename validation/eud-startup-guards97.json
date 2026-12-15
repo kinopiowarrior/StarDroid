@@ -1,0 +1,222 @@
+{
+  "scope": "Static original CHK and existing native diagnostic dumps only; no native or uploaded EXE execution.",
+  "executable_sha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "god4": {
+    "source": "work/maps97/God Tower Defense.scx",
+    "source_sha256": "bc410351725a8dee05b69effcccb023e2735a04bde0bb11b56179db8ece8a5b6",
+    "dump": "work/maps97/third97/map0-probe-state.txt",
+    "dump_sha256": "bed26a36e91de94f345a2604f142a0addd2c6a5301806b87a19df86de3e9c66c",
+    "unsupported_read": "0x006D0F78",
+    "field": "GameData.host_name[25]",
+    "primary_source": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/game.h",
+    "remaining_work": "Canonical shared host identity, including host-slot changes and resume, must be carried through initialization/save/replay. Room title and viewer-local name are not substitutes."
+  },
+  "classification": "Unresolved literal-zero startup condition. These bytes were not newly derived or corrupted in the observed run. An intentional guard, compiler placeholder, or missing indirect patch has not been distinguished.",
+  "retail_getter": "Pinned 1.16.1 Deaths getter 00460380 dispatches this group and unit to00460446;0046044C dereferences58A364+4*player+48*unit, which wraps to zero. No valid canonical zero-address object established.",
+  "forbidden_shortcut": "Do not synthesize address-zero memory or bypass the authored Defeat branch.",
+  "cases": [
+    {
+      "index": 3,
+      "file": "갓타워디펜스5V0.10.scx",
+      "current": 430738764,
+      "previous": 427632984,
+      "variable": 425903832,
+      "limit": 3,
+      "true_reset": 432878064,
+      "defeat": 427609864,
+      "continuation": 431306996,
+      "source": "work/maps97/갓타워디펜스5V0.10.scx",
+      "source_sha256": "dff74734db1debdfb55e4212b3b22c5f193ced495ae7cf1965908c7d0d15ea78",
+      "chk_sha256": "dd68ff22f2bbf3bb287032dc103f91f8b3bc9e719f6f0285f0769cd8d971c945",
+      "live_sha256": "f631ac62fbc0ece73776c460b7f2d45ee7eb8931b64cd6465e296bcdcbbbf2e6",
+      "original_condition_hex": "0000000027d7e9ff0000000000000a0f00000000",
+      "state_sha256": "4e4c45fc3cf23977575e95f5b47f6057c2c92d537b6bae555214b030fb7b743c",
+      "original_and_live_condition_identical": true,
+      "exact_condition_occurrences_original": 1,
+      "observed_loop_variable": 4,
+      "nodes": [
+        {
+          "address": 427632984,
+          "next": 430738764,
+          "conditions": [
+            {
+              "location": 0,
+              "player": 1178765533,
+              "amount": 3,
+              "unit": 0,
+              "comparison": 1,
+              "type": 15,
+              "resource": 0,
+              "flags": 0,
+              "internal": 0,
+              "effective_address": 425903832
+            }
+          ],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 430978668,
+              "target": 427632988
+            }
+          ]
+        },
+        {
+          "address": 430738764,
+          "next": 431306996,
+          "conditions": [
+            {
+              "location": 0,
+              "player": 4293515047,
+              "amount": 0,
+              "unit": 0,
+              "comparison": 10,
+              "type": 15,
+              "resource": 0,
+              "flags": 0,
+              "internal": 0,
+              "effective_address": 0
+            }
+          ],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 432878064,
+              "target": 430738768
+            }
+          ]
+        },
+        {
+          "address": 432878064,
+          "next": 427609864,
+          "conditions": [],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 431306996,
+              "target": 430738768
+            }
+          ]
+        },
+        {
+          "address": 427609864,
+          "next": 431306996,
+          "conditions": [],
+          "actions": [
+            {
+              "type": 2,
+              "operation": 0,
+              "value": 0,
+              "target": 5808996
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "file": "gbgt7z7p-Personal Wall Defense VT5.scx",
+      "current": 423761408,
+      "previous": 421860472,
+      "variable": 421792148,
+      "limit": 4,
+      "true_reset": 423936960,
+      "defeat": 424099480,
+      "continuation": 422553392,
+      "source": "work/maps97/gbgt7z7p-Personal Wall Defense VT5.scx",
+      "source_sha256": "2af4b3c15876f8d532d4fb21619588f39c7644bff0c33e033eef0ac67935eba8",
+      "chk_sha256": "7fe452b62ad3363352fddf563e35e908db6ca700606a1847011e24b02c7575e0",
+      "live_sha256": "e0ebc35989ff7165dd30d8d3fd3ba31409725198572f638770081f2ac68046d8",
+      "original_condition_hex": "0000000027d7e9ff0000000000000a0f00000000",
+      "state_sha256": "d669fcbcfa2dc3af386f231a45aedce0c5c640afefbabe7b72a42ca088c42683",
+      "original_and_live_condition_identical": true,
+      "exact_condition_occurrences_original": 1,
+      "observed_loop_variable": 5,
+      "nodes": [
+        {
+          "address": 421860472,
+          "next": 423761408,
+          "conditions": [
+            {
+              "location": 0,
+              "player": 1177737612,
+              "amount": 4,
+              "unit": 0,
+              "comparison": 1,
+              "type": 15,
+              "resource": 0,
+              "flags": 0,
+              "internal": 0,
+              "effective_address": 421792148
+            }
+          ],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 422064404,
+              "target": 421860476
+            }
+          ]
+        },
+        {
+          "address": 423761408,
+          "next": 422553392,
+          "conditions": [
+            {
+              "location": 0,
+              "player": 4293515047,
+              "amount": 0,
+              "unit": 0,
+              "comparison": 10,
+              "type": 15,
+              "resource": 0,
+              "flags": 0,
+              "internal": 0,
+              "effective_address": 0
+            }
+          ],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 423936960,
+              "target": 423761412
+            }
+          ]
+        },
+        {
+          "address": 423936960,
+          "next": 424099480,
+          "conditions": [],
+          "actions": [
+            {
+              "type": 45,
+              "operation": 7,
+              "value": 422553392,
+              "target": 423761412
+            }
+          ]
+        },
+        {
+          "address": 424099480,
+          "next": 422553392,
+          "conditions": [],
+          "actions": [
+            {
+              "type": 2,
+              "operation": 0,
+              "value": 0,
+              "target": 5808996
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "analysisVerified": true,
+  "mapCompatibilityPassed": false,
+  "analysisScriptSha256": "462fca59e5a0975f625621032c56ab5b0790bde388b15a515c6f9f7e6b3554f9"
+}

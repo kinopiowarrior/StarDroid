@@ -1,0 +1,26 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1510,8 +1510,14 @@
+         if (center.x < -margin || center.y < -margin || center.x > int(screen_width)+margin ||
+             center.y > int(screen_height)+margin) return false;
+         const auto pack = std::atomic_load(&hd2::active_pack);
++        // Disruption Web's diffuse artwork is already illuminated. Its bright
++        // layer is not a solid-surface lighting contract; shading it turns the
++        // luminous web black. Keep this per-draw policy even for warm material
++        // cache entries shared with prefetch or a prior lighting configuration.
++        const bool unlit_web180 = id==unsigned(ImageTypes::IMAGEID_Disruption_Web)
++            && image->modifier==9 && image->remap_palette104==3;
+         // Decode material layers only when this draw will use live lighting.
+-        const bool want_material = !shadow && image->modifier!=12 && image->modifier!=17
++        const bool want_material = !shadow && !unlit_web180 && image->modifier!=12 && image->modifier!=17
+             && hd2::current_lighting && hd2::current_lighting->enabled;
+         const auto sprite = pack ? pack->get_for_render159(id, image->frame_index, want_material) : nullptr;
+         if (!sprite || sprite->poses.empty()) return false;
+@@ -1527,6 +1533,7 @@
+         const auto ramp = observed && image->modifier != 14 ? observed->ramp :
+             unit_player_colors101(owner, display_player_color(player_color, owner));
+         hd2::DrawOptions options;
++        options.unlit180=unlit_web180;
+         std::shared_ptr<const hd2::Sprite> warp_texture179;
+         options.phase = unsigned(st.current_frame);
+         // Visible cloaks follow Classic trans50, not terrain-only distortion.

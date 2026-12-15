@@ -1,0 +1,18 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2983,6 +2983,7 @@
+     #include "campaign_expansion117.h"
+     #include "campaign_defence97.h"
+     #include "campaign_transports117.h"
++    #include "../../native/hard_campaign_ai217.h"
+     // Editor burrow flags describe waiting ambushers. Ordinary Zerg do not
+     // have the Lurker's independent attack-while-burrowed order; computer guards
+     // must emerge before attacking a nearby visible enemy.
+@@ -3146,6 +3147,7 @@
+         if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
+             {if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);ai_assault_tick158(p);}
+         if(ai_clock%24==0)for(int p=0;p<8;++p)if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
++        hard_campaign_tick217();
+     }
+     a_string ai_status() {
+         a_string s="";

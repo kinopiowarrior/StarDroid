@@ -1,0 +1,124 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import android.content.SharedPreferences;
+import java.util.*;
+
+public final class SelectionButton149Harness {
+  static int checks, cases;
+  static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
+  static boolean overlap(RectF a, RectF b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+  static final class Preferences implements SharedPreferences, SharedPreferences.Editor {
+    String value="{}";
+    public String getString(String k,String fallback) { return k.equals("touch-controls")?value:fallback; }
+    public SharedPreferences.Editor edit() { return this; }
+    public SharedPreferences.Editor putString(String k,String v) { check(k.equals("touch-controls"),"preference namespace");value=v;return this; }
+    public void apply() { }
+  }
+  static final class Button {
+    final RectF rect;final Runnable action;final boolean enabled;
+    Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}
+  }
+  final ControlSettings controls=new ControlSettings();
+  final Preferences prefs=new Preferences();
+  final List<Button> buttons=new ArrayList<>();
+  NativeHud hud=new NativeHud();
+  int logicalWidth=640,touchPercent=100,commandPercent=100;
+  boolean oneShotSelect,activeGame=true;
+  String page="game",modal="",hint="";
+  double clock=100,hintUntil;
+  float zoom=1;
+  int cancelled;
+  RectF lowerSelectionRect149;
+  NativeHud lowerSelectionHud149;
+  long lowerSelectionKey149;
+  int[] selectionMask113;
+  NativeHud selectionMaskHud113;
+  void cancelGesture(){cancelled++;}
+  void changeControls(Runnable action){action.run();controls.preset="Custom";controls.save(prefs);}
+  /* METHODS */
+
+  static void settings() {
+    Preferences p=new Preferences();ControlSettings a=new ControlSettings();a.load(p);
+    check(!a.lowerSelectionButton149,"older installations keep normal position");
+    a.lowerSelectionButton149=true;a.selectionButton=2;a.commandModeButton=false;a.save(p);
+    ControlSettings b=new ControlSettings();b.load(p);
+    check(b.lowerSelectionButton149&&b.selectionButton==2&&!b.commandModeButton,"position and existing options persist independently");
+    b.lowerSelectionButton149=false;b.save(p);a.load(p);check(!a.lowerSelectionButton149,"turning option off persists");
+    p.value="{\"version\":1,\"preset\":\"Comfortable\",\"selectionButton\":2}";
+    a.load(p);check(a.selectionButton==1&&!a.lowerSelectionButton149,"old preset migration unchanged");
+    for(String name:new String[]{"Comfortable","Precise","Drag to select"}){a.lowerSelectionButton149=true;a.preset(name);check(!a.lowerSelectionButton149,"preset restores default position");}
+  }
+  static void positioning() {
+    Canvas canvas=new Canvas();
+    for(int width:new int[]{640,854,1024,1600})for(int size:new int[]{100,125,150})
+      for(int commands:new int[]{100,125,150})for(int side:new int[]{1,2})for(int rim:new int[]{300,316,330}) {
+        cases++;SelectionButton149Harness h=new SelectionButton149Harness();
+        h.logicalWidth=width;h.touchPercent=size;h.commandPercent=commands;h.controls.selectionButton=side;
+        float s=44*size/100f,edge=side==1?8:width-s-8;
+        h.hud.areas.add(new RectF(0,rim,140,480));
+        h.hud.areas.add(new RectF(width-144*commands/100f,480-126*commands/100f,width,480));
+        h.hud.areas.add(new RectF(0,376,width,480));
+        h.drawSelectionButton(canvas);h.drawCommandModeButton(canvas);
+        RectF standard=h.hud.cursor,command=h.hud.command;
+        check(standard.left==edge&&standard.top==218&&standard.width()==s&&standard.height()==s,"default geometry unchanged");
+        check(h.buttons.get(0).rect==standard,"draw and hit use same rectangle");
+        h.buttons.clear();h.controls.lowerSelectionButton149=true;
+        h.drawSelectionButton(canvas);h.drawCommandModeButton(canvas);
+        RectF moved=h.hud.cursor;
+        check(moved.top==standard.top+s&&moved.left==standard.left,"exactly one button below normal, no sideways shift");
+        check(moved.width()==s&&moved.height()==s,"cursor and hit size preserved");
+        check(moved.left>=8&&moved.right<=width-8&&moved.bottom<=376,"inside battlefield");
+        check(!overlap(moved,h.hud.command),"clear of attack/move toggle");
+        check(command.left==h.hud.command.left&&command.top==h.hud.command.top,"other button remains stationary");
+        check(h.buttons.get(0).rect==moved,"lower hit region follows visible cursor");
+        float centerX=(moved.left+moved.right)/2,centerY=(moved.top+moved.bottom)/2;
+        check(!h.gamepadWorld(centerX,centerY),"controller does not issue world order through lowered button");
+        check(h.gamepadWorld((standard.left+standard.right)/2,240),"old camera-covered position has no stale hit region");
+        int calls=h.hud.occlusionReads;h.buttons.clear();h.drawSelectionButton(canvas);
+        check(h.hud.occlusionReads==calls&&h.hud.cursor==moved,"steady frames reuse layout without HUD scan");
+        h.buttons.get(0).action.run();check(h.oneShotSelect&&h.cancelled==1,"lowered cursor still arms one-shot selection");
+        h.buttons.get(0).action.run();check(!h.oneShotSelect&&h.cancelled==2,"second press disarms selection");
+        for(float z:new float[]{.5f,1,2}) {
+          h.zoom=z;NativeBridge.calls.clear();h.syncSelectionOcclusion113(true);
+          boolean found=false;
+          for(int[] c:NativeBridge.calls)if(c[0]==47&&c[1]==(int)Math.floor(moved.left/z)&&c[2]==(int)Math.floor(moved.top/z)
+              &&c[3]==(int)Math.ceil(moved.right/z)&&c[4]==(int)Math.ceil(moved.bottom/z))found=true;
+          check(found,"native selection occlusion follows shifted button and zoom");
+        }
+        h.controls.lowerSelectionButton149=false;h.buttons.clear();h.drawSelectionButton(canvas);
+        check(h.hud.cursor.left==edge&&h.hud.cursor.top==218,"disable returns exact original position");
+        h.controls.selectionButton=0;h.buttons.clear();h.drawSelectionButton(canvas);h.drawCommandModeButton(canvas);
+        check(h.buttons.isEmpty(),"Off still hides both buttons");
+        h.activeGame=false;h.syncSelectionOcclusion113(false);
+        check(h.lowerSelectionHud149==null&&h.lowerSelectionRect149==null,"leaving game releases layout references");
+      }
+  }
+  static void cacheChanges() {
+    SelectionButton149Harness h=new SelectionButton149Harness();h.controls.lowerSelectionButton149=true;
+    RectF a=h.selectionButtonRect149();h.touchPercent=150;RectF b=h.selectionButtonRect149();check(a!=b&&b.width()==66,"touch scale invalidates");
+    h.logicalWidth=1000;h.controls.selectionButton=2;RectF c=h.selectionButtonRect149();check(c!=b&&c.left>800,"width and side invalidate");
+    h.commandPercent=150;check(h.selectionButtonRect149()!=c,"command scale invalidates");
+    a=h.selectionButtonRect149();h.hud.compactConsole137=true;check(a!=h.selectionButtonRect149(),"console mode invalidates");
+    a=h.selectionButtonRect149();h.hud=new NativeHud();check(a!=h.selectionButtonRect149(),"race/graphics replacement invalidates");
+  }
+  public static void main(String[] args) {
+    settings();positioning();cacheChanges();
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"layoutCases\":"+cases+"}");
+  }
+}
+class NativeHud {
+  static final int WORLD_BOTTOM=376;boolean compactConsole137;int occlusionReads;
+  final List<RectF> areas=new ArrayList<>();RectF cursor,command;
+  void selectionButton(Canvas c,RectF r,boolean on){cursor=r;}
+  void commandModeButton(Canvas c,RectF r,boolean on){command=r;}
+  List<RectF> selectionOcclusion113(int width){occlusionReads++;return new ArrayList<>(areas);}
+  boolean blocksWorld113(float x,float y,int width){for(RectF r:areas)if(r.contains(x,y))return true;return false;}
+  Object hit(float x,float y){return null;}
+}
+class NativeBridge {
+  static List<int[]> calls=new ArrayList<>();
+  static void command(int a,int b,int c,int d,int e){calls.add(new int[]{a,b,c,d,e});}
+}

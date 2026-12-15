@@ -1,0 +1,875 @@
+{
+  "version": "1.9.44",
+  "build": 225,
+  "selected": [
+    "ai",
+    "audio",
+    "campaign",
+    "combat",
+    "compatibility",
+    "effects",
+    "hud",
+    "nexus",
+    "pc-menu",
+    "retail225",
+    "startups"
+  ],
+  "checks": [
+    {
+      "name": "Smacker host object",
+      "status": "passed",
+      "seconds": 0.42,
+      "output": ""
+    },
+    {
+      "name": "Original PC menu, music and score routines",
+      "status": "passed",
+      "seconds": 0.1,
+      "output": "{\"executableSha256\": \"ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46\", \"scope\": \"Original x86 routines with clock, display callbacks and sound device supplied by the fixture.\", \"hoverMilliseconds\": [1000, 1200], \"enabledMenuCues\": [166, 166, 165], \"mutedClickCues\": [], \"scoreEndingMsByRawTarget\": {\"0\": 20, \"4\": 40, \"1000\": 720}, \"briefingFadeCentibels\": [-1209, -1219, -1234, -1254, -1279, -1309, -1344, -1384, -1429, -1479, -1534, -1594, -1659, -1729, -1804, -1884, -1969, -2059, -2154, -2254, -2359, -2469, -2584, -2704, -2829, -2959, -3094, -3234, -3379, -3529, -3684, -3844, -10000]}"
+    },
+    {
+      "name": "StarDroid-1.9.44 host backend 1",
+      "status": "passed",
+      "seconds": 0.25,
+      "output": ""
+    },
+    {
+      "name": "Compile retail225",
+      "status": "passed",
+      "seconds": 16.75,
+      "output": ""
+    },
+    {
+      "name": "225 command, combat, trigger, AI and minimap cases",
+      "status": "passed",
+      "seconds": 25.9,
+      "output": "PASS #308-314 cursor packets, costs and target checks\nPASS #305-307,315-316 AI reaction and pre-hit controls\nPASS #319-328 AI script branch and guard controls\nPASS #317-318,329-330,339-342 morph, rescue and scripted presentation\nPASS #338,344,357-359,362-363 clocks, indexed pixels and geometry\nPASS #348-356 supply, power, replay, resources, cargo and HP\nPASS #360-361 minimap priority and replay color\n406 checks, 0 failing groups"
+    },
+    {
+      "name": "Compile native_combat_orders224",
+      "status": "passed",
+      "seconds": 17.72,
+      "output": ""
+    },
+    {
+      "name": "Combat and Braxis island order",
+      "status": "passed",
+      "seconds": 11.15,
+      "output": "PASS 325 combat/order checks"
+    },
+    {
+      "name": "Compile retail_campaign_triggers224",
+      "status": "passed",
+      "seconds": 16.43,
+      "output": ""
+    },
+    {
+      "name": "Campaign triggers and original missions",
+      "status": "passed",
+      "seconds": 28.07,
+      "output": "PASS original mission 4 at 3104,496\nPASS original mission 105 at 2400,2800\nPASS 216 campaign trigger/rescue checks"
+    },
+    {
+      "name": "Compile briefing",
+      "status": "passed",
+      "seconds": 1.13,
+      "output": ""
+    },
+    {
+      "name": "Briefing",
+      "status": "passed",
+      "seconds": 0.06,
+      "output": "PASS #228 and #229 MBRF caption, deadline, record dispatch and replay"
+    },
+    {
+      "name": "Briefing, sorting and score clock",
+      "status": "passed",
+      "seconds": 0.08,
+      "output": "PASS #331-337 briefing and score presentation"
+    },
+    {
+      "name": "Compile retail_ai224",
+      "status": "passed",
+      "seconds": 17.52,
+      "output": ""
+    },
+    {
+      "name": "AI orders",
+      "status": "passed",
+      "seconds": 22.46,
+      "output": "PASS #233–238 interpreter and manager controls\nPASS #239, #244–245 isolated, connected, occupied and empty regions\nPASS #240 separate child and global area reservation\nPASS #241–242, #246–248 hostile choice, three support and worker races, tank and pickup\nPASS #243, #249–250 three depot races, unready silo, rescue during construction and transport\nPASS 224 campaign readiness, watched area, detached worker and capture frontier save/restore\nPASS #235 original Desperate Alliance endgame trigger, both rulesets, frames 500–700"
+    },
+    {
+      "name": "Compile retail_hud224",
+      "status": "passed",
+      "seconds": 17.24,
+      "output": ""
+    },
+    {
+      "name": "HUD contracts",
+      "status": "passed",
+      "seconds": 4.26,
+      "output": "PASS 63 resource HUD checks: three refinery races, depleted gas, four raw resources, Protoss caster\nSTOCK 763 Kills:\nSTOCK 795 Minerals:\nSTOCK 796 Vespene Gas:\nSTOCK 797 Depleted\nPASS 235 live, replay and scenario HUD checks, including resource contracts"
+    },
+    {
+      "name": "run_hud224.py",
+      "status": "passed",
+      "seconds": 0.79,
+      "output": "PASS 12 production HUD presentation cases"
+    },
+    {
+      "name": "Stock mixer, feedback, results and dialogue",
+      "status": "passed",
+      "seconds": 68.05,
+      "output": "PASS 12 overlapping WAVs, independent map gain, overlapping voices, failed and muted recordings, skip, fade and music restart\nPASS menu click/hover overlap, Effects and master mute admission, measured briefing fade, incoming music, trigger music reset\nPASS actual hover debounce, sound channels, active tab, scaled small score, 0/1000 tally timing, Effects zero and four tab totals\nPASS 28 stock-data checks for replay fog, original pan, announcements, alerts, portraits, switches and selection\nPASS 84 checks for selection/mixer, construction failures and completion, replay visibility and campaign event focus\nreplay frame=95 sound=11 duration=0ms nonzeroPCM=0\nPASS 24 campaign pause presentation checks\nPASS 8 NativeCampaign rescue checks: eight-event handover, overlap, immediate portrait, legacy save and briefing"
+    },
+    {
+      "name": "Compile native_target_effects224",
+      "status": "passed",
+      "seconds": 16.7,
+      "output": ""
+    },
+    {
+      "name": "Target effects",
+      "status": "passed",
+      "seconds": 6.18,
+      "output": "PASS 213 explored/unexplored identity boundary and remembered command encoding\nPASS 214 single and grouped self-order, rally building exception\nPASS 215 actual minimap Move/Attack over visible and remembered subjects\nPASS 285 right-click eligibility, mixed groups, and minimap\nPASS 277 both spatial search orders, every opaque overlap pixel\nPASS 278 selected ring drawn at command phases 0,8,16,24 and expiry\nPASS 279 hidden-phase lights of six Terran buildings\nPASS 280 Marine and Zealot top/bottom clipping and fully visible controls\nPASS 281 stock Zealot shield and hull join\nPASS 282 caster and Broodling private meter origins\nPASS 284 replay energy preserves local-owner meter\nPASS 283 live/replay selected Pylon power field\n1066 assertions passed"
+    },
+    {
+      "name": "StarDroid-1.9.44 host backend 2",
+      "status": "passed",
+      "seconds": 0.2,
+      "output": ""
+    },
+    {
+      "name": "Compile native_nexus215",
+      "status": "passed",
+      "seconds": 16.03,
+      "output": ""
+    },
+    {
+      "name": "Eight-tileset Classic Nexus CPU/GPU comparison",
+      "status": "passed",
+      "seconds": 2.1,
+      "output": "Passed all five Nexus frames across eight stock tilesets on CPU and llvmpipe (LLVM 19.1.7, 256 bits)"
+    },
+    {
+      "name": "Compile reader225",
+      "status": "passed",
+      "seconds": 17.01,
+      "output": ""
+    },
+    {
+      "name": "Write 225 continuation",
+      "status": "passed",
+      "seconds": 1.84,
+      "output": ""
+    },
+    {
+      "name": "Read 225 continuation",
+      "status": "passed",
+      "seconds": 6.03,
+      "output": "PASS origin 225 recorded checksums at 300/450/600: 1918909733 / 1734245426 / 3574890450; saved-game continuation, current-schema re-save, linear replay, backward seek, recording disabled after restore"
+    },
+    {
+      "name": "StarDroid-1.9.43 host backend 3",
+      "status": "passed",
+      "seconds": 0.22,
+      "output": ""
+    },
+    {
+      "name": "Compile writer224",
+      "status": "passed",
+      "seconds": 18.23,
+      "output": ""
+    },
+    {
+      "name": "Write original 224 continuation",
+      "status": "passed",
+      "seconds": 2.43,
+      "output": ""
+    },
+    {
+      "name": "Read 224 continuation in 225",
+      "status": "passed",
+      "seconds": 7.0,
+      "output": "PASS origin 224 recorded checksums at 300/450/600: 1918909733 / 1734245426 / 3574890450; saved-game continuation, current-schema re-save, linear replay, backward seek, recording disabled after restore"
+    },
+    {
+      "name": "Compile retail_campaign_startups223",
+      "status": "passed",
+      "seconds": 17.29,
+      "output": ""
+    },
+    {
+      "name": "64 campaign starts and two extended checks",
+      "status": "passed",
+      "seconds": 153.13,
+      "output": "CHECKPOINT\t50\t600\t600\t600\t0\nCHECKPOINT\t1\t600\t600\t600\t0\nCHECKPOINT\t2\t600\t600\t600\t0\nCHECKPOINT\t3\t600\t600\t600\t0\nCHECKPOINT\t4\t600\t600\t600\t0\nCHECKPOINT\t5\t600\t600\t600\t0\nCHECKPOINT\t6\t600\t600\t600\t0\nCHECKPOINT\t8\t600\t600\t600\t0\nCHECKPOINT\t8\t1600\t1600\t1600\t0\nCHECKPOINT\t9\t600\t600\t600\t0\nCHECKPOINT\t11\t600\t600\t2\t0\nCHECKPOINT\t12\t600\t600\t600\t0\nCHECKPOINT\t101\t600\t600\t600\t0\nCHECKPOINT\t102\t600\t600\t600\t0\nCHECKPOINT\t103\t600\t600\t600\t0\nCHECKPOINT\t104\t600\t600\t299\t0\nCHECKPOINT\t105\t600\t600\t600\t0\nCHECKPOINT\t106\t600\t600\t600\t0\nCHECKPOINT\t107\t600\t600\t600\t0\nCHECKPOINT\t108\t600\t600\t600\t0\nCHECKPOINT\t109\t600\t600\t600\t0\nCHECKPOINT\t110\t600\t600\t600\t0\nCHECKPOINT\t201\t600\t600\t600\t0\nCHECKPOINT\t202\t600\t600\t600\t0\nCHECKPOINT\t203\t600\t600\t600\t0\nCHECKPOINT\t204\t600\t600\t600\t0\nCHECKPOINT\t205\t600\t600\t600\t0\nCHECKPOINT\t206\t600\t600\t600\t0\nCHECKPOINT\t207\t600\t600\t30\t0\nCHECKPOINT\t208\t600\t600\t600\t0\nCHECKPOINT\t209\t600\t600\t600\t0\nCHECKPOINT\t210\t600\t600\t600\t0\nCHECKPOINT\t301\t600\t600\t600\t0\nCHECKPOINT\t302\t600\t600\t600\t0\nCHECKPOINT\t303\t600\t600\t600\t0\nCHECKPOINT\t304\t600\t600\t600\t0\nCHECKPOINT\t305\t600\t600\t600\t0\nCHECKPOINT\t306\t600\t600\t600\t0\nCHECKPOINT\t307\t600\t600\t600\t0\nCHECKPOINT\t308\t600\t600\t600\t0\nCHECKPOINT\t401\t600\t600\t600\t0\nCHECKPOINT\t402\t600\t600\t600\t0\nCHECKPOINT\t403\t600\t600\t600\t0\nCHECKPOINT\t404\t600\t600\t600\t0\nCHECKPOINT\t405\t600\t600\t600\t0\nCHECKPOINT\t415\t600\t600\t600\t0\nCHECKPOINT\t406\t600\t600\t600\t0\nCHECKPOINT\t407\t600\t600\t600\t0\nCHECKPOINT\t408\t600\t600\t600\t0\nCHECKPOINT\t501\t600\t600\t600\t0\nCHECKPOINT\t502\t600\t600\t600\t0\nCHECKPOINT\t503\t600\t600\t600\t0\nCHECKPOINT\t503\t1600\t1600\t1600\t0\nCHECKPOINT\t504\t600\t600\t600\t0\nCHECKPOINT\t514\t600\t600\t600\t0\nCHECKPOINT\t524\t600\t600\t600\t0\nCHECKPOINT\t534\t600\t600\t600\t0\nCHECKPOINT\t544\t600\t600\t600\t0\nCHECKPOINT\t554\t600\t600\t600\t0\nCHECKPOINT\t505\t600\t600\t600\t0\nCHECKPOINT\t506\t600\t600\t600\t0\nCHECKPOINT\t507\t600\t600\t600\t0\nCHECKPOINT\t508\t600\t600\t600\t0\nCHECKPOINT\t509\t600\t600\t600\t0\nCHECKPOINT\t510\t600\t600\t600\t0\nCHECKPOINT\t599\t600\t600\t600\t0\nPASS 64 mission starts at 600 frames and 2 at 1600 frames"
+    }
+  ],
+  "skipped": [],
+  "campaignCheckpoints": [
+    {
+      "id": "terrantutorial",
+      "title": "Boot Camp",
+      "code": 50,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran01",
+      "title": "Wasteland",
+      "code": 1,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran02",
+      "title": "Backwater Station",
+      "code": 2,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran03",
+      "title": "Desperate Alliance",
+      "code": 3,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran04",
+      "title": "The Jacobs Installation",
+      "code": 4,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran05",
+      "title": "Revolution",
+      "code": 5,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran06",
+      "title": "Norad II",
+      "code": 6,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran08",
+      "title": "The Trump Card",
+      "code": 8,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran08",
+      "title": "The Trump Card",
+      "code": 8,
+      "game": "starcraft",
+      "requestedFrames": 1600,
+      "frame": 1600,
+      "aiClock": 1600,
+      "outcome": 0
+    },
+    {
+      "id": "terran09",
+      "title": "The Big Push",
+      "code": 9,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "terran11",
+      "title": "New Gettysburg",
+      "code": 11,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 2,
+      "outcome": 0
+    },
+    {
+      "id": "terran12",
+      "title": "The Hammer Falls",
+      "code": 12,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg01",
+      "title": "Among the Ruins",
+      "code": 101,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg02",
+      "title": "Egression",
+      "code": 102,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg03",
+      "title": "The New Dominion",
+      "code": 103,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg04",
+      "title": "Agent of the Swarm",
+      "code": 104,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 299,
+      "outcome": 0
+    },
+    {
+      "id": "zerg05",
+      "title": "The Amerigo",
+      "code": 105,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg06",
+      "title": "The Dark Templar",
+      "code": 106,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg07",
+      "title": "The Culling",
+      "code": 107,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg08",
+      "title": "Eye for an Eye",
+      "code": 108,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg09",
+      "title": "The Invasion of Aiur",
+      "code": 109,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "zerg10",
+      "title": "Full Circle",
+      "code": 110,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss01",
+      "title": "First Strike",
+      "code": 201,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss02",
+      "title": "Into the Flames",
+      "code": 202,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss03",
+      "title": "Higher Ground",
+      "code": 203,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss04",
+      "title": "The Hunt for Tassadar",
+      "code": 204,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss05",
+      "title": "Choosing Sides",
+      "code": 205,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss06",
+      "title": "Into the Darkness",
+      "code": 206,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss07",
+      "title": "Homeland",
+      "code": 207,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 30,
+      "outcome": 0
+    },
+    {
+      "id": "protoss08",
+      "title": "The Trial of Tassadar",
+      "code": 208,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss09",
+      "title": "Shadow Hunters",
+      "code": 209,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "protoss10",
+      "title": "Eye of the Storm",
+      "code": 210,
+      "game": "starcraft",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss01",
+      "title": "Escape from Aiur",
+      "code": 301,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss02",
+      "title": "Dunes of Shakuras",
+      "code": 302,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss03",
+      "title": "Legacy of the Xel'Naga",
+      "code": 303,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss04",
+      "title": "The Quest for Uraj",
+      "code": 304,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss05",
+      "title": "The Battle of Braxis",
+      "code": 305,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss06",
+      "title": "Return to Char",
+      "code": 306,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss07",
+      "title": "The Insurgent",
+      "code": 307,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expprotoss08",
+      "title": "Countdown",
+      "code": 308,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran01",
+      "title": "First Strike",
+      "code": 401,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran02",
+      "title": "The Dylarian Shipyards",
+      "code": 402,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran03",
+      "title": "Ruins of Tarsonis",
+      "code": 403,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran04",
+      "title": "Assault on Korhal",
+      "code": 404,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran05a",
+      "title": "Emperor's Fall (Ground Zero)",
+      "code": 405,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran05b",
+      "title": "Emperor's Fall (Birds of War)",
+      "code": 415,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran06",
+      "title": "Emperor's Flight",
+      "code": 406,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran07",
+      "title": "Patriot's Blood",
+      "code": 407,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expterran08",
+      "title": "To Chain the Beast",
+      "code": 408,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg01",
+      "title": "Vile Disruption",
+      "code": 501,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg02",
+      "title": "Reign of Fire",
+      "code": 502,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg03",
+      "title": "The Kel-Morian Combine",
+      "code": 503,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg03",
+      "title": "The Kel-Morian Combine",
+      "code": 503,
+      "game": "broodwar",
+      "requestedFrames": 1600,
+      "frame": 1600,
+      "aiClock": 1600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04a",
+      "title": "The Liberation of Korhal",
+      "code": 504,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04b",
+      "title": "The Liberation of Korhal",
+      "code": 514,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04c",
+      "title": "The Liberation of Korhal",
+      "code": 524,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04d",
+      "title": "The Liberation of Korhal",
+      "code": 534,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04e",
+      "title": "The Liberation of Korhal",
+      "code": 544,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg04f",
+      "title": "The Liberation of Korhal",
+      "code": 554,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg05",
+      "title": "True Colors",
+      "code": 505,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg06",
+      "title": "Fury of the Swarm",
+      "code": 506,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg07",
+      "title": "Drawing of the Web",
+      "code": 507,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg08",
+      "title": "To Slay the Beast",
+      "code": 508,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg09",
+      "title": "The Reckoning",
+      "code": 509,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expzerg10",
+      "title": "Omega",
+      "code": 510,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    },
+    {
+      "id": "expbonus",
+      "title": "Dark Origin",
+      "code": 599,
+      "game": "broodwar",
+      "requestedFrames": 600,
+      "frame": 600,
+      "aiClock": 600,
+      "outcome": 0
+    }
+  ],
+  "apkSha256": "7fc8d34fad6fce47a957847a42ade1a7c9a3a9e4f4c4fbfa519d2d3a4f491d56"
+}

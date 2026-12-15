@@ -1,0 +1,99 @@
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -68,6 +68,9 @@
+     // Session settings: bit0 skips selected unsupported trigger operations;
+     // bit1 selects the expanded wireframe ABI. They are never map-writable.
+     uint32_t options109=0, recovered109=0, last_recovery_kind109=0, last_recovery_address109=0;
++    // Fresh109 uses a low allocation readable by classic bounded EPD readers.
++    // Genuine older saves retain their previously published high pointer.
++    uint32_t repulse_layout109=1;
+     std::array<uint32_t,2> portrait_init_words97{{0x00110026u,0x0000003cu}};
+     uint32_t game_brightness97=31; // Low byte selects world dark.pcx level; upper bytes are padding.
+     bool legacy_tech_flags97=false; // Schema8/9 used interleaved techdata flag columns.
+@@ -92,7 +95,7 @@
+     uint64_t reads=0, writes=0, executed=0, payload_executed=0, memory_hash=0;
+ };
+ inline bool eud109_valid_options(const eud_state95& e) {
+-    if((e.options109&~3u)||e.recovered109>0x7fffffffu||e.last_recovery_kind109>7)return false;
++    if((e.options109&~3u)||e.recovered109>0x7fffffffu||e.last_recovery_kind109>7||e.repulse_layout109>1)return false;
+     if(!e.recovered109)return !e.last_recovery_kind109&&!e.last_recovery_address109;
+     return (e.options109&1u)&&e.last_recovery_kind109;
+ }
+--- a/eud_repulse102.h
++++ b/eud_repulse102.h
+@@ -3,7 +3,10 @@
+ // SMemAlloc contract: round to eight bytes, then zero the complete allocation.
+ // This models allocator padding; it is not a claim about an inspected retail
+ // Storm.dll. Active map cells have exactly one backing store: repulse_field.
+-static constexpr uint32_t eud101_repulse_base101=0x76000000u;
++static constexpr uint32_t eud101_repulse_base101=0x76000000u; // Legacy saved ABI.
++uint32_t eud109_repulse_base109() const {
++    return st.eud95.repulse_layout109?0x15000000u:eud101_repulse_base101;
++}
+ static constexpr size_t eud101_repulse_stride101=171;
+ static constexpr size_t eud101_repulse_size101=171*171;
+ static constexpr size_t eud102_repulse_allocation102=(eud101_repulse_size101+7u)&~size_t(7u);
+@@ -14,20 +17,20 @@
+         st.repulse_field.size()==width*height;
+ }
+ bool eud102_repulse_address102(uint32_t address) const {
+-    return !(address&3u)&&address>=eud101_repulse_base101&&
+-        address-eud101_repulse_base101<=eud102_repulse_allocation102-4;
++    return !(address&3u)&&address>=eud109_repulse_base109()&&
++        address-eud109_repulse_base109()<=eud102_repulse_allocation102-4;
+ }
+ uint32_t eud102_repulse_native_mask102(uint32_t address) const {
+     uint32_t mask=0;
+     for(unsigned byte=0;byte<4;++byte) {
+-        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        const size_t at=address-eud109_repulse_base109()+byte,x=at%171,y=at/171;
+         if(at<eud101_repulse_size101&&x<game_st.repulse_field_width&&y<game_st.repulse_field_height)
+             mask|=0xffu<<(8*byte);
+     }
+     return mask;
+ }
+ bool eud102_validate_repulse102() const {
+-    if(!eud102_repulse_layout102()||st.eud95.repulse_unused_words102.size()>eud102_repulse_allocation102/4)return false;
++    if(st.eud95.repulse_layout109>1||!eud102_repulse_layout102()||st.eud95.repulse_unused_words102.size()>eud102_repulse_allocation102/4)return false;
+     if((!game_st.eud_enabled95||!st.eud95.initialized)&&!st.eud95.repulse_unused_words102.empty())return false;
+     for(const auto& word:st.eud95.repulse_unused_words102)
+         if(!eud102_repulse_address102(word.first)||!word.second||
+@@ -38,11 +41,11 @@
+     if(address&3u)return false;
+     if(address!=0x6d5cd8u&&!eud102_repulse_address102(address))return false;
+     if(!eud102_repulse_layout102())return false;
+-    if(address==0x6d5cd8u){value=eud101_repulse_base101;return true;}
++    if(address==0x6d5cd8u){value=eud109_repulse_base109();return true;}
+     const auto unused=st.eud95.repulse_unused_words102.find(address);
+     value=unused==st.eud95.repulse_unused_words102.end()?0:unused->second;
+     for(unsigned byte=0;byte<4;++byte) {
+-        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        const size_t at=address-eud109_repulse_base109()+byte,x=at%171,y=at/171;
+         if(at<eud101_repulse_size101&&x<game_st.repulse_field_width&&y<game_st.repulse_field_height)
+             value|=uint32_t(st.repulse_field[y*game_st.repulse_field_width+x])<<(8*byte);
+     }
+@@ -59,7 +62,7 @@
+     if(unused)st.eud95.repulse_unused_words102[address]=unused;
+     else st.eud95.repulse_unused_words102.erase(address);
+     for(unsigned byte=0;byte<4;++byte)if(native_mask&(0xffu<<(8*byte))) {
+-        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        const size_t at=address-eud109_repulse_base109()+byte,x=at%171,y=at/171;
+         st.repulse_field[y*game_st.repulse_field_width+x]=uint8_t(next>>(8*byte));
+     }
+     return true;
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -511,11 +511,11 @@
+     // Native map loading can report a placement/allocation error before the
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+-    const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99,options109=e.options109;
++    const uint32_t timing_profile99=e.timing_profile99,provider_rate99=e.provider_rate99,options109=e.options109,repulse_layout109=e.repulse_layout109;
+     const auto pause_remaining104=e.pause_remaining104;const bool game_paused104=e.game_paused104;
+     const auto drop_last_closed105=e.drop_last_closed105,drop_remaining105=e.drop_remaining105;
+     const size_t string_allocation103=eud_string_allocation_size103(game_st.eud_strings95.size());
+-    e={};e.options109=options109;e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
++    e={};e.options109=options109;e.repulse_layout109=repulse_layout109;e.timing_profile99=timing_profile99;e.provider_rate99=provider_rate99;e.legacy_tech_flags97=legacy_tech_flags97;e.text_bytes96=text_bytes96;e.text_index96=text_index96;e.text_deadlines96=text_deadlines96;e.player_names96=player_names96;
+     e.pause_remaining104=pause_remaining104;e.game_paused104=game_paused104;
+     e.drop_last_closed105=drop_last_closed105;e.drop_remaining105=drop_remaining105;
+     e.initialized=true;e.strings.assign(game_st.eud_strings95.begin(),game_st.eud_strings95.end());

@@ -1,0 +1,71 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -418,6 +418,7 @@
+ 	virtual void on_unit_recycled(unit_t* u) {}
+     virtual void on_cancelled_building_replaced(unit_t*, unit_t*) {}
+ 	virtual void on_kill_unit(unit_t* u) {}
++    virtual void on_unit_infested112(unit_t*, int) {}
+     virtual void trigger_kill_unit(unit_t* u) { kill_unit(u); }
+ 
+ 	virtual void on_player_eliminated(int owner) {}
+@@ -7205,7 +7206,9 @@
+ 		u->remaining_build_time = 0xffff;
+ 		if (unit_addon(u)) building_abandon_addon(u);
+ 		if (unit_is_factory(u)) u->building.rally.unit = u;
+-		// todo: update scores
++        // Infestation retires the old building for score/death triggers even
++        // though the same object survives as a different unit type.
++        on_unit_infested112(u, queen->owner);
+ 		increment_unit_counts(u, -1);
+ 		if (u_completed(u)) add_completed_unit(u, -1, false);
+ 		u->unit_type = new_type;
+@@ -14508,7 +14511,8 @@
+ 	void consume_unit(unit_t* target, unit_t* source_unit) {
+ 		if (!target || u_invincible(target)) return;
+ 		if (!unit_tech_target_valid(source_unit, get_tech_type(TechTypes::Consume), target)) return;
+-		// todo: scores
++        // Consume records its own-player casualty through kill_unit. Retail
++        // awards neither player kill score nor caster kill count for this.
+ 		kill_unit(target);
+ 		if (!u_hallucination(target)) {
+ 			source_unit->energy = std::min(source_unit->energy + fp8::integer(50), unit_max_energy(source_unit));
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2097,6 +2097,13 @@
+ 		if (scored_losses.insert(get_unit_id(u).raw_value).second)
+ 			++(ut_building(u) ? score_buildings_lost : score_lost)[u->owner];
+ 	}
++    void on_unit_infested112(unit_t* u, int new_owner) override {
++        on_scenario_kill(new_owner, u);
++        on_kill_unit(u);
++        // This object remains alive under its new type. Its eventual death is
++        // a separate casualty, not a repeat callback for this transformation.
++        scored_losses.erase(get_unit_id(u).raw_value);
++    }
+ 	void on_scenario_kill(int owner, const unit_t* u) override {
+ 		if (owner < 0 || owner >= 12 || owner == u->owner || ut_turret(u) || ut_resource(u) || u_hallucination(u)) return;
+ 		++(ut_building(u) ? score_razed : score_killed)[owner];
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -133,6 +133,10 @@
+         scenario_increment_counter(kills[owner][int(u->unit_type->id)]);scenario_increment_counter(kills[owner][229]);
+         scenario_increment_counter(kills[owner][ut_building(u)?231:230]);
+         if(u->unit_type->group_flags&GroupFlags::Factory)scenario_increment_counter(kills[owner][232]);
++    }
++    void on_unit_infested112(unit_t* u, int new_owner) override {
++        play_ui::on_unit_infested112(u, new_owner);
++        counted_deaths.erase(get_unit_id(u).raw_value);
+     }
+     void trigger_kill_unit(unit_t* u) override {
+         // Trigger kills are scripted removals, not combat deaths. Mark cargo
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -15257,7 +15257,7 @@
+ 		case TechTypes::Consume:
+ 			if (ut_building(target)) return false;
+ 			if (target->owner != u->owner) return false;
+-			if (unit_race(target) == race_t::terran) return false;
++			if (unit_race(target) != race_t::zerg) return false;
+ 			if (unit_is(target, UnitTypes::Zerg_Larva)) return false;
+ 			return true;
+ 		default:

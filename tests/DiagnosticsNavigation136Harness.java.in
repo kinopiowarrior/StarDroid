@@ -1,0 +1,84 @@
+package org.openbw.androidtest;
+import java.io.*;
+import java.util.*;
+import android.graphics.RectF;
+import android.widget.*;
+import android.content.res.ColorStateList;
+public final class DiagnosticsNavigation136Harness {
+ static int checks,layouts,launches;
+ static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ static final class Paint {enum Style{FILL,STROKE}void setColor(int c){}void setStyle(Style s){}void setStrokeWidth(float w){}}
+ static final class Canvas {void drawCircle(float x,float y,float r,Paint p){}void drawRect(float a,float b,float c,float d,Paint p){}void drawLine(float a,float b,float c,float d,Paint p){}}
+ static final class Font {void draw(Canvas c,String s,float x,float y,int w,int a,int color,int h){}}
+ static final class Hud {Font menuSmall=new Font();Object panel(int w,int h,boolean b,boolean enabled){return null;}}
+ static final class NativeArt {static final Paint PIXELS=new Paint();static void setSmoothGraphics(boolean b){}}
+ static final class RemasteredArt {static void draw(Canvas c,Object b,float x,float y,Paint p){}}
+ static final class NativeBridge {static int commands;static void command(int a,int b,int c,int d,int e){commands++;}static void setRemasteredEffects(boolean b){}}
+ static final class RendererSettings {static final int CPU=0,GPU=1;}
+ static final class ZoomPolicy113 {static float limit(boolean b,float z){return z;}static float next(float z){return z;}}
+ static final class Hd2Catalog {static final Set<String>files=new HashSet<>();}
+ static final class Hd2SpritePack {static boolean hd;static int installedCount(File f,Set<String>s){return 999;}static boolean enabled(File f){return hd;}static void setEnabled(File f,boolean b)throws IOException{hd=b;}}
+ static final class Button {RectF rect;Runnable action;boolean enabled;Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+ static final class Surface {
+  String page="game",modal="options";boolean activeGame=true,multiplayerGame,replayGame;Object nearby;
+  boolean orderLines,wide=true,overCamera,allowZoom=true,showGraphicsSwitch,enhancedEffects=true,smoothGraphics;
+  int logicalWidth=640,rendererMode,fps=60,saves;float zoom=1;Hud hud=new Hud();Paint paint=new Paint();Button pressed;
+  Activity activity=new Activity();LinkedHashMap<String,Button> buttons=new LinkedHashMap<>();String lastLabel;
+  void saveSettings(){saves++;}void resizeWorld(){}void setRendererMode(int m){rendererMode=m;}void setWideMode(int m){}void graphicsSettingsChanged133(){}
+  boolean graphicsChangesAllowed133(){return !multiplayerGame;}void modalBack(){modal="options";}
+  void uiLine(Canvas c,String s,Font f,float x,float y,int w,int h,int a,int color){lastLabel=s;}
+  void add(RectF r,Runnable a,boolean e){buttons.put(lastLabel,new Button(r,a,e));}
+  void queueMenuButton(RectF r,Runnable a,boolean e,String s,boolean n,java.util.function.Consumer<String>d){d.accept(s);add(r,a,e);}
+  void menuButton(Canvas c,String label,float x,float y,float w,float h,Runnable a,boolean e){buttons.put(label,new Button(new RectF(x,y,x+w,y+h),a,e));}
+  void originalMenuButton(Canvas c,String layout,int id,String label,float x,float y,Runnable a,boolean e){menuButton(c,"original-"+id,x,y,224,28,a,e);}
+  boolean draw(){if(!page.equals("game")||hud==null)return false;Canvas c=new Canvas();float x=(logicalWidth-368)/2f,y=16,left=x;boolean sheet=true;buttons.clear();
+   if(modal.equals("options")){/* OPTIONS */}
+   else if(modal.equals("video")){/* VIDEO */}
+   else return false;
+   /* FOOTER */
+   return true;
+  }
+  /* METHODS */
+ }
+ static final class Activity {
+  boolean isBusy,remasteredImportActive,remasteredCancelRequested,ui=true;int shown,refreshes;String notice="";
+  Surface game;ArrayDeque<Runnable>queue=new ArrayDeque<>();LinkedHashMap<String,AppButton>buttons=new LinkedHashMap<>();LinearLayout graphics;
+  static final class AppButton {boolean enabled=true;Runnable action;LinearLayout parent;void setEnabled(boolean value){enabled=value;}}
+  File hd2SpriteRoot(){return new File("fixture");}boolean busy(){return isBusy;}
+  boolean graphicsChangesAllowed133(){return game==null||game.graphicsChangesAllowed133();}
+  LinearLayout section(LinearLayout parent,String title){check(title.equals("Graphics"),"Unexpected section");graphics=new LinearLayout();parent.addView(graphics);return graphics;}
+  void text(LinearLayout panel,String text,int size,int color){}
+  AppButton button(LinearLayout parent,String label,Runnable action){AppButton b=new AppButton();b.parent=parent;b.action=action;buttons.put(label,b);parent.addView(b);return b;}
+  void pickRemasteredGraphics(){}void showHome(){refreshes++;}void showRendererSettings(LinearLayout panel){}
+  void runOnUiThread(Runnable action){queue.add(action);}
+  void showDiagnostics(){check(ui,"Diagnostics opened on render worker");shown++;launches++;}
+  void drain(){ui=true;while(!queue.isEmpty())queue.remove().run();}
+  /* ACTIVITY */
+ }
+ public static void main(String[]args){
+  for(boolean hd:new boolean[]{false,true})for(boolean multi:new boolean[]{false,true})for(int width:new int[]{640,853,1040}){
+   Hd2SpritePack.hd=hd;Surface s=new Surface();s.logicalWidth=width;s.multiplayerGame=multi;s.nearby=multi?new Object():null;s.activity.game=s;
+   check(s.activeGame&&!s.replayGame&&s.page.equals("game"),"Fixture is not an active match");check(s.draw(),"Game Options missing");
+   Button video=s.buttons.get("original-3");check(video!=null&&video.enabled,"Video unreachable from Game Options");video.action.run();check(s.modal.equals("video"),"Video callback navigated elsewhere");check(s.draw(),"Video missing");
+   String[] required={"CPU","GPU","Show order & rally lines","Off","On","+ over camera area","Allow zooming","View zoom: 100%","Frame rate: 60","Smooth graphics (game + UI)","Enhanced lighting & effects","Interface sizes","Graphics diagnostics","Previous"};
+   for(String label:required)check(s.buttons.containsKey(label),"Existing/new Video control lost: "+label);
+   check(s.buttons.containsKey("Show SD/HD switch")==!multi,"Multiplayer style visibility guard changed");
+   ArrayList<Button>controls=new ArrayList<>(s.buttons.values());
+   for(Button b:controls)check(b.rect.left>=0&&b.rect.right<=width&&b.rect.top>=16&&b.rect.bottom<=464,"Video control outside 480px logical screen");
+   for(int i=0;i<controls.size();i++)for(int j=i+1;j<controls.size();j++){RectF a=controls.get(i).rect,b=controls.get(j).rect;check(!(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top),"Video controls overlap "+i+"/"+j+": "+a.top+".."+a.bottom+" vs "+b.top+".."+b.bottom);}
+   int commands=NativeBridge.commands,saved=s.saves;s.activity.ui=false;s.buttons.get("Graphics diagnostics").action.run();
+   check(s.activity.shown==0&&s.activity.queue.size()==1,"Worker did not dispatch diagnostics to UI queue");s.activity.drain();
+   check(s.activity.shown==1&&s.activeGame&&s.page.equals("game")&&s.modal.equals("video"),"Diagnostic entry left active game");
+   check(commands==NativeBridge.commands&&saved==s.saves,"Diagnostics mutated match/preferences");
+   s.buttons.get("Previous").action.run();check(s.modal.equals("options"),"Video Previous navigation changed");layouts++;
+  }
+  for(boolean hd:new boolean[]{false,true})for(boolean multi:new boolean[]{false,true})for(boolean busy:new boolean[]{false,true}){
+   Hd2SpritePack.hd=hd;Activity a=new Activity();a.game=new Surface();a.game.multiplayerGame=multi;a.isBusy=busy;
+   int installed=a.showBattlefieldSprites(new LinearLayout());check(installed==999,"Graphics content count changed");
+   Activity.AppButton b=a.buttons.get("Graphics diagnostics");check(b!=null&&b.enabled&&b.parent==a.graphics,"Graphics diagnostic absent/disabled/wrong section");b.action.run();
+   check(a.shown==1&&a.game.activeGame&&a.refreshes==0,"App Options diagnostic changed match/home");
+   check(a.buttons.get("Import Remastered graphics").enabled==(!busy&&!multi),"Import guard changed");
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"videoLayouts\":"+layouts+",\"diagnosticsLaunches\":"+launches+",\"activeSingleplayerReachable\":true,\"allControlsRetained\":true}");
+ }
+}

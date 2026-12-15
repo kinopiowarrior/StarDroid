@@ -1,0 +1,166 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Actual imported art, production menu geometry and extracted Surface mapping. */
+public class RemasteredUiHarness {
+  static int checks,renders,menuRenders,storyRenders,centerComparisons,hitChecks;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  static void near(float a,float b,String reason){check(Math.abs(a-b)<.02f,reason+": "+a+" != "+b);}
+  static void png(Bitmap image,java.nio.file.Path file)throws Exception{ImageIO.write(image.image,"png",file.toFile());renders++;}
+  static int colorPixels(Bitmap image,int from,int to){int n=0;for(int y=0;y<image.getHeight();y++)for(int x=from;x<to;x++)if((image.getPixel(x,y)&0xffffff)!=0)n++;return n;}
+  static void equalCenter(Bitmap small,Bitmap wide,String reason){
+    int offset=(wide.getWidth()-small.getWidth())/2,different=0;
+    for(int y=0;y<small.getHeight();y++)for(int x=0;x<small.getWidth();x++)if(small.getPixel(x,y)!=wide.getPixel(x+offset,y))different++;
+    check(different==0,reason+" changed "+different+" central pixels");centerComparisons++;
+  }
+  static final class Surface {
+    int logicalWidth=640,physicalWidth=1280,physicalHeight=960,maxBitmapWidth,maxBitmapHeight;
+    boolean activeGame,menuBehindModal,desktopMouseActive,desktopInside;
+    String page="main",modal="",desktopPrimary="";
+    float desktopX,desktopY,frontendWidth131=640;
+    Bitmap world,title;
+    NativeGlue glue;
+    NativeResults results;
+    RemasteredStory story;
+    final List<Integer> buttons=new ArrayList<>(),menuCaptions=new ArrayList<>();
+    void allocateWorldBitmap(){}
+    void flushMenuButtons(){}
+    void syncSelectionOcclusion113(boolean value){}
+    void drawGamepadCursor(Canvas c){}
+    void drawPointer(Canvas c,float x,float y,boolean world){}
+    boolean gamepadWorld(float x,float y){return false;}
+    boolean gpuWorldVisible132(){return false;} // Frontend screens have no in-game GPU world layer.
+    void draw(Canvas c,double dt){
+      if(glue!=null){
+        glue.draw(c,dt,frontendWidth131);
+        if(glue.name.startsWith("glurdy")) {
+          for(int id:new int[]{13,14,20,65535})glue.label(c,id,null,true);
+          NativeArt.Widget text=glue.layout.get(65526),goals=glue.layout.get(65525);
+          if(text!=null){c.save();c.translate(glue.shift(text),0);c.clipRect(text.rect());glue.dialogue.draw(c,"Commander, our forces are ready.\nPrepare your troops for the mission.",text.x,text.y,text.w,0,2,19);c.restore();}
+          if(goals!=null){c.save();c.translate(glue.shift(goals),0);c.clipRect(goals.rect());glue.small.draw(c,"MISSION OBJECTIVES\n- Protect the colony.\n- Your commander must survive.",goals.x,goals.y,goals.w,0,2,0);c.restore();}
+        }else if(glue.name.equals("glumain")){for(int id:new int[]{3,5,2,9,4,8})glue.label(c,id,null,true);}
+        else {for(int id:new int[]{5,6,7,8,9,10,11})glue.label(c,id,null,true);}
+      }else if(story!=null)story.draw(c,frontendWidth131);
+      else if(results!=null)results.draw(c,dt,frontendWidth131);
+      else if(title!=null)RemasteredArt.drawTitle(c,title,frontendWidth131,480,NativeArt.PIXELS);
+    }
+    Bitmap render(int width,int height){physicalWidth=width;physicalHeight=height;Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);renderCanvas(new Canvas(image),0);return image;}
+    float screenX(float x){float scale=Math.min(physicalWidth/(float)logicalWidth,physicalHeight/480f);return (physicalWidth-logicalWidth*scale)/2+x*scale;}
+    float screenY(float y){float scale=Math.min(physicalWidth/(float)logicalWidth,physicalHeight/480f);return (physicalHeight-480*scale)/2+y*scale;}
+    /* PRODUCTION_SURFACE_METHODS */
+  }
+  static void hits(Surface surface,NativeGlue glue){
+    for(NativeArt.Widget w:glue.layout.widgets){
+      RectF r=w.hit();float x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+      near(surface.lx(surface.screenX(x)),x,"Pointer X moved "+glue.name+" "+w.id);
+      near(surface.ly(surface.screenY(y)),y,"Pointer Y moved "+glue.name+" "+w.id);
+      if(r.width()>0&&r.height()>0)check(r.contains(surface.lx(surface.screenX(x)),surface.ly(surface.screenY(y))),"Visible widget lost hit target");
+      hitChecks++;
+    }
+  }
+  public static void main(String[] args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path generation=Paths.get(args[1]),out=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");
+    RemasteredArt.setMemoryLimit(48L<<20); // The BASE HD profile used by this retained UI scope.
+    RemasteredArt.configure(generation.toFile());
+    near(FrontendViewport131.width(1920,1080,true),853,"16:9 authored backdrop bounds");
+    near(FrontendViewport131.width(2400,1080,true),853,"Phone-wide authored backdrop bounds");
+    near(FrontendViewport131.width(1280,960,true),640,"4:3 bounds");
+    near(FrontendViewport131.width(1920,1080,false),640,"Classic bounds");
+    near(FrontendViewport131.width(1080,1920,true),640,"Portrait bounds");
+    near(FrontendViewport131.width(0,0,true),640,"Unavailable surface bounds");
+    String[] menus={"glumain","glucmpgn","gluexpcmpgn","glurdyz","glurdyt","glurdyp"};
+    String[] palettes={"palmm","palcs","palcs","palrz","palrt","palrp"};
+    for(int i=0;i<menus.length;i++){
+      Surface surface=new Surface();NativeGlue glue=new NativeGlue(new NativeArt(),menus[i],palettes[i],true);surface.glue=glue;
+      glue.elapsed=glue.animationElapsed=1000;
+      Bitmap original=surface.render(1280,960);hits(surface,glue);
+      for(int width:new int[]{1706,2080}){
+        Bitmap wide=surface.render(width,960);equalCenter(original,wide,"HD "+menus[i]+" "+width);hits(surface,glue);
+        int side=(width-1280)/2;check(colorPixels(wide,Math.max(0,side-180),side)>1000,"Left scenery not revealed "+menus[i]);
+        check(colorPixels(wide,side+1280,Math.min(width,side+1460))>1000,"Right scenery not revealed "+menus[i]);
+        png(wide,out.resolve("presentation-wide-"+menus[i]+"-"+width+".png"));menuRenders++;
+      }
+      Bitmap restored=surface.render(1280,960);equalCenter(original,restored,"Resize back to4:3 "+menus[i]);
+      // Entry/exit travel must reach the wide edges; labels and artwork share shift().
+      glue.elapsed=0;surface.render(1706,960);float side=(853-640)/2f;
+      for(NativeArt.Widget w:glue.layout.widgets){
+        float movement=glue.slideDistance(w);if(movement==0)continue;
+        near(glue.shift(w),movement,"Entry slide mismatch");
+        if(w.type==5){if(movement<0)check(w.x+w.w+movement<=-side+.01f,"Left panel still inside wide viewport");else check(w.x+movement>=640+side-.01f,"Right panel still inside wide viewport");}
+      }
+      glue.exiting=true;glue.elapsed=NativeGlue.EXIT_MS;surface.render(1706,960);
+      for(NativeArt.Widget w:glue.layout.widgets)near(glue.shift(w),glue.slideDistance(w),"Exit slide mismatch");
+      glue.close();
+    }
+    for(int race=0;race<3;race++)for(boolean won:new boolean[]{false,true}){
+      Surface surface=new Surface();surface.page="results";surface.results=new NativeResults(new NativeArt(),race,won,"0\t2400");surface.results.animationElapsed=1000;
+      Bitmap original=surface.render(1280,960),wide=surface.render(1706,960);equalCenter(original,wide,"Results "+race+" "+won);
+      check(colorPixels(wide,0,213)>1000&&colorPixels(wide,1493,1706)>1000,"Results side art missing");
+      for(NativeArt.Widget w:surface.results.layout.widgets){RectF r=w.hit();float x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;near(surface.lx(surface.screenX(x)),x,"Results target X");near(surface.ly(surface.screenY(y)),y,"Results target Y");hitChecks++;}
+      png(wide,out.resolve("presentation-wide-results-"+race+"-"+won+".png"));
+      surface.results.exiting=true;surface.results.animationElapsed=NativeGlue.EXIT_MS;
+      Bitmap exit=surface.render(1706,960),background=Bitmap.createBitmap(1706,960,Bitmap.Config.ARGB_8888);Canvas bc=new Canvas(background);bc.drawColor(Color.BLACK);bc.scale(2,2);bc.translate(106.5f,0);bc.clipRect(-106.5f,0,746.5f,480);RemasteredArt.drawBackdrop(bc,surface.results.background.image,853,NativeArt.PIXELS);equalCenter(background,exit,"Results exit leaves no floating controls");
+    }
+    java.lang.reflect.Field backdropField=RemasteredArt.class.getDeclaredField("backdrops");backdropField.setAccessible(true);
+    Map<?,?> backdrops=(Map<?,?>)backdropField.get(null);check(!backdrops.isEmpty(),"Wide backdrop metadata missing");
+    for(Object value:backdrops.values())check(value instanceof String,"Backdrop bypasses bounded texture cache");
+    Surface cached=new Surface();NativeArt cacheArt=new NativeArt();cached.glue=new NativeGlue(cacheArt,"glumain","palmm",true);cached.glue.elapsed=cached.glue.animationElapsed=1000;
+    Bitmap beforeEviction=cached.render(1706,960);
+    for(String palette:new String[]{"palcs","palnl","palrp","palrt","palrz","paltd","paltv","palzd","palzv","palpd","palpv"})cacheArt.pcx("glue/"+palette+"/backgnd.pcx",false,-1);
+    java.lang.reflect.Field texturesField=RemasteredArt.class.getDeclaredField("textures"),bytesField=RemasteredArt.class.getDeclaredField("textureBytes");texturesField.setAccessible(true);bytesField.setAccessible(true);
+    Map<?,?> textures=(Map<?,?>)texturesField.get(null);check(!textures.containsKey("hd2/glue/palmm/backgnd.dds:-1"),"Full backdrop was not evicted by real LRU pressure");
+    check(bytesField.getLong(null)<=48L*1024*1024,"Texture cache exceeded budget");
+    Bitmap afterEviction=cached.render(1706,960);equalCenter(beforeEviction,afterEviction,"Backdrop reload after LRU eviction");
+    check(textures.containsKey("hd2/glue/palmm/backgnd.dds:-1"),"Evicted backdrop was not restored");check(bytesField.getLong(null)<=48L*1024*1024,"Backdrop reload bypassed budget");cached.glue.close();
+    // A mode toggle clears the full wide background references as well as the central replacements.
+    Surface title=new Surface();title.page="title";title.title=new NativeArt().pcx("glue/title/title.pcx",false,-1).image;
+    Bitmap t43=title.render(1280,960);check((t43.getPixel(640,20)&0xffffff)==0,"4:3 title lost letterbox");
+    Bitmap tWide=title.render(2080,960);check(colorPixels(tWide,300,1780)>300000,"Wide title not presented");png(tWide,out.resolve("presentation-wide-title.png"));
+    for(String opening:new String[]{"estt0t","estz01","estp01","estp01x","estt01x","estz01x","epilog","epilogx"}){
+      Surface surface=new Surface();surface.page="story";surface.story=RemasteredStory.open("rez/"+opening+".txt",new NativeArt(),4,"en");check(surface.story!=null,"Missing story "+opening);
+      surface.render(1280,960);surface.story.tick(250);surface.story.tick(250);
+      for(int width:new int[]{1280,1706,2080,1280}){
+        Bitmap frame=surface.render(width,960);near(Hd2Movie.lastW/Hd2Movie.lastH,16f/9,"Illustration stretched");
+        check(Hd2Movie.lastX>=FrontendViewport131.left(surface.frontendWidth131)-.01f,"Story off left edge");
+        check(Hd2Movie.lastX+Hd2Movie.lastW<=640-FrontendViewport131.left(surface.frontendWidth131)+.01f,"Story off right edge");
+        java.lang.reflect.Field field=RemasteredStory.class.getDeclaredField("caption");field.setAccessible(true);RemasteredStory.Caption caption=(RemasteredStory.Caption)field.get(surface.story);
+        check(caption!=null&&caption.height<=104.01f,"Caption overflow");
+        check(Hd2Movie.lastY+Hd2Movie.lastH+caption.height+12<=480.01f,"Caption covers illustration");
+        near(Hd2Movie.lastW,640,"Stable story width");near(Hd2Movie.lastH,360,"Stable story height");
+        if(width==1706){png(frame,out.resolve("presentation-wide-story-"+opening+".png"));storyRenders++;}
+      }
+      if(opening.equals("estt0t")){
+        for(int p=0;p<3;p++)surface.story.next();Bitmap transition=surface.render(2080,960);near(Hd2Movie.lastW/Hd2Movie.lastH,16f/9,"Transition stretched");near(Hd2Movie.lastW,640,"Transition changed illustration width");near(Hd2Movie.lastH,360,"Transition changed illustration height");png(transition,out.resolve("presentation-wide-story-transition.png"));storyRenders++;
+        surface.story.next();surface.render(2080,960);surface.story.tick(250);surface.story.tick(250);Bitmap still=surface.render(2080,960);check(colorPixels(still,220,390)>1000,"Static story backdrop missing wide scenery");png(still,out.resolve("presentation-wide-story-still.png"));storyRenders++;
+      }
+      surface.story.close();
+    }
+    java.lang.reflect.Constructor<NativeArt.Movie> movieCtor=NativeArt.Movie.class.getDeclaredConstructor(int[].class);movieCtor.setAccessible(true);
+    NativeArt.Movie cinematic=movieCtor.newInstance((Object)new int[]{-1,640,308,50,67,3340});
+    Paint solid=new Paint();solid.setColor(0xffdd2244);new Canvas(cinematic.bitmap).drawRect(0,0,640,308,solid);
+    java.lang.reflect.Field cinemaFlag=NativeArt.Movie.class.getDeclaredField("cinematic");cinemaFlag.setAccessible(true);cinemaFlag.set(cinematic,true);
+    RemasteredStory clipSource=RemasteredStory.open("rez/estt0t.txt",new NativeArt(),4,"en");String clip=clipSource.pages.get(0).video;clipSource.close();
+    Hd2Movie movie=new Hd2Movie(RemasteredArt.file(clip),1280,720);java.lang.reflect.Field hdField=NativeArt.Movie.class.getDeclaredField("hdMovie");hdField.setAccessible(true);hdField.set(cinematic,movie);
+    for(int fallback=0;fallback<2;fallback++){
+      Hd2Movie.available=fallback!=0;Hd2Movie.duration=fallback==0?3340:100000;
+      Bitmap image=Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888);cinematic.drawCinematic(new Canvas(image),960,480,0,NativeArt.PIXELS);
+      check(image.getPixel(160,86)==0xffdd2244&&image.getPixel(799,393)==0xffdd2244,"Classic cinematic fallback shrunk");
+      check(image.getPixel(159,86)==0&&image.getPixel(800,86)==0&&image.getPixel(160,85)==0&&image.getPixel(160,394)==0,"Classic cinematic fallback stretched");
+    }
+    Hd2Movie.available=true;Hd2Movie.duration=3340;cinematic.drawCinematic(new Canvas(Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888)),960,480,0,NativeArt.PIXELS);
+    near(Hd2Movie.lastX,53.3333f,"HD cinematic centering");near(Hd2Movie.lastW,853.3333f,"HD cinematic width");near(Hd2Movie.lastH,480,"HD cinematic height");cinematic.close();
+    RemasteredArt.configure(null);check(RemasteredArt.replacement(title.title)==null,"Title replacement survived Classic toggle");
+    check(FrontendViewport131.width(2080,960,RemasteredArt.enabled())==640,"Classic toggle still wide");
+    for(int i=0;i<menus.length;i++){
+      Surface surface=new Surface();surface.glue=new NativeGlue(new NativeArt(),menus[i],palettes[i],true);surface.glue.elapsed=surface.glue.animationElapsed=1000;
+      Bitmap original=surface.render(1280,960),wide=surface.render(2080,960);equalCenter(original,wide,"Classic "+menus[i]);
+      check(colorPixels(wide,0,400)==0&&colorPixels(wide,1680,2080)==0,"Classic lost4:3 side bars");hits(surface,surface.glue);surface.glue.close();
+    }
+    RemasteredArt.configure(generation.toFile());Surface restored=new Surface();restored.glue=new NativeGlue(new NativeArt(),"glucmpgn","palcs",true);restored.glue.elapsed=restored.glue.animationElapsed=1000;Bitmap afterToggle=restored.render(1706,960);check(colorPixels(afterToggle,0,213)>1000,"Wide art not restored after toggle");restored.glue.close();
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"menuRenders\":"+menuRenders+",\"storyRenders\":"+storyRenders+",\"centerComparisons\":"+centerComparisons+",\"hitChecks\":"+hitChecks+"}");
+  }
+}

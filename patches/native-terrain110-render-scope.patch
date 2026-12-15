@@ -1,0 +1,204 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -155,6 +155,100 @@
+ 		img.creep_edge_frame_index[i] = creep_edge_neighbors_index_n[creep_edge_neighbors_index[i]];
+ 	}
+ 
++
++	a_vector<uint8_t> tmp_data;
++	auto load_pcx_file = [&](a_string filename) {
++		load_data_file(tmp_data, std::move(filename));
++		return load_pcx_data(tmp_data);
++	};
++
++	auto tunit_pcx = load_pcx_file("game/tunit.pcx");
++	if (tunit_pcx.width != 128 || tunit_pcx.height != 1) error("tunit.pcx dimensions are %dx%d (128x1 required)", tunit_pcx.width, tunit_pcx.height);
++	for (size_t i = 0; i != 16; ++i) {
++		for (size_t i2 = 0; i2 != 8; ++i2) {
++			img.player_unit_colors[i][i2] = tunit_pcx.data[i * 8 + i2];
++		}
++	}
++	auto tminimap_pcx = load_pcx_file("game/tminimap.pcx");
++	if (tminimap_pcx.width != 16 || tminimap_pcx.height != 1) error("tminimap.pcx dimensions are %dx%d (16x1 required)", tminimap_pcx.width, tminimap_pcx.height);
++	for (size_t i = 0; i != 16; ++i) {
++		img.player_minimap_colors[i] = tminimap_pcx.data[i];
++	}
++	// 19 rows of 8: per player color, the minimap-dot blink cycle for alerts
++	// (blue flash -> player color bright->dark -> off).
++	auto tblink_pcx = load_pcx_file("game/tblink.pcx");
++	if (tblink_pcx.width != 152 || tblink_pcx.height != 1) error("tblink.pcx dimensions are %dx%d (152x1 required)", tblink_pcx.width, tblink_pcx.height);
++	for (size_t i = 0; i != 152; ++i) {
++		img.blink_colors[i] = tblink_pcx.data[i];
++	}
++	auto tselect_pcx = load_pcx_file("game/tselect.pcx");
++	if (tselect_pcx.width != 24 || tselect_pcx.height != 1) error("tselect.pcx dimensions are %dx%d (24x1 required)", tselect_pcx.width, tselect_pcx.height);
++	for (size_t i = 0; i != 24; ++i) {
++		img.selection_colors[i] = tselect_pcx.data[i];
++	}
++	auto thpbar_pcx = load_pcx_file("game/thpbar.pcx");
++	if (thpbar_pcx.width != 19 || thpbar_pcx.height != 1) error("thpbar.pcx dimensions are %dx%d (19x1 required)", thpbar_pcx.width, thpbar_pcx.height);
++	for (size_t i = 0; i != 19; ++i) {
++		img.hp_bar_colors[i] = thpbar_pcx.data[i];
++	}
++
++}
++
++template<typename load_data_file_F>
++void load_tileset_image_data(tileset_image_data& img, size_t tileset_index, load_data_file_F&& load_data_file) {
++	using namespace data_loading;
++
++	std::array<const char*, 8> tileset_names = {
++		"badlands", "platform", "install", "AshWorld", "Jungle", "Desert", "Ice", "Twilight"
++	};
++
++	a_vector<uint8_t> vr4_data;
++	a_vector<uint8_t> vx4_data;
++
++	const char* tileset_name = tileset_names.at(tileset_index);
++
++	load_data_file(vr4_data, format("Tileset/%s.vr4", tileset_name));
++	load_data_file(vx4_data, format("Tileset/%s.vx4", tileset_name));
++	load_data_file(img.wpe, format("Tileset/%s.wpe", tileset_name));
++
++	a_vector<uint8_t> grp_data;
++	load_data_file(grp_data, format("Tileset/%s.grp", tileset_name));
++	img.creep_grp = read_grp(data_loading::data_reader_le(grp_data.data(), grp_data.data() + grp_data.size()));
++
++	data_reader<true, false> vr4_r(vr4_data.data(), nullptr);
++	img.vr4.resize(vr4_data.size() / 64);
++	for (size_t i = 0; i != img.vr4.size(); ++i) {
++		for (size_t i2 = 0; i2 != 8; ++i2) {
++			auto r2 = vr4_r;
++			auto v = vr4_r.get<uint64_t, true>();
++			auto iv = r2.get<uint64_t, false>();
++			size_t n = 8 / sizeof(vr4_entry::bitmap_t);
++			for (size_t i3 = 0; i3 != n; ++i3) {
++				img.vr4[i].bitmap[i2 * n + i3] = (vr4_entry::bitmap_t)v;
++				img.vr4[i].inverted_bitmap[i2 * n + i3] = (vr4_entry::bitmap_t)iv;
++				v >>= n == 1 ? 0 : 8 * sizeof(vr4_entry::bitmap_t);
++				iv >>= n == 1 ? 0 : 8 * sizeof(vr4_entry::bitmap_t);
++			}
++		}
++	}
++	data_reader<true, false> vx4_r(vx4_data.data(), vx4_data.data() + vx4_data.size());
++	img.vx4.resize(vx4_data.size() / 32);
++	for (size_t i = 0; i != img.vx4.size(); ++i) {
++		for (size_t i2 = 0; i2 != 16; ++i2) {
++			img.vx4[i].images[i2] = vx4_r.get<uint16_t>();
++		}
++	}
++
++	// Six collision-compatible SC:R ramp pieces use nearest classic minitile
++	// recipes. The original art remains caller supplied; no pixels are bundled.
++	if (tileset_index == 7 && img.vx4.size() == terrain_compat94::classic_megatiles &&
++		img.vr4.size() >= terrain_compat94::classic_minitiles) {
++		for (const auto& piece : terrain_compat94::pieces) {
++			vx4_entry tile{};
++			tile.images = piece.images;
++			img.vx4.push_back(tile);
++		}
++	}
+ 
+     // Render each verified modern megatile using caller-owned classic pixels.
+     // Geometry is exact; the approximation affects artwork only.
+@@ -180,100 +274,6 @@
+             size_t at=group+20+j*2,mega=cv5_terrain110[at]|(size_t(cv5_terrain110[at+1])<<8);
+             if(mega>=img.vx4.size())error("Tileset artwork does not match its terrain definitions; import matching game data.");
+         }
+-	a_vector<uint8_t> tmp_data;
+-	auto load_pcx_file = [&](a_string filename) {
+-		load_data_file(tmp_data, std::move(filename));
+-		return load_pcx_data(tmp_data);
+-	};
+-
+-	auto tunit_pcx = load_pcx_file("game/tunit.pcx");
+-	if (tunit_pcx.width != 128 || tunit_pcx.height != 1) error("tunit.pcx dimensions are %dx%d (128x1 required)", tunit_pcx.width, tunit_pcx.height);
+-	for (size_t i = 0; i != 16; ++i) {
+-		for (size_t i2 = 0; i2 != 8; ++i2) {
+-			img.player_unit_colors[i][i2] = tunit_pcx.data[i * 8 + i2];
+-		}
+-	}
+-	auto tminimap_pcx = load_pcx_file("game/tminimap.pcx");
+-	if (tminimap_pcx.width != 16 || tminimap_pcx.height != 1) error("tminimap.pcx dimensions are %dx%d (16x1 required)", tminimap_pcx.width, tminimap_pcx.height);
+-	for (size_t i = 0; i != 16; ++i) {
+-		img.player_minimap_colors[i] = tminimap_pcx.data[i];
+-	}
+-	// 19 rows of 8: per player color, the minimap-dot blink cycle for alerts
+-	// (blue flash -> player color bright->dark -> off).
+-	auto tblink_pcx = load_pcx_file("game/tblink.pcx");
+-	if (tblink_pcx.width != 152 || tblink_pcx.height != 1) error("tblink.pcx dimensions are %dx%d (152x1 required)", tblink_pcx.width, tblink_pcx.height);
+-	for (size_t i = 0; i != 152; ++i) {
+-		img.blink_colors[i] = tblink_pcx.data[i];
+-	}
+-	auto tselect_pcx = load_pcx_file("game/tselect.pcx");
+-	if (tselect_pcx.width != 24 || tselect_pcx.height != 1) error("tselect.pcx dimensions are %dx%d (24x1 required)", tselect_pcx.width, tselect_pcx.height);
+-	for (size_t i = 0; i != 24; ++i) {
+-		img.selection_colors[i] = tselect_pcx.data[i];
+-	}
+-	auto thpbar_pcx = load_pcx_file("game/thpbar.pcx");
+-	if (thpbar_pcx.width != 19 || thpbar_pcx.height != 1) error("thpbar.pcx dimensions are %dx%d (19x1 required)", thpbar_pcx.width, thpbar_pcx.height);
+-	for (size_t i = 0; i != 19; ++i) {
+-		img.hp_bar_colors[i] = thpbar_pcx.data[i];
+-	}
+-
+-}
+-
+-template<typename load_data_file_F>
+-void load_tileset_image_data(tileset_image_data& img, size_t tileset_index, load_data_file_F&& load_data_file) {
+-	using namespace data_loading;
+-
+-	std::array<const char*, 8> tileset_names = {
+-		"badlands", "platform", "install", "AshWorld", "Jungle", "Desert", "Ice", "Twilight"
+-	};
+-
+-	a_vector<uint8_t> vr4_data;
+-	a_vector<uint8_t> vx4_data;
+-
+-	const char* tileset_name = tileset_names.at(tileset_index);
+-
+-	load_data_file(vr4_data, format("Tileset/%s.vr4", tileset_name));
+-	load_data_file(vx4_data, format("Tileset/%s.vx4", tileset_name));
+-	load_data_file(img.wpe, format("Tileset/%s.wpe", tileset_name));
+-
+-	a_vector<uint8_t> grp_data;
+-	load_data_file(grp_data, format("Tileset/%s.grp", tileset_name));
+-	img.creep_grp = read_grp(data_loading::data_reader_le(grp_data.data(), grp_data.data() + grp_data.size()));
+-
+-	data_reader<true, false> vr4_r(vr4_data.data(), nullptr);
+-	img.vr4.resize(vr4_data.size() / 64);
+-	for (size_t i = 0; i != img.vr4.size(); ++i) {
+-		for (size_t i2 = 0; i2 != 8; ++i2) {
+-			auto r2 = vr4_r;
+-			auto v = vr4_r.get<uint64_t, true>();
+-			auto iv = r2.get<uint64_t, false>();
+-			size_t n = 8 / sizeof(vr4_entry::bitmap_t);
+-			for (size_t i3 = 0; i3 != n; ++i3) {
+-				img.vr4[i].bitmap[i2 * n + i3] = (vr4_entry::bitmap_t)v;
+-				img.vr4[i].inverted_bitmap[i2 * n + i3] = (vr4_entry::bitmap_t)iv;
+-				v >>= n == 1 ? 0 : 8 * sizeof(vr4_entry::bitmap_t);
+-				iv >>= n == 1 ? 0 : 8 * sizeof(vr4_entry::bitmap_t);
+-			}
+-		}
+-	}
+-	data_reader<true, false> vx4_r(vx4_data.data(), vx4_data.data() + vx4_data.size());
+-	img.vx4.resize(vx4_data.size() / 32);
+-	for (size_t i = 0; i != img.vx4.size(); ++i) {
+-		for (size_t i2 = 0; i2 != 16; ++i2) {
+-			img.vx4[i].images[i2] = vx4_r.get<uint16_t>();
+-		}
+-	}
+-
+-	// Six collision-compatible SC:R ramp pieces use nearest classic minitile
+-	// recipes. The original art remains caller supplied; no pixels are bundled.
+-	if (tileset_index == 7 && img.vx4.size() == terrain_compat94::classic_megatiles &&
+-		img.vr4.size() >= terrain_compat94::classic_minitiles) {
+-		for (const auto& piece : terrain_compat94::pieces) {
+-			vx4_entry tile{};
+-			tile.images = piece.images;
+-			img.vx4.push_back(tile);
+-		}
+-	}
+-
+ 	a_vector<uint8_t> tmp_data;
+ 	auto load_pcx_file = [&](a_string filename) {
+ 		load_data_file(tmp_data, std::move(filename));

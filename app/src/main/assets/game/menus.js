@@ -41,7 +41,6 @@ window.OpenBWMenus = function({x,campaign,pause,getPaused,toMainMenu,art}) {
   }
   // Keep mouse-only controls with control help; speed remains easy to find.
   for(const id of ['opt-altesc','opt-mouselock']){const el=$(id)?.closest('label');if(el)content.controls.append(el);}
-  if($('opt-lines')?.closest('label'))content.video.prepend($('opt-lines').closest('label'));
   if($('opt-fullscreen'))content.video.append($('opt-fullscreen'));
   function show(next) {
     if(next==='video')OpenBWDisplay.update();

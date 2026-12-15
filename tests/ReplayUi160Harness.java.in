@@ -1,0 +1,91 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;import org.json.*;
+public class ReplayUi160Harness {
+ static int checks,cases,violations,wideGeometryViolations,fractionalRasterDifferences;static boolean fixed;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ NativeGlue glue;NativeArt art=new NativeArt();String page="replays",modal="",replayDetails="Test map\nBrood War\n12:00\nPlayer One · Terran\nPlayer Two · Protoss";
+ boolean replayValid=true,replayPreviewUnavailable;Bitmap replayThumbnail;float replayOffset;int logicalWidth=640;long replayBrowserGeneration,downAt;File selectedReplay;List<File>replayFiles=new ArrayList<>();Paint paint=new Paint();String action="";
+ List<Button>buttons=new ArrayList<>();static class Button{RectF rect;Runnable action;boolean enabled,vertical;java.util.function.Consumer<Float>slider;String label;Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+ static class Activity{byte[]saved;long request;void recordReplay(byte[]b,ReplayUi160Harness h,long n){saved=b;request=n;}void runOnUiThread(Runnable r){r.run();}void pickReplay(){}void saveReplay(byte[]b,Object s,long n){}}Activity activity=new Activity();
+ static class Store{byte[]read(File f){return new byte[32];}}Store replays=new Store();
+ void showCampaign(){action="cancel";}void navigate(Runnable r){r.run();}void selectReplay(File f){selectedReplay=f;}void replayMessage(String m){modal="notice";replayNotice=m;}void drawMenuUnavailable(Canvas c,Runnable r){}
+ void add(RectF r,Runnable a,boolean e){buttons.add(new Button(r,a,e));}
+ void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int align,int color){c.save();c.clipRect(x,y,x+w,y+h);f.draw(c,NativeResults.fit(f,s,w),x,y+Math.max(0,(h-f.height)/2),w,align,color,0);c.restore();}
+ void replayPanel(Canvas c,float x,float y,int w,int h){paint.setColor(0xff080808);c.drawRect(x,y,x+w,y+h,paint);}
+ void replayActionButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){replayButton(c,s,x,y,w,h,a,e);}
+ void replayButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){uiLine(c,s,glue.button,x,y,w,h,1,e?3:5);Button b=new Button(new RectF(x,y,x+w,y+h),a,e);b.label=s;buttons.add(b);}
+ Runnable pendingScreen;void resetDesktop(boolean ignored){}void startReplay(File f){action="open";}
+ void queueMenuButtonVisual(RectF rect,Runnable action,boolean available,boolean enabled,String label,java.util.function.Consumer<String>draw){draw.accept(label);Button b=new Button(rect,action,available);b.label=NativeArt.clean(label);buttons.add(b);}
+
+ String musicPhase="",currentMusicPath="",failure="",replayNotice="";int musicIndex,missionRace=1,musicThemeBoundary;boolean expansion,currentMusicExpansion;Map<String,Boolean>separateMusicThemes140=new HashMap<>();Map<String,Integer>musicThemeStarts=new HashMap<>();
+ NativeResults results,replaySaveScreen;long replaySaveRequest;Runnable replayAcknowledgement;ArrayDeque<Runnable>tasks=new ArrayDeque<>();void enqueue(Runnable r){tasks.add(r);}void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+ /* BROWSER_METHODS */
+ /* KEY_METHOD */
+ Bitmap browser(){buttons.clear();Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);glue.draw(c,1000,640);drawReplayBrowser(c);return b;}
+ static void write(Path p,Bitmap b)throws Exception{ImageIO.write(b.image,"png",p.toFile());}
+ static void put16(byte[]b,int p,int v){b[p]=(byte)v;b[p+1]=(byte)(v>>8);}static void put32(byte[]b,int p,int v){put16(b,p,v);put16(b,p+2,v>>16);}
+ static byte[] resized(byte[]raw,int scale){NativeArt.PCX pcx=new NativeArt.PCX(raw,true,-1);int w=pcx.width*scale,h=pcx.height*scale,stride=(w+1)&~1;byte[]b=new byte[128+stride*h+769];System.arraycopy(raw,0,b,0,128);b[2]=0;put16(b,4,0);put16(b,6,0);put16(b,8,w-1);put16(b,10,h-1);put16(b,66,stride);for(int y=0;y<h;y++)for(int x=0;x<w;x++)b[128+y*stride+x]=pcx.pixels[y/scale*pcx.stride+x/scale];b[b.length-769]=12;System.arraycopy(raw,raw.length-768,b,b.length-768,768);return b;}
+ static boolean equal(Bitmap a,Bitmap b){return Arrays.equals(a.image.getRGB(0,0,a.getWidth(),a.getHeight(),null,0,a.getWidth()),b.image.getRGB(0,0,b.getWidth(),b.getHeight(),null,0,b.getWidth()));}
+ static byte[] dds(NativeArt.PCX pcx,int scale){int w=pcx.width*scale,h=pcx.height*scale;byte[]b=new byte[128+w*h*4];put32(b,0,0x20534444);put32(b,4,124);put32(b,12,h);put32(b,16,w);put32(b,76,32);put32(b,80,0x41);put32(b,88,32);put32(b,92,0xff0000);put32(b,96,0xff00);put32(b,100,0xff);put32(b,104,0xff000000);for(int y=0;y<h;y++)for(int x=0;x<w;x++)put32(b,128+(y*w+x)*4,pcx.image.getPixel(x/scale,y/scale));return b;}
+ static void writeBytes(Path p,byte[]b)throws Exception{Files.createDirectories(p.getParent());Files.write(p,b);}
+ static final int[]FLAG_BITS={8,16,64,0x200,0x400,0x800,0x2000,0x4000,0x10000,0x40000,0x80000,0x100000,0x200000,0x400000,0x1000000,0x2000000,0x4000000};
+ static final String[]FLAG_NAMES={"WS_VISIBLE","WS_TABSTOP","CTRL_ESCAPE","WS_HOTKEY","RC_SMALLTEXT","RC_BIGTEXT","WS_EX_TRANSPARENT","RC_BIGGERTEXT","RC_NO_TEXTKERN","CTRL_TRANSLUCENT","CTRL_ENTER","FB_HTEXTLEFT","FB_HTEXTCENTER","FB_HTEXTRIGHT","FB_VTEXTTOP","FB_VTEXTCENTER","FB_VTEXTBOTTOM"};
+ static String kind(int type){switch(type){case 1:return"DEFPUSHBUTTON";case 2:return"PUSHBUTTON";case 3:return"CHECKBOX";case 4:return"RADIOBUTTON";case 5:return"RECT";case 8:return"EDITTEXT";case 9:return"LTEXT";case 10:return"CTEXT";case 11:return"RTEXT";case 12:return"LISTBOX";case 13:return"COMBOBOX";case 14:return"FLCBTN";case 15:return"SLIDER";default:throw new IllegalArgumentException("type"+type);}}
+ static RectF panelDraw(Canvas canvas,NativeArt.PCX pcx){Bitmap hd=RemasteredArt.replacement(pcx.image);for(Canvas.Draw draw:canvas.draws)if(draw.bitmap==pcx.image||draw.bitmap==hd)return draw.bounds;return null;}
+ static boolean sameBounds(RectF a,RectF b){return a!=null&&b!=null&&Math.abs(a.left-b.left)<.001&&Math.abs(a.top-b.top)<.001&&Math.abs(a.right-b.right)<.001&&Math.abs(a.bottom-b.bottom)<.001;}
+ static byte[] converted(byte[]raw,String name,boolean displaced)throws Exception{
+  NativeArt.Dialog original=new NativeArt.Dialog(raw);JSONArray children=new JSONArray();Map<String,String>labels=new HashMap<>();
+  for(NativeArt.Widget w:original.widgets){JSONArray flags=new JSONArray();for(int i=0;i<FLAG_BITS.length;i++)if((w.flags&FLAG_BITS[i])!=0)flags.put(FLAG_NAMES[i]);String label="label"+w.id;labels.put(label,w.text);int x=w.x,y=w.y,width=w.w,height=w.h;
+   if(displaced&&name.equals("gluscore")&&w.id==61){x=32;y=72;}
+   if(displaced&&name.equals("gluload")){x*=2;y*=2;width*=2;height*=2;}
+   children.put(new JSONObject().put("id",name.equals("gluload")&&displaced&&w.id<100?w.id+10:w.id).put("type",kind(w.type)).put("flags",flags).put("content",w.type==5?NativeArt.normal(w.text).replace(".pcx",".dds"):label).put("rect",new JSONArray(new int[]{x,y,width,height})));
+  }
+  return ClassicLayouts140.convert(name,new JSONObject().put("type","DIALOG").put("rect",new JSONArray(new int[]{0,0,640,480})).put("children",children).toString().getBytes("UTF-8"),labels);
+ }
+ static void assertButtons(ReplayUi160Harness h){
+  int named=0;for(Button b:h.buttons)if(b.label!=null){named++;check(b.rect.left>=0&&b.rect.right<=640&&b.rect.top>=0&&b.rect.bottom<=480,"Browser target clipped");if(b.label.equals("OK")){b.action.run();check(h.action.equals("open"),"OK route");}if(b.label.equals("Cancel")){b.action.run();check(h.action.equals("cancel"),"Cancel route");}}
+  check(named==5,"Browser actions lost");
+ }
+ public static void main(String[]args)throws Exception{
+  NativeBridge.root=Paths.get(args[0]);Path out=Paths.get(args[1]);fixed=args[2].equals("fixed");PortText.load(Files.newInputStream(Paths.get(args[3])));
+  String[]paths={"glue/load/plist.pcx","glue/load/pinfo.pcx","glue/palnl/pcancel.pcx","glue/palnl/pok.pcx"};Map<String,byte[]> originals=new HashMap<>();for(String p:paths)originals.put(p,NativeBridge.asset(0,p));
+  for(String mode:new String[]{"classic","hd"})for(int scale:new int[]{1,2,3}){
+   NativeBridge.overrides.clear();for(String path:paths)NativeBridge.overrides.put("0/"+path,resized(originals.get(path),scale));
+   if(mode.equals("hd")){Path pack=out.resolve("private/hd");for(String path:paths)writeBytes(pack.resolve("hd2/"+path.replace(".pcx",".dds")),dds(new NativeArt.PCX(originals.get(path),true,-1),2));RemasteredArt.configure(pack.toFile());}else RemasteredArt.configure(null);
+   ReplayUi160Harness h=new ReplayUi160Harness();h.glue=new NativeGlue(h.art,"gluload","palnl",false);for(int i=0;i<40;i++)h.replayFiles.add(new File("Replay "+i+".rep"));h.selectedReplay=h.replayFiles.get(0);
+   Bitmap shot=h.browser();
+   if(fixed){h.action="";check(h.replayBrowserKey160(13)&&h.action.equals("open"),"Enter failed to open selected replay");h.action="";check(h.replayBrowserKey160(27)&&h.action.equals("cancel"),"Escape failed to leave replay browser");h.action="";h.pendingScreen=()->{};h.replayBrowserKey160(13);check(h.action.isEmpty(),"Enter crossed transition");h.pendingScreen=null;h.glue.elapsed=0;h.replayBrowserKey160(13);check(h.action.isEmpty(),"Enter crossed slide-in");h.glue.elapsed=1000;h.glue.exiting=true;h.replayBrowserKey160(27);check(h.action.isEmpty(),"Escape crossed slide-out");h.glue.exiting=false;h.modal="replay-delete";check(!h.replayBrowserKey160(13),"Enter bypassed replay confirmation");h.modal="";h.replayValid=false;h.replayBrowserKey160(13);check(h.action.isEmpty(),"Enter opened invalid replay");h.replayValid=true;}
+write(out.resolve(mode+"-size"+scale+".png"),shot);assertButtons(h);cases++;
+   NativeArt.Widget list=h.glue.layout.get(6);check(h.replayListBounds().left==64&&list.y==92,"Original list role changed");
+   NativeBridge.overrides.clear();ReplayUi160Harness oracle=new ReplayUi160Harness();oracle.glue=new NativeGlue(oracle.art,"gluload","palnl",false);oracle.replayFiles=h.replayFiles;oracle.selectedReplay=h.selectedReplay;Bitmap expected=oracle.browser();boolean same=equal(shot,expected);if(!same)violations++;if(fixed)check(same,"Imported panel raster resolution changed browser layout "+mode+scale);
+   for(int phase:new int[]{0,335,670,-182,-365}){
+    h.glue.slide=oracle.glue.slide=true;h.glue.elapsed=oracle.glue.elapsed=Math.abs(phase);h.glue.exiting=oracle.glue.exiting=phase<0;
+    Bitmap wide=Bitmap.createBitmap(1536,709,Bitmap.Config.ARGB_8888),reference=Bitmap.createBitmap(1536,709,Bitmap.Config.ARGB_8888);Canvas wc=new Canvas(wide),rc=new Canvas(reference);wc.translate(295.333f,0);rc.translate(295.333f,0);wc.scale(709f/480,709f/480);rc.scale(709f/480,709f/480);h.glue.draw(wc,0,1040);oracle.glue.draw(rc,0,1040);h.buttons.clear();h.drawReplayBrowser(wc);oracle.buttons.clear();oracle.drawReplayBrowser(rc);
+    boolean wideSame=equal(wide,reference);if(!wideSame)fractionalRasterDifferences++;for(int id:new int[]{1,2,3}){boolean geometry=sameBounds(panelDraw(wc,h.glue.panels.get(id)),panelDraw(rc,oracle.glue.panels.get(id)));if(!geometry)wideGeometryViolations++;if(fixed)check(geometry,"Widescreen logical panel bounds drift "+id);}if(fixed&&scale==1)check(wideSame,"Original widescreen raster changed");if(phase!=670)check(h.buttons.isEmpty(),"Replay controls active during transition");if(scale==2&&phase==670)write(out.resolve(mode+"-wide.png"),wide);
+   }
+   h.glue.slide=oracle.glue.slide=false;h.glue.elapsed=oracle.glue.elapsed=1000;h.glue.exiting=oracle.glue.exiting=false;
+   h.replayOffset=h.replayMaxOffset();h.browser();boolean last=false;for(Button bt:h.buttons)if(bt.label==null&&bt.enabled&&bt.rect.left==64){bt.action.run();last=h.selectedReplay.equals(h.replayFiles.get(39))||last;}check(last,"Final replay unreachable");
+   h.replayFiles.clear();h.replayValid=false;h.selectedReplay=null;h.browser();for(Button bt:h.buttons)if("OK".equals(bt.label))check(!bt.enabled,"Empty browser can play");h.glue.close();oracle.glue.close();
+  }
+  NativeBridge.overrides.clear();RemasteredArt.configure(null);NativeGlue custom=new NativeGlue(new NativeArt(),"glucustm","palnl",false);Bitmap other=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);custom.draw(new Canvas(other),1000);write(out.resolve("unchanged-custom.png"),other);custom.close();
+  int convertedViolations=0;RemasteredArt.configure(null);NativeBridge.overrides.clear();byte[]load=NativeBridge.asset(0,"rez/gluload.bin");NativeBridge.overrides.put("0/rez/gluload.bin",converted(load,"gluload",true));
+  try{ReplayUi160Harness convertedUi=new ReplayUi160Harness();convertedUi.glue=new NativeGlue(convertedUi.art,"gluload","palnl",false);convertedUi.replayFiles.add(new File("Converted Replay.rep"));convertedUi.selectedReplay=convertedUi.replayFiles.get(0);Bitmap convertedShot=convertedUi.browser();write(out.resolve("converted-browser.png"),convertedShot);int actions=0;for(Button b:convertedUi.buttons)if("OK".equals(b.label)||"Cancel".equals(b.label))actions++;if(actions!=2||convertedUi.replayListBounds().left!=64||convertedUi.replayListBounds().top!=92)convertedViolations++;if(fixed){assertButtons(convertedUi);check(convertedUi.replayListBounds().left==64&&convertedUi.replayListBounds().top==92,"Converted list lost logical geometry");for(Button b:convertedUi.buttons)if("OK".equals(b.label))check(b.rect.left==441&&b.rect.top==383,"Converted enter action not normalized");}}catch(Exception failure){if(fixed)throw failure;convertedViolations++;}
+  RemasteredArt.configure(null);NativeBridge.overrides.clear();byte[]score=NativeBridge.asset(0,"rez/gluscore.bin");int scoreViolations=0;
+  String raw="1\t38016";for(int i=0;i<8;i++)raw+="\n0\t"+i%3+"\t"+i+"\t85\t26\t14500\t8900\t3200\t43\t12\t11\t3\t8300\t4900\t7200\t6500\t"+i+"\t1\t2";
+  for(int race=0;race<3;race++)for(int outcome:new int[]{1,2,3,4})for(boolean changed:new boolean[]{false,true}){
+   NativeBridge.overrides.put("0/rez/gluscore.bin",changed?converted(score,"gluscore",true):score);NativeResults result=new NativeResults(new NativeArt(),race,outcome,raw);NativeArt.Widget ok=result.layout.get(7),save=result.layout.get(61);boolean adjacent=save.y==ok.y&&save.x+save.w+10==ok.x&&save.h==ok.h;if(!adjacent)scoreViolations++;if(fixed)check(adjacent,"Save Replay not beside OK");
+   check(!result.ready(),"Scores clickable before slide");Bitmap shot=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);result.canSave=true;result.draw(new Canvas(shot),670);check(result.ready(),"Scores never become clickable");result.counting=true;result.draw(new Canvas(shot),1100);check(Math.abs(result.progress-.5)<.001,"Counter timing changed");result.audioCounting=true;result.draw(new Canvas(shot),500);check(Math.abs(result.progress-.5)<.001,"Audio clock overwritten");result.progress=1;result.draw(new Canvas(shot),0);write(out.resolve("score-"+race+"-"+outcome+"-"+changed+".png"),shot);check(save.hit().left==save.x&&save.hit().top==save.y,"Save hit target detached");result.exiting=true;check(!result.ready(),"Exiting score clickable");
+  }
+  NativeBridge.overrides.clear();ReplayUi160Harness flow=new ReplayUi160Harness();
+  for(int race=0;race<3;race++){flow.missionRace=race;for(int outcome:new int[]{1,2,3,4}){flow.music(MatchOutcome.music(outcome));String wanted="music/"+(outcome==1?new String[]{"zvict","tvict","pvict"}[race]:outcome==2?new String[]{"zdefeat","tdefeat","pdefeat"}[race]:"title")+".wav";if(fixed||outcome<=2)check(flow.currentMusicPath.equals(wanted),"Result music resolved to gameplay "+flow.currentMusicPath);}}
+  flow.results=new NativeResults(new NativeArt(),1,4,raw);flow.page="results";flow.saveCurrentReplay();check(flow.activity.saved!=null&&flow.activity.saved.length==32,"Save Replay lost final recording bytes");long request=flow.activity.request;
+  flow.replayRecorded(request,"Replay saved");flow.drain();flow.modal="settings";flow.presentReplayAcknowledgement();check(flow.modal.equals("settings"),"Save acknowledgement stole dialog");flow.modal="";flow.presentReplayAcknowledgement();check(flow.modal.equals("notice")&&flow.replayNotice.equals("Replay saved"),"Save acknowledgement disappeared");
+  flow.modal="";flow.replayRecorded(request-1,"stale");flow.drain();flow.presentReplayAcknowledgement();check(flow.modal.isEmpty(),"Stale save reopened message");flow.replayRecorded(request,"old screen");flow.drain();flow.results=new NativeResults(new NativeArt(),1,1,raw);flow.presentReplayAcknowledgement();check(flow.modal.isEmpty(),"Saved replay notification attached to different result");
+  if(fixed){check(MatchOutcome.music(4).equals("title"),"Observer music not neutral");check(MatchOutcome.music(3).equals("title"),"Draw music not neutral");check(MatchOutcome.music(1).equals("victory")&&MatchOutcome.music(2).equals("defeat"),"Ordinary result music changed");}
+  System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("cases",cases).put("browserRasterViolations",violations).put("scorePlacementViolations",scoreViolations).put("convertedBrowserViolations",convertedViolations).put("wideGeometryViolations",wideGeometryViolations).put("fractionalRasterDifferences",fractionalRasterDifferences));
+ }
+}
+class NativeReplays{static String label(File f){return f.getName();}}
+
+class NativeHud{static int number(String[]s,int i,int d){try{return Integer.parseInt(s[i]);}catch(Exception e){return d;}}}
+
+class MusicThemes{static int appendedThemeMs(byte[]a,byte[]b){return 0;}}

@@ -1,0 +1,20 @@
+--- a/web/eud_player96.h
++++ b/web/eud_player96.h
+@@ -61,3 +61,17 @@
+     value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(byte(address+i))<<(8*i);
+     return true;
+ }
++
++// Changed live names only. Hex avoids feeding legacy codepage bytes to JNI.
++// Initial room/replay identities remain in the recording's separate roster.
++a_string eud105_player_names_view105() const {
++    if(!game_st.eud_enabled95)return {};
++    a_string out="PLAYERS105";static constexpr char digits[]="0123456789abcdef";
++    for(unsigned p=0;p<12;++p){
++        const auto& row=st.eud95.player_names96[p];
++        const a_string live(row.begin(),std::find(row.begin(),row.end(),uint8_t(0)));
++        out+='\n';if(live==rep.player_names[p]){out+='0';continue;}out+='1';
++        for(unsigned char b:live){out+=digits[b>>4];out+=digits[b&15];}
++    }
++    return out;
++}

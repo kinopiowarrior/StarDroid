@@ -1,0 +1,44 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -3152,16 +3152,34 @@
+ 
+ 	std::array<tileset_image_data, 8> all_tileset_img;
+ 
++    template<typename Load>
++    void load_classic_stars158(Load&& load) {
++        classic_stars157.clear();
++        // Original MPQs and newly converted cores already contain indexed SPK.
++        try {
++            a_vector<uint8_t> stars;
++            load(stars, "parallax/star.spk");
++            if (classic_stars157.load(stars.data(), stars.size())) return;
++        } catch (const std::exception&) { }
++#ifdef STARDROID_HD2_RUNTIME
++        // Older converted cores contain modern HD atlas metadata at that name.
++        // A graphics reimport supplies the missing original SD artwork without
++        // replacing core archives or their multiplayer data identity. The
++        // prepared pack remains available when the player switches to Classic.
++        namespace hd = stardroid::remastered::live;
++        std::shared_ptr<const hd::Pack> pack;
++        { std::lock_guard<std::mutex> lock(hd::loader_mutex); pack = hd::prepared_pack; }
++        if (pack) try {
++            const auto stars = hd::read_file(pack->root.fd, "sd/tileset/platform.spk", 4u << 20, true);
++            classic_stars157.load(stars.data(), stars.size());
++        } catch (const std::exception&) { classic_stars157.clear(); }
++#endif
++    }
++
+ 	template<typename load_data_file_F>
+ 	void load_all_image_data(load_data_file_F&& load_data_file) {
+ 		load_image_data(img, load_data_file);
+-        // Optional for incomplete/custom asset sets; reload clears old data.
+-        classic_stars157.clear();
+-        try {
+-            a_vector<uint8_t> stars;
+-            load_data_file(stars, "parallax/star.spk");
+-            classic_stars157.load(stars.data(), stars.size());
+-        } catch (const std::exception&) { classic_stars157.clear(); }
++        load_classic_stars158(load_data_file);
+ 		for (size_t i = 0; i != 8; ++i) {
+ 			load_tileset_image_data(all_tileset_img[i], i, load_data_file);
+ 		}

@@ -1,0 +1,10 @@
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -599,6 +599,7 @@
+         campaign->eud103_validate_redraw103();
+         campaign->eud104_validate_pause104();
+         campaign->eud105_validate_drop105();
++        campaign->eud105_validate_images105();
+     }
+     check(!campaign||campaign->eud95_read_shadow.empty(),"Cannot save an incomplete EUD memory read");
+     check(!campaign||!campaign->eud101_archive_transaction.dirty,"Cannot save an incomplete EUD archive update");

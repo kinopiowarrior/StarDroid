@@ -313,6 +313,8 @@ extern "C" {
 
 int js_sound_load(const void* data, unsigned size);              // -> sound id
 
+void js_sound_free(int id);
+
 void js_sound_play(int id, int channel, int volume, int pan);
 
 int js_sound_is_playing(int channel);
@@ -327,9 +329,17 @@ namespace native_sound {
 int frequency = 0;
 int channels = 8;
 
+#if !defined(__EMSCRIPTEN__)
+extern "C" int js_sound_length223(int id) __attribute__((weak));
+#endif
 struct wasm_sound : sound {
 	int id;
-	explicit wasm_sound(int id) : id(id) {}
+	explicit wasm_sound(int id) : id(id) {
+#if !defined(__EMSCRIPTEN__)
+        if (id >= 0 && js_sound_length223) length_ms=js_sound_length223(id);
+#endif
+    }
+	~wasm_sound() override { js_sound_free(id); }
 };
 
 void init() {}

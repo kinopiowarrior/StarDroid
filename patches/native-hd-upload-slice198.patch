@@ -1,0 +1,9 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1636,4 +1636,6 @@
+             options.solid={{color[0],color[1],color[2]}};
+         }
++        if (hd2_details.gpu_active() && hd2::current_scene && hd2::async_render159.load(std::memory_order_relaxed) &&
++            !hd2::current_scene->admit_sprite_upload198(pose, options.warp_texture179)) return false;
+         const auto* colors = tileset_img.wpe.data();
+         const bool flipped = i_flag(image, image_t::flag_horizontally_flipped);

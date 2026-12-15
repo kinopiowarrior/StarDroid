@@ -1,0 +1,37 @@
+{
+  "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+  "retailFunctionSpans": [
+    {
+      "address": "0x004D978A",
+      "size": 19,
+      "sha256": "cdf9afc000ef69fa87a5b123d0b1ca09cf09248ef7552bb75c56f643ca9e1918",
+      "meaning": "Load selected speed index0x6CDFD4 and live DWORD interval0x5124D8[index], pass to RunTriggers."
+    },
+    {
+      "address": "0x0048A479",
+      "size": 13,
+      "sha256": "9182684155aefc5f2571ce60ba2b036b549deb5a78e5f444ebfd6d7cf799e594",
+      "meaning": "RunTriggers forwards its interval argument inEDX to timer updater0x489CC0."
+    },
+    {
+      "address": "0x00489CC0",
+      "size": 68,
+      "sha256": "f3167f1135b6630a740e94d3099693bf938e9d064243f461ec8b9b4e1de3bb83",
+      "meaning": "Unsigned Wait expiry/subtraction; preserve0xFFFFFFFF sentinel; expires request next trigger pass."
+    },
+    {
+      "address": "0x00489D04",
+      "size": 147,
+      "sha256": "0d45a109e4ba0d95148e89f6f9db57d9ebca0afc2eedba00ec677857fa6a9a9e",
+      "meaning": "Scenario pause gates elapsed/countdown clocks after Wait update; countdown remains sixteen frames per game second."
+    },
+    {
+      "address": "0x0048A463",
+      "size": 22,
+      "sha256": "6b1210c8de9b79523bae6078f0bf4e15a2d1f292e60a77139bcb63d7ebf0192d",
+      "meaning": "Outer paused-trigger gate can bypass the update unless its allow flag is present."
+    }
+  ],
+  "staticInspectionOnly": true,
+  "retailExecution": false
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "index": 0,
+    "filename": "[EUD]PokerDefense7SOLO.scx",
+    "localPath": "/work/upload/[EUD]PokerDefense7SOLO.scx",
+    "packPath": "Maps/[EUD]PokerDefense7SOLO.scx",
+    "sha256": "15b3cf630f6aff4706d644dd39e89876d8b353d837c7579cfcf05c090fff9f37",
+    "size": 794400,
+    "source": "User-provided attachment",
+    "libraryFileId": "[attachment ID omitted]",
+    "suppliedByUser": true,
+    "bundledInGame": false,
+    "separateDownload": true,
+    "authorship": "Original map authorship retained; no license reassignment",
+    "report": "validation/eud-poker110.json",
+    "validationStatus": "See validation/eud-poker110.json for current terrain/placement and card-control evidence. Inclusion does not certify a complete playthrough.",
+    "chkSha256": "953d9d407ded5c95d51051480599f4172c4ec1da37ca3a93ef66dae1b787da61",
+    "embeddedTitle": "Poker Defense 7.1"
+  }
+]

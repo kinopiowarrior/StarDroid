@@ -1,0 +1,94 @@
+package org.openbw.androidtest;
+
+import java.util.*;
+
+class MenuFeedbackTest {
+  String page = "results", modal="", failure="";
+  float menuHoverX,menuHoverY,effects=1;
+  int hoverButton=-1;
+  long lastMenuHoverMs=-200;
+  boolean muted;
+  Object pendingScreen,hud;
+  static class RectF {
+    float x;
+    RectF(float x){this.x=x;}
+    void offset(float x,float y){}
+    boolean contains(float px,float py){return (int)px==(int)x;}
+  }
+  static class NativeArt {
+    static class Widget {
+      int type=14,id;
+      Widget(int id){this.id=id;}
+      RectF hit(){ return new RectF(id); }
+    }
+    byte[] read(String s){return s.getBytes(java.nio.charset.StandardCharsets.UTF_8);}
+  }
+  NativeArt art=new NativeArt();
+  static class NativeBridge {
+    static List<String> events=new ArrayList<>();
+    static int sound(byte[] bytes,int channel,boolean loop){
+      if(bytes!=null)events.add(new String(bytes,java.nio.charset.StandardCharsets.UTF_8)+":"+channel+":"+loop);
+      return 1;
+    }
+  }
+  static class Layout { List<NativeArt.Widget> widgets=new ArrayList<>(); }
+  static class Screen {
+    Layout layout=new Layout(); boolean canSave=true,exiting;int hot,tab;
+    List<int[]> rows=new ArrayList<>();ResultTally224 tally;
+    void rank225(){rows.sort((a,b)->ResultTally224.compare225(a,b,tab));}
+    int shift(NativeArt.Widget w){return 0;} int shiftY(NativeArt.Widget w){return 0;}
+    boolean ready(){return true;} boolean transitionDone(){return true;}
+  }
+  Screen glue=null,results=new Screen();
+  static class Hover {void hover(float x,float y,boolean leave){}}
+  Hover commandHover=new Hover();
+  boolean placementButtonAt(float x, float y){return false;}
+  static class Button {RectF rect; boolean enabled;}
+  List<Button> buttons=new ArrayList<>();
+
+  /*ACTUAL HANDLERS*/
+
+  static void check(boolean c,String reason){if(!c)throw new AssertionError(reason);}
+  void run() throws ReflectiveOperationException {
+    List<String> events=NativeBridge.events;
+    for(int i=3;i<=6;i++) results.layout.widgets.add(new NativeArt.Widget(i));
+    long[] times={1000,1100,1199,1200};
+    for(int n=0;n<times.length;n++){
+      android.os.SystemClock.now=times[n];updateHover(3+n,0,false);
+    }
+    check(events.equals(Arrays.asList("sound/glue/mouseover.wav:56:false","sound/glue/mouseover.wav:56:false")),events.toString());
+    sfx("button");check(events.get(2).equals("sound/misc/button.wav:61:false"),"Click channel");
+    events.clear();
+    results.rows.add(new int[19]);
+    startScoreCount();selectResultsTab(0);tickScoreCount(19);
+    check(events.isEmpty(),"Zero-score fill or early ending");
+    tickScoreCount(1);tickScoreCount(1000);selectResultsTab(0);
+    check(events.equals(Arrays.asList("sound/glue/scorefillend.wav:57:false")),events.toString());
+    // The executable audit also injected a raw target of four after the small-score
+    // scaling step. Retain that comparison next to the actual displayed-score case.
+    ResultTally224 raw = new ResultTally224(results.rows, 0);
+    java.lang.reflect.Field target = ResultTally224.class.getDeclaredField("target");
+    target.setAccessible(true);
+    ((long[][])target.get(raw))[0][0]=4;
+    check(!raw.advance(39) && raw.advance(1),"A raw tally target of four must finish at 40 ms");
+    int[] r=results.rows.get(0);r[3]=1000;
+    events.clear();selectResultsTab(1);
+    tickScoreCount(20);
+    check(results.tally.shown(0,0)==125,"First counter step");
+    selectResultsTab(1);tickScoreCount(699);
+    check(events.equals(Arrays.asList("sound/glue/scorefill.wav:57:true")),events.toString());
+    tickScoreCount(1);check(events.get(1).equals("sound/glue/scorefillend.wav:57:false"),"1000 target must end at 720ms");
+    events.clear();r[4]=4;selectResultsTab(2);tickScoreCount(299);
+    check(events.size()==1 && results.tally.shown(0,0)==4,"Small scores use the PC display multiplier");
+    tickScoreCount(1);check(events.size()==2,"Small-score end");
+    effects=0;events.clear();selectResultsTab(1);tickScoreCount(720);sfx("button");effects=1;tickScoreCount(300);
+    check(events.isEmpty(),"Effects-zero score/hover appeared when unmuted");
+    r[12]=100;r[13]=200;r[5]=15;r[6]=12;
+    for (int tab=0;tab<4;tab++){
+      results.tab=tab;startScoreCount();tickScoreCount(5000);
+      check(results.tally.shown(0,3)==new long[]{327,100,200,27}[tab],"Wrong total for tab");
+    }
+    System.out.println("PASS actual hover debounce, sound channels, active tab, scaled small score, 0/1000 tally timing, Effects zero and four tab totals");
+  }
+  public static void main(String[] args) throws ReflectiveOperationException {new MenuFeedbackTest().run();}
+}

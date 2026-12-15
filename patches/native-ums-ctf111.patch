@@ -1,0 +1,42 @@
+--- a/ctf105.h
++++ b/ctf105.h
+@@ -60,7 +60,7 @@
+ }
+ void order_CTFCOPInit105(unit_t* u) {
+     if(!unit_is_flag_beacon105(u))return;
+-    if(st.current_frame<600)return;
++    if(scenario_elapsed_seconds()<600)return;
+     u->ctf_placed105=true;
+     auto* flag=create_initial_unit(get_unit_type(UnitTypes::Powerup_Flag),u->sprite->position,u->owner);
+     if(flag)set_unit_order(u,get_order_type(Orders::CTFCOPStarted));
+@@ -83,7 +83,7 @@
+     if(!unit_is_flag_beacon105(u)){set_unit_order(u,get_order_type(Orders::Nothing));return;}
+     const xy pos=u->order_target.pos;
+     const xy tile=(pos-u->unit_type->placement_size/2)/32;
+-    if(!u->ctf_placed105&&st.current_frame<=600&&tile.x>=0&&tile.y>=0
++    if(!u->ctf_placed105&&scenario_elapsed_seconds()<=600&&tile.x>=0&&tile.y>=0
+         &&can_place_building(u,u->owner,u->unit_type,pos,true,false)) {
+         const xy old=u->sprite->position;
+         if(u_grounded_building(u))set_unit_tiles_unoccupied(u,old);
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19040,7 +19040,7 @@
+ 			if (!unit_can_receive_order(u, order, owner)) return false;
+ 			return true;
+ 		case Orders::CTFCOP2:
+-			if (st.current_frame > 600 || u->ctf_placed105) return false;
++			if (scenario_elapsed_seconds() > 600 || u->ctf_placed105) return false;
+ 			if (!unit_is(u, unit_type->id)) return false;
+ 			if (!unit_can_receive_order(u, order, owner)) return false;
+ 			return true;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1569,7 +1569,7 @@
+ 	const char* card_for_unit(unit_t* u, UnitTypes id) {
+ 		using U = UnitTypes;
+         if(unit_is_flag_beacon105(u)){
+-            if(!u->ctf_placed105&&st.current_frame<600){cmd_t c{'p',"Place Flag Beacon",C_BUILD,id,true};c.eud_build_order96=int(Orders::CTFCOP2);card.push_back(c);}
++            if(!u->ctf_placed105&&scenario_elapsed_seconds()<600){cmd_t c{'p',"Place Flag Beacon",C_BUILD,id,true};c.eud_build_order96=int(Orders::CTFCOP2);card.push_back(c);}
+             return unit_name(id);
+         }
+         if (archon_merging(u) || (u_completed(u) && unit_unpowered(u))

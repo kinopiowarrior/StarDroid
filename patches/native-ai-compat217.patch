@@ -1,0 +1,10 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -259,6 +259,7 @@
+ 	bool updated_rules198 = true;
+ 	bool updated_rules200 = true;
+ 	bool normal_waves207 = true;
++	bool combat_ai217 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;

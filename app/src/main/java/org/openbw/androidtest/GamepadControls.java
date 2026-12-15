@@ -11,7 +11,7 @@ import org.json.JSONObject;
 final class GamepadControls {
   static final int NONE=0, CLICK=1, ORDER=2, CANCEL=3, ATTACK=4, STOP=5, HOLD=6,
       LARVAE=7, PREVIOUS_GROUP=8, NEXT_GROUP=9, RECALL_GROUP=10, ASSIGN_GROUP=11,
-      MENU=12, ZOOM_IN=13, ZOOM_OUT=14, PRECISION=15;
+      MENU=12, ZOOM_IN=13, ZOOM_OUT=14, PRECISION=15, COMMAND_WHEEL=16, CENTER_LOCK=17;
   static final int[] BUTTONS={KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B,
       KeyEvent.KEYCODE_BUTTON_X,KeyEvent.KEYCODE_BUTTON_Y,KeyEvent.KEYCODE_BUTTON_L1,
       KeyEvent.KEYCODE_BUTTON_R1,KeyEvent.KEYCODE_BUTTON_L2,KeyEvent.KEYCODE_BUTTON_R2,
@@ -22,14 +22,16 @@ final class GamepadControls {
       "Left stick press","Right stick press"};
   static final String[] ACTION_LABELS={"None","Select / click","Move / interact","Cancel / back",
       "Attack","Stop","Hold position","Select larvae","Previous group","Next group",
-      "Recall group","Assign group","Game menu","Zoom in","Zoom out","Precision pointer"};
+      "Recall group","Assign group","Game menu","Zoom in","Zoom out","Precision pointer",
+      "Command wheel","Center cursor lock"};
   volatile boolean enabled=true;
-  boolean swapSticks;
+  boolean swapSticks, expandingSelection, dpadSelection;
   float pointerSpeed=1, cameraSpeed=1, deadZone=.18f;
   final int[] bindings=new int[BUTTONS.length];
   GamepadControls(){reset();}
   void reset(){
-    enabled=true;swapSticks=false;pointerSpeed=cameraSpeed=1;deadZone=.18f;
+    enabled=true;swapSticks=false;expandingSelection=false;dpadSelection=false;
+    pointerSpeed=cameraSpeed=1;deadZone=.18f;
     int[] defaults={CLICK,ORDER,ATTACK,CANCEL,PRECISION,RECALL_GROUP,PREVIOUS_GROUP,NEXT_GROUP,CANCEL,MENU,ASSIGN_GROUP,STOP};
     System.arraycopy(defaults,0,bindings,0,bindings.length);
   }
@@ -38,6 +40,8 @@ final class GamepadControls {
     try{
       JSONObject j=new JSONObject(prefs.getString("gamepad-controls","{}"));
       enabled=j.optBoolean("enabled",true);swapSticks=j.optBoolean("swapSticks",false);
+      expandingSelection=j.optBoolean("expandingSelection",false);
+      dpadSelection=j.optBoolean("dpadSelection",false);
       pointerSpeed=finite(j.optDouble("pointerSpeed",1),.25f,3,1);
       cameraSpeed=finite(j.optDouble("cameraSpeed",1),.25f,3,1);
       deadZone=finite(j.optDouble("deadZone",.18),.05f,.5f,.18f);
@@ -51,6 +55,7 @@ final class GamepadControls {
     try{
       JSONArray b=new JSONArray();for(int action:bindings)b.put(action);
       JSONObject j=new JSONObject().put("version",1).put("enabled",enabled).put("swapSticks",swapSticks)
+          .put("expandingSelection",expandingSelection).put("dpadSelection",dpadSelection)
           .put("pointerSpeed",pointerSpeed).put("cameraSpeed",cameraSpeed).put("deadZone",deadZone).put("bindings",b);
       prefs.edit().putString("gamepad-controls",j.toString()).apply();
     }catch(Exception e){throw new IllegalStateException(e);}

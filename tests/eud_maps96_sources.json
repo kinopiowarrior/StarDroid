@@ -1,0 +1,37 @@
+[
+  {
+    "archive": "scbw_potatos-defense-eud_26379_v1_6.zip",
+    "archiveSha256": "196e7eb10eb44fba91536ee58b86075f2374b4054ff0387d19fc8dbad61505cf",
+    "filename": "Potatos Defense EUD.scx",
+    "size": 255974,
+    "sha256": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc"
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Data Rescue(PVE).scx",
+    "size": 281215,
+    "sha256": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476"
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Operation Blackout(PVE).scx",
+    "size": 256031,
+    "sha256": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665"
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Training(PVE).scx",
+    "size": 200416,
+    "sha256": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf"
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Wild Jungler(PVE).scx",
+    "size": 261535,
+    "sha256": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df"
+  }
+]

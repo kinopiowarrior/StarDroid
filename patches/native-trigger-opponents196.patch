@@ -1,0 +1,84 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -217,8 +217,8 @@
+ 	bool updated_ai193 = true;
+ 	bool updated_rules194 = true;
+ 	bool updated_rules195 = true;
+-	// Ordinary UMS owns one copy per active slot. Shared-team replay headers
+-	// replace this walk with the original leaders in force order.
++	// A live shared-army session can narrow this roster to its force leaders.
++	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+     // Set only by the admitted Remastered replay loader; ordinary games retain
+     // their existing pools and overflow thresholds.
+@@ -268,6 +268,7 @@
+ 	bool eud_fields168 = true;
+ 	bool eud_fields169 = true;
+ 	bool eud_fields171 = true;
++	bool updated_opponents196 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -20026,12 +20027,48 @@
+ 		return r;
+ 	}
+ 
+-	int trigger_opponent_count(int owner, int player) const {
+-		int r = 0;
+-		for (int p : trigger_players(owner, player)) {
+-			r += range_size(trigger_players(p, 26));
+-		}
+-		return r;
++	int trigger_opponent_count(int owner, int selector) const {
++		if (!st.updated_opponents196) {
++			int count = 0;
++			for (int p : trigger_players(owner, selector)) count += range_size(trigger_players(p, 26));
++			return count;
++		}
++
++		auto competes = [&](int p) {
++			return p >= 0 && p < 8 && st.players[p].controller != player_t::controller_neutral &&
++				st.players[p].controller != player_t::controller_rescue_passive;
++		};
++		auto mutual_victory = [&](int a, int b) {
++			return a == b || (st.alliances[a][b] == 2 && st.alliances[b][a] == 2);
++		};
++
++		// Opponents is a union across a player's mutual-victory allies.
++		// Compute the playable roster once for this condition. Direct selectors
++		// can still name a defeated player whose allies are active.
++		std::array<int, 8> active{};
++		size_t active_count = 0;
++		std::array<bool, 8> in_roster{};
++		for (int p : active_players()) {
++			if (competes(p)) {
++				active[active_count++] = p;
++				in_roster[p] = true;
++			}
++		}
++		int total = 0;
++		for (int selected : trigger_players(owner, selector)) {
++			if (!competes(selected) || (selector > 13 && !in_roster[selected])) continue;
++			std::array<bool, 8> opponents{};
++			for (size_t i = 0; i < active_count; ++i) {
++				int ally = active[i];
++				if (!mutual_victory(selected, ally)) continue;
++				for (size_t j = 0; j < active_count; ++j) {
++					int other = active[j];
++					if (!mutual_victory(ally, other)) opponents[other] = true;
++				}
++			}
++			total += int(std::count(opponents.begin(), opponents.end(), true));
++		}
++		return total;
+ 	}
+ 
+ 	bool test_trigger_condition(const trigger::condition& c, int owner) const {
+@@ -21145,6 +21182,7 @@
+ 		st.eud_fields168 = true;
+ 		st.eud_fields169 = true;
+ 		st.eud_fields171 = true;
++		st.updated_opponents196 = true;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);

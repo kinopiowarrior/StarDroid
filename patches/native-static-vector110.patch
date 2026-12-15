@@ -1,0 +1,38 @@
+--- a/static_vector.h
++++ b/static_vector.h
+@@ -57,7 +57,7 @@
+ 			return ptr;
+ 		}
+ 		reference operator[](difference_type index) const {
+-			return *ptr[index];
++			return ptr[index];
+ 		}
+ 		this_t& operator++() {
+ 			++ptr;
+@@ -81,7 +81,7 @@
+ 			ptr += diff;
+ 			return *this;
+ 		}
+-		this_t& operator+(difference_type diff) const {
++		this_t operator+(difference_type diff) const {
+ 			auto r = *this;
+ 			return r += diff;
+ 		}
+@@ -89,7 +89,7 @@
+ 			ptr -= diff;
+ 			return *this;
+ 		}
+-		this_t& operator-(difference_type diff) const {
++		this_t operator-(difference_type diff) const {
+ 			auto r = *this;
+ 			return r -= diff;
+ 		}
+@@ -136,7 +136,7 @@
+ 			return ptr;
+ 		}
+ 		reference operator[](difference_type index) const {
+-			return *ptr[index];
++			return ptr[index];
+ 		}
+ 		this_t& operator++() {
+ 			++ptr;

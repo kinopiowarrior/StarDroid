@@ -1,0 +1,614 @@
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13159,7 +13159,10 @@
+ 		if (old_flags == 0x80000000) {
+ 			old_flags = ~new_flags & 0xff;
+ 		}
+-		uint32_t removed_flags = old_flags & ~new_flags;
++		// Retail49E8A0 masks the lost-detection player set to12 bits before
++		// walking player-unit lists. Fresh units start atFFFFFFFF, and EUD
++		// reads/writes can retain other high bits in this separate DWORD.
++		uint32_t removed_flags = old_flags & ~new_flags & 0xfffu;
+ 		u->detected_flags = new_flags;
+ 		for (size_t i = 0; removed_flags; ++i) {
+ 			if (removed_flags & (1 << i)) {
+@@ -20532,7 +20535,7 @@
+ 		return larva;
+ 	}
+ 
+-#include "eud_repulse101.h"
++#include "eud_repulse102.h"
+ #include "eud_unit95.h"
+ #include "eud_pools95.h"
+ #include "eud_memory95.h"
+diff --git a/data_loading.h b/data_loading.h
+--- a/data_loading.h
++++ b/data_loading.h
+@@ -1142,7 +1142,7 @@
+ 			for (size_t i = 0; i != sectors + 1; ++i) {
+ 				size_t offset = sectors_r.template get<uint32_t>();
+ 				if (offset < table_bytes || offset > available ||
+-					(i && offset <= compressed_sectors.back())) error("mpq: %s: invalid sector offset", filename);
++					(i && offset < compressed_sectors.back())) error("mpq: %s: invalid sector offset", filename);
+ 				compressed_sectors.push_back(offset);
+ 			}
+ 			size_t end = has_sector_checksums ? sectors_r.template get<uint32_t>() : compressed_sectors.back();
+@@ -1180,6 +1180,13 @@
+ 		};
+ 
+ 		size_t current_sector_size = std::min(sector_size, size_t(be.size) - current_sector * sector_size);
++		// An equal pair of bounded offsets is an empty stored sector. StormLib
++		// represents its complete decoded span with zeros; it is not a codec
++		// stream and must never read a compression mask from the next file.
++		if (sector_data_size == 0) {
++			std::fill(sector_data.begin(), sector_data.begin() + current_sector_size, uint8_t(0));
++			return;
++		}
+ 
+ 		// Some classic installers pad the last encrypted raw sector to a whole
+ 		// cipher word (e.g. Russian BrooDat orders.dat: 62 bytes stored as 64).
+diff --git a/eud_repulse102.h b/eud_repulse102.h
+--- /dev/null
++++ b/eud_repulse102.h
+@@ -0,0 +1,66 @@
++// Included inside state_functions. Retail's live grid has 171-byte rows and
++// requests 171*171 bytes. The portable virtual allocation uses Squall's pinned
++// SMemAlloc contract: round to eight bytes, then zero the complete allocation.
++// This models allocator padding; it is not a claim about an inspected retail
++// Storm.dll. Active map cells have exactly one backing store: repulse_field.
++static constexpr uint32_t eud101_repulse_base101=0x76000000u;
++static constexpr size_t eud101_repulse_stride101=171;
++static constexpr size_t eud101_repulse_size101=171*171;
++static constexpr size_t eud102_repulse_allocation102=(eud101_repulse_size101+7u)&~size_t(7u);
++bool eud102_repulse_layout102() const {
++    const size_t width=game_st.repulse_field_width,height=game_st.repulse_field_height;
++    return width&&height&&width<=171&&height<=171&&
++        width==(game_st.map_width+47u)/48u&&height==(game_st.map_height+47u)/48u&&
++        st.repulse_field.size()==width*height;
++}
++bool eud102_repulse_address102(uint32_t address) const {
++    return !(address&3u)&&address>=eud101_repulse_base101&&
++        address-eud101_repulse_base101<=eud102_repulse_allocation102-4;
++}
++uint32_t eud102_repulse_native_mask102(uint32_t address) const {
++    uint32_t mask=0;
++    for(unsigned byte=0;byte<4;++byte) {
++        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        if(at<eud101_repulse_size101&&x<game_st.repulse_field_width&&y<game_st.repulse_field_height)
++            mask|=0xffu<<(8*byte);
++    }
++    return mask;
++}
++bool eud102_validate_repulse102() const {
++    if(!eud102_repulse_layout102()||st.eud95.repulse_unused_words102.size()>eud102_repulse_allocation102/4)return false;
++    if((!game_st.eud_enabled95||!st.eud95.initialized)&&!st.eud95.repulse_unused_words102.empty())return false;
++    for(const auto& word:st.eud95.repulse_unused_words102)
++        if(!eud102_repulse_address102(word.first)||!word.second||
++           (word.second&eud102_repulse_native_mask102(word.first)))return false;
++    return true;
++}
++bool eud101_read_repulse101(uint32_t address,uint32_t& value) const {
++    if(address&3u)return false;
++    if(address!=0x6d5cd8u&&!eud102_repulse_address102(address))return false;
++    if(!eud102_repulse_layout102())return false;
++    if(address==0x6d5cd8u){value=eud101_repulse_base101;return true;}
++    const auto unused=st.eud95.repulse_unused_words102.find(address);
++    value=unused==st.eud95.repulse_unused_words102.end()?0:unused->second;
++    for(unsigned byte=0;byte<4;++byte) {
++        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        if(at<eud101_repulse_size101&&x<game_st.repulse_field_width&&y<game_st.repulse_field_height)
++            value|=uint32_t(st.repulse_field[y*game_st.repulse_field_width+x])<<(8*byte);
++    }
++    return true;
++}
++bool eud102_write_repulse102(uint32_t address,uint32_t value,uint32_t mask) {
++    if(!eud102_repulse_address102(address)||!eud102_repulse_layout102())return false;
++    uint32_t old=0;
++    if(!eud101_read_repulse101(address,old))return false;
++    const uint32_t next=(old&~mask)|(value&mask),native_mask=eud102_repulse_native_mask102(address);
++    // Store unused bytes before touching native cells, so allocation failure
++    // cannot leave a partially applied mixed native/unused DWORD.
++    const uint32_t unused=next&~native_mask;
++    if(unused)st.eud95.repulse_unused_words102[address]=unused;
++    else st.eud95.repulse_unused_words102.erase(address);
++    for(unsigned byte=0;byte<4;++byte)if(native_mask&(0xffu<<(8*byte))) {
++        const size_t at=address-eud101_repulse_base101+byte,x=at%171,y=at/171;
++        st.repulse_field[y*game_st.repulse_field_width+x]=uint8_t(next>>(8*byte));
++    }
++    return true;
++}
+diff --git a/eud_state95.h b/eud_state95.h
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -45,6 +45,10 @@
+     std::array<uint32_t,10> archive_links101{};
+     bool archive_changed101=false;
+     std::unordered_map<uint32_t,uint32_t> minimap_words101;
++    std::unordered_map<uint32_t,uint32_t> presentation_words102;
++    // Native repulse_field owns active map cells. Only nonzero bytes outside
++    // that compact rectangle (including virtual allocator padding) live here.
++    std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+     std::unordered_map<uint32_t,uint32_t> dat_overrides, scratch, button_words, requirement_words;
+     // Sparse byte-exact wireframe GRP frame-header edits, keyed by virtual address.
+     std::unordered_map<uint32_t,uint32_t> graphics_words96;
+diff --git a/eud_unit95.h b/eud_unit95.h
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -370,13 +370,15 @@
+         if (!ut_resource(u) || ((old ^ value) & 0xffff0000u)) return false;
+         set_unit_resources(u, uint16_t(value)); return true;
+     case 0x0dc: {
+-        // Structural flags own lists, cargo or animations. Reject changes to
+-        // those bits rather than accepting an inconsistent native structure.
+-        // Gathering is a collision-policy flag, not cargo/list ownership. A
+-        // raw EUD write must not synthesize the ResetHarvestCollision order
+-        // queued by the ordinary set_unit_gathering helper.
++        // Raw status stores do not run completion/cloaking/gathering commands.
++        // Their counters, cloak-list links and image modifiers are separate
++        // memory. Native frame, detection and collision consumers read these
++        // bits directly; retain that behavior without synthesizing side effects.
++        // Cargo, building/air/burrow and animation-owned flags remain bounded
++        // separately because their host structures have additional contracts.
+         constexpr uint32_t writable = 0x00008000u | 0x00010000u | 0x00020000u |
+-            0x00080000u | 0x00200000u | 0x00800000u | 0x04000000u | 0x08000000u;
++            0x00080000u | 0x00200000u | 0x00800000u | 0x04000000u | 0x08000000u |
++            0x00000001u | 0x00000100u | 0x00000200u | 0x00000800u | 0x00040000u | 0x00100000u;
+         if ((old ^ value) & ~writable) return false;
+         u->status_flags = int(value); return true;
+     }
+diff --git a/ui/ui.h b/ui/ui.h
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -664,6 +664,33 @@
+ 	a_vector<bool> has_loaded_sound;
+ 	a_vector<std::unique_ptr<native_sound::sound>> loaded_sounds;
+ 	a_vector<std::chrono::high_resolution_clock::time_point> last_played_sound;
++	a_vector<a_string> loaded_sound_paths102;
++	std::function<void()> refresh_sound_resources102;
++	struct audio_warning102_t { a_string path, reason; uint64_t count = 1; };
++	a_vector<audio_warning102_t> audio_warnings102;
++	uint64_t audio_warning_count102 = 0;
++	void note_audio_warning102(a_string path, a_string reason) {
++		// Optional media failures belong in diagnostics, never the command/error
++		// banner. Keep malformed map strings and repeated triggers bounded.
++		auto clean=[](a_string& s) {
++			a_string out;for(unsigned char c:s){if(out.size()>=188)break;if(c>=32&&c<127)out+=char(c);else{static const char hex[]="0123456789ABCDEF";out+="\\x";out+=hex[c>>4];out+=hex[c&15];}}s=std::move(out);
++		};
++		clean(path);clean(reason);
++		if(audio_warning_count102!=uint64_t(-1))++audio_warning_count102;
++		for(auto& warning:audio_warnings102)if(warning.path==path&&warning.reason==reason){if(warning.count!=uint64_t(-1))++warning.count;return;}
++		if(audio_warnings102.size()<16)audio_warnings102.push_back({std::move(path),std::move(reason),1});
++	}
++	a_string audio_diagnostics102() const {
++		a_string out=format("optional_audio_failures=%llu retained=%u\n",(unsigned long long)audio_warning_count102,unsigned(audio_warnings102.size()));
++		for(const auto& warning:audio_warnings102)out+=format("audio[%llu] %s: %s\n",(unsigned long long)warning.count,warning.path,warning.reason);
++		return out;
++	}
++	void invalidate_unit_sounds102() {
++		// Playing voices own their PCM independently. Retire only cached handles.
++		for(auto& sound:loaded_sounds)sound.reset();
++		std::fill(has_loaded_sound.begin(),has_loaded_sound.end(),false);
++		loaded_sound_paths102.assign(has_loaded_sound.size(),a_string());
++	}
+ 
+ 	int global_volume = 50;
+ 
+@@ -719,11 +746,19 @@
+ 		if (add_race_index) id += 1;
+ 		if ((size_t)id >= has_loaded_sound.size()) return;
+ 		if (sound_filenames[id].empty()) return;
+-		if (!has_loaded_sound[id]) {
+-			has_loaded_sound[id] = true;
+-			a_vector<uint8_t> data;
+-			load_data_file(data, "sound/" + sound_filenames[id]);
+-			loaded_sounds[id] = native_sound::load_wav(data.data(), data.size());
++		try {
++			if(refresh_sound_resources102)refresh_sound_resources102();
++			if(loaded_sound_paths102.size()!=has_loaded_sound.size())loaded_sound_paths102.resize(has_loaded_sound.size());
++			if(loaded_sound_paths102[id]!=sound_filenames[id]) {loaded_sounds[id].reset();has_loaded_sound[id]=false;loaded_sound_paths102[id]=sound_filenames[id];}
++			if (!has_loaded_sound[id]) {
++				has_loaded_sound[id] = true;
++				a_vector<uint8_t> data;
++				load_data_file(data, "sound/" + sound_filenames[id]);
++				loaded_sounds[id] = native_sound::load_wav(data.data(), data.size());
++			}
++		} catch(const std::exception& ex) {
++			note_audio_warning102("sound/"+sound_filenames[id],ex.what());
++			return;
+ 		}
+ 		auto& s = loaded_sounds[id];
+ 		if (!s) return;
+diff --git a/web/campaign.h b/web/campaign.h
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -296,7 +296,9 @@
+     }
+ 	int sound_duration(int index) {
+ 		if (!sound_file || !index) return 0;
++		try {
+ 		const auto& b = sound_file(index);
++		if(b.size()<12||memcmp(b.data(),"RIFF",4)||memcmp(b.data()+8,"WAVE",4))return 0;
+ 		unsigned rate = 0, bytes = 0;
+ 		for (size_t p = 12; p + 8 <= b.size();) {
+ 			unsigned n = u32(&b[p + 4]);
+@@ -305,7 +307,11 @@
+ 			if (!memcmp(&b[p], "data", 4)) bytes = n;
+ 			p += 8 + n + (n & 1);
+ 		}
+-		return rate ? int(uint64_t(bytes) * 1000 / rate) : 0;
++		return rate ? int(std::min<uint64_t>(2147483647,uint64_t(bytes) * 1000 / rate)) : 0;
++		} catch(const std::exception& ex) {
++			note_audio_warning102(format("sound string %d",index),ex.what());
++			return 0; // The authored duration/text still control a missing recording.
++		}
+ 	}
+ 
+     uint64_t scenario_board_value(const scenario_leaderboard& b,int p) const {
+diff --git a/web/eud_presentation102.h b/web/eud_presentation102.h
+--- /dev/null
++++ b/web/eud_presentation102.h
+@@ -0,0 +1,72 @@
++// Included inside play_ui. Bounded classic scroll table and resource-dialog
++// origin views; virtual addresses never expose host GUI pointers.
++static constexpr uint32_t eud102_scroll_begin102=0x513b68u;
++static constexpr uint32_t eud102_scroll_last102=0x513b98u;
++static constexpr uint32_t eud102_resource_root102=0x77000000u;
++static constexpr std::array<uint8_t,52> eud102_scroll_defaults102{{
++    0,0,8,8,16,16,16, 0,0,8,8,16,16,24, 0,8,8,16,16,24,24,
++    0,8,8,16,24,24,32, 0,8,16,16,24,32,40, 0,8,16,24,32,40,48,
++    0,8,24,32,40,56,64, 0,0,0
++}};
++mutable bool eud102_resource_captured102=false;
++mutable uint32_t eud102_resource_original102=0;
++void eud102_capture_resource102() const {
++    if(eud102_resource_captured102)return;
++    a_vector<uint8_t> bytes;load_data_file(bytes,"rez\\statres.bin");
++    if(bytes.size()<86||data_loading::value_at<uint16_t,true>(bytes.data()+34)!=0)
++        throw std::runtime_error("EUD compatibility: invalid original resource dialog");
++    eud102_resource_original102=data_loading::value_at<uint32_t,true>(bytes.data()+4);
++    eud102_resource_captured102=true;
++}
++uint32_t eud102_resource_base102() const {eud102_capture_resource102();return eud102_resource_original102;}
++static bool eud102_scroll_address102(uint32_t address) {
++    return !(address&3u)&&address>=eud102_scroll_begin102&&address<=eud102_scroll_last102;
++}
++static bool eud102_presentation_address102(uint32_t address) {
++    return eud102_scroll_address102(address)||address==eud102_resource_root102+4;
++}
++uint32_t eud102_presentation_original102(uint32_t address) const {
++    if(address==eud102_resource_root102+4)return eud102_resource_base102();
++    if(!eud102_scroll_address102(address))throw std::runtime_error("EUD compatibility: invalid presentation address");
++    uint32_t value=0;for(unsigned i=0;i<4;++i)value|=uint32_t(eud102_scroll_defaults102[address-eud102_scroll_begin102+i])<<(i*8);
++    return value;
++}
++bool eud102_read_presentation102(uint32_t address,uint32_t& value) const {
++    if(!eud102_presentation_address102(address))return false;
++    const auto& words=st.eud95.presentation_words102;auto it=words.find(address);
++    value=it==words.end()?eud102_presentation_original102(address):it->second;return true;
++}
++bool eud102_write_presentation102(uint32_t address,uint32_t value,uint32_t mask) {
++    uint32_t old;if(!eud102_read_presentation102(address,old))return false;
++    const uint32_t next=(old&~mask)|(value&mask),original=eud102_presentation_original102(address);
++    auto& words=st.eud95.presentation_words102;
++    if(next==original)words.erase(address);else words[address]=next;
++    return true;
++}
++void eud102_validate_presentation102() const {
++    const auto& words=st.eud95.presentation_words102;if(words.empty())return;
++    if(!game_st.eud_enabled95||!st.eud95.initialized||words.size()>14)
++        throw std::runtime_error("EUD compatibility: invalid saved presentation overlay");
++    for(const auto& row:words) {
++        if(!eud102_presentation_address102(row.first)||
++           (row.first==eud102_scroll_last102&&(row.second&0xffffff00u))||
++           row.second==eud102_presentation_original102(row.first))
++            throw std::runtime_error("EUD compatibility: invalid presentation overlay word");
++    }
++}
++unsigned eud102_scroll_byte102(unsigned index) const {
++    if(index>=49)return 0;
++    uint32_t word=0;const uint32_t address=eud102_scroll_begin102+index;
++    eud102_read_presentation102(address&~3u,word);return (word>>(8*(address&3u)))&255u;
++}
++bool eud102_scroll_changed102() const {
++    if(!game_st.eud_enabled95)return false;
++    for(const auto& row:st.eud95.presentation_words102)if(eud102_scroll_address102(row.first))return true;
++    return false;
++}
++xy eud102_resource_delta102() const {
++    const auto& words=st.eud95.presentation_words102;auto it=words.find(eud102_resource_root102+4);
++    if(!game_st.eud_enabled95||it==words.end())return {};
++    const uint32_t original=eud102_resource_base102(),next=it->second;
++    return {int(int16_t(next))-int(int16_t(original)),int(int16_t(next>>16))-int(int16_t(original>>16))};
++}
+diff --git a/web/eud_restore95.h b/web/eud_restore95.h
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -57,8 +57,10 @@
+ 
+ void eud95_validate_restore() const {
+     eud101_validate_minimap101();
++    eud102_validate_presentation102();
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    need(eud102_validate_repulse102(),"Invalid saved EUD repulsion allocation");
+     need(eud_archive_list101::canonical(e.archive_links101,e.archive_changed101),"Invalid saved EUD archive links");
+     need(!e.archive_changed101||(game_st.eud_enabled95&&e.initialized&&!game_st.eud_archive95.empty()),"Unexpected saved EUD archive links");
+     need(eud99_valid_timing99(e.timing_profile99,e.provider_rate99),"Invalid saved EUD timing profile");
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -98,6 +98,7 @@
+ #include "eud_chat101.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
+     if(eud101_read_repulse101(address,value))return true;
++    if(address==0x68c234u){eud102_capture_resource102();value=eud102_resource_root102;return true;}
+     if(eud98_readonly_iscript98(address,value))return true;
+     if(eud97_readonly_session97(address,value))return true;
+     if(eud100_readonly_session100(address,value))return true;
+@@ -168,6 +169,7 @@
+     uint32_t pool_value=0;if(eud95_read_pool_dword(address,pool_value))return pool_value;
+     if(auto* p=eud95_blob(address,4))return eud95_le(p);
+     if(auto it=eud95_read_shadow.find(address);it!=eud95_read_shadow.end())return it->second.second;
++    uint32_t presentation_value102=0;if(eud102_read_presentation102(address,presentation_value102))return presentation_value102;
+     uint32_t minimap_value101=0;if(eud101_read_minimap101(address,minimap_value101))return minimap_value101;
+     uint32_t graphics_value96=0;if(eud96_read_graphics96(address,graphics_value96))return graphics_value96;
+     uint32_t stat_value96=0;if(eud96_read_stattext96(address,stat_value96))return stat_value96;
+@@ -196,6 +198,7 @@
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
++    if(eud102_write_repulse102(address,value,mask))return;
+     if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.write(e.archive_links101,e.archive_changed101,address,value,mask))return;
+     if(eud98_write_iscript98(address,value,mask))return;
+     if(eud96_write_text(address,value,mask))return;
+@@ -207,6 +210,7 @@
+     if(eud95_write_pool_dword(address,value,mask))return;
+     if(eud96_write_graphics96(address,value,mask))return;
+     if(eud101_write_minimap101(address,value,mask))return;
++    if(eud102_write_presentation102(address,value,mask))return;
+     if(eud96_write_stattext96(address,value,mask))return;
+     if(eud97_write_terrain97(address,value,mask))return;
+     if(auto* p=eud95_blob(address,4)){uint32_t old=eud95_le(p),next=merge(old);if(next!=old){e.memory_hash^=eud95_word_hash95(address,old)^eud95_word_hash95(address,next);eud95_put(p,next);}eud95_pool_write_completed(address);return;}
+@@ -233,14 +237,22 @@
+         auto& coordinate=address==0x628448u?pos.x:pos.y;
+         coordinate=scenario_counter_bits(merge(uint32_t(coordinate)));return;
+     }
+-    // A pending Die order has not run cleanup yet. Owner-preserving order
+-    // replacement is a real native write, unlike the restoring owner-byte
+-    // readers below. An outstanding reader must finish before such a write.
++    // Destructively reading a live owner/order DWORD can temporarily change
++    // its order to Die before owner-bit subtraction starts a read shadow.
++    // Once the owner byte is restored, validate and commit the complete
++    // candidate, including any order/state/signal edits made in the shadow.
++    // The typed writer still rejects detached units and dying owner transfers.
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride&&
+-       (address-eud95_unit_base)%eud95_unit_stride==0x4cu&&!eud95_read_shadow.count(address)) {
++       (address-eud95_unit_base)%eud95_unit_stride==0x4cu) {
+         auto* unit=eud95_unit_from_pointer(address-0x4cu);
+-        if(unit&&unit_dying(unit)&&eud95_write_unit_dword(address,value,mask)) {
+-            invalidate_trigger_counts();return;
++        if(unit&&unit_dying(unit)) {
++            auto shadow=eud95_read_shadow.find(address);
++            const bool reading=shadow!=eud95_read_shadow.end();
++            const uint32_t candidate=reading?merge(shadow->second.second):value;
++            if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {
++                if(reading)eud95_read_shadow.erase(shadow);
++                invalidate_trigger_counts();return;
++            }
+         }
+     }
+     if(eud97_write_energy_reader97(address,value,mask))return;
+@@ -316,6 +328,7 @@
+     eud101_archive_transaction.reset();
+     eud101_reset_palette_transaction101();
+     eud95_capture_dat_base();
++    eud102_capture_resource102();
+     // Native map loading can report a placement/allocation error before the
+     // first trigger pass. It already belongs to the canonical text buffers.
+     const bool legacy_tech_flags97=e.legacy_tech_flags97;auto text_bytes96=e.text_bytes96;auto text_index96=e.text_index96;auto text_deadlines96=e.text_deadlines96;auto player_names96=e.player_names96;
+@@ -433,6 +446,7 @@
+     eud95_finish_pool_writes();
+     eud96_finish_graphics96();
+     eud101_validate_minimap101();
++    eud102_validate_presentation102();
+     eud97_finish_terrain97();
+     eud97_validate_portrait_init97();
+     eud96_finish_stattext96();
+diff --git a/web/openbw.js b/web/openbw.js
+--- a/web/openbw.js
++++ b/web/openbw.js
+@@ -549,7 +549,7 @@
+     js_file_size: (i) => assets[i].length,
+     js_read_data: (i, dst, off, n) => { new Uint8Array(memory.buffer).set(assets[i].subarray(off, off + n), dst); },
+     js_bot_log: (ptr, len) => { if (BOT_LOG) console.log('%c[bot ' + botSlot + ']', 'color:#c90', new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len))); },
+-    js_sound_load: () => -1, js_sound_play: () => {}, js_sound_is_playing: () => 0, js_sound_stop: () => {}, js_sound_set_volume: () => {},
++    js_sound_load: () => -1, js_sound_free: () => {}, js_sound_play: () => {}, js_sound_is_playing: () => 0, js_sound_stop: () => {}, js_sound_set_volume: () => {},
+   };
+   const req = () => DEV ? fetch('./' + moduleName + '?t=' + Date.now(), { cache: 'no-store' }) : fetch('./' + moduleName + '?v=' + BUILD);
+   let instance;
+@@ -641,6 +641,7 @@
+   // to AudioBuffers keyed by id, then play/stop them per channel. pan is always
+   // 0 from the engine, so we don't bother panning.
+   const soundBuffers = [];   // id -> AudioBuffer | null while decoding
++  const soundGenerations102 = [], freeSoundIds102 = [];
+   const soundChannels = [];  // channel -> { source, gain, playing }
+   const pendingPlay = {};    // id -> {channel, volume} requested before decode finished
+   const gainFor = (v) => Math.min(1, Math.max(0, v / 128));
+@@ -659,7 +660,9 @@
+     source.start();
+   };
+   const decodeWav = (id, wav) => {
++    const generation = soundGenerations102[id];
+     audioCtx.decodeAudioData(wav.buffer).then((b) => {
++      if (soundGenerations102[id] !== generation) return;
+       soundBuffers[id] = b;
+       // A play requested while still decoding would be silently dropped
+       // (a one-shot sound like a selection ack) — fire it now that it's ready.
+@@ -669,13 +672,20 @@
+   };
+   const audio = {
+     js_sound_load(ptr, size) {
+-      const id = soundBuffers.length;
+-      soundBuffers.push(null);
++      const id = freeSoundIds102.length ? freeSoundIds102.pop() : soundBuffers.length;
++      soundBuffers[id] = null;
++      soundGenerations102[id] = (soundGenerations102[id] || 0) + 1;
+       const wav = new Uint8Array(memory.buffer, ptr, size).slice();   // copy out of wasm memory
+       if (audioCtx) decodeWav(id, wav);
+       else pendingWavs[id] = wav;   // decoded when the first gesture brings audio up
+       return id;
+     },
++    js_sound_free(id) {
++      if (id < 0 || id >= soundBuffers.length || freeSoundIds102.includes(id)) return;
++      soundGenerations102[id] = (soundGenerations102[id] || 0) + 1;
++      soundBuffers[id] = null; delete pendingWavs[id]; delete pendingPlay[id];
++      freeSoundIds102.push(id);
++    },
+     js_sound_play(id, channel, volume) {
+       if (id < 0) return;
+       if (soundBuffers[id]) playBuffer(soundBuffers[id], channel, volume);
+diff --git a/web/sandbox.h b/web/sandbox.h
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2380,6 +2380,7 @@
+ 
+ 	const char* debug_dump() {
+ 		debug_text.clear();
++		debug_text += audio_diagnostics102();
+ 		debug_text += format("fog_player=%d shared_vision=[%x,%x,%x,%x] susp=%d(op%d by %d)\n",
+ 			fog_player, st.shared_vision[0], st.shared_vision[1], st.shared_vision[2], st.shared_vision[3],
+ 			susp_count, susp_action, susp_owner);
+@@ -2907,6 +2908,7 @@
+ 
+ #include "eud_graphics96.h"
+ #include "eud_minimap101.h"
++#include "eud_presentation102.h"
+ #include "eud_iscript98.h"
+ 
+ 	// Original wireframe GRPs encode shield, mechanical-part and Zerg heatmap bands.
+diff --git a/web/wasm_backend.cpp b/web/wasm_backend.cpp
+--- a/web/wasm_backend.cpp
++++ b/web/wasm_backend.cpp
+@@ -312,6 +312,8 @@
+ extern "C" {
+ __attribute__((import_module("env"), import_name("js_sound_load")))
+ int js_sound_load(const void* data, unsigned size);              // -> sound id
++__attribute__((import_module("env"), import_name("js_sound_free")))
++void js_sound_free(int id);
+ __attribute__((import_module("env"), import_name("js_sound_play")))
+ void js_sound_play(int id, int channel, int volume, int pan);
+ __attribute__((import_module("env"), import_name("js_sound_is_playing")))
+@@ -330,6 +332,7 @@
+ struct wasm_sound : sound {
+ 	int id;
+ 	explicit wasm_sound(int id) : id(id) {}
++	~wasm_sound() override { js_sound_free(id); }
+ };
+ 
+ void init() {}
+diff --git a/web/wasm_main.cpp b/web/wasm_main.cpp
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -80,8 +80,33 @@
+ bool g_campaign_expansion = false;
+ bool g_skirmish_expansion = true; // Legacy callers/saves used Brood War melee rules.
+ a_unordered_map<int, a_vector<uint8_t>> g_mission_sounds;
++a_unordered_map<int, a_string> g_mission_sound_paths102;
++size_t g_mission_sound_bytes102 = 0;
++uint64_t g_mission_sound_revision102 = 0;
++struct sound_resource_context102_t {
++    bool initialized = false;
++    const void* mission = nullptr;
++    const void* replay = nullptr;
++    const void* loader = nullptr;
++    a_string prefix;
++    eud_archive_list101::order order{};
++} g_sound_resource_context102;
+ a_vector<uint8_t> g_empty_sound;
+ a_string g_campaign_prefix = "campaign/terran/terran01/";
++void invalidate_scenario_audio102() {
++    g_mission_sounds.clear();g_mission_sound_paths102.clear();g_mission_sound_bytes102=0;
++    ++g_mission_sound_revision102;g_sound_resource_context102.initialized=false;
++    if(g_ui)g_ui->invalidate_unit_sounds102();
++}
++void refresh_scenario_audio102() {
++    auto order=eud_archive_list101::search_order(eud_archive_list101::default_links());
++    if(g_campaign)g_campaign->eud101_resource_order101(order);
++    auto& context=g_sound_resource_context102;
++    if(!context.initialized||context.mission!=g_mission||context.replay!=g_replay_map_reader101.get()||context.loader!=g_loader||context.prefix!=g_campaign_prefix||context.order!=order) {
++        invalidate_scenario_audio102();
++        context.initialized=true;context.mission=g_mission;context.replay=g_replay_map_reader101.get();context.loader=g_loader;context.prefix=g_campaign_prefix;context.order=order;
++    }
++}
+ template<class Archive> bool try_archive_resource101(Archive& archive,a_vector<uint8_t>& out,const a_string& filename) {
+     const auto* entry=archive.mpq.find_hash_table_entry(filename);if(!entry)return false;
+     if(entry->block_index>=archive.mpq.block_table.size()||archive.mpq.block_table[entry->block_index].size>128u*1024u*1024u)
+@@ -95,27 +120,49 @@
+         throw std::runtime_error("The replay is missing its original map resource archive.");
+     return false;
+ }
+-void load_scenario_resource101(a_vector<uint8_t>& out,a_string filename) {
++bool try_scenario_resource102(a_vector<uint8_t>& out,const a_string& filename) {
++    if(!g_loader)return false;
+     eud_archive_list101::order order{};
+-    if(!g_campaign||!g_campaign->eud101_resource_order101(order)){(*g_loader)(out,std::move(filename));return;}
++    if(!g_campaign||!g_campaign->eud101_resource_order101(order)){
++        for(auto& archive:g_loader->mpqs)if(try_archive_resource101(archive,out,filename))return true;
++        return false;
++    }
+     for(unsigned id:order){
+-        if(id==eud_archive_list101::map_id){if(try_map_resource101(out,filename))return;}
++        if(id==eud_archive_list101::map_id){if(try_map_resource101(out,filename))return true;}
+         else {
+             auto it=g_loader->mpqs.begin();for(unsigned index=1;index<id&&it!=g_loader->mpqs.end();++index)++it;
+             if(it==g_loader->mpqs.end())throw std::runtime_error("Virtual archive is unavailable in the resource loader.");
+-            if(try_archive_resource101(*it,out,filename))return;
++            if(try_archive_resource101(*it,out,filename))return true;
+         }
+     }
++    return false;
++}
++void load_scenario_resource101(a_vector<uint8_t>& out,a_string filename) {
++    if(try_scenario_resource102(out,filename))return;
+     error("data_files_loader: %s: file not found",filename);
+ }
+ const a_vector<uint8_t>& mission_sound(int index) {
+-	if (!g_campaign || (!g_mission&&!g_replay_map_reader101) || index < 1 || size_t(index) > g_ui->game_st.map_strings.size()) return g_empty_sound;
++	if (!g_campaign || (!g_mission&&!g_replay_map_reader101) || index < 1) return g_empty_sound;
++	refresh_scenario_audio102();
++	const a_string authored=g_campaign->eud96_live_text96(index);
+ 	auto found = g_mission_sounds.find(index);
+-	if (found != g_mission_sounds.end()) return found->second;
+-	a_string filename = g_campaign_prefix + g_ui->game_st.map_strings[index - 1];
+-	a_vector<uint8_t>& out = g_mission_sounds[index];
+-	try_map_resource101(out,filename); // Explicit map handle: unaffected by search-list edits.
+-	return out;
++	if (found != g_mission_sounds.end()&&g_mission_sound_paths102[index]==authored) return found->second;
++	if(found!=g_mission_sounds.end()) {g_mission_sound_bytes102-=found->second.size();g_mission_sounds.erase(found);g_mission_sound_paths102.erase(index);}
++	a_vector<uint8_t> out;
++	try {
++		// Authored map recordings override stock files. A trigger may also refer
++		// directly to a game WAV that was never imported into the map archive.
++		bool loaded=!authored.empty()&&try_map_resource101(out,g_campaign_prefix+authored);
++		if(!loaded&&!g_campaign_prefix.empty()&&!authored.empty())loaded=try_map_resource101(out,authored);
++		if(!loaded&&!authored.empty())loaded=try_scenario_resource102(out,authored);
++		if(!loaded||out.empty())g_ui->note_audio_warning102(authored,"Missing or empty sound resource");
++	} catch(const std::exception& ex) {out.clear();g_ui->note_audio_warning102(authored,ex.what());}
++	// Cache failures too, but bound compressed bytes and the number of STR ids.
++	if(g_mission_sounds.size()>=128||out.size()>128u*1024u*1024u-g_mission_sound_bytes102) {
++		g_mission_sounds.clear();g_mission_sound_paths102.clear();g_mission_sound_bytes102=0;
++	}
++	g_mission_sound_bytes102+=out.size();g_mission_sound_paths102[index]=authored;
++	return g_mission_sounds.emplace(index,std::move(out)).first->second;
+ }
+ }
+ 
+@@ -140,6 +187,7 @@
+ 	g_ui->exit_on_close = false;
+ 	g_ui->competitive = campaign || use_map_settings || n > 1;   // victory/defeat only matters with an opponent
+ 	g_ui->load_data_file = load_scenario_resource101;
++	g_ui->refresh_sound_resources102 = refresh_scenario_audio102;
+ 	g_ui->init();
+ 
+ 	uint32_t rep_seed0 = 0;   // filled in at the map's setup point (see setup_melee_slots)

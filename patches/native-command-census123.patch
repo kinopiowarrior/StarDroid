@@ -1,0 +1,16 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -19807,10 +19807,10 @@
+     }
+     bring_unit_counters trigger_command_snapshot() const {
+         bring_unit_counters n{};
+-        // The engine census removes a dying unit on its next simulation update.
+-        // Trigger Kill/Remove must disappear from the next count immediately.
++        // Command snapshots the owner census. A pending Die order still counts
++        // until the simulation retires it, including units hidden by Remove.
+         for (int p = 0; p < 12; ++p) for (const unit_t* u : ptr(st.player_units[p])) {
+-            if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) continue;
++            if (ut_turret(u) || u_hallucination(u) || unit_dead(u) || u->map_owner) continue;
+             ++n.unit_counts[p][u->unit_type->id];
+             if (u->unit_type->group_flags & GroupFlags::Factory) ++n.factory_counts[p];
+             if (u->unit_type->group_flags & GroupFlags::Men) ++n.non_building_counts[p];

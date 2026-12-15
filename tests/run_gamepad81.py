@@ -101,7 +101,7 @@ harness+='''
    h.modal="gamepad-bindings";h.redrawSettings();check(h.buttons.size()==13,"Not all twelve bindings visible");at(h,binding);
    check(h.modal.equals("gamepad-action")&&h.gamepadBinding==binding,"Binding opens wrong chooser");
    for(int action=0;action<GamepadControls.ACTION_LABELS.length;action++){
-    h.modal="gamepad-action";h.redrawSettings();check(h.buttons.size()==17,"Action chooser is incomplete");at(h,action);
+    h.modal="gamepad-action";h.redrawSettings();check(h.buttons.size()==GamepadControls.ACTION_LABELS.length+1,"Action chooser is incomplete");at(h,action);
     check(h.gamepad.bindings[binding]==action&&h.modal.equals("gamepad-bindings"),"Action assignment did not persist/return");
     saved.load(h.prefs);check(saved.bindings[binding]==action,"Binding lost on reload");
    }

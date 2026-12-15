@@ -1,0 +1,131 @@
+{
+  "build": 109,
+  "scope": "Explicit opt-in eudplib64 virtual resource contract and lazy selected AI entry validation. Not full SC:R emulation.",
+  "primaryReferences": [
+    {
+      "url": "https://github.com/armoha/eudplib/blob/979f2fb4e8ffa4ec62e5872bddc4c0b36ae006cf/src/eudplib/eudlib/wireframe/wireframe.py",
+      "sha256": "251875cab643c6e396eb72afd79783613f97ca77c7a065be7a460d73d1df00b6",
+      "license": "MIT",
+      "usedFor": "Detector at pointer+12, copies at base+4, compact8byte setters; documentation warns of graphical glitches. No implementation copied."
+    },
+    {
+      "url": "https://github.com/armoha/eudplib/blob/979f2fb4e8ffa4ec62e5872bddc4c0b36ae006cf/src/eudplib/eudlib/wireframe/wiredata.py",
+      "sha256": "96a08f1869c55fec843257742c4e70a0099d371853443c9133ed4f7f55c52559",
+      "license": "MIT",
+      "usedFor": "Exact whole64 tables embedded in original Universe, offsets shifted by4 times the frame count."
+    },
+    {
+      "url": "https://github.com/bwapi/bwapi/blob/d727fed68558c506163048ea889131d8cbb33915/bwapi/BWScriptEmulator/Debug.cpp",
+      "usedFor": "Independent primary corroboration: WORD destination, classic AIScript inline NUL message, then branch. Native printer recipient/prefix/deadline behavior comes from the verified retail witness. No implementation copied."
+    }
+  ],
+  "retailAiLookup": {
+    "referenceExecutableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+    "findings": [
+      {
+        "address": "0x45B170",
+        "operation": "AI index lookup",
+        "originalSourceGlobal": "0x68C104",
+        "idWidthBytes": 4,
+        "entryStrideBytes": 16,
+        "sentinel": "entire ID DWORD equals zero",
+        "evidenceAddresses": [
+          "0x45B180",
+          "0x45B182",
+          "0x45B18A",
+          "0x45B190"
+        ]
+      },
+      {
+        "address": "0x45B19D",
+        "operation": "BW AI index fallback",
+        "originalSourceGlobal": "0x68C108",
+        "idWidthBytes": 4,
+        "entryStrideBytes": 8,
+        "sentinel": "entire ID DWORD equals zero",
+        "evidenceAddresses": [
+          "0x45B1A7",
+          "0x45B1A9",
+          "0x45B1B4",
+          "0x45B1BA"
+        ]
+      }
+    ],
+    "limits": [
+      "Static inspection of caller-owned1.16.1 executable, not a full native-client run.",
+      "Does not establish newer-client AI behavior or validate Universe playthrough.",
+      "Executable and disassembly stay outside deliverable source; only semantic facts need documentation."
+    ]
+  },
+  "lookupConsumerOrdering": "At0x45B186 the identifier is compared before its PC is read on the matching branch. Unselected malformed PCs are not consulted; DWORD-zero sentinel remains unchanged.",
+  "originalUniverseSha256": "3b5e485887cc09cac145046eba4159c3999e2c05f57d642b543d0baa5e2f6644",
+  "originalUniverseChkSha256": "bcc3cbf48e83ca3d9a96dc80394e01f57bea445d38bab45d22c7e84c31628e1f",
+  "tables": [
+    {
+      "name": "TranWire64",
+      "kind": 2,
+      "frameCount": 106,
+      "sourceChkOffset": 1115562,
+      "copyOffset": 4,
+      "bytes": 856,
+      "sha256": "6246bd3672b7514598c9eb200ce37c5660c1d754f4ad92500d4c727b07859ad8",
+      "actualReachableCopyVerified": true
+    },
+    {
+      "name": "GrpWire64",
+      "kind": 1,
+      "frameCount": 131,
+      "sourceChkOffset": 7597906,
+      "copyOffset": 4,
+      "bytes": 1056,
+      "sha256": "ae52815937412acdff579899524371d1f61350ade8533a4afcdf8424222501d9",
+      "actualReachableCopyVerified": true
+    },
+    {
+      "name": "Wirefram64",
+      "kind": 0,
+      "frameCount": 228,
+      "sourceChkOffset": 669910,
+      "copyOffset": 4,
+      "bytes": 1832,
+      "sha256": "76e67678025f74c15b625bb1c7426f4e53d888c4b9f594223a346ea9639225a7",
+      "actualReachableCopyVerified": true
+    }
+  ],
+  "retailDebug39": {
+    "build": 109,
+    "referenceOnly": true,
+    "referenceExecutableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+    "dispatch": {
+      "table": "0x45CA0C",
+      "opcode": 39,
+      "target": "0x45c3b7"
+    },
+    "semantics": [
+      "Reads WORD jump via0x45B010",
+      "Inline message pointer uses [0x68C104]+thread.pc after jump operand",
+      "Passes thread.owner from+0x10 and flag0 to0x48D1C0",
+      "Sets thread.pc to zero-extended WORD after display",
+      "Display uses player-name prefix %s:%c %s; compares sender to local owner for color7/self or2/other",
+      "No recipient-mask filtering inside display0x48D1C0",
+      "Display deadline is GetTickCount+7000ms via0x48D451..0x48D469"
+    ],
+    "witnessAddresses": [
+      "0x45B88F",
+      "0x45C3B7",
+      "0x45C3CE",
+      "0x45C3D1",
+      "0x45C3D6",
+      "0x48D270",
+      "0x48D293",
+      "0x48D3E3",
+      "0x48D451",
+      "0x48D469"
+    ],
+    "limits": [
+      "Static inspection only; no native fullclient/gameplay claim.",
+      "Original handler uses classic AIScript base for string even while opcode operands can select BWScript; expansion-message parity requires explicit scope.",
+      "Player-name formatting has additional replay/observer/team variants not fully modeled by this narrow witness."
+    ]
+  }
+}

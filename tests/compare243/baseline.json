@@ -1,0 +1,37 @@
+{
+  "award": {
+    "legacy_sha256": "5d3060b8dae022456f576a310e63270ac75875e3618bb298b578ace7ce699556",
+    "changed": 971,
+    "rows": 1824
+  },
+  "count": {
+    "legacy_sha256": "4309a546b32c72d79a411e0da54b4f2cacbb0b4391a08dbf4fc798320d3002d5",
+    "changed": 1306,
+    "rows": 28848
+  },
+  "extra": {
+    "legacy_sha256": "975c1fb56d8525ab50945b0e176fb188b926c03ed5439dd9be8c98098fa4e64d",
+    "changed": 541,
+    "rows": 4722
+  },
+  "boards": {
+    "legacy_sha256": "bab3c43fa0f52165e7162a65e19e07e718954a949f18af9b38b03ba8f279a0c9",
+    "changed": 61,
+    "rows": 2448
+  },
+  "results": {
+    "legacy_sha256": "78b778ab7def9d1a71a1c23cc3ee7f4241bd7492619ccc83764ed7cdeb2034cc",
+    "changed": 550,
+    "rows": 864
+  },
+  "supply": {
+    "legacy_sha256": "d5f61d2c9aff4af63221bd010c85d66513e4b76bd5701ec36d675dfda39e3236",
+    "changed": 0,
+    "rows": 2052
+  },
+  "signals": {
+    "legacy_sha256": "8b2628d6425a3903628ffd041bd5c241b9632e11f2ec7dcb86e89ad05d427218",
+    "changed": 0,
+    "rows": 2264
+  }
+}

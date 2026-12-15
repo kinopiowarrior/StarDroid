@@ -1,0 +1,93 @@
+package org.openbw.androidtest;
+
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.widget.*;
+import java.util.*;
+
+final class MemoryPreferences132 implements SharedPreferences {
+  final Map<String,Object> values = new HashMap<>();
+  int writes;
+  public int getInt(String key,int fallback) {
+    Object value=values.get(key);
+    return value==null?fallback:(Integer)value;
+  }
+  public Editor edit() {
+    return new Editor() {
+      final Map<String,Object> changes=new HashMap<>();
+      public Editor putInt(String key,int value){changes.put(key,value);return this;}
+      public void apply(){values.putAll(changes);writes++;}
+    };
+  }
+}
+
+final class RendererActivity132 {
+  final MemoryPreferences132 settings;
+  final List<String> labels=new ArrayList<>();
+  boolean isBusy,optionsVisible,destroyed;
+  String notice="";
+  int refreshes;
+  RendererSurface132 game=new RendererSurface132();
+  RendererActivity132(MemoryPreferences132 shared){settings=shared;}
+  SharedPreferences getSharedPreferences(String name,int flags){RendererSettings132Harness.check(name.equals("native-settings"),"wrong settings store");return settings;}
+  boolean busy(){return isBusy;}
+  void text(LinearLayout panel,String value,int size,int color){labels.add(value);}
+  void showHome(){refreshes++;}
+  void runOnUiThread(Runnable action){action.run();}
+  boolean isDestroyed(){return destroyed;}
+  /* PRODUCTION_ACTIVITY_METHODS */
+  RadioGroup draw(){LinearLayout panel=new LinearLayout();showRendererSettings(panel);RendererSettings132Harness.check(panel.children.size()==1,"renderer group missing");return (RadioGroup)panel.children.get(0);}
+}
+
+final class RendererSurface132 {
+  int updates;
+  void rendererSettingsChanged(){updates++;}
+}
+
+final class PortText {static String text(String text){return text;}}
+
+public final class RendererSettings132Harness {
+  static int checks;
+  static void check(boolean yes,String description){checks++;if(!yes)throw new AssertionError(description);}
+  static void selected(RadioGroup group,int id) {
+    check(group.selected==id,"wrong renderer selected");
+    int count=0;
+    for(Object child:group.children){RadioButton button=(RadioButton)child;if(button.checked)count++;check(button.checked==(button.id==id),"renderer radio disagreement");}
+    check(count==1,"renderer radio choices are not exclusive");
+  }
+  public static void main(String[]args) {
+    MemoryPreferences132 prefs=new MemoryPreferences132();
+    check(RendererSettings.read(prefs)==RendererSettings.CPU,"new and existing installs must default to CPU");
+    for(int unknown:new int[]{-1,2,999,Integer.MAX_VALUE}){prefs.values.put(RendererSettings.KEY,unknown);check(RendererSettings.read(prefs)==RendererSettings.CPU,"unknown renderer must fall back to CPU");}
+    prefs.values.put(RendererSettings.KEY,"gpu");check(RendererSettings.read(prefs)==RendererSettings.CPU,"wrong preference type must not crash");
+    prefs.values.clear();prefs.values.put("smooth-graphics",Boolean.TRUE);prefs.values.put("remastered-effects",Boolean.FALSE);
+    RendererActivity132 activity=new RendererActivity132(prefs);
+    RadioGroup group=activity.draw();selected(group,101);
+    check(activity.refreshes==0&&prefs.writes==0&&activity.game.updates==0,"initial draw changed settings");
+    check(activity.labels.contains("Renderer")&&activity.labels.contains("Applies to Classic and Remastered graphics."),"renderer scope not visible");
+    check(((RadioButton)group.children.get(0)).text.equals("CPU")&&((RadioButton)group.children.get(1)).text.equals("GPU"),"CPU/GPU choices missing");
+    check(group.params.size()==2,"renderer sizing not specified");
+    for(LinearLayout.LayoutParams p:group.params)check(p.width==0&&p.weight==1,"renderer radios must share the available width");
+    group.click(102);selected(group,102);
+    check(RendererSettings.read(prefs)==RendererSettings.GPU&&activity.game.updates==1&&activity.refreshes==1,"GPU app selection was not persisted/applied");
+    check(prefs.values.size()==3&&prefs.values.get("smooth-graphics").equals(Boolean.TRUE)&&prefs.values.get("remastered-effects").equals(Boolean.FALSE),"renderer changed graphics-style settings");
+    group.click(102);check(activity.game.updates==1&&activity.refreshes==1,"same renderer recreated the display");
+    selected(activity.draw(),102);check(activity.game.updates==1,"reopening App Options changed renderer");
+    group.click(101);selected(group,101);check(RendererSettings.read(prefs)==RendererSettings.CPU&&activity.game.updates==2,"CPU app selection did not roundtrip");
+    // A live game's choice shares the same key; reopening App Options must reflect it.
+    RendererSettings.write(prefs,RendererSettings.GPU);selected(activity.draw(),102);
+    activity.isBusy=true;group=activity.draw();for(Object child:group.children)check(!((RadioButton)child).enabled,"busy radio remained interactive");
+    int writes=prefs.writes;group.click(101);check(prefs.writes==writes&&RendererSettings.read(prefs)==RendererSettings.GPU,"busy app changed renderer");
+    activity.isBusy=false;activity.game=null;group=activity.draw();group.click(101);group.click(102);check(RendererSettings.read(prefs)==RendererSettings.GPU,"selection before game initialization not retained");
+    RendererSettings.write(prefs,999);check(RendererSettings.read(prefs)==RendererSettings.CPU,"invalid writes not normalized");
+    // NativeSurface owns fallback persistence; Activity owns the visible explanation.
+    RendererSettings.write(prefs,RendererSettings.CPU);activity.rendererUnavailable("");
+    check(activity.notice.equals("GPU rendering is unavailable on this device. Using CPU rendering."),"fallback explanation missing");
+    check(Toast.last.equals(activity.notice),"live game fallback was not visible");
+    selected(activity.draw(),101);
+    activity.optionsVisible=true;int refreshes=activity.refreshes;activity.rendererUnavailable("GPU rendering could not start. Using CPU rendering.");
+    check(activity.refreshes==refreshes+1&&activity.notice.contains("Using CPU"),"App Options fallback did not refresh");
+    activity.destroyed=true;refreshes=activity.refreshes;String notice=activity.notice;activity.rendererUnavailable(null);check(activity.refreshes==refreshes&&notice.equals(activity.notice),"destroyed activity received fallback UI");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cpuDefault\":true,\"sharedPreference\":true,\"exclusiveRadios\":true,\"fallbackMessage\":true}");
+  }
+}

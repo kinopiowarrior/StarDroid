@@ -1,0 +1,50 @@
+package org.openbw.androidtest;
+
+import java.util.ArrayList;
+
+/** Host adapter for the exact language-choice decision and its dialog callbacks. */
+final class Issue24VoicePicker {
+  private final GameLocales149.Selection inventory;
+  String preference = "de";
+  AlertDialog shown;
+
+  Issue24VoicePicker(GameLocales149.Selection inventory) {
+    this.inventory = inventory;
+  }
+
+  void select(String code) {
+    applyLanguage150(false, code, null);
+  }
+
+  private void applyLanguage150(boolean text, String code, String acceptedMissing) {
+    shown = null;
+    if (languageChoiceReady150(inventory, text, code, acceptedMissing)) preference = code;
+  }
+
+  /* LANGUAGE_CHOICE_READY */
+
+  static final class AlertDialog {
+    String title, message, positiveLabel, negativeLabel;
+    interface Click { void onClick(AlertDialog dialog, int button); }
+    Click positive, negative;
+
+    static final class Builder {
+      private final Issue24VoicePicker host;
+      private final AlertDialog dialog = new AlertDialog();
+      Builder(Issue24VoicePicker host) { this.host = host; }
+      Builder setTitle(String value) { dialog.title = value; return this; }
+      Builder setMessage(String value) { dialog.message = value; return this; }
+      Builder setPositiveButton(String value, Click action) {
+        dialog.positiveLabel = value;
+        dialog.positive = action;
+        return this;
+      }
+      Builder setNegativeButton(String value, Click action) {
+        dialog.negativeLabel = value;
+        dialog.negative = action;
+        return this;
+      }
+      void show() { host.shown = dialog; }
+    }
+  }
+}

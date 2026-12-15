@@ -1,0 +1,93 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.util.*;import java.nio.file.*;import javax.imageio.ImageIO;
+
+public final class CargoHud158Harness {
+ static int checks,cases,violations;static boolean fixed;
+ static void need(boolean yes,String reason){checks++;if(!yes)throw new AssertionError(reason);}
+ static String clean(String s){return s.replaceAll("[\\x00-\\x1f]","");}
+ static boolean hasText(String s){for(String t:NativeArt.Font.drawn)if(clean(t).contains(s))return true;return false;}
+ static int cargoCount(String s){return s.isEmpty()?0:s.split("\n").length;}
+ static String cargo(int cap,int...spaces){String s="";for(int i=0;i<spaces.length;i++)s+=(i==0?"":"\n")+(700+i)+"\t"+(spaces[i]==2?0:spaces[i]==4?5:1)+"\t40\t40\t"+spaces[i]+"\t13\t"+cap;return s;}
+ static String wire(int n){String s="";for(int i=0;i<n;i++)s+=(i==0?"":"\n")+(100+i)+"\t0\t0\t0\t0\t11\t13";return s;}
+ static void scenario(Hud158 h,int type,int race,int mode,int width,boolean expanded,int n,String cargo,String status,String rank,boolean detector,Path out,boolean save)throws Exception{
+  NativeBridge.selected=type;NativeBridge.race=race;NativeBridge.wires=wire(n);NativeBridge.cargo=cargo;NativeBridge.production=status;
+  String name=type==11?"Terran Dropship":type==69?"Protoss Shuttle":type==42?"Zerg Overlord":"Terran Bunker";
+  NativeBridge.card=name+"\tHP 150/150\t50/200\t"+rank+"\tIrradiated · Parasited";
+  NativeBridge.details="0\t"+(type==69?"60\t60":"-1\t-1")+"\t50\t200\t"+(type==125?1:0)+"\t"+(detector?1:0)+"\t0\t0\t0\t"+race+"\t0";
+  RemasteredArt.mode=mode;h.race=race;h.largeGroupIcons=expanded;NativeArt.Font.drawn.clear();h.productionCalls=h.detailCalls=0;NativeBridge.cargoWires.clear();
+  Bitmap frame=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);h.draw(new Canvas(frame),null,width,1,10);
+  boolean loaded=n==1&&status.isEmpty()&&!cargo.isEmpty();
+  List<Hud158.Hit> passengers=new ArrayList<>();for(Hud158.Hit hit:h.hits)if(hit.unload>=0)passengers.add(hit);
+  need(passengers.size()==(loaded?cargoCount(cargo):0),"Cargo count/priority changed");
+  if(n==1){need(hasText(name),"Carrying unit name lost");need(hasText("150/150"),"HP text lost");if(type==69)need(hasText("60/60"),"Shields lost");}
+  if(loaded){
+   boolean extra=hasText("50/200")||hasText("Warrant Officer")||hasText("Detector")||hasText("Irradiated")||hasText("Parasited");if(extra)violations++;
+   if(fixed)need(!extra,"Cargo has secondary/rank/effect/energy text");
+   need(h.productionCalls==0&&h.detailCalls==0,"Cargo mixed with another panel");
+   Set<Integer> ids=new HashSet<>();
+   for(Hud158.Hit hit:passengers){need(ids.add(hit.unload),"Duplicate cargo identity");need(hit.help.contains("Tap to unload."),"Cargo hover info lost");need(hit.rect.top>=402&&hit.rect.bottom<=478,"Cargo row moved out of original bounds");need(hit.rect.left>=138+h.infoOffset136(.6f),"Cargo outside information area");need(hit.rect.contains((hit.rect.left+hit.rect.right)/2,(hit.rect.top+hit.rect.bottom)/2),"Cargo hit no longer covers icon");}
+   for(int i=0;i<cargoCount(cargo);i++)need(ids.contains(700+i),"Cargo identity changed");
+   for(int i=0;i<passengers.size();i++)for(int j=i+1;j<passengers.size();j++){RectF a=passengers.get(i).rect,b=passengers.get(j).rect;need(!(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom),"Cargo rectangles overlap");}
+  }else if(n==1){need(hasText("50/200"),"Empty/production secondary text suppressed");need(rank.isEmpty()?!detector||hasText("Detector"):hasText(rank),"Empty/production status suppressed");need(h.productionCalls==(status.isEmpty()?0:1),"Production priority changed");need(h.detailCalls==(status.isEmpty()?1:0),"Empty transport details missing");}
+  else need(h.productionCalls==0&&h.detailCalls==0,"Non-single selection gained panel");
+  need(h.commandCalls>0,"Command dispatch skipped");
+  if(save)ImageIO.write(frame.image,"png",out.resolve("cargo-mode"+mode+".png").toFile());cases++;
+ }
+ public static void main(String[] args)throws Exception{
+  fixed=Boolean.parseBoolean(args[0]);byte[] stat=Files.readAllBytes(Paths.get(args[1]));Path out=Paths.get(args[2]);
+  int[]types={11,69,42,125};String[]ranks={"Warrant Officer","","Irradiated · Parasited"};
+  for(int mode=0;mode<3;mode++)for(int width:new int[]{640,853,1040})for(boolean expanded:new boolean[]{false,true})for(int index=0;index<4;index++){
+   int type=types[index],race=type==69?2:type==42?0:1,cap=type==125?4:8;Hud158 h=new Hud158(stat);
+   String[] manifests=cap==4?new String[]{cargo(cap,1,1,1,1),cargo(cap,2,2),cargo(cap,4)}:new String[]{cargo(cap,1),cargo(cap,1,1,1,1),cargo(cap,1,1,1,1,1,1,1,1),cargo(cap,2,2,2,2),cargo(cap,4,4),cargo(cap,4,2,1,1)};
+   for(String manifest:manifests)for(String rank:ranks)for(boolean detector:new boolean[]{false,true}){
+    scenario(h,type,race,mode,width,expanded,1,manifest,"",rank,detector,out,type==11&&width==640&&!expanded&&manifest.equals(cargo(cap,1,1,1,1))&&rank.equals("Warrant Officer")&&!detector);
+    scenario(h,type,race,mode,width,expanded,1,"","",rank,detector,out,false);
+    scenario(h,type,race,mode,width,expanded,1,manifest,"50",rank,detector,out,false);
+   }
+   for(int n:new int[]{0,2})scenario(h,type,race,mode,width,expanded,n,manifests[0],"","Warrant Officer",false,out,false);
+  }
+  if(fixed)for(int mode=0;mode<3;mode++)for(int type:new int[]{11,69,42,125}){
+   Hud158 h=new Hud158(stat);h.readOnly159=true;h.race=type==42?0:type==69?2:1;RemasteredArt.mode=mode;
+   NativeBridge.selected=type;NativeBridge.race=h.race;NativeBridge.wires=wire(1);NativeBridge.cargo=cargo(8,1,1,1,1);NativeBridge.production="";
+   NativeBridge.card="Transport\tHP 150/150\t50/200\tWarrant Officer\tIrradiated";NativeBridge.details="0\t-1\t-1\t50\t200\t0\t0\t0\t0\t0\t1\t0";
+   Bitmap frame=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);h.draw(new Canvas(frame),null,640,1,0);
+   need(h.commandCalls==0,"Spectator got regular command grid");int cargoHelp=0;
+   for(Hud158.Hit hit:h.hits){need(hit.unload<0,"Spectator can unload cargo");if(hit.help!=null&&hit.help.contains("cargo space")){cargoHelp++;need(!hit.help.contains("Tap to unload"),"Spectator advertised unloading");}}
+   need(cargoHelp==4,"Spectator lost passenger inspection");
+   h.showReadOnlyCommands159=true;h.draw(new Canvas(frame),null,640,1,0);need(h.commandCalls==1,"Authored replay map controls disappeared");
+  }
+  need(!fixed||violations==0,"Unexpected cargo text");need(fixed||violations>0,"Original regression not reproduced");
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cases\":"+cases+",\"cargoTextViolations\":"+violations+"}");
+ }
+}
+final class NativeBridge {
+ static int selected,race;static String wires,card,details,production,cargo;static List<Integer> cargoWires=new ArrayList<>();
+ static int value(int id,int n){if(id==1)return selected;if(id==6)return wires.contains("\n")?32:64;if(id==9||id==10)return 128;if(id==30)return -1;if(id==40)return 100;return 0;}
+ static String text(int id){return id==0?card:id==3?wires:id==4?details:id==2?production:id==14?cargo:"";}
+ static void minimap(Bitmap b){}static void wire(Bitmap b,int i){}static void cargoWire(Bitmap b,int i){cargoWires.add(i);Paint p=new Paint();p.setColor(0xff00aa00);new Canvas(b).drawRect(4,4,27,27,p);}
+}
+final class NativeArt {
+ static final Paint PIXELS=new Paint();byte[] read(String s){return new byte[0];}static String clean(String s){return CargoHud158Harness.clean(s);}
+ static class PCX{Bitmap image=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);}
+ static class Font{int height=10;static List<String>drawn=new ArrayList<>();int measure(String s){return clean(s).length()*(RemasteredArt.mode==0?5:6);}void draw(Canvas c,String s,float x,float y,int width,int align,int color,int lines){if(s.isEmpty())return;drawn.add(s);Paint p=new Paint();p.setColor(0xffb0b0dd);c.drawText(clean(s),x+(align==1?(width-measure(s))/2f:align==2?width-measure(s):0),y,p);}}
+ static class Widget{int x,y,w,h;Widget(int x,int y,int w,int h){this.x=x;this.y=y;this.w=w;this.h=h;}}
+ static class Dialog{Map<Integer,Widget> widgets=new HashMap<>();static int u16(byte[] b,int p){return(b[p]&255)|((b[p+1]&255)<<8);}static int u32(byte[]b,int p){return u16(b,p)|u16(b,p+2)<<16;}Dialog(byte[]b){int p=u32(b,66),count=0;while(p>0){if(p>b.length-86||count++>512)throw new AssertionError("Fixture BIN bounds");widgets.put(u16(b,p+32),new Widget(u16(b,p+4),u16(b,p+6),u16(b,p+12),u16(b,p+14)));p=u32(b,p);}}Widget get(int id){return widgets.get(id);}}
+}
+final class RemasteredArt {static int mode;static Bitmap replacement(Bitmap b){return mode==0?null:b;}static boolean carbot141(){return mode==2;}static void wire(Object...a){}static void draw(Canvas c,Bitmap b,float x,float y,Paint p){if(b!=null)c.drawBitmap(b,x,y,p);}static void draw(Canvas c,Bitmap b,Rect source,RectF rect,Paint p){if(b!=null)c.drawBitmap(b,source,rect,p);}}
+final class Portrait158{void selection(int i){}void target(Object...a){}void draw(Object...a){}}
+final class StockText143{String resolve(String s){return s;}}
+final class Hud158{
+ int race,transmissionType=-1,productionCalls,detailCalls,commandCalls;boolean transmissionTalk,paused,largeGroupIcons,compactConsole137,readOnly159,showReadOnlyCommands159;float extra;
+ NativeArt art=new NativeArt();NativeArt.PCX console=new NativeArt.PCX(),portraitOverlay=new NativeArt.PCX();Portrait158 portrait=new Portrait158();
+ NativeArt.Dialog production;NativeArt.Font small=new NativeArt.Font(),tiny=small;StockText143 stockText143=new StockText143();
+ Bitmap consoleBitmap137,wire,minimapBitmap=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Bitmap[]dialogButtons=new Bitmap[5],wireTiles=new Bitmap[12],cargoTiles=new Bitmap[8];
+ Paint consolePaint137=new Paint();RectF minimap=new RectF(),pressedButton,pressedCommand;List<Hit> hits=new ArrayList<>();
+ static class Hit{RectF rect;int selectUnit=-1,unload=-1;String help;}
+ Hud158(byte[]stat){production=new NativeArt.Dialog(stat);}
+ boolean prepareConsole137(int width){consoleBitmap137=RemasteredArt.mode==0?null:Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);return RemasteredArt.mode!=0;}
+ void image(Canvas c,Bitmap b,float x,float y){if(b!=null)RemasteredArt.draw(c,b,x,y,NativeArt.PIXELS);}Bitmap frame(int id){Bitmap b=Bitmap.createBitmap(33,34,Bitmap.Config.ARGB_8888);Paint p=new Paint();p.setColor(0xff2244dd);Canvas c=new Canvas(b);c.drawRect(0,0,33,34,p);p.setColor(0xff000000);c.drawRect(2,2,31,32,p);return b;}
+ RectF menuRect141(int w){return new RectF(w-240,390,w-180,410);}Hit portraitHit(int id,float e){Hit h=new Hit();h.rect=new RectF(413+e,410,473+e,466);return h;}Hit terrainHit(boolean v){Hit h=new Hit();h.rect=new RectF(6,323,66,347);return h;}
+ void drawResources(Object...a){}void drawDiplomacyButton153(Object...a){}void drawProduction(Object...a){productionCalls++;}void drawDetails(Object...a){detailCalls++;}void drawCommands(Object...a){commandCalls++;}
+ String unitName(int n,String s){return s.equals("Passenger")?"Passenger "+n:s;}String string(int i,String s){return s;}
+ /* PRODUCTION_METHODS */
+}

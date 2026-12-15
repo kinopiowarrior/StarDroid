@@ -1,0 +1,618 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -361,6 +361,7 @@
+ 	virtual void on_unit_destroy(unit_t* u) {}
+ 	virtual void on_unit_recycled(unit_t* u) {}
+ 	virtual void on_kill_unit(unit_t* u) {}
++    virtual void trigger_kill_unit(unit_t* u) { kill_unit(u); }
+ 
+ 	virtual void on_player_eliminated(int owner) {}
+ 	virtual void on_victory_state(int owner, int state) {}
+@@ -368,6 +369,7 @@
+ 	virtual int on_scenario_action(int owner, const trigger::action& a) { return a.time_n; }
+ 	virtual bool scenario_units_paused() const { return false; }
+ 	virtual int on_scenario_condition(int owner, const trigger::condition& c) const { return -1; }
++    virtual void apply_scenario_unit_properties(unit_t*, int) {}
+ 	virtual void on_scenario_kill(int owner, const unit_t* u) {}
+ 	virtual void on_units_rescued(int old_owner, int new_owner, race_t race) {}
+ 	virtual void on_unit_given(unit_t* u, int old_owner, int new_owner) {}
+@@ -13417,10 +13419,11 @@
+ 			if (!st.trigger_waiting[i]) continue;
+ 			auto& t = st.trigger_wait_timers[i];
+ 			if (t == -1) continue;
+-			if (t < timer_step) {
++			if (uint32_t(t) <= uint32_t(timer_step)) {
+ 				t = 0;
+ 				st.trigger_waiting[i] = false;
+-				st.trigger_timer = 0;
++				// Expiration requests the next frame's pass (hyper Wait(0): two frames).
++                st.trigger_timer = 1;
+ 			} else {
+ 				t -= timer_step;
+ 			}
+@@ -13433,6 +13436,7 @@
+ 		st.trigger_timer = 30;
+ 
+ 		execute_trigger_struct ets;
++        for (size_t p = 0; p < st.players.size(); ++p) ets.victory_state[p] = st.players[p].victory_state;
+ 
+ 		bool any_triggers_executed = false;
+ 		for (int i = 0; i < 8; ++i) {
+@@ -13461,26 +13465,23 @@
+ 		}
+ 
+ 		if (any_triggers_executed) {
+-			int winners = 0;
+-			for (int p : active_players()) {
+-				if (player_won(p)) {
+-					++winners;
+-				}
+-			}
+-			if (winners) {
+-				for (int p : active_players()) {
+-					if (ets.victory_state[p] == 0) ets.victory_state[p] = 2;
+-				}
+-				int initially_active_count = 0;
+-				for (auto& v : st.players) {
+-					if (v.initially_active) ++initially_active_count;
+-				}
+-				if (winners == initially_active_count) {
+-					for (auto& v : st.players) {
+-						if (v.initially_active) ets.victory_state.at(&v - st.players.data()) = 5;
+-					}
+-				}
+-			}
++            int participants = 0, winners = 0;
++            bool new_result = false;
++            for (int p = 0; p < 8; ++p) {
++                const auto controller = st.players[p].controller;
++                if (controller != player_t::controller_occupied && controller != player_t::controller_computer_game) continue;
++                ++participants;
++                if (ets.victory_state[p] >= 3) {
++                    ++winners;
++                    if (!st.players[p].victory_state) new_result = true;
++                }
++            }
++            if (new_result) for (int p = 0; p < 8; ++p) {
++                const auto controller = st.players[p].controller;
++                if (controller != player_t::controller_occupied && controller != player_t::controller_computer_game) continue;
++                if (winners == participants) ets.victory_state[p] = 5;
++                else if (!ets.victory_state[p]) ets.victory_state[p] = 2;
++            }
+ 			for (int i = 0; i != 8; ++i) {
+ 				int s = ets.victory_state[i];
+ 				if (s != st.players[i].victory_state) {
+@@ -19264,6 +19265,7 @@
+ 
+ 	template<typename T>
+ 	int trigger_command_count(const T& count_obj, int owner, int player, int unit_id, bool completed_units) const {
++		if (unit_id < 0 || unit_id > 232 || unit_id == 228) return 0;
+ 		int r = 0;
+ 		for (int p : trigger_players(owner, player)) {
+ 			if (completed_units) {
+@@ -19283,10 +19285,12 @@
+ 		return r;
+ 	}
+ 
+-	bool trigger_count_comparison(const trigger::condition& c, int count) const {
+-		if (c.num_n == 0) return count >= c.count_n;
+-		else if (c.num_n == 1) return count <= c.count_n;
+-		else if (c.num_n == 10) return count == c.count_n;
++	bool trigger_count_comparison(const trigger::condition& c, uint32_t count) const {
++        // CHK quantities and death-counter variables are unsigned dwords.
++        const uint32_t expected = uint32_t(c.count_n);
++		if (c.num_n == 0) return count >= expected;
++		else if (c.num_n == 1) return count <= expected;
++		else if (c.num_n == 10) return count == expected;
+ 		else return false;
+ 	}
+ 
+@@ -19314,6 +19318,7 @@
+ 		r.completed_building_counts = {};
+ 		r.completed_non_building_counts = {};
+ 		std::function<void(const unit_t*)> add_completed = [&](const unit_t* u) {
++            if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) return;
+ 			++r.completed_unit_counts[u->owner][u->unit_type->id];
+ 			if (unit_provides_space(u)) {
+ 				for (const unit_t* n : loaded_units(u)) add_completed(n);
+@@ -19321,7 +19326,7 @@
+ 			if (unit_is_carrier(u)) {
+ 				r.completed_unit_counts[u->owner][UnitTypes::Protoss_Interceptor] += u->carrier.inside_count;
+ 			} else if (unit_is_reaver(u)) {
+-				r.completed_unit_counts[u->owner][UnitTypes::Protoss_Reaver] += u->carrier.inside_count;
++				r.completed_unit_counts[u->owner][UnitTypes::Protoss_Scarab] += u->reaver.inside_count;
+ 			}
+ 			if (ut_worker(u) && u->worker.powerup) {
+ 				if (unit_is(u->worker.powerup, UnitTypes::Powerup_Flag)) add_completed(u->worker.powerup);
+@@ -19335,7 +19340,7 @@
+ 			else if (u->unit_type->group_flags & GroupFlags::Building) ++r.completed_building_counts[u->owner];
+ 		};
+ 		for (const unit_t* u : find_units(loc.area)) {
+-			if (ut_turret(u)) continue;
++			if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) continue;
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+ 
+ 			++r.unit_counts[u->owner][u->unit_type->id];
+@@ -19366,9 +19371,11 @@
+ 		case 2: // command
+ 			return trigger_count_comparison(c, trigger_command_count(st, owner, c.group, c.unit_id, c.num_n != 1));
+ 		case 3: // bring
++            if (c.location < 1 || size_t(c.location) > st.locations.size()) return false;
+ 			return trigger_count_comparison(c, trigger_command_count(trigger_bring_count(st.locations.at(c.location - 1)), owner, c.group, c.unit_id, c.num_n != 1));
+ 		case 4: { // accumulate: minerals, gas, or both
+-			int count = 0;
++            if (c.extra_n < 0 || c.extra_n > 2) return false;
++			uint32_t count = 0;
+ 			for (int p : trigger_players(owner, c.group)) {
+ 				if (c.extra_n == 0 || c.extra_n == 2) count += st.current_minerals[p];
+ 				if (c.extra_n == 1 || c.extra_n == 2) count += st.current_gas[p];
+@@ -19376,17 +19383,47 @@
+ 			return trigger_count_comparison(c, count);
+ 		}
+ 		case 12: // elapsed time
+-			return trigger_count_comparison(c, st.current_frame / 24);
++			return trigger_count_comparison(c, st.current_frame / 16);
+ 		case 14: // opponents
+ 			return trigger_count_comparison(c, trigger_opponent_count(owner, c.group));
+ 		case 23: return false; // never
+ 		case 22: // always
+ 			return true;
+ 		default:
+-			error("unknown trigger condition %d\n", c.type);
++			// Unsupported/extended conditions must not crash a running scenario.
+ 			return false;
+ 		}
+ 	}
++
++    // Add actual completed ammunition units, not just display counters. Used
++    // by UMS action 53 and CHK/UPRP initial hangar contents.
++    void trigger_add_unit_hangar(unit_t* parent, uint32_t amount) {
++        if (!parent || unit_dying(parent) || u_hallucination(parent)) return;
++        const bool carrier = unit_is_carrier(parent);
++        if (!carrier && !unit_is_reaver(parent)) return;
++        const size_t capacity = carrier ? unit_max_interceptor_count(parent) : unit_max_scarab_count(parent);
++        const size_t count = carrier ? unit_interceptor_count(parent) : unit_scarab_count(parent);
++        if (count >= capacity) return;
++        amount = std::min<uint32_t>(amount, uint32_t(capacity - count));
++        const auto* type = get_unit_type(carrier ? UnitTypes::Protoss_Interceptor : UnitTypes::Protoss_Scarab);
++        for (uint32_t i = 0; i < amount; ++i) {
++            unit_t* child = create_unit(type, parent->sprite->position, parent->owner);
++            if (!child) break;
++            child->fighter.parent = parent;
++            finish_building_unit(child);
++            complete_unit(child);
++            hide_unit(child);
++            set_unit_order(child, get_order_type(Orders::Nothing));
++            child->fighter.is_outside = false;
++            if (carrier) {
++                parent->carrier.inside_units.push_front(*child);
++                ++parent->carrier.inside_count;
++            } else {
++                parent->reaver.inside_units.push_front(*child);
++                ++parent->reaver.inside_count;
++            }
++        }
++    }
+ 
+ 	unit_t* trigger_create_unit(const unit_type_t* unit_type, xy pos, int owner) {
+ 		if (~unit_type->staredit_availability_flags & 2) return nullptr;
+@@ -19553,6 +19590,15 @@
+ 	};
+ 
+ 	bool execute_trigger_action(execute_trigger_struct& ets, int owner, running_trigger& rt, running_trigger::action& ra, const trigger::action& a) {
++        // Locations and concrete unit IDs are untrusted map data. Guard the
++        // core handlers before indexing; unsupported extensions remain inert.
++        if (a.type == 25 || a.type == 38 || a.type == 44 || a.type == 46 || a.type == 52) {
++            if (a.location < 1 || size_t(a.location) > st.locations.size()) return true;
++        }
++        if ((a.type == 38 || a.type == 46) && (a.group2_n < 1 || size_t(a.group2_n) > st.locations.size())) return true;
++        if (a.type == 44 && (a.extra_n < 0 || a.extra_n >= 228)) return true;
++        // A player's first result in a pass takes precedence.
++        if ((a.type == 1 || a.type == 2 || a.type == 56) && ets.victory_state[owner]) return true;
+ 		switch (a.type) {
+ 		case 1: // victory
+ 			if (st.players[owner].controller == player_t::controller_occupied || st.players[owner].controller == player_t::controller_computer_game) {
+@@ -19564,6 +19610,10 @@
+ 				ets.victory_state[owner] = 2;
+ 			}
+ 			return true;
++        case 56: // settled together with the other players' results at end of pass
++            if (st.players[owner].controller == player_t::controller_occupied || st.players[owner].controller == player_t::controller_computer_game)
++                ets.victory_state[owner] = 5;
++            return true;
+ 		case 3: // preserve trigger
+ 			rt.flags |= 4;
+ 			return true;
+@@ -19579,6 +19629,7 @@
+ 			ra.flags |= 1;
+ 			return false;
+ 		case 7: // transmission: present once and resume this action after its wait
++            if (rt.flags & 0x10) return true;
+             // Zero-wait transmissions highlight units, often with a rescue sound.
+             // Set To 0 must not join an unrelated dialogue wait (Tarsonis handover).
+             if (!a.group2_n && (a.num_n == 7 || !a.sound_index)) { on_scenario_action(owner, a); return true; }
+@@ -19591,9 +19642,11 @@
+ 			return false;
+ 		case 5: case 6: case 8: case 9: case 10: case 12: case 17:
+ 		case 11: case 13: case 14: case 23: case 28: case 43:
++		case 18: case 19: case 20: case 21: case 29:
++        case 33: case 34: case 35: case 36: case 37: case 40:
+ 		case 30: case 31: case 32: case 39: case 42:
+ 		case 27: case 41: case 45: case 48: case 49: case 50: case 51:
+-		case 54: case 55: case 57:
++		case 53: case 54: case 55: case 57:
+ 			on_scenario_action(owner, a);
+ 			return true;
+ 		case 15: case 16: // AI script, optionally at a location
+@@ -19636,15 +19689,15 @@
+ 					if (unit_dying(u)) continue;
+ 
+ 					if (u->owner != p) continue;
+-					if (uid == 229) kill_unit(u);
++					if (uid == 229) trigger_kill_unit(u);
+ 					else if (uid == 230) {
+-						if (u->unit_type->group_flags & GroupFlags::Men) kill_unit(u);
++						if (u->unit_type->group_flags & GroupFlags::Men) trigger_kill_unit(u);
+ 					} else if (uid == 231) {
+-						if (u->unit_type->group_flags & GroupFlags::Building) kill_unit(u);
++						if (u->unit_type->group_flags & GroupFlags::Building) trigger_kill_unit(u);
+ 					} else if (uid == 232) {
+-						if (u->unit_type->group_flags & GroupFlags::Factory) kill_unit(u);
++						if (u->unit_type->group_flags & GroupFlags::Factory) trigger_kill_unit(u);
+ 					} else {
+-						if (unit_is(u, (UnitTypes)uid)) kill_unit(u);
++						if (unit_is(u, (UnitTypes)uid)) trigger_kill_unit(u);
+ 					}
+ 				}
+ 			}
+@@ -19671,7 +19724,7 @@
+ 					}
+ 					if (!ok) continue;
+ 					hide_unit(u);
+-					kill_unit(u);
++					trigger_kill_unit(u);
+ 				}
+ 			}
+ 			return true;
+@@ -19679,16 +19732,17 @@
+ 			//for (int p : trigger_players(owner, a.group_n)) {
+ 			if (true) {
+ 				int uid = a.extra_n;
+-				std::function<void(unit_t*)> proc = [&](unit_t* u) {
++				int removed = 0;
++				std::function<void(unit_t*, bool)> proc = [&](unit_t* u, bool additional) {
+ 					if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) return;
+ 
+ 					if (unit_provides_space(u)) {
+ 						for (unit_t* n : loaded_units(u)) {
+-							proc(n);
++							proc(n, true);
+ 						}
+ 					}
+ 					if (ut_worker(u) && u->worker.powerup) {
+-						proc(u->worker.powerup);
++						proc(u->worker.powerup, true);
+ 					}
+ 
+ 					if (ut_turret(u)) return;
+@@ -19707,14 +19761,18 @@
+ 						if (unit_is(u, (UnitTypes)uid)) ok = true;
+ 					}
+ 					if (!ok) return;
++                    if (!additional) ++removed;
+ 					hide_unit(u);
+-					kill_unit(u);
++					trigger_kill_unit(u);
+ 
+ 				};
+ 				// End the spatial query before hide/remove mutates its index.
+ 				a_vector<unit_t*> targets;
+ 				for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) targets.push_back(u);
+-				for (unit_t* u : targets) proc(u);
++                for (unit_t* u : targets) {
++                    if (a.num_n && removed >= a.num_n) break;
++                    proc(u, false);
++                }
+ 			}
+ 			return true;
+ 		case 26: // set resources
+@@ -19789,7 +19847,7 @@
+ 				// Retail campaign records also encode a single creation as zero
+ 				// (for example Duran's entrance in Brood War Terran 7).
+ 				for (int i = 0; i != std::max(1, a.num_n); ++i) {
+-					trigger_create_unit(ut, pos, p);
++					if (auto* u = trigger_create_unit(ut, pos, p)) apply_scenario_unit_properties(u, a.group2_n);
+ 				}
+ 			}
+ 			return true;
+@@ -19827,13 +19885,18 @@
+ 				}
+ 			}
+ 			return true;
+-		case 52: // set unit resources
++		case 52: { // modify resource sources, with the encoded unit-count limit
++            int changed = 0;
+ 			for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) {
++                if (unit_dying(u) || !ut_resource(u)) continue;
++                if (a.num_n && changed >= a.num_n) break;
+ 				if (!trigger_players_pred(owner, a.group_n, u->owner)) continue;
+ 				if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) continue;
+ 				set_unit_resources(u, a.group2_n);
+-			}
+-			return true;
++                ++changed;
++			}
++			return true;
++        }
+ 		default:
+ 			// Unknown or newer (e.g. Remastered) trigger action: skip it and continue
+ 			// rather than aborting the whole game, so such maps still run.
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -81,24 +81,41 @@
+ 	bool scenario_units_paused() const override { return units_paused; }
+ 	static unsigned u32(const uint8_t* p) { return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24; }
+ 	void campaign_tick() {
+-        if(!timer_paused&&countdown_ms>0) countdown_ms=std::max(0,countdown_ms-42);
++        // Classic trigger time is sixteen simulation frames per game second,
++        // independently of wall-clock game speed. Preserve millisecond storage
++        // for old native saves and the existing presentation interface.
++        if (!timer_paused && countdown_ms > 0 && (st.current_frame + 1) % 16 == 0) {
++            countdown_ms = std::max(0, countdown_ms - 1000);
++            if (!countdown_ms) st.trigger_timer = 1;
++        }
+         if(!units_paused)ai_tick();
+     }
+     void on_scenario_kill(int owner,const unit_t* u) override {
+         play_ui::on_scenario_kill(owner,u);
+         if(owner<0||owner>=8||owner==u->owner||ut_turret(u)||u_hallucination(u))return;
+-        ++kills[owner][int(u->unit_type->id)];++kills[owner][229];
+-        ++kills[owner][ut_building(u)?231:230];
+-        if(u->unit_type->group_flags&GroupFlags::Factory)++kills[owner][232];
++        scenario_increment_counter(kills[owner][int(u->unit_type->id)]);scenario_increment_counter(kills[owner][229]);
++        scenario_increment_counter(kills[owner][ut_building(u)?231:230]);
++        if(u->unit_type->group_flags&GroupFlags::Factory)scenario_increment_counter(kills[owner][232]);
++    }
++    void trigger_kill_unit(unit_t* u) override {
++        // Trigger kills are scripted removals, not combat deaths. Mark cargo
++        // too, because its actual destruction can be deferred to later frames.
++        std::function<void(unit_t*)> mark = [&](unit_t* n) {
++            counted_deaths.insert(get_unit_id(n).raw_value);
++            scored_losses.insert(get_unit_id(n).raw_value);
++            if (unit_provides_space(n)) for (auto* child : loaded_units(n)) mark(child);
++        };
++        mark(u);
++        kill_unit(u);
+     }
+     void on_kill_unit(unit_t* u) override {
+ 
+         play_ui::on_kill_unit(u);
+         if(u->owner>=12||ut_turret(u)||u_hallucination(u)||us_hidden(u)||(!u_completed(u)&&u->hp!=0_fp8))return;
+         if(!counted_deaths.insert(get_unit_id(u).raw_value).second)return;
+-        ++deaths[u->owner][int(u->unit_type->id)];++deaths[u->owner][229];
+-        ++deaths[u->owner][ut_building(u)?231:230];
+-        if(u->unit_type->group_flags&GroupFlags::Factory)++deaths[u->owner][232];
++        scenario_increment_counter(deaths[u->owner][int(u->unit_type->id)]);scenario_increment_counter(deaths[u->owner][229]);
++        scenario_increment_counter(deaths[u->owner][ut_building(u)?231:230]);
++        if(u->unit_type->group_flags&GroupFlags::Factory)scenario_increment_counter(deaths[u->owner][232]);
+     }
+     // Scenario counters can belong to unused player slots. Campaign maps use
+     // those slots as variables (Dylarian's fourth platform is Player 4).
+@@ -111,45 +128,112 @@
+         else for(int p:trigger_players(owner,group))result.push_back(p);
+         return result;
+     }
+-    int scenario_score(int p,int type) const {
+-        int v=0;
+-        if(type==0||type==1||type==3)v+=st.unit_score[p];
+-        if(type==0||type==2||type==3)v+=st.building_score[p];
+-        if(type==0||type==4||type==6)v+=score_kills[p];
+-        if(type==0||type==5||type==6)v+=score_razings[p];
+-        return v+scores[p][std::max(0,std::min(7,type))];
+-    }
+-    int on_scenario_condition(int owner,const trigger::condition& c) const override {
+-        if(c.type==1)return trigger_count_comparison(c,countdown_ms/1000);
+-        if(c.type==11 && c.extra_n>=0 && c.extra_n<256)return switches[c.extra_n]==(c.num_n==2);
+-        if(c.type==5){int total=0;if(c.unit_id<0||c.unit_id>=233)return 0;for(int p:scenario_counter_players(owner,c.group))if(p<8)total+=kills[p][c.unit_id];return trigger_count_comparison(c,total);}
+-        if(c.type==15){int total=0;if(c.unit_id<0||c.unit_id>=233)return 0;for(int p:scenario_counter_players(owner,c.group))total+=deaths[p][c.unit_id];return trigger_count_comparison(c,total);}
+-        if(c.type==21){int total=0;for(int p:scenario_counter_players(owner,c.group))total+=scenario_score(p,c.extra_n);return trigger_count_comparison(c,total);}
+-        if(c.type==7||c.type==17){
+-            if(c.location<1||size_t(c.location)>st.locations.size())return 0;
+-            auto counts=trigger_bring_count(st.locations[c.location-1]);
+-            int own=trigger_command_count(counts,owner,owner,c.unit_id,false);
+-            for(int p=0;p<8;++p)if(player_slot_active(p)){
+-                int other=trigger_command_count(counts,owner,p,c.unit_id,false);
+-                if(c.type==7?other>own:other<own)return 0;
+-            }return 1;
++    // Preserve dword counter bits inside the existing serialized int arrays.
++    static int scenario_counter_bits(uint32_t value) {
++        static_assert(sizeof(int) == sizeof(uint32_t), "scenario counters need 32 bits");
++        int result; memcpy(&result, &value, sizeof(result)); return result;
++    }
++    static uint32_t scenario_modify_counter(uint32_t value, int modifier, uint32_t amount) {
++        if (modifier == 7) return amount;
++        if (modifier == 8) return value + amount;
++        if (modifier == 9) return value > amount ? value - amount : 0;
++        return value;
++    }
++    static void scenario_increment_counter(int& value) {
++        value = scenario_counter_bits(uint32_t(value) + 1);
++    }
++    uint32_t scenario_score_base(int p, int type) const {
++        uint32_t value = 0;
++        if (type == 0 || type == 1 || type == 3) value += uint32_t(st.unit_score[p]);
++        if (type == 0 || type == 2 || type == 3) value += uint32_t(st.building_score[p]);
++        if (type == 0 || type == 4 || type == 6) value += uint32_t(score_kills[p]);
++        if (type == 0 || type == 5 || type == 6) value += uint32_t(score_razings[p]);
++        return value;
++    }
++    uint32_t scenario_score(int p, int type) const {
++        if (p < 0 || p >= 12 || type < 0 || type >= 8) return 0;
++        return scenario_score_base(p, type) + uint32_t(scores[p][type]);
++    }
++    uint32_t scenario_resources(int p, int type) const {
++        uint32_t value = 0;
++        if (type == 0 || type == 2) value += uint32_t(st.current_minerals[p]);
++        if (type == 1 || type == 2) value += uint32_t(st.current_gas[p]);
++        return value;
++    }
++    template<typename Value> bool scenario_extreme(int owner, bool most, const Value& value) const {
++        const uint32_t current = value(owner);
++        for (int p = 0; p < 8; ++p) if (player_slot_active(p)) {
++            const uint32_t other = value(p);
++            if (most ? other > current : other < current) return false;
++        }
++        return true; // ties satisfy the editor's Most/Least conditions
++    }
++    int on_scenario_condition(int owner, const trigger::condition& c) const override {
++        if (c.type == 1) return trigger_count_comparison(c, countdown_ms / 1000);
++        if (c.type == 11) return c.extra_n >= 0 && c.extra_n < 256 && (c.num_n == 2 || c.num_n == 3)
++            && switches[c.extra_n] == (c.num_n == 2);
++        if (c.type == 5 || c.type == 15) {
++            if (c.unit_id < 0 || c.unit_id >= 233) return 0;
++            uint32_t total = 0;
++            for (int p : scenario_counter_players(owner, c.group)) {
++                if (c.type == 15) total += c.unit_id == 229 ? uint32_t(deaths[p][230]) + uint32_t(deaths[p][231]) : uint32_t(deaths[p][c.unit_id]);
++                else if (p < 8) total += uint32_t(kills[p][c.unit_id]);
++            }
++            return trigger_count_comparison(c, total);
++        }
++        if (c.type == 21) {
++            if (c.extra_n < 0 || c.extra_n >= 8) return 0;
++            uint32_t total = 0;
++            for (int p : scenario_counter_players(owner, c.group)) total += scenario_score(p, c.extra_n);
++            return trigger_count_comparison(c, total);
++        }
++        if (c.type == 6 || c.type == 16) {
++            if (c.unit_id < 0 || c.unit_id > 232 || c.unit_id == 228) return 0;
++            return scenario_extreme(owner, c.type == 6, [&](int p) { return uint32_t(trigger_command_count(st, owner, p, c.unit_id, true)); });
++        }
++        if (c.type == 7 || c.type == 17) {
++            if (c.location < 1 || size_t(c.location) > st.locations.size() || c.unit_id < 0 || c.unit_id > 232 || c.unit_id == 228) return 0;
++            const auto counts = trigger_bring_count(st.locations[c.location - 1]);
++            return scenario_extreme(owner, c.type == 7, [&](int p) { return uint32_t(trigger_command_count(counts, owner, p, c.unit_id, true)); });
++        }
++        if (c.type == 8 || c.type == 18) {
++            if (c.unit_id < 0 || c.unit_id >= 233) return 0;
++            return scenario_extreme(owner, c.type == 8, [&](int p) { return uint32_t(kills[p][c.unit_id]); });
++        }
++        if (c.type == 9 || c.type == 19) {
++            if (c.extra_n < 0 || c.extra_n >= 8) return 0;
++            return scenario_extreme(owner, c.type == 9, [&](int p) { return scenario_score(p, c.extra_n); });
++        }
++        if (c.type == 10 || c.type == 20) {
++            if (c.extra_n < 0 || c.extra_n > 2) return 0;
++            return scenario_extreme(owner, c.type == 10, [&](int p) { return scenario_resources(p, c.extra_n); });
+         }
+         return -1;
+     }
+-    void campaign_create(int owner,const trigger::action& a) {
+-        if(a.location<1||size_t(a.location)>st.locations.size()||a.extra_n<0||a.extra_n>=228)return;
+-        const auto& loc=st.locations[a.location-1];xy pos=(loc.area.from+loc.area.to)/2;
+-        for(int p:trigger_players(owner,a.group_n)) for(int i=0;i<std::max(1,a.num_n);++i) {
+-            auto* u=trigger_create_unit(get_unit_type(UnitTypes(a.extra_n)),pos,p);if(!u)continue;
+-            // Legacy campaign actions use count 0 for one unit and no UPRP flag.
+-            if(!(a.flags&8)||a.group2_n<1||a.group2_n>64||properties.size()<size_t(a.group2_n)*20)continue;
+-            auto* b=&properties[(a.group2_n-1)*20];int valid=b[0]|b[1]<<8,data=b[2]|b[3]<<8,flags=b[14]|b[15]<<8;
+-            if(data&2)set_unit_hp(u,std::max(1_fp8,u->unit_type->hitpoints*std::min<int>(100,b[5])/100));
+-            if(data&4)set_unit_shield_points(u,fp8::integer(u->unit_type->shield_points*std::min<int>(100,b[6])/100));
+-            if(data&8)set_unit_energy(u,unit_max_energy(u)*std::min<int>(100,b[7])/100);
+-            if(data&16)set_unit_resources(u,u32(b+8));
+-            apply_map_unit_flags(u,valid,flags);
+-            if(valid&8 && flags&8)make_unit_hallucination(u);
++    void apply_scenario_unit_properties(unit_t* u, int slot) override {
++        // Retail accepts a valid UPRP slot on either Create action, independent
++        // of editor-only flags. The resource/hangar fields are narrowed by 1.16.1.
++        if (!u || slot < 1 || slot > 64 || properties.size() < size_t(slot) * 20) return;
++        const auto* b = &properties[(slot - 1) * 20];
++        const int valid = b[0] | b[1] << 8, data = b[2] | b[3] << 8, flags = b[14] | b[15] << 8;
++        if (data & 2) set_unit_hp(u, std::max(fp8::from_raw(1), u->unit_type->hitpoints * std::min<int>(100,b[5]) / 100));
++        if (data & 4) set_unit_shield_points(u, fp8::integer(u->unit_type->shield_points * std::min<int>(100,b[6]) / 100));
++        if (data & 8) set_unit_energy(u, unit_max_energy(u) * std::min<int>(100,b[7]) / 100);
++        if (data & 16) set_unit_resources(u, u32(b + 8) & 0xffffu);
++        apply_map_unit_flags(u, valid, flags);
++        if ((valid & 8) && (flags & 8)) make_unit_hallucination(u);
++        if (data & 32) trigger_add_unit_hangar(u, b[12]);
++    }
++    void campaign_create(int owner, const trigger::action& a) {
++        if (a.location < 1 || size_t(a.location) > st.locations.size() || a.extra_n < 0 || a.extra_n >= 228) return;
++        const auto& loc = st.locations[a.location - 1];
++        const xy pos = (loc.area.from + loc.area.to) / 2;
++        const auto* type = get_unit_type(UnitTypes(a.extra_n));
++        for (int p : trigger_players(owner, a.group_n)) {
++            if (unit_is_mineral_field(type) || unit_is(type, UnitTypes::Resource_Vespene_Geyser)) p = 11;
++            // Original campaign records also encode a single creation as zero.
++            for (int i = 0; i < std::max(1, a.num_n); ++i)
++                if (auto* u = trigger_create_unit(type, pos, p)) apply_scenario_unit_properties(u, a.group2_n);
+         }
+     }
+ 	int sound_duration(int index) {
+@@ -172,14 +256,21 @@
+             if(a.num_n==4)value=true;else if(a.num_n==5)value=false;else if(a.num_n==6)value=!value;
+             else if(a.num_n==11){ai_random=ai_random*1664525u+1013904223u;value=bool(ai_random>>31);}return 0;
+         }
+-        if(a.type==14){int time=int(std::min<int64_t>(int64_t(std::max(0,a.time_n))*1000,2147483000));
+-            if(a.num_n==7)countdown_ms=time;else if(a.num_n==8)countdown_ms=int(std::min<int64_t>(int64_t(countdown_ms)+time,2147483000));else if(a.num_n==9)countdown_ms=std::max(0,countdown_ms-time);return 0;}
++        if (a.type == 14) {
++            const uint64_t amount = uint64_t(uint32_t(a.time_n)) * 1000;
++            constexpr uint64_t maximum = 359999000;
++            if (a.num_n == 7) countdown_ms = int(std::min(maximum, amount));
++            else if (a.num_n == 8) countdown_ms = int(std::min(maximum, uint64_t(countdown_ms) + amount));
++            else if (a.num_n == 9) countdown_ms = amount >= uint64_t(countdown_ms) ? 0 : countdown_ms - int(amount);
++            if (!countdown_ms) st.trigger_timer = 1;
++            return 0;
++        }
+         if(a.type==11){campaign_create(owner,a);return 0;}
+         if(a.type==23||a.type==43){
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+             a_vector<unit_t*> targets;
+             for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&trigger_unit_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
+-            int n=0;for(auto* u:targets){if(a.type==23){if(a.num_n && n++>=a.num_n)break;kill_unit(u);}else{bool value=a.num_n==4||(a.num_n==6&&!u_invincible(u));u_set_status_flag(u,unit_t::status_flag_invincible,value);}}return 0;
++            int n=0;for(auto* u:targets){if(a.type==23){if(a.num_n && n++>=a.num_n)break;trigger_kill_unit(u);}else{bool value=a.num_n==4||(a.num_n==6&&!u_invincible(u));u_set_status_flag(u,unit_t::status_flag_invincible,value);}}return 0;
+         }
+         if(a.type==39||a.type==42){
+             if(a.location<1||size_t(a.location)>st.locations.size())return 0;
+@@ -217,14 +308,35 @@
+             }return 0;
+         }
+         if(a.type==54||a.type==55){timer_paused=a.type==54;return 0;}
+-        if(a.type==45||a.type==27){
+-            for(int p:scenario_counter_players(owner,a.group_n)){
+-                if(a.extra_n<0 || a.extra_n>=(a.type==45?233:8))continue;
+-                int& value=a.type==45?deaths[p][a.extra_n]:scores[p][a.extra_n];
+-                if(a.num_n==7)value=a.group2_n;
+-                else if(a.num_n==8)value=int(std::min<int64_t>(2147483647,int64_t(value)+a.group2_n));
+-                else if(a.num_n==9)value=std::max(0,value-a.group2_n);
+-            }return 0;
++        if (a.type == 45 || a.type == 27) {
++            for (int p : scenario_counter_players(owner, a.group_n)) {
++                if (a.extra_n < 0 || a.extra_n >= (a.type == 45 ? 233 : 8)) continue;
++                if (a.type == 45) {
++                    if (a.extra_n == 229) continue; // Any Unit is the sum of Men and Buildings lost.
++                    auto& value = deaths[p][a.extra_n];
++                    value = scenario_counter_bits(scenario_modify_counter(uint32_t(value), a.num_n, uint32_t(a.group2_n)));
++                } else {
++                    const uint32_t desired = scenario_modify_counter(scenario_score(p, a.extra_n), a.num_n, uint32_t(a.group2_n));
++                    scores[p][a.extra_n] = scenario_counter_bits(desired - scenario_score_base(p, a.extra_n));
++                }
++            }
++            return 0;
++        }
++        if (a.type == 53) {
++            if (a.location < 1 || size_t(a.location) > st.locations.size()) return 0;
++            const auto& loc = st.locations[a.location - 1];
++            a_vector<unit_t*> targets;
++            for (auto* u : find_units(loc.area)) {
++                if (unit_dying(u) || ut_turret(u) || (!unit_is_carrier(u) && !unit_is_reaver(u))) continue;
++                if (trigger_unit_pred(owner, u, a.group_n, a.extra_n) && unit_is_at_elevation_flags(u, loc.elevation_flags)) targets.push_back(u);
++            }
++            int count = 0;
++            for (auto* u : targets) {
++                if (a.num_n && count >= a.num_n) break;
++                trigger_add_unit_hangar(u, uint32_t(a.group2_n));
++                ++count;
++            }
++            return 0;
+         }
+         if(a.type==57){
+             auto alliances=st.alliances[owner];

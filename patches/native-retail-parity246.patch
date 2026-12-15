@@ -1,0 +1,177 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -226,6 +226,7 @@
+ 	bool retail_parity243 = true;
+ 	bool retail_parity244 = true;
+ 	bool retail_parity245 = true;
++    bool retail_parity246 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -234,6 +235,7 @@
+     bool remastered_replay159 = false;
+     bool remastered_scv159 = false;
+     bool retail_morph_motion203 = false;
++    bool pc_commands246 = false; // PC recording or live PC LAN, neither supports game saves.
+     bool team_game = false;
+     // Immutable custom/multiplayer setup. Campaigns retain zero/classic rules.
+     unsigned match_options113 = 0;
+@@ -6974,6 +6976,10 @@
+     bool zerg_birth_pending244(const unit_t* u) const {
+         return stock_rules244() && !u_completed(u) && u->order_type
+             && u->order_type->id == Orders::ZergBirth;
++    }
++
++    bool stock_rules246() const {
++        return game_st.retail_parity246 && stock_rules245();
+     }
+ 
+     bool stock_rules245() const {
+@@ -14999,15 +15005,16 @@
+ 		return false;
+ 	}
+ 
+-	void unburrow_unit(unit_t* u) {
+-		// Lurkers retain their burrowed flag until the animation signals completion.
+-		// Reissuing this order must neither restart that animation nor enqueue a
+-		// second transition behind an uninterruptible attack/burrow animation.
+-		if (u->order_type->id == Orders::Unburrowing) return;
+-		if (unit_is(u, UnitTypes::Zerg_Lurker) && !u_burrowed(u)
+-			&& u->order_type->id != Orders::Burrowing) return;
+-		for (const order_t* order : ptr(u->order_queue))
+-			if (order->order_type->id == Orders::Unburrowing) return;
++	void unburrow_unit(unit_t* u, bool command = false) {
++		// PC 4c1b0b -> 4e97c0 reissues even an active Lurker transition.
++		// Keep repeated Android taps, scripts and native recordings idempotent.
++		if (!(command && game_st.pc_commands246 && stock_rules246())) {
++			if (u->order_type->id == Orders::Unburrowing) return;
++			if (unit_is(u, UnitTypes::Zerg_Lurker) && !u_burrowed(u)
++				&& u->order_type->id != Orders::Burrowing) return;
++			for (const order_t* order : ptr(u->order_queue))
++				if (order->order_type->id == Orders::Unburrowing) return;
++		}
+ 		if (u->order_type->id != Orders::Burrowing && u->order_type->id != Orders::Burrowed && !unit_is(u, UnitTypes::Zerg_Lurker)) return;
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) u_set_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 		set_unit_order(u, get_order_type(Orders::Unburrowing));
+@@ -15243,8 +15250,12 @@
+             // A self-destructing unit stays targetable by projectiles already
+             // in flight until Die actually runs. A last hit in this window
+             // can still earn a kill. A cancellation during this call cannot.
++            // A triggered Spider Mine signals its explosion (bit 0) and
++            // enters Die through its order, without the lifetime-expired flag.
++            const bool mine = stock_rules246() && unit_is(u, UnitTypes::Terran_Vulture_Spider_Mine)
++                           && (u->order_signal & 1);
+             const bool pending = stock_rules245() && unit_dying(u) && !unit_dead(u)
+-                              && u_lifetime_expired(u) && (u->user_action_flags & 4);
++                              && (mine || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
+             cancel_damaged_building223(u, source_unit);
+             if ((unit_dying(u) && !pending) || u->unit_type != before || u->hp == 0_fp8) return;
+         }
+@@ -17183,13 +17194,13 @@
+ 	}
+ 
+ 	bool initialize_flingy(flingy_t* f, const flingy_type_t* flingy_type, xy pos, int owner, direction_t heading,
+-	                      bool retain_move_target = false) {
++	                      bool retain_move_target = false, bool unit_slot = false) {
+ 		f->flingy_type = flingy_type;
+ 		f->movement_flags = 0;
+-		// 1.16.1 (496360) rebuilds the same mover during a morph. Only
+-		// the next speed and facing reset. A fresh or recycled slot must
+-		// still start clean, including when restoring a saved game.
+-		if (!retain_move_target || !stock_rules244()) {
++		// 1.16.1 (496360) resets next speed and facing. Recycled unit
++		// slots keep their previous speed and velocity, just like morphs.
++		const bool reuse = unit_slot && stock_rules246();
++		if (!reuse && (!retain_move_target || !stock_rules244())) {
+ 			f->current_speed = 0_fp8;
+ 			f->velocity = {};
+ 			f->current_velocity_direction = heading;
+@@ -17203,12 +17214,10 @@
+ 
+ 		f->position = pos;
+ 		f->exact_position = to_xy_fp8(pos);
+-		// The setter returns early for an unchanged target. Clear recycled
+-		// targets first so repeated shots at one position initialize exactly
+-		// like fresh slots recreated by a saved-game load.
+-		// A retail in-place morph compares the existing destination to pos.
+-		// A stationary larva becoming an egg must not issue a new movement order.
+-		if (!retain_move_target) {
++		// The mover compares the old destination before setting flag 1.
++		// Keep coordinates across unit allocations, never a stale unit link.
++		if (reuse && !retain_move_target) f->move_target.unit = nullptr;
++		if (!retain_move_target && !reuse) {
+ 			f->move_target = {};
+ 			f->next_movement_waypoint = {};
+ 			f->next_target_waypoint = {};
+@@ -17270,6 +17279,10 @@
+ 		if (game_st.retail_parity222 && unit_is(u, UnitTypes::Hero_Torrasque) && eud198_expansion()) speed = true;
+ 		if (unit_is(u, UnitTypes::Hero_Artanis)) speed = true;
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) speed = true;
++        // An egg inherits the Hydralisk's current speed flag when morphing.
++        // Research finishing after the morph starts does not grant it to
++        // eggs retroactively. The finished Lurker has its own speed rule.
++        if (stock_rules246() && unit_is(u, UnitTypes::Zerg_Lurker_Egg)) speed = u_speed_upgrade(u);
+ 		if (cooldown != u_cooldown_upgrade(u) || speed != u_speed_upgrade(u)) {
+ 			if (cooldown) u->status_flags |= unit_t::status_flag_cooldown_upgrade;
+             else u->status_flags &= ~unit_t::status_flag_cooldown_upgrade;
+@@ -17757,7 +17770,7 @@
+ 	                          bool retain_move_target = false) {
+ 
+ 		auto ius = make_thingy_setter(iscript_unit, u);
+-		if (!initialize_flingy(u, unit_type->flingy, pos, owner, 0_dir, retain_move_target)) return false;
++		if (!initialize_flingy(u, unit_type->flingy, pos, owner, 0_dir, retain_move_target, true)) return false;
+ 
+ 		u->owner = owner;
+         u->map_owner = 0;
+@@ -18212,19 +18225,16 @@
+ 		u->user_action_flags = 0;
+ 		u->pathing_flags = 0;
+ 		u->previous_hp = 1;
+-        // A free pool slot can still contain the previous unit's strengths.
+-        // New unfinished units must start identically before/after a save;
+-        // complete_unit computes their actual strengths when production ends.
+-        u->air_strength = 0;
+-        u->ground_strength = 0;
+-        // Free pool slots retain their previous occupant's flight-repulsion
+-        // state. A saved game reconstructs free slots as zeroed objects, so
+-        // initialize all three fields before either a ground or flying unit
+-        // can reuse this slot. Flying units establish their own RNG state on
+-        // entering the repulsion grid; ground units keep an inert zero state.
+-        u->repulse_flags = 0;
+-        u->repulse_direction = 0_dir;
+-        u->repulse_index = 0;
++        // Retail allocation keeps the old strength words until completion
++        // and the four flight-repulsion bytes at CUnit +0x14c. Reusing a
++        // flight direction skips one random draw when the unit appears.
++        if (!stock_rules246()) {
++            u->air_strength = 0;
++            u->ground_strength = 0;
++            u->repulse_flags = 0;
++            u->repulse_direction = 0_dir;
++            u->repulse_index = 0;
++        }
+ 
+ 		u->building.rally = {};
+ 
+@@ -19046,7 +19056,9 @@
+ 			u->repulse_direction = direction_from_index(v & 0xff);
+ 			v = (v >> 8) & 0xf0;
+ 			if (v == 0) v = 0xf0;
+-			u->repulse_flags = v;
++			// PC 453357 merges the new high nibble before clearing bits 0..2.
++			if (stock_rules246()) u->repulse_flags |= v;
++			else u->repulse_flags = v;
+ 		}
+ 		u->repulse_flags &= ~7;
+ 		u->repulse_index = repulse_index(u->sprite->position);
+--- a/actions.h
++++ b/actions.h
+@@ -1050,7 +1050,7 @@
+ 		for (unit_t* u : selected_units(owner)) {
+ 			if (!unit_can_use_tech(u, get_tech_type(TechTypes::Burrowing), owner)) continue;
+ 			if (!ut_can_burrow(u)) continue;
+-			unburrow_unit(u);
++			unburrow_unit(u, true);
+ 			retval = true;
+ 		}
+ 		return retval;

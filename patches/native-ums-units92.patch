@@ -1,0 +1,33 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1410,6 +1410,7 @@
+ 		for (size_t i = 0; i != game_st.upgrade_types.vec.size(); ++i) {
+ 			const upgrade_type_t* up = get_upgrade_type((UpgradeTypes)i);
+ 			if (!upgrade_belongs_to(u, up->id) || !u_completed(u) || u_hallucination(u)
++                || player_is_upgrading(u->owner, up->id)
+ 			    || player_upgrade_level(u->owner, up->id) >= player_max_upgrade_level(u->owner, up->id)) continue;
+ 			bool can = unit_can_upgrade(u, up);
+ 			UnitTypes req = can ? UnitTypes::None : missing_upgrade_requirement(u->owner, up->id);
+@@ -1474,6 +1475,14 @@
+ 			card.push_back({'\x1b', "Halt Construction", C_STOP, U::None, true});
+ 			return unit_name(id);
+ 		}
++        // Research and upgrades occupy the building's command card. Keep the
++        // progress panel and its cancel chip, plus the normal Escape/Cancel slot.
++        if (ut_building(u) && (unit_is_researching(u) || unit_is_upgrading(u))) {
++            card.push_back({'\x1b', "Cancel", C_CANCEL, U::None, true,
++                TechTypes::None, UpgradeTypes::None,
++                uint16_t(unit_is_researching(u) ? 49 : 51)});
++            return unit_name(id);
++        }
+ 		bool building = ut_building(u), worker = ut_worker(u);
+ 		// Movement orders for commandable mobile units (not buildings, larvae, eggs).
+ 		if (!building && !unit_is(u, U::Zerg_Larva) && !unit_is_egg(u)) add_move_orders();
+@@ -2590,6 +2599,7 @@
+ 			                  else if (c.unit == 52) cmds.cancel_addon();
+ 			                  else if (c.unit == 24) cmds.cancel_build();
+ 			                  else if (c.unit == 32) cmds.cancel_slot(0);
++                          else if (c.unit == 49 || c.unit == 51) cmd_bare(uint8_t(c.unit));
+ 			                  else cmds.cancel_morph();
+ 			                  break;
+ 			}

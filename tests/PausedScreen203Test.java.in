@@ -1,0 +1,131 @@
+import java.util.ArrayList;
+import java.util.List;
+
+final class PausedScreen203Test {
+    // Host substitutes record the ordering around the production Canvas calls.
+    static class ColorMatrix {
+        float saturation = 1;
+        void setSaturation(float value) { saturation = value; }
+    }
+    static class ColorMatrixColorFilter {
+        final ColorMatrix matrix;
+        ColorMatrixColorFilter(ColorMatrix value) { matrix = value; }
+    }
+    static class Paint {
+        ColorMatrixColorFilter filter;
+        void setColorFilter(ColorMatrixColorFilter value) { filter = value; }
+    }
+    static class Canvas {
+        final List<String> events = new ArrayList<>();
+        int saveLayer(Object bounds, Paint paint) {
+            check(bounds == null && paint.filter.matrix.saturation == 0, "Full desaturation layer");
+            events.add("save");
+            return 7;
+        }
+        void restoreToCount(int count) {
+            check(count == 7, "Restore exact Canvas state");
+            events.add("restore");
+        }
+    }
+    static class NativeBridge {
+        static int replayPaused, paused;
+        static int value(int key, int index) {
+            if (key == 46) return replayPaused;
+            if (key == 54) return paused;
+            throw new AssertionError("Unexpected value " + key);
+        }
+    }
+    static class RoomMatch {
+        boolean playing, closed, localPaused, remotePaused;
+        long barrier = -1;
+        int humans=2;
+        int activeHumanPlayers204(){return humans;}
+        // TRANSPORT_METHOD
+    }
+    boolean activeGame = true, replayGame, failDraw;
+    String page = "game", modal = "";
+    int lastOutcome;
+    static class Pc { int humans=2; int activeHumanPlayers204(){return humans;} }
+    Pc scrClient200;
+    RoomMatch nearby;
+    static int checks;
+    static void check(boolean pass, String message) {
+        ++checks;
+        if (!pass) throw new AssertionError(message);
+    }
+    void renderCanvas(Canvas canvas, double delta) {
+        canvas.events.add("draw");
+        if (failDraw) throw new IllegalStateException();
+    }
+    static final Paint PAUSE_FILTER203 = pauseFilter203();
+    // SURFACE_METHODS
+    void run() {
+        check(!pausedPicture203(), "Solo running");
+        modal = "menu";
+        check(!pausedPicture203(), "Solo stays in color with menu open");
+        NativeBridge.paused=1;check(!pausedPicture203(),"Solo game explicitly paused");NativeBridge.paused=0;
+        modal = "diplomacy151";
+        check(!pausedPicture203(), "Live solo diplomacy stays in color");
+        modal = "observer-stats159";
+        check(!pausedPicture203(), "Live observer stats stay in color");
+        scrClient200 = new Pc();
+        for (String menu : List.of("", "menu", "options")) {
+            modal = menu;
+            NativeBridge.paused = 0;
+            check(!pausedPicture203(), "LAN menu while match is still running");
+            NativeBridge.paused = 1;
+            check(pausedPicture203(), "Host-confirmed LAN pause with or without menu");
+        }
+        scrClient200.humans=1;check(!pausedPicture203(),"Last PC peer left");
+        scrClient200 = null;
+        nearby = new RoomMatch();
+        nearby.playing = true;
+        NativeBridge.paused = 0;
+        check(!pausedPicture203(), "Private multiplayer menu while running");
+        nearby.remotePaused = true;
+        check(pausedPicture203(), "Remote transport pause");
+        nearby.humans=1;check(!pausedPicture203(),"One active human with computers or spectators");
+        nearby.humans=2;
+        nearby.barrier = 6;
+        check(!pausedPicture203(), "In-flight barrier still advances");
+        nearby.barrier = -1;
+        nearby.remotePaused = false;
+        nearby.localPaused = true;
+        check(pausedPicture203(), "Local transport pause");
+        nearby.closed = true;
+        check(!pausedPicture203(), "Closed transport");
+        nearby = null;
+        replayGame = true;
+        modal = "";
+        check(!pausedPicture203(), "Replay playing");
+        NativeBridge.replayPaused = 1;
+        check(!pausedPicture203(), "Replay paused in color");
+        NativeBridge.replayPaused = 0;
+        modal = "menu";
+        check(!pausedPicture203(), "Replay menu in color");
+        lastOutcome = 1;
+        check(!pausedPicture203(), "Result is in color");
+        lastOutcome = 0;
+        page = "main";
+        check(!pausedPicture203(), "Main is in color");
+        page = "game";
+        activeGame = false;
+        check(!pausedPicture203(), "Inactive match is in color");
+        Canvas canvas = new Canvas();
+        drawLegacyFrame203(canvas, 16, false);
+        drawLegacyFrame203(canvas, 16, true);
+        drawLegacyFrame203(canvas, 16, false);
+        check(canvas.events.equals(List.of("draw","save","draw","restore","draw")), "Full-frame Canvas pause and resume");
+        failDraw = true;
+        canvas.events.clear();
+        try {
+            drawLegacyFrame203(canvas, 16, true);
+            throw new AssertionError("Missing draw failure");
+        } catch (IllegalStateException expected) { }
+        check(canvas.events.equals(List.of("save","draw","restore")), "Filter restored on failure");
+    }
+    public static void main(String[] args) {
+        new PausedScreen203Test().run();
+        System.out.println(checks + " state and Canvas assertions passed");
+    }
+}

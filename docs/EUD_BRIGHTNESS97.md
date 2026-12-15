@@ -1,0 +1,13 @@
+# World brightness and raw shield bytes
+
+HeroCraft writes the classic `GameBrightness` word at `0x657A9C`. The low byte controls world shading; the other three bytes remain preserved padding for EUD arithmetic. Masked writes and schema 10 snapshots retain the complete word. Older snapshots and new maps start at 31.
+
+The verified 1.16.1 routine at `0x47FC50` reads the byte at `0x47FC75`, halves that original byte at `0x47FC98` for explored terrain, and stores the unhalved value for visible terrain. The native renderer uses the imported `dark.pcx` palette: visible tiles use `B`, explored tiles use `B>>1`, and unexplored tiles use zero. Each resulting palette index is bounded independently; values above 31 use the black level rather than reading outside the palette. Thus raw 32–63 still produce valid explored levels 16–31. The app's smooth fog interpolation remains in use at boundaries.
+
+The authored brightness affects world terrain and sprites even when local fog presentation is disabled. It does not change exploration, visibility, targeting, last-seen structures, or the independent minimap. Rendering does not alter canonical state. Non-EUD games retain their existing presentation.
+
+Zombie Survival also writes the `units.dat` has-shield bytes at `0x6647B0`. These 228 entries preserve raw 0–255 values instead of reducing them to booleans. Native gameplay still treats zero as disabled and every nonzero value as enabled, matching the byte/nonzero test at retail `0x4026D4`. Writes affect map-local types and survive snapshots; imported data and newly loaded maps remain independent.
+
+`tests/run_eud_brightness97.py` checks all 256 brightness bytes, full native indexed framebuffers against the imported palette, independent minimap pixels, logical exploration, masked raw words, snapshots and new-map reset. `tests/run_eud_rawdat97.py` checks all 228 raw shield bytes with packed/nibble writes, native shield use, synthetic imported bytes and save/reset behavior. These are controlled native host regressions, separate from unchanged-map startup/playthrough tests and physical Android testing.
+
+`tests/inspect_brightness97_reference.py` verifies seven exact instruction witnesses against the caller-owned 1.16.1 executable, SHA256 `ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46`. It never executes or bundles that executable. The pinned primary offset reference is [eud-book GameBrightness](https://github.com/armoha/eud-book/blob/fb21c468f412ec41a61ec0b5b920516efae7eaaa/src/offsets/GameBrightness.md); the exact explored-half behavior comes from the independently inspected retail instructions.

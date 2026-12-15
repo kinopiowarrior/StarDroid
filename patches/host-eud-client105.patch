@@ -1,0 +1,20 @@
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -780,6 +780,7 @@
+     if(campaign) {
+         campaign->use_map_settings=n.use_map_settings;
+         campaign->network_scenario=n.network_scenario;
++        campaign->eud105_reset_client_context105();
+         campaign->timer_visible=n.timer_visible;
+         campaign->scenario_paused_frames=n.scenario_paused_frames;
+         campaign->scenario_boards=std::move(n.scenario_boards);
+--- a/native/replay.h
++++ b/native/replay.h
+@@ -385,6 +385,7 @@
+    std::copy_n(p.header.data()+161+i*36+11,24,row.begin());row[24]=0;
+    g_ui->rep.player_names[i]=g_ui->current_replay_state.player_name[i];
+   }
++  if(g_campaign)g_campaign->eud105_reset_client_context105();
+   const_cast<bwgame::game_state&>(g_ui->game_st).eud_archive95=r.eud_archive;
+   const_cast<bwgame::game_state&>(g_ui->game_st).eud_archive_content_hash101=r.original_archive101.empty()?0:eud_archive95::content_hash101(r.original_archive101.data(),r.original_archive101.size());
+   const_cast<bwgame::game_state&>(g_ui->game_st).eud_expansion95=p.expansion;

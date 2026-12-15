@@ -1,0 +1,30 @@
+package org.openbw.androidtest;
+final class CinematicBack111Test {
+ static int checks;
+ static void check(boolean okay,String message){++checks;if(!okay)throw new AssertionError(message);}
+ boolean profileEditing,chatEditing,replayGame,placement,multiplayerSetup;
+ String modal="",page="game";Object pendingScreen;
+ int menu,gesture,modalClosed,chatClosed,briefingLeft;
+ final Activity activity=new Activity();
+ static final class Activity {void runOnUiThread(Runnable r){r.run();}void requestAppOptions(){}}
+ void enqueue(Runnable r){r.run();}void navigate(Runnable r){r.run();}
+ void cancelProfileDialog(){}void closeChat(){++chatClosed;}void modalBack(){++modalClosed;}
+ void cancelGesture(){++gesture;}void openMenu(){++menu;}void leaveBriefing(){++briefingLeft;}
+ void nextMission(){}void finishCinematic(){}void nextStory(){}void showMain(){}void showRegistry(){}void showCampaign(){}void showNearby(){}
+__PRODUCTION_BACK__
+ static CinematicBack111Test fresh(){NativeBridge.availability=0;NativeBridge.cursor=0;NativeBridge.card="";NativeBridge.commandCount=0;return new CinematicBack111Test();}
+ public static void main(String[] args){
+  CinematicBack111Test s=fresh();NativeBridge.availability=1;s.placement=true;s.back();
+  check(NativeBridge.commandCount==1&&NativeBridge.lastCommand==2&&NativeBridge.lastKey==27&&NativeBridge.lastScan==41,"Available cinematic Back did not emit actual Escape route");
+  check(s.menu==0&&s.gesture==1&&!s.placement,"Cinematic Back opened menu or retained placement");
+  s=fresh();s.back();check(NativeBridge.commandCount==0&&s.menu==1,"Unavailable/locked cinematic did not retain normal Back menu");
+  s=fresh();s.replayGame=true;NativeBridge.availability=1;s.back();check(NativeBridge.commandCount==0&&s.menu==1,"Replay Back emitted cinematic input");
+  s=fresh();NativeBridge.cursor=1;s.placement=true;s.back();check(NativeBridge.commandCount==1&&!s.placement&&s.menu==0,"Pending target Back lost cancellation");
+  s=fresh();NativeBridge.card="Build\t0";s.back();check(NativeBridge.commandCount==1&&s.menu==0,"Build-card Back lost cancellation");
+  s=fresh();NativeBridge.availability=1;s.modal="menu";s.back();check(s.modalClosed==1&&NativeBridge.commandCount==0,"Modal Back leaked cinematic skip");
+  s=fresh();NativeBridge.availability=1;s.chatEditing=true;s.back();check(s.chatClosed==1&&NativeBridge.commandCount==0,"Chat Back leaked cinematic skip");
+  s=fresh();NativeBridge.availability=1;s.pendingScreen=new Object();s.back();check(s.menu==0&&NativeBridge.commandCount==0,"Pending screen accepted skip");
+  s=fresh();s.page="briefing";s.back();check(s.briefingLeft==1&&NativeBridge.commandCount==0,"Briefing Back navigation changed");
+  System.out.println("RESULT {\"build\":111,\"passed\":true,\"checks\":"+checks+",\"productionBackMethod\":true,\"physicalDevice\":false}");
+ }
+}

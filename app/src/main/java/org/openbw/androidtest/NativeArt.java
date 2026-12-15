@@ -2,7 +2,10 @@ package org.openbw.androidtest;
 
 import android.graphics.*;
 import java.nio.charset.Charset;
+import java.io.File;
 import java.util.*;
+import java.text.BreakIterator;
+import java.text.Normalizer;
 
 /** Original PCX, GRP, FONT, BIN and Smacker presentation, drawn by Android Canvas. */
 final class NativeArt {
@@ -16,11 +19,13 @@ final class NativeArt {
     return u16(b, p) | u16(b, p + 2) << 16;
   }
 
-  static String str(byte[] b, int p) {
+  static String str(byte[] b, int p) { return str(b, p, GameLanguage.charset()); }
+
+  static String str(byte[] b, int p, Charset charset) {
     if (p < 1 || p >= b.length) return "";
     int e = p;
     while (e < b.length && b[e] != 0) e++;
-    return new String(b, p, e - p, GameLanguage.charset());
+    return NativeScenarioText.decode(b, p, e - p, charset);
   }
 
   static String clean(String s) {
@@ -36,12 +41,20 @@ final class NativeArt {
     int count = u16(b, 0);
     if (2 + 2 * count > b.length) throw new IllegalArgumentException("Invalid string table");
     String[] out = new String[count];
-    for (int i = 0; i < count; i++) out[i] = str(b, u16(b, 2 + i * 2));
+    Charset charset = GameLanguage.tableCharset116(b, GameLanguage.charset());
+    for (int i = 0; i < count; i++) out[i] = str(b, u16(b, 2 + i * 2), charset);
     return out;
   }
 
   static final Paint PIXELS = new Paint();
-  static { setSmoothGraphics(true); }
+  private static final Paint MAP_PREVIEW136 = new Paint();
+
+  // Menu thumbnails are scaled terrain samples, not world pixels. Keep them
+  // smooth in HD even when the player's Classic pixel filter is disabled.
+  static Paint mapPreviewPaint136() {
+    return RemasteredArt.enabled() ? MAP_PREVIEW136 : PIXELS;
+  }
+  static { setSmoothGraphics(true); MAP_PREVIEW136.setFilterBitmap(true); }
 
   // One sampling policy for the battlefield and every bitmap in the interface.
   // NativeSurface changes it on the renderer thread before loading/drawing art.
@@ -64,7 +77,27 @@ final class NativeArt {
     int[] palette = new int[256];
     int width, height, stride;
 
-    PCX(byte[] b, boolean transparent, int glass) {
+    // Both retail epilogues use a plain black 640x480 screen. The script
+    // ships in the core MPQs even if the CD-only copy of Blank.pcx is absent.
+    static PCX blackStoryBackdrop(int[] palette) {
+      PCX blank = new PCX();
+      blank.palette = palette;
+      blank.width = blank.stride = 640;
+      blank.height = 480;
+      blank.image = Bitmap.createBitmap(blank.width, blank.height, Bitmap.Config.ARGB_8888);
+      blank.image.eraseColor(Color.BLACK);
+      return blank;
+    }
+
+    private PCX() {}
+
+    static int[] readPalette(byte[] data) {
+      return new PCX(data, false).palette;
+    }
+
+    // Validate the encoded rows in both paths so a broken patch entry still falls
+    // back to the same lower-priority archive as the full menu background.
+    private PCX(byte[] b, boolean keepPixels) {
       if (b == null || b.length < 897 || b[0] != 10 || (b[2] != 0 && b[2] != 1) || b[3] != 8 || b[65] != 1)
         throw new IllegalArgumentException("Missing or invalid PCX");
       width = u16(b, 8) - u16(b, 4) + 1;
@@ -76,28 +109,33 @@ final class NativeArt {
           || height > 2048
           || stride < width
           || stride > 4096) throw new IllegalArgumentException("Invalid PCX dimensions");
-      pixels = new byte[stride * height];
+      int pixelCount = stride * height;
+      if (keepPixels) pixels = new byte[pixelCount];
       for (int i = 0; i < 256; i++) {
         int p = b.length - 768 + i * 3;
         palette[i] = Color.rgb(b[p] & 255, b[p + 1] & 255, b[p + 2] & 255);
       }
       int p = 128, o = 0;
       if (b[2] == 0) {
-        if (pixels.length > b.length - 897) throw new IllegalArgumentException("Truncated uncompressed PCX");
-        System.arraycopy(b, p, pixels, 0, pixels.length);
-        o = pixels.length;
+        if (pixelCount > b.length - 897) throw new IllegalArgumentException("Truncated uncompressed PCX");
+        if (keepPixels) System.arraycopy(b, p, pixels, 0, pixelCount);
+        return;
       }
-      while (o < pixels.length) {
+      while (o < pixelCount) {
         if (p >= b.length - 769) throw new IllegalArgumentException("Truncated PCX");
         int v = b[p++] & 255, n = (v & 192) == 192 ? v & 63 : 1;
         if ((v & 192) == 192) {
           if (p >= b.length - 769) throw new IllegalArgumentException("Truncated PCX run");
           v = b[p++] & 255;
         }
-        if (n == 0 || o + n > pixels.length) throw new IllegalArgumentException("Invalid PCX run");
-        Arrays.fill(pixels, o, o + n, (byte) v);
+        if (n == 0 || o + n > pixelCount) throw new IllegalArgumentException("Invalid PCX run");
+        if (keepPixels) Arrays.fill(pixels, o, o + n, (byte) v);
         o += n;
       }
+    }
+
+    PCX(byte[] b, boolean transparent, int glass) {
+      this(b, true);
       int[] out = new int[width * height];
       for (int y = 0; y < height; y++)
         for (int x = 0; x < width; x++) {
@@ -162,33 +200,86 @@ final class NativeArt {
         }
       }
     }
-    return Bitmap.createBitmap(out, cw, ch, Bitmap.Config.ARGB_8888);
+    return RemasteredArt.groupBitmap(b, id, Bitmap.createBitmap(out, cw, ch, Bitmap.Config.ARGB_8888));
   }
 
   static final class Font {
+    private static final Paint OUTLINE_PIXELS137 = new Paint();
+    static { OUTLINE_PIXELS137.setFilterBitmap(true); }
     final byte[] data;
     final PCX tint;
     final int[] palette;
     final boolean game, fallback, wide;
     final Font substitute;
     final int low, high, height, spacing;
-    final Map<Integer, Bitmap> glyphs = new HashMap<Integer, Bitmap>();
+    // CJK fonts can see many thousands of distinct characters. Keep a bounded
+    // cache and drop old references without recycling a bitmap still in a draw.
+    final Map<Long, Bitmap> glyphs = new LinkedHashMap<Long, Bitmap>(128, .75f, true) {
+      protected boolean removeEldestEntry(Map.Entry<Long, Bitmap> entry) { return size() > 1024; }
+    };
     private boolean glyphsSmooth = PIXELS.isFilterBitmap();
     int fixedColor, shadedColor;
     private SystemFont systemFont;
+    private RemasteredFont presentationFont;
+    // Each immutable font face/size owns its own bounded layout cache. Translate
+    // and normalize before lookup so locale/table changes cannot reuse old text.
+    private final HudCache165.Text<Integer> widths165 = new HudCache165.Text<>();
+    private final HudCache165.Text<List<String>> wraps165 = new HudCache165.Text<>();
+    private long textArtRevision165 = -1;
+    private boolean textHd165;
+    private String textLanguage165, textDataLanguage165;
+    private File textGeneration165;
+
+    void clearTextCaches165() { widths165.clear(); wraps165.clear(); }
+
+    private void prepareTextCaches165() {
+      long revision = RemasteredArt.revision165();
+      boolean hd = RemasteredArt.enabled();
+      String language = PortText.language, dataLanguage = GameLanguage.dataCode();
+      if(presentationFont!=null)presentationFont.selectLanguage(language);
+      File generation = GameLocales149.generation();
+      if (revision != textArtRevision165 || hd != textHd165
+          || !Objects.equals(language, textLanguage165) || !Objects.equals(dataLanguage, textDataLanguage165)
+          || !Objects.equals(generation, textGeneration165)) {
+        clearTextCaches165();
+        textArtRevision165 = revision; textHd165 = hd;
+        textLanguage165 = language; textDataLanguage165 = dataLanguage; textGeneration165 = generation;
+      }
+    }
 
     Font withShadedColor(int color) {
-      if (substitute != null) return new Font(substitute.withShadedColor(color), height, spacing);
-      Font copy = new Font(fallback ? null : data, tint, palette, spacing, height, wide);
+      Font copy = substitute != null ? new Font(substitute.withShadedColor(color), height, spacing)
+          : new Font(fallback ? null : data, tint, palette, spacing, height, wide);
+      copy.presentationFont=presentationFont;
       copy.shadedColor = color;
       return copy;
     }
 
     Font withColor(int color) {
-      if (substitute != null) return new Font(substitute.withColor(color), height, spacing);
-      Font copy = new Font(fallback ? null : data, tint, palette, spacing, height, wide);
+      Font copy = substitute != null ? new Font(substitute.withColor(color), height, spacing)
+          : new Font(fallback ? null : data, tint, palette, spacing, height, wide);
+      copy.presentationFont=presentationFont;
       copy.fixedColor = color;
       return copy;
+    }
+
+    Font presentation(boolean extended) {
+      RemasteredFont selected=RemasteredFont.load(extended,height,spacing);
+      if(selected==null)return this;
+      selected.selectLanguage(PortText.language);
+      Font copy=new Font(this,height,spacing);copy.presentationFont=selected;return copy;
+    }
+
+    private int presentationColor(int color) {
+      if(fixedColor!=0)return fixedColor;
+      int[] row=ramp(color);int index=row[0]*tint.stride+row[1]*8+1;
+      int rgb=index<tint.pixels.length?palette[tint.pixels[index]&255]:0xffcbd3e8;
+      if(Color.red(rgb)>=248&&Color.green(rgb)==0&&Color.blue(rgb)>=248)rgb=0xffcbd3e8;
+      if(shadedColor!=0) {
+        int light=Math.max(Color.red(rgb),Math.max(Color.green(rgb),Color.blue(rgb)));
+        return Color.rgb(Color.red(shadedColor)*light/255,Color.green(shadedColor)*light/255,Color.blue(shadedColor)*light/255);
+      }
+      return rgb;
     }
 
     Font(byte[] bytes, PCX tint, int[] palette, int spacing, int size) {
@@ -290,12 +381,16 @@ final class NativeArt {
     }
 
     Bitmap glyph(int code, int color) {
+      if(presentationFont!=null&&presentationFont.enabled()) {
+        Bitmap hd=presentationFont.glyph(code,new int[]{presentationColor(color)});
+        if(hd!=null)return hd;
+      }
       if (substitute != null && glyphsSmooth != PIXELS.isFilterBitmap()) {
         // Resized substitute fonts must not retain the previous sampling mode.
         glyphs.clear();
         glyphsSmooth = PIXELS.isFilterBitmap();
       }
-      int key = (code & 65535) | color << 16;
+      long key = (long)color << 32 | (code & 0xffffffffL);
       if (glyphs.containsKey(key)) return glyphs.get(key);
       if (substitute != null) {
         Bitmap original = substitute.glyph(code, color);
@@ -359,6 +454,9 @@ final class NativeArt {
     }
 
     int advance(int c) {
+      if(presentationFont!=null&&presentationFont.enabled()) {
+        int advance=presentationFont.advance(c);if(advance>=0)return advance;
+      }
       if (substitute != null) {
         if (c == 32 || c == 9) return Math.max(1, Math.round(substitute.advance(c) * height / (float) substitute.height));
         if (c < 32) return 0;
@@ -383,36 +481,58 @@ final class NativeArt {
     }
 
     int measure(String s) {
-      s = PortText.text(s);
+      s = Normalizer.normalize(PortText.text(s), Normalizer.Form.NFC);
+      return measureLiteral203(s);
+    }
+
+    private int measureLiteral203(String s){
+      prepareTextCaches165();
+      Integer cached = widths165.get(s, 0);
+      if (cached != null) return cached;
       int w = 0;
-      for (int i = 0; i < s.length(); i++) w += advance(s.charAt(i));
-      return w;
+      for (int i = 0; i < s.length();) { int code = s.codePointAt(i); w += advance(code); i += Character.charCount(code); }
+      return widths165.put(s, 0, w, s.length());
     }
 
     List<String> lines(String s, int width) {
-      s = PortText.text(s);
+      s = Normalizer.normalize(PortText.text(s), Normalizer.Form.NFC).replace("\r", "");
+      return wrap203(s,width,false);
+    }
+
+    List<String> wrap203(String s,int width,boolean literal){
+      prepareTextCaches165();
+      int cacheWidth=literal?~Math.max(0,width):Math.max(0,width);
+      List<String> cached = wraps165.get(s, cacheWidth);
+      if (cached != null) return cached;
       ArrayList<String> lines = new ArrayList<String>();
-      StringBuilder line = new StringBuilder();
-      int x = 0;
-      for (String token : s.replace("\r", "").split("(?<=\\n)|(?=\\n)|(?<= )")) {
-        if (token.equals("\n")) {
-          lines.add(line.toString());
-          line.setLength(0);
-          x = 0;
-          continue;
+      // Unicode line boundaries support text without spaces and avoid leaving
+      // CJK closing punctuation at the start of a line. Measure and split by
+      // code point so supplementary characters are never cut in half.
+      for (String paragraph : s.split("\n", -1)) {
+        StringBuilder line = new StringBuilder();
+        int x = 0;
+        BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
+        breaks.setText(paragraph);
+        int from = breaks.first();
+        for (int to = breaks.next(); to != BreakIterator.DONE; from = to, to = breaks.next()) {
+          String token = paragraph.substring(from, to);
+          int w = literal?measureLiteral203(token):measure(token);
+          if (width > 0 && x > 0 && x + w > width) {
+            lines.add(line.toString().replaceAll(" +$", "")); line.setLength(0); x = 0;
+          }
+          if (width > 0 && w > width) {
+            for (int i = 0; i < token.length();) {
+              int code = token.codePointAt(i), a = advance(code); i += Character.charCount(code);
+              if (x > 0 && x + a > width) { lines.add(line.toString()); line.setLength(0); x = 0; }
+              line.appendCodePoint(code); x += a;
+            }
+          } else { line.append(token); x += w; }
         }
-        int w = measure(token);
-        if (width > 0 && x > 0 && x + w > width) {
-          lines.add(line.toString().replaceAll(" +$", ""));
-          line.setLength(0);
-          x = 0;
-        }
-        // A long name or untranslated token still has to stay within its box.
-        if(width>0&&w>width){for(int i=0;i<token.length();i++){char ch=token.charAt(i);int a=advance(ch);if(x>0&&x+a>width){lines.add(line.toString());line.setLength(0);x=0;}line.append(ch);x+=a;}}
-        else {line.append(token);x+=w;}
+        lines.add(line.toString().replaceAll(" +$", ""));
       }
-      lines.add(line.toString().replaceAll(" +$", ""));
-      return lines;
+      int retained = s.length();
+      for (String line : lines) retained += line.length();
+      return wraps165.put(s, cacheWidth, Collections.unmodifiableList(lines), retained);
     }
 
     float draw(
@@ -424,29 +544,50 @@ final class NativeArt {
         int align,
         int color,
         int lineHeight) {
-      int current = color;
-      boolean hidden = false;
-      for (String line : lines(s, width)) {
-        int a = line.indexOf('\u0013') >= 0 ? 1 : line.indexOf('\u0012') >= 0 ? 2 : align;
-        float x =
-            left + (a == 1 ? (width - measure(line)) / 2f : a == 2 ? width - measure(line) : 0);
-        for (int i = 0; i < line.length(); i++) {
-          int code = line.charAt(i);
+      return drawStyled203(c,s,left,top,width,align,color,lineHeight,null);
+    }
+
+    float drawStyled203(Canvas c,String s,float left,float top,int width,int align,int color,
+                        int lineHeight,java.util.function.IntFunction<Font> faceAt){
+      int offset=0;
+      // The outline face sits one logical pixel above the original green
+      // menu actions. Move the whole caption, including its mnemonic and
+      // secondary line; preserve identical geometry across hover/disabled.
+      float menuOffset = presentationFont != null && presentationFont.enabled()
+          && !game && color >= 3 && color <= 5 ? 1 : 0;
+      for (String line : faceAt==null?lines(s,width):wrap203(s,width,true)) {
+        int start=faceAt==null?0:s.indexOf(line,offset);
+        if(start>=0)offset=start+line.length();
+        // Classic text controls are line-local. Invisible and grey lock the
+        // remainder of this line; a following color does not reveal it again.
+        int current = color, previous = color;
+        boolean hidden = false, locked = false;
+        int remaining = faceAt==null?measure(line):measureLiteral203(line);
+        float x = left + (align == 1 ? (width - remaining) / 2f : align == 2 ? width - remaining : 0);
+        for (int i = 0; i < line.length();) {
+          int code = line.codePointAt(i); i += Character.charCount(code);
+          int step=advance(code);
+          remaining-=step;
           if (code < 32) {
-            if (code == 1) {
-              current = color;
-              hidden = false;
-            } else if (code == 9) x += advance(code);
-            else if (code == 12) hidden = true;
-            else if (code != 18 && code != 19) {
-              current = code;
-              hidden = false;
+            if ((code==18 || code==19) && width>0) {
+              float room=left+width-x-remaining;
+              x+=code==18 ? room : (int)Math.floor(room/2);
+            } else if (code == 9) x += step;
+            else if (code == 11 || code == 12 || code == 20) hidden = true;
+            else if (code == 1 && !locked) {
+              int was = current; current = previous; previous = was;
+            } else if (code != 1 && code != 13 && code != 18 && code != 19 && code != 26 && !locked) {
+              previous = current; current = code;
+              if (code == 5) locked = true;
             }
             continue;
           }
-          Bitmap b = glyph(code, current);
-          if (b != null && !hidden) c.drawBitmap(b, x, top, PIXELS);
-          x += advance(code);
+          Font face=faceAt==null||start<0?null:faceAt.apply(start+i-Character.charCount(code));
+          Bitmap b = (face==null?this:face).glyph(code,current);
+          if (b != null && !hidden) RemasteredArt.draw(c, b, x, top + menuOffset,
+              presentationFont != null && presentationFont.enabled()
+                  && RemasteredArt.replacement(b) != null ? OUTLINE_PIXELS137 : PIXELS);
+          x += step;
         }
         top += lineHeight > 0 ? Math.max(lineHeight,height+1) : height;
       }
@@ -459,7 +600,9 @@ final class NativeArt {
   private static final class SystemFont {
     final int height, spacing, baseline;
     final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Map<Integer, Mask> masks = new HashMap<Integer, Mask>();
+    final Map<Integer, Mask> masks = new LinkedHashMap<Integer, Mask>(128, .75f, true) {
+      protected boolean removeEldestEntry(Map.Entry<Integer, Mask> entry) { return size() > 1024; }
+    };
 
     static final class Mask {
       int width, advance;
@@ -485,13 +628,13 @@ final class NativeArt {
     Mask mask(int code) {
       Mask cached = masks.get(code);
       if (cached != null) return cached;
-      String letter = Character.toString((char) code);
+      String letter = new String(Character.toChars(Character.isValidCodePoint(code) && !(code >= 0xd800 && code <= 0xdfff) ? code : 0xfffd));
       Rect bounds = new Rect();
       float size = ink.getTextSize();
-      ink.getTextBounds(letter, 0, 1, bounds);
+      ink.getTextBounds(letter, 0, letter.length(), bounds);
       if (bounds.height() > height - 1) {
         ink.setTextSize(size * Math.max(1, height - 1) / (float) bounds.height());
-        ink.getTextBounds(letter, 0, 1, bounds);
+        ink.getTextBounds(letter, 0, letter.length(), bounds);
       }
       int left = Math.max(0, -bounds.left);
       int body = Math.max(Math.round(ink.measureText(letter)), bounds.right + left);
@@ -559,6 +702,8 @@ final class NativeArt {
       if (b == null || b.length < 86) throw new IllegalArgumentException("Missing original dialog");
       this.b = b;
       Set<Integer> seen = new HashSet<Integer>();
+      ArrayList<Integer> textOffsets = new ArrayList<Integer>();
+      ArrayList<byte[]> textSamples = new ArrayList<byte[]>();
       int p = u32(b, 66);
       while (p > 0) {
         if (p > b.length - 86 || !seen.add(p) || seen.size() > 512)
@@ -568,7 +713,12 @@ final class NativeArt {
         w.y = u16(b, p + 6);
         w.w = u16(b, p + 12);
         w.h = u16(b, p + 14);
-        w.text = str(b, u32(b, p + 20));
+        int textOffset = u32(b, p + 20);
+        textOffsets.add(textOffset);
+        if (textOffset > 0 && textOffset < b.length) {
+          int end = textOffset; while (end < b.length && end - textOffset < 4096 && b[end] != 0) end++;
+          textSamples.add(Arrays.copyOfRange(b, textOffset, end));
+        }
         w.flags = u32(b, p + 24);
         w.id = u16(b, p + 32);
         w.type = u32(b, p + 34);
@@ -585,6 +735,8 @@ final class NativeArt {
         p = u32(b, p);
       }
       if (p < 0 || widgets.isEmpty()) throw new IllegalArgumentException("Invalid or empty dialog");
+      Charset charset = GameLanguage.detectTextCharset116(textSamples, GameLanguage.charset());
+      for (int i = 0; i < widgets.size(); i++) widgets.get(i).text = str(b, textOffsets.get(i), charset);
     }
 
     Widget get(int id) {
@@ -612,26 +764,203 @@ final class NativeArt {
   }
 
   static final class Movie implements AutoCloseable {
-    final int id, frames, interval;
+    final int id, frames, interval, durationMs;
     final Bitmap bitmap;
+    private Hd2Movie hdMovie, classicMovie140;
+    private CinematicAudio144 cinematicAudio144;
+    private boolean audio, cinematic;
+    private float cinematicViewportWidth, cinematicViewportHeight;
+    private final RectF cinematicPicture150 = new RectF();
+    private double cinematicPosition150;
+    private float[] menuBounds;
+    private float menuOriginX, menuOriginY;
+    private boolean drawingMenu, menuPrepared;
     int frame = -1;
 
     Movie(byte[] data) {
       this(data, false);
     }
 
-    Movie(byte[] data, boolean audio) {
-      this(NativeBridge.movieOpen(data, audio));
+    Movie(byte[] data, String sourcePath) {
+      this(data);
+      tryHdMovie(sourcePath);
     }
 
-    Movie(int slot, String path) {this(NativeBridge.movieOpenAsset(slot, path, true));}
+    Movie(java.io.File classicFile, String sourcePath) {
+      this(ClassicMovies140.info(classicFile));
+      classicMovie140 = new Hd2Movie(classicFile, bitmap.getWidth(), bitmap.getHeight(), true);
+      if (sourcePath != null) tryHdMovie(sourcePath);
+    }
+
+    static Movie cascCinematic144(java.io.File file, String sourcePath) {
+      Movie movie = new Movie(ClassicMovies140.infoCinematic149(file));
+      try {
+        movie.cinematic = true;
+        movie.classicMovie140 = new Hd2Movie(file, movie.bitmap.getWidth(), movie.bitmap.getHeight(), true, true);
+        movie.tryHdMovie(sourcePath);
+        movie.cinematicAudio144 = new CinematicAudio144(file);
+        movie.classicMovie140.prepareFrame(0, false);
+        if (movie.hasHdMovie()) movie.hdMovie.prepareFrame(0, false);
+        return movie;
+      } catch (RuntimeException error) { movie.close(); throw error; }
+    }
+
+    private boolean synchronizedHdCinematic144() {
+      if (!hasHdMovie() || hdMovie.failed()) return false;
+      long length = hdMovie.durationMs();
+      return length < 0 || Math.abs(length - durationMs) <= Math.max(1000, durationMs * .03);
+    }
+
+    void syncCinematic144(boolean paused, float gain) {
+      if (cinematicAudio144 == null) return;
+      boolean hdReady = synchronizedHdCinematic144() && hdMovie.hasFrame();
+      boolean sdReady = classicMovie140 != null && classicMovie140.hasFrame();
+      if (!hdReady && classicMovie140.failed()
+          && (!hasHdMovie() || hdMovie.failed() || !synchronizedHdCinematic144()))
+        throw new IllegalStateException("Could not decode imported cinematic");
+      cinematicAudio144.sync(paused, gain, hdReady || sdReady);
+    }
+
+    double cinematicTime144(double originalTime) {
+      return cinematicAudio144 == null ? originalTime : cinematicAudio144.positionMs();
+    }
+
+    boolean cinematicFinished144(double originalTime) {
+      return cinematicAudio144 == null ? originalTime >= durationMs : cinematicAudio144.completed();
+    }
+
+    private Movie(ClassicMovies140.Info info) {
+      this(new int[]{-1, info.width, info.height, info.duration, 1, info.duration});
+    }
+
+    private void tryHdMovie(String sourcePath) {
+      if (!RemasteredArt.enabled()) return;
+      String webm = normal(sourcePath).replaceFirst("\\.smk$", ".webm");
+      java.io.File hd = RemasteredArt.file("hd2/" + webm);
+      if (hd == null) hd = RemasteredArt.file(webm);
+      // Remastered stores the identical campaign pedestal once per race.
+      if (hd == null && webm.equals("glue/campaign/disk.webm")) hd = RemasteredArt.file("glue/campaign/diskprot.webm");
+      if (hd != null) try {
+        hdMovie = new Hd2Movie(hd, bitmap.getWidth() * 2, bitmap.getHeight() * 2);
+      } catch (RuntimeException unavailable) {
+        // A partial or damaged HD import must not remove the working classic movie.
+        hdMovie = null;
+      }
+    }
+
+    Movie(String hdPath,int width,int height) {
+      this(new int[]{-1,Math.max(1,width),Math.max(1,height),1,67});
+      tryHdMovie(hdPath);
+      if(hdMovie==null)throw new IllegalArgumentException("Missing menu movie");
+    }
+
+    void menuGeometry(String path, float[] bounds) {
+      java.io.File file=RemasteredArt.file("hd2/"+normal(path));
+      if(file==null)file=RemasteredArt.file(path);
+      if(file==null||bounds==null||bounds.length!=4)return;
+      try {
+        Hd2Movie replacement=new Hd2Movie(file,Math.round(bounds[2]*2),Math.round(bounds[3]*2));
+        if(hdMovie!=null)hdMovie.close();
+        hdMovie=replacement; menuBounds=bounds.clone();
+      } catch(RuntimeException unavailable) { }
+    }
+
+    boolean hasHdMovie() { return hdMovie != null && RemasteredArt.enabled(); }
+    private Hd2Movie menuMovie140() { return hasHdMovie() ? hdMovie : classicMovie140; }
+    boolean hasAsyncMenuMovie140() { return menuMovie140() != null; }
+
+    // CASC Classic portraits are asynchronous too. Keep their last picture
+    // through idle/talking handoffs while releasing the retired decoder.
+    boolean hasPortraitFrame151() {
+      return classicMovie140 != null ? classicMovie140.hasFrame() : frame >= 0;
+    }
+
+    void holdPortraitFrame151() {
+      if (classicMovie140 != null) classicMovie140.hold();
+    }
+
+    boolean drawLastPortraitFrame151(Canvas c, float x, float y, float width, float height, Paint paint) {
+      if (classicMovie140 != null)
+        return classicMovie140.drawLastFrame(c, x, y, width, height, bitmapPaint(paint));
+      if (frame < 0) return false;
+      c.drawBitmap(bitmap, null, new RectF(x, y, x + width, y + height), bitmapPaint(paint));
+      return true;
+    }
+
+    float menuCenterX() {
+      return hasHdMovie() && menuBounds != null ? menuBounds[0] + menuBounds[2] / 2f : Float.NaN;
+    }
+
+    void prepareMenuFrame() {
+      // Only the visible briefing asks for its first hover picture. Do not
+      // rewarm automatically after a memory-pressure trim.
+      Hd2Movie movie = menuMovie140();
+      if (menuPrepared || movie == null) return;
+      menuPrepared = true;
+      movie.prepareFrame(0, true);
+    }
+
+    boolean prepareMenuHandoff(double time, boolean loop) {
+      Hd2Movie movie = menuMovie140();
+      if (movie == null || movie.failed()) return true;
+      // Keep the previous appearance until this asynchronous variant catches up.
+      // A retained first frame is not a synchronized hover frame.
+      return movie.prepareHandoffFrame(time, loop);
+    }
+
+    boolean prepareMenuStart153(boolean loop) {
+      Hd2Movie movie = menuMovie140();
+      return movie == null || movie.failed() || movie.prepareStartFrame153(loop);
+    }
+
+    boolean waitingForHdFrame() {
+      Hd2Movie movie = menuMovie140();
+      return movie != null && !movie.failed() && !movie.hasFrame();
+    }
+
+    void drawMenu(Canvas c,float originX,float originY,float classicX,float classicY,
+        double time,boolean loop,Paint paint) {
+      drawingMenu=true; menuOriginX=originX; menuOriginY=originY;
+      try { draw(c,originX+classicX,originY+classicY,bitmap.getWidth(),bitmap.getHeight(),time,loop,paint); }
+      finally {drawingMenu=false;}
+    }
+
+    Movie(byte[] data, boolean audio) {
+      this(NativeBridge.movieOpen(data, audio));
+      this.audio = audio;
+    }
+
+    Movie(int slot, String path) {
+      this(NativeBridge.movieOpenAsset(slot, path, true));
+      audio = cinematic = true;
+      tryHdMovie(path);
+    }
 
     private Movie(int[] m) {
       id = m[0];
       frames = m[3];
       interval = Math.max(1, m[4]);
+      durationMs = m.length > 5 ? Math.max(1, m[5]) : frames * interval;
       bitmap = Bitmap.createBitmap(m[1], m[2], Bitmap.Config.ARGB_8888);
     }
+
+    void drawCinematic(Canvas canvas, float width, float height, double time, Paint paint) {
+      time = cinematicTime144(time);
+      cinematicPosition150 = time;
+      cinematicViewportWidth = width; cinematicViewportHeight = height;
+      try {
+        float fallbackWidth = Math.min(width, 640);
+        cinematicPicture150.set((width-fallbackWidth)/2f,(height-bitmap.getHeight())/2f,
+            (width+fallbackWidth)/2f,(height+bitmap.getHeight())/2f);
+        draw(canvas, (width - fallbackWidth) / 2f, (height - bitmap.getHeight()) / 2f,
+            fallbackWidth, bitmap.getHeight(), time, false, paint);
+      } finally {
+        cinematicViewportWidth = cinematicViewportHeight = 0;
+      }
+    }
+
+    RectF cinematicPicture150() { return cinematicPicture150; }
+    double cinematicPosition150() { return cinematicPosition150; }
 
     void draw(
         Canvas c,
@@ -642,17 +971,62 @@ final class NativeArt {
         double time,
         boolean loop,
         Paint paint) {
+      if (hdMovie != null && RemasteredArt.enabled()) {
+        // Keep the original Smacker timeline and fallback picture current.
+        // Its soundtrack remains on the existing native audio channel.
+        if (audio) updateFrame(time, loop);
+        long hdDuration = hdMovie.durationMs();
+        double originalDuration = durationMs;
+        boolean synchronizedMovie = !cinematic || hdDuration < 0
+            || Math.abs(hdDuration - originalDuration) <= Math.max(1000, originalDuration * .03);
+        float dx = x, dy = y, dw = width, dh = height;
+        if(drawingMenu&&menuBounds!=null) {
+          dx=menuOriginX+menuBounds[0];dy=menuOriginY+menuBounds[1];dw=menuBounds[2];dh=menuBounds[3];
+        }
+        // The Blizzard logo retains the original non-square stored pixels.
+        // Identical source dimensions keep the classic display rectangle.
+        if (cinematic && hdMovie.displayWidth() > 0 && hdMovie.displayHeight() > 0
+            && (hdMovie.displayWidth() != bitmap.getWidth() || hdMovie.displayHeight() != bitmap.getHeight())) {
+          float availableWidth = cinematicViewportWidth > 0 ? cinematicViewportWidth : width;
+          float availableHeight = cinematicViewportHeight > 0 ? cinematicViewportHeight : height;
+          float scale = Math.min(availableWidth / hdMovie.displayWidth(), availableHeight / hdMovie.displayHeight());
+          dw = hdMovie.displayWidth() * scale; dh = hdMovie.displayHeight() * scale;
+          dx = (cinematicViewportWidth > 0 ? 0 : x) + (availableWidth - dw) / 2;
+          dy = (cinematicViewportHeight > 0 ? 0 : y) + (availableHeight - dh) / 2;
+        }
+        // Matching cuts share timestamps. Extra tail frames must not stretch
+        // the whole movie and gradually move speech out of sync.
+        if (synchronizedMovie && hdMovie.draw(c, dx, dy, dw, dh, time, loop, bitmapPaint(paint))) {
+          if(cinematicViewportWidth>0)cinematicPicture150.set(dx,dy,dx+dw,dy+dh);
+          return;
+        }
+        // Menu hover layers are decoded lazily. Their HD base/backdrop remains
+        // visible until ready; drawing an SD movie here flashes the old artwork.
+        if (drawingMenu && RemasteredArt.enabled() && synchronizedMovie && !hdMovie.failed()) return;
+      }
+      if (classicMovie140 != null) {
+        classicMovie140.draw(c, x, y, width, height, time, loop, bitmapPaint(paint));
+        return;
+      }
+      updateFrame(time, loop);
+      c.drawBitmap(bitmap, null, new RectF(x, y, x + width, y + height), bitmapPaint(paint));
+    }
+
+    private void updateFrame(double time, boolean loop) {
+      if(id<0)return;
       int f = (int) (Math.max(0, time) / interval);
       f = loop ? f % frames : Math.min(f, frames - 1);
       if (f != frame) {
         NativeBridge.movieFrame(id, time, loop, bitmap);
         frame = f;
       }
-      c.drawBitmap(bitmap, null, new RectF(x, y, x + width, y + height), bitmapPaint(paint));
     }
 
     public void close() {
-      NativeBridge.movieClose(id);
+      if (cinematicAudio144 != null) cinematicAudio144.close();
+      if (hdMovie != null) hdMovie.close();
+      if (classicMovie140 != null) classicMovie140.close();
+      if(id>=0)NativeBridge.movieClose(id);
     }
   }
 
@@ -676,14 +1050,25 @@ final class NativeArt {
     String n = normal(name);
     for (int slot : SOURCES) {
       try {
-        byte[] data = NativeBridge.asset(slot, n);
-        if (data == null || data.length == 0) continue;
-        T decoded = decoder.decode(slot, data);
+        byte[] data;
+        try (LaunchTiming205.Span ignored = LaunchTiming205.span("Classic interface assets", "Read MPQ members")) {
+          data = NativeBridge.asset(slot, n);
+        }
+        if (data == null || data.length == 0) {
+          LaunchTiming205.count("Classic interface assets", "Missing member probes", 1);
+          continue;
+        }
+        LaunchTiming205.count("Classic interface assets", "Unpacked member bytes", data.length);
+        T decoded;
+        try (LaunchTiming205.Span ignored = LaunchTiming205.span("Classic interface assets", "Parse or decode members")) {
+          decoded = decoder.decode(slot, data);
+        }
         if (selected.size() < 96 || selected.containsKey(n))
           selected.put(n, SOURCE_NAMES[slot] + " (" + data.length + " bytes)");
         missing.remove(n);
         return decoded;
       } catch (RuntimeException error) {
+        LaunchTiming205.count("Classic interface assets", "Rejected member probes", 1);
         String key = SOURCE_NAMES[slot] + ": " + n;
         if (rejected.size() < 16 || rejected.containsKey(key))
           rejected.put(key, error.getClass().getSimpleName() + ": " + error.getMessage());
@@ -717,14 +1102,20 @@ final class NativeArt {
     byte[] b;
     try { b = decode(n, (slot, data) -> data); }
     catch (IllegalArgumentException missing) { return null; }
+    RemasteredArt.groupSource(n, b);
     if (b != null && b.length < 1024 * 1024) bytes.put(n, b);
     return b;
+  }
+
+  int[] pcxPalette(String name) {
+    return decode(name, (slot, data) -> PCX.readPalette(data));
   }
 
   PCX pcx(String name, boolean alpha, int glass) {
     String k = name + ":" + alpha + ":" + glass;
     if (images.containsKey(k)) return images.get(k);
     PCX p = decode(name, (slot, data) -> new PCX(data, alpha, glass));
+    RemasteredArt.pcx(name, p);
     images.put(k, p);
     return p;
   }

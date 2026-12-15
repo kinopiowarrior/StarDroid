@@ -1,0 +1,104 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -220,6 +220,7 @@
+ 	// Seeds the per-match rule switch before map units or scripts are created.
+ 	bool initial_rules197 = true;
+ 	bool initial_rules198 = true;
++	bool initial_rules200 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -274,6 +275,7 @@
+ 	bool updated_opponents196 = true;
+ 	bool updated_rules197 = true;
+ 	bool updated_rules198 = true;
++	bool updated_rules200 = true;
+ 
+ 	const global_state* global;
+ 	game_state* game;
+@@ -2703,10 +2705,43 @@
+ 		while (!u->build_queue.empty()) cancel_build_queue(u, u->build_queue.size() - 1);
+ 	}
+ 
++    // An accepted player Land replaces any previous site, including while
++    // rising or descending. Internal land-then-build orders use the ordinary queue.
++    void replace_player_landing(unit_t* u, const order_type_t* land, xy position) {
++        for (auto it = u->order_queue.begin(); it != u->order_queue.end();) {
++            auto* order = &*it++;
++            if (order->order_type == land || order->order_type->id == Orders::PlaceAddon)
++                remove_queued_order(u, order);
++        }
++        if (u->order_type == land) {
++            if (position == u->order_target.pos) return;
++            if (!u->building.is_landing) {
++                u->order_target.pos = position;
++                u->order_state = 0;
++                u->order_process_timer = 0;
++                return;
++            }
++            // Undo the old reservation before ascending from the current
++            // height. The building never touches down or reconnects its add-on.
++            const xy old_site = u->order_target.pos;
++            set_unit_tiles_unoccupied(u, old_site);
++            u->building.is_landing = false;
++            auto& shadow = u->sprite->images.back();
++            shadow.offset.y = std::clamp(old_site.y - u->position.y, 0, 42);
++            u->order_signal &= ~0x10;
++            u_set_status_flag(u, unit_t::status_flag_order_not_interruptible);
++            u->order_type = get_order_type(Orders::LiftingOff);
++            u->order_state = 1;
++            u->order_process_timer = 0;
++        }
++        set_unit_order(u, land, position);
++    }
++
+ 	virtual void on_addon_order_accepted(unit_t*, const unit_type_t*) {}
+ 	void place_building(unit_t* u, const order_type_t* order_type, const unit_type_t* unit_type, xy position) {
+ 		if (order_type->id == Orders::BuildingLand) {
+-			set_unit_order(u, order_type, position);
++            if (st.updated_rules200) replace_player_landing(u, order_type, position);
++            else set_unit_order(u, order_type, position);
+ 			return;
+ 		}
+ 		if (unit_is(u, UnitTypes::Zerg_Drone)) {
+@@ -2774,6 +2809,13 @@
+ 		return false;
+ 	}
+ 
++    bool owns_landing_tile(const unit_t* u, const unit_type_t* type, int x, int y) const {
++        if (!st.updated_rules200 || !u || u->unit_type != type || u->order_type->id != Orders::BuildingLand ||
++            !ut_flying_building(u) || !u->building.is_landing) return false;
++        const auto bounds = unit_occupied_tile_rect(type, u->order_target.pos);
++        return x >= bounds.from.x && x < bounds.to.x && y >= bounds.from.y && y < bounds.to.y;
++    }
++
+ 	bool can_place_building(const unit_t* u, int owner, const unit_type_t* unit_type, xy pos, bool check_undetected_units, bool check_invisible_tiles, bool scenario_creation = false) const {
+ 		xy_t<size_t> tile_pos;
+ 		tile_pos.x = (pos.x - unit_type->placement_size.x / 2) / 32u;
+@@ -2851,6 +2893,7 @@
+ 				auto& tile = st.tiles[y * game_st.map_tile_width + x];
+ 				if (check_invisible_tiles || (tile.visible & visibility_mask) == 0) {
+ 					if (tile.flags & tile_t::flag_occupied) {
++                        if (owns_landing_tile(u, unit_type, int(x), int(y))) continue;
+ 						if (!u) return false;
+ 						if (!u_grounded_building(u)) return false;
+ 						if (unit_is_nydus(u)) return false;
+@@ -21216,6 +21259,7 @@
+ 		st.updated_opponents196 = true;
+ 		st.updated_rules197 = game_st.initial_rules197;
+ 		st.updated_rules198 = game_st.initial_rules198;
++		st.updated_rules200 = game_st.initial_rules200;
+ 
+ 		game_st.unit_types = data_loading::load_units_dat(global_st.units_dat);
+ 		game_st.weapon_types = data_loading::load_weapons_dat(global_st.weapons_dat);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -4202,7 +4202,7 @@
+                         if (ut_resource(other) && (other->sprite->visibility_flags & visibility)) { mark(x, y); break; }
+                 }
+             } else mark(x, y);
+-            if (!(tile.visible & visibility) && (tile.flags & tile_t::flag_occupied)) {
++            if (!(tile.visible & visibility) && (tile.flags & tile_t::flag_occupied) && !owns_landing_tile(builder, type, mx, my)) {
+                 const auto& box = builder->unit_finder_bounding_box;
+                 if (!u_grounded_building(builder) || nydus_exit || us_hidden(builder)
+                     || box.from.x >= mx * 32 + 32 || box.to.x <= mx * 32

@@ -1,0 +1,33 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -506,21 +506,15 @@
+ 		if ((size_t)y >= frame.size.y) return false;
+ 
+ 		const uint8_t* d = frame.data_container.data() + frame.line_data_offset.at(y);
+-		while (x > 0) {
+-			int v = *d++;
+-			if (v & 0x80) {
+-				v &= 0x7f;
+-				x -= v;
+-				if (x <= 0) return false;
+-			} else if (v & 0x40) {
+-				v &= 0x3f;
+-				d++;
+-				x -= v;
+-			} else {
+-				x -= v;
+-			}
+-		}
+-		return true;
++        // Classic 1.16.1 004D4DD0 consumes the first opcode even for x=0,
++        // advances past literal payloads, then tests the historical x<=0 end.
++        for (;;) {
++            const uint8_t command = *d++;
++            const int count = command & (command & 0x80 ? 0x7f : 0x3f);
++            if (!(command & 0x80)) d += command & 0x40 ? 1 : count;
++            x -= count;
++            if (x <= 0) return !(command & 0x80);
++        }
+ 	}
+ 
+ 	bool unit_has_clickable_image_data_at(const unit_t* u, xy pos) const {

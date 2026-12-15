@@ -1,0 +1,39 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.text.*;
+import java.io.*;
+public class LayoutChecks {
+  static class Canvas {List<Integer> positions=new ArrayList<>();}
+  static class Bitmap {}
+  static class RemasteredArt {static void draw(Canvas c,Bitmap b,float x,float y,Object p){c.positions.add((int)x);}static Bitmap replacement(Bitmap b){return null;}}
+  static class PortText {static String text(String s){return s;}}
+  static class Face {boolean enabled(){return false;}}
+  static class Cache {List<String> get(String s,int width){return null;}List<String> put(String s,int w,List<String> r,int cost){return r;}}
+  Cache wraps165=new Cache(); Object OUTLINE_PIXELS137,PIXELS; Face presentationFont; boolean game;
+  int height=12;void prepareTextCaches165(){}
+  int advance(int c){return c==9?4:c<32?0:1;} int measure(String s){return s.codePoints().map(this::advance).sum();}
+  Bitmap glyph(int c,int color){return new Bitmap();}
+  @LAYOUT@
+  long duration=-1; int interval=100;int[] packetTimes198;
+  @MOVIE@
+  static void need(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
+  public static void main(String[] args) {
+    LayoutChecks h=new LayoutChecks();
+    Canvas c=new Canvas();
+    h.draw(c,"AB\u0012CD",10,0,20,0,2,0);
+    need(c.positions.equals(Arrays.asList(10,11,28,29)),"Inline right moved the prefix");
+    c.positions.clear();h.draw(c,"A\u0013B\u0012CD",0,0,20,0,2,0);
+    need(c.positions.equals(Arrays.asList(0,9,18,19)),"Successive alignment jumps");
+    for(String value:new String[]{"日本語𠀀한글ABCDEFG", "\u0002\u0003長文😀ABCDEF", "abcdefghijk"}) {
+      List<String> lines=h.lines(value,3);need(String.join("",lines).equals(value),"Lost characters at wrap");
+      for(String line:lines)need(h.measure(line)<=3&&!Character.isHighSurrogate(line.charAt(line.length()-1)),"Split code point or unbounded line");
+    }
+    need(h.frameTime(73,false)==73,"Seek issued before metadata got quantized");
+    h.duration=501;h.packetTimes198=new int[]{16,16,501,100,0,73,315,401};
+    for(int[] test:new int[][]{{0,0},{72,0},{73,73},{314,73},{315,315},{400,315},{9999,401}})
+      need(h.frameTime(test[0],false)==test[1],"Variable packet time "+test[0]);
+    need(h.frameTime(574,true)==73,"Loop wrap lost author timestamp");
+    h.packetTimes198=null;need(h.frameTime(199,false)==100,"Constant rate regression");
+    System.out.println("PASS inline alignment, CJK/supplementary control-padded wrapping and variable/constant clip scheduling");
+  }
+}

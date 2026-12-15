@@ -1,0 +1,188 @@
+--- a/actions.h
++++ b/actions.h
+@@ -1421,10 +1421,21 @@
+             if (game_st.eud_enabled95) {st.eud_keys95[owner] = {}; st.eud_key_pulses95[owner] = {}; st.eud_chat_mode101[owner]=0;}
+         } else if (action == 212) {
+             const unsigned mode=r.template get<uint8_t>();
+-            if(mode>2||!eud101_valid_chat_mode101(mode))error("Unsupported EUD chat editing mode for this scenario");
++            if(mode>4||!eud101_valid_chat_mode101(mode))error("Unsupported EUD chat editing mode for this scenario");
+             if(game_st.eud_enabled95) {
+                 const auto& p=st.players[owner];
+                 st.eud_chat_mode101[owner]=p.controller==player_t::controller_occupied&&!p.victory_state?uint8_t(mode):0;
++            }
++        } else if (action == 214) {
++            const unsigned mode=r.template get<uint8_t>();
++            const uint8_t recipients=r.template get<uint8_t>();
++            if(mode<2||mode>4||!eud101_valid_chat_mode101(mode))error("Invalid EUD chat recipient mode");
++            if(game_st.eud_enabled95) {
++                const auto& p=st.players[owner];
++                if(p.controller==player_t::controller_occupied&&!p.victory_state) {
++                    st.eud_chat_recipients105[owner]=recipients;
++                    st.eud_chat_mode101[owner]=uint8_t(mode);
++                }
+             }
+         } else if (action == 211) {
+             const unsigned size=r.template get<uint8_t>();
+@@ -1432,16 +1443,16 @@
+             a_string text;for(unsigned i=0;i<size;++i)text+=char(r.template get<uint8_t>());
+             if(!valid_eud_chat96(reinterpret_cast<const uint8_t*>(text.data()),text.size()))error("Invalid EUD chat bytes");
+             if(game_st.eud_enabled95){
+-                st.eud_chat_mode101[owner]=0;
+                 // The ordered frame can arrive after this player left or lost.
+                 // Consume the already queued message without ending the match.
+                 if(st.players[owner].controller==player_t::controller_occupied)on_eud_chat96(owner,text);
++                st.eud_chat_mode101[owner]=0;
+             }
+         }
+         return true;
+     }
+ 
+-    virtual bool eud101_valid_chat_mode101(unsigned mode) const {return mode<=2;}
++    virtual bool eud101_valid_chat_mode101(unsigned mode) const {return mode<=4;}
+     virtual bool on_game_pause104(int owner,bool pause) {return true;}
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
+@@ -1462,7 +1473,7 @@
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
+         case 16:case 17:return on_game_pause104(owner,action_id==16);
+-        case 206: case 207: case 208: case 209: case 211: case 212: case 213:
++        case 206: case 207: case 208: case 209: case 211: case 212: case 213: case 214:
+             return read_action_eud95(owner,action_id,r);
+         case 200: case 201: case 202: case 203: case 204: case 205:
+             return read_action_extended(owner,action_id,r);
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -335,7 +335,8 @@
+     std::array<xy, 8> eud_cameras95{};
+     // Ordered local chat editor state: closed, offline, all recipients.
+     std::array<uint8_t, 8> eud_chat_mode101{};
++    std::array<uint8_t, 8> eud_chat_recipients105{{255,255,255,255,255,255,255,255}};
+     std::array<eud_mouse105::pointer_state,8> eud_pointer105{};
+ };
+ 
+ struct psionic_matrix_link_f {
+@@ -22298,7 +22299,7 @@
+ 		};
+ 
+         game_st.eud_enabled95=false;
+-        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={}; st.eud_pointer105={};
++        st.eud95={}; st.eud_keys95={}; st.eud_key_pulses95={}; st.eud_cameras95={}; st.eud_chat_mode101={}; st.eud_pointer105={}; st.eud_chat_recipients105.fill(255);
+         { a_unordered_set<size_t> seen;
+           for(size_t at=0;at+8<=data_size;) {
+             if(!seen.insert(at).second || seen.size()>262144)break;
+--- a/web/eud_chat101.h
++++ b/web/eud_chat101.h
+@@ -1,8 +1,8 @@
+ // Included inside campaign_ui. Retail 0x68C144 is the local send-message mode.
+ // The portable ABI projects the executing owner's ordered input, never the
+ // current viewer's editor. Retail writes a byte; its three initial padding bytes
+-// have no direct references in the pinned 1.16.1 EXE. Modes3/4 require recipient
+-// filtering not provided by this frontend and are deliberately not fabricated.
++// have no direct references in the pinned 1.16.1 EXE. Recipient modes 3/4
++// use the sender's synchronized alliance/selected-player filter at submission.
+ bool eud101_readonly_chat101(uint32_t address,uint32_t& value,int owner) const {
+     if(address!=0x68c144u)return false;
+     if(owner<0||owner>=8)return false;
+@@ -10,5 +10,17 @@
+ }
+ 
+ bool eud101_valid_chat_mode101(unsigned mode) const override {
+-    return mode<=2&&(!game_st.eud_enabled95||!mode||mode==(network_scenario?2u:1u));
++    return mode<=4&&(!mode||(network_scenario?mode>=2:mode==1));
+ }
++
++uint8_t eud105_chat_recipients105(unsigned sender) const {
++    if(sender>=8)return 0;
++    const unsigned mode=st.eud_chat_mode101[sender];
++    if(mode==4)return st.eud_chat_recipients105[sender];
++    if(mode==3){
++        uint8_t mask=0;
++        for(unsigned p=0;p<8;++p)if(st.alliances[sender][p])mask|=uint8_t(1u<<p);
++        return mask;
++    }
++    return 255;
++}
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -105,7 +105,9 @@
+     const a_string prefix(name.begin(),std::find(name.begin(),name.end(),uint8_t(0)));
+     // Retail 0x48D270/0x504308: "%s:%c %s". The speaker's own line uses
+     // color7, other recipients color2; chat expires after exactly7000ms.
++    const uint8_t recipient_mask=eud105_chat_recipients105(unsigned(sender));
+     for(unsigned recipient=0;recipient<8;++recipient){
++        if(!(recipient_mask&(1u<<recipient)))continue;
+         a_string line=prefix+":";line+=char(recipient==unsigned(sender)?7:2);line+=' ';line+=body;
+         auto& index=st.eud95.text_index96[recipient];
+         eud96_store_text(recipient,index,line);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -204,6 +204,7 @@
+     void eud_pulse95(int key) {begin(208);u8(key);end();}
+     void eud_clear95() {begin(209);end();}
+     void eud_chat_mode101(unsigned mode) {begin(212);u8(mode);end();}
++    void eud_chat_recipients105(unsigned mode,unsigned mask) {begin(214);u8(mode);u8(mask);end();}
+     void eud_chat96(const uint8_t* data,size_t size) {begin(211);u8(int(size));for(size_t i=0;i<size;++i)u8(data[i]);end();}
+ 	void cancel_addon() { begin(52); end(); }                        // 52 cancel addon
+ };
+@@ -1676,7 +1677,17 @@
+ 		int active_act = u ? order_active_act(u->order_type->id) : -1;   // highlight the current mode
+ 
+ 		const char* title;
+-		if (u && custom_card95(u)) title = unit_name(u->unit_type->id);
++        if (playback100.active) {
++            // Authored replay cards remain inspectable for every selected owner.
++            // Only local replay controls and their local submenus survive.
++            title=unit_name(sel->unit_type->id);
++            if(custom_card95(sel)) {
++                card.erase(std::remove_if(card.begin(),card.end(),[](const cmd_t& c){
++                    return c.act!=C_EUD_REPLAY100&&c.act!=C_EUD_MENU95;
++                }),card.end());
++            }
++        }
++		else if (u && custom_card95(u)) title = unit_name(u->unit_type->id);
+ 		else if (u && menu == 1) { title = "Build"; add_producible(u, true, 1); }
+ 		else if (u && menu == 2) { title = "Advanced Build"; add_producible(u, true, 2); }
+ 		else if (u) title = card_for_unit(u, u->unit_type->id);
+@@ -1769,11 +1780,11 @@
+ 				const unit_type_t* ut = get_unit_type(c.ut);
+ 				minc = ut->mineral_cost; gasc = ut->gas_cost;
+ 			}
+-			bool afford = (int)st.current_minerals[my_player] >= minc && (int)st.current_gas[my_player] >= gasc;
++			bool afford = playback100.active || ((int)st.current_minerals[my_player] >= minc && (int)st.current_gas[my_player] >= gasc);
+ 			a_string desc = c.act == C_UPGRADE ? bw_upgrade_desc(c.upg)
+ 			                 : (c.act == C_RESEARCH || c.act == C_SPELL) ? a_string(bw_tech_desc(c.tech)) : command_description(c);
+ 			// KEY \t Label \t enabled \t icon \t minerals \t gas \t affordable \t requires \t desc \t active
+-			card_text += '\n'; card_text += c.key; card_text += '\t'; card_text += c.label;
++			card_text += '\n'; if(c.key)card_text += c.key; card_text += '\t'; card_text += c.label;
+ 			if (c.act == C_UPGRADE && get_upgrade_type(c.upg)->max_level > 1)
+ 				card_text += format(" (Level %d)", player_upgrade_level(my_player, c.upg) + 1);
+ 			card_text += '\t'; card_text += (c.enabled ? '1' : '0');
+@@ -2341,7 +2352,7 @@
+ 	// record any occurrence with its owner so debug_dump can name the culprit.
+ 	int susp_action = 0, susp_owner = -1, susp_count = 0;
+ 	void on_action(int owner, int action) override {
+-        if((action>=206&&action<=209)||action==211||action==212||action==213)return; // Input snapshots/chat are not game orders/APM.
++        if((action>=206&&action<=209)||action==211||action==212||action==213||action==214)return; // Input snapshots/chat are not game orders/APM.
+ 		ui_functions::on_action(owner, action);
+ 		if (action == 13 || action == 14 || action == 18) {
+ 			susp_action = action; susp_owner = owner; ++susp_count;
+@@ -2349,11 +2360,17 @@
+ 	}
+ 
+     void cmd_eud_chat_mode101(unsigned mode) {
+-        if(mode>2||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
++        if(mode>4||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
+            st.players[my_player].controller!=player_t::controller_occupied)return;
+         // Close/reset can still arrive after an outcome; reopening cannot.
+         if(mode&&st.players[my_player].victory_state)return;
+         cmds.eud_chat_mode101(mode);
++    }
++
++    void cmd_eud_chat_recipients105(unsigned mode,unsigned mask) {
++        if(mode<2||mode>4||mask>255||!game_st.eud_enabled95||spectator||my_player<0||my_player>=8||
++           st.players[my_player].controller!=player_t::controller_occupied||st.players[my_player].victory_state)return;
++        cmds.eud_chat_recipients105(mode,mask);
+     }
+ 
+     void cmd_eud_chat96(const uint8_t* data,size_t length) {

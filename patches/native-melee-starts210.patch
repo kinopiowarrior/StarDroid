@@ -1,0 +1,28 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -23638,6 +23638,25 @@
+ 		}
+ 
+         if (use_map_settings) apply_computer_alliances(starting_players);
++        else if (!setup_info.create_no_units) {
++            // The melee lobby numbers occupied seats independently of the CHK
++            // owners of its start markers. Preserve matching seats first, then
++            // assign a free authored start to each otherwise unplaced player.
++            auto needs_start = [&](int p) {
++                auto controller = st.players[p].controller;
++                return controller == player_t::controller_occupied ||
++                       controller == player_t::controller_computer_game;
++            };
++            for (int p = 0; p < 8; ++p) {
++                if (!needs_start(p) || (starting_players & (1u << p))) continue;
++                int free_slot = 0;
++                while (free_slot < 8 && (needs_start(free_slot) ||
++                       !(starting_players & (1u << free_slot)))) ++free_slot;
++                if (free_slot == 8) error("Map has fewer starting locations than players");
++                std::swap(game_st.start_locations[p], game_st.start_locations[free_slot]);
++                starting_players ^= (1u << p) | (1u << free_slot);
++            }
++        }
+ 
+ 		for (auto& v : st.players) v.initially_active = false;
+ 		for (int p : active_players()) {

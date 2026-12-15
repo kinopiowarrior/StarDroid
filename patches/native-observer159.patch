@@ -1,0 +1,244 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -267,6 +267,29 @@
+ 	int my_player;
+ 	race_t my_race;
+ 	bool spectator = false;   // watching a bot-vs-bot: nobody's player (no acks; HUD follows selection)
++    // Local custom-game role; never a fourth race or a participating player.
++    bool observer159 = false;
++    int observer_view159 = -1;
++    unsigned observer_players159() const {
++        unsigned mask=0;
++        for(int p=0;p<8;++p)if(st.players[p].initially_active)mask|=1u<<p;
++        return mask;
++    }
++    int observer_owner159() {
++        if(observer_view159>=0&&(observer_players159()&(1u<<observer_view159)))return observer_view159;
++        for(auto id:current_selection)if(auto* u=get_unit(id))if(u->owner<8&&(observer_players159()&(1u<<u->owner)))return u->owner;
++        for(int p=0;p<8;++p)if(observer_players159()&(1u<<p))return p;
++        return my_player;
++    }
++    void check_observer_end159() {
++        if(!observer159||!events_seeded||outcome)return;
++        unsigned alive=0;
++        for(int p=0;p<8;++p)if((observer_players159()&(1u<<p))&&!player_defeated(p))
++            for(auto* u:ptr(st.player_units[p]))if(!unit_dying(u)){alive|=1u<<p;break;}
++        for(int a=0;a<8;++a)if(alive&(1u<<a))for(int b=a+1;b<8;++b)if(alive&(1u<<b))
++            if(!st.alliances[a][b]||!st.alliances[b][a])return;
++        outcome=4; // Match ended: the viewer did not win or lose.
++    }
+ 	build_kit kit;
+ 
+ 	const unit_type_t* pending_build = nullptr;   // building awaiting a placement click
+@@ -627,6 +650,7 @@
+ 	void cmd_id8(int opcode, int v) { cmds.id8(opcode, v); }
+ 	void cmd_cancel_slot(int slot) { cmds.cancel_slot(slot); }
+ 	void apply_commands(int owner, const uint8_t* data, size_t size) {
++        if(observer159)return;
+ 		// Every applied action is also recorded, so the replay matches the game exactly —
+ 		// including in multiplayer, where the peer's actions come through here too.
+ 		apply_bw_commands(*this, owner, data, size,
+@@ -667,6 +691,8 @@
+ 	}
+ 
+ 	unit_t* primary_selected() {
++        if(observer159)for(auto id:current_selection)if(auto* u=get_unit(id))
++            if(!unit_dying(u)&&!unit_hidden_by_fog(u))return u;
+         // Keep morph buttons available after one selected larva becomes an egg.
+         if(single_larva_morph)for(auto id:current_selection)if(auto* u=get_unit(id))
+             if(u->owner==my_player&&!unit_dying(u)&&unit_is(u,UnitTypes::Zerg_Larva))return u;
+@@ -791,6 +817,7 @@
+ 	// a defeat has to be inferred from someone else having won. Both peers run the same
+ 	// deterministic sim, so a 1v1 reaches the same verdict on the same frame for free.
+ 	void on_victory_state(int owner, int state) override {
++        if(observer159){if(state>=3&&(observer_players159()&(1u<<owner)))outcome=4;return;}
+ 		// Single-player is a sandbox — a lone melee player "wins" instantly, so ignore it.
+ 		if (!competitive || outcome || state == 0 || game_st.team_game) return;
+ 		if (owner == my_player) outcome = state >= 3 ? 1 : 2;
+@@ -798,6 +825,7 @@
+ 		else if (state >= 3) outcome = st.alliances[my_player][owner] == 2 && st.alliances[owner][my_player] == 2 ? 1 : 2;
+ 	}
+ 	virtual void check_last_standing() {
++        if(observer159){check_observer_end159();return;}
+         if (!competitive || outcome) return;
+         if(game_st.team_game) {
+             if(!events_seeded)return;
+@@ -1937,7 +1965,8 @@
+ 		int active_act = u ? order_active_act(u->order_type->id) : -1;   // highlight the current mode
+ 
+ 		const char* title;
+-        if (playback100.active) {
++        if (observer159) {title=unit_name(sel->unit_type->id);menu=0;}
++        else if (playback100.active) {
+             // Authored replay cards remain inspectable for every selected owner.
+             // Only local replay controls and their local submenus survive.
+             title=unit_name(sel->unit_type->id);
+@@ -2215,7 +2244,7 @@
+ 			status_text += '\t'; status_text += tech_name(te);
+ 		} else if (unit_is_upgrading(u)) {
+ 			const upgrade_type_t* up = u->building.upgrading_type;
+-			int tot = upgrade_time_cost(my_player, up);
++			int tot = upgrade_time_cost(observer159?u->owner:my_player, up);
+ 			status_text += format("%d", pct(tot - u->building.upgrade_research_time, tot));
+ 			status_text += '\t'; status_text += upgrade_name(up);
+ 		}
+@@ -2225,7 +2254,8 @@
+     // Keep the four legacy fields, then append each race's independent supply.
+     const char* resources() {
+         int p=my_player,ri=int(my_race);
+-        if (spectator) if (auto* u=primary_selected();u&&u->owner<8) {p=u->owner;ri=int(unit_race(u));}
++        if(observer159){p=observer_owner159();ri=int(st.players[p].race);}
++        else if (spectator) if (auto* u=primary_selected();u&&u->owner<8) {p=u->owner;ri=int(unit_race(u));}
+         if(ri<0||ri>2)ri=int(my_race);
+         resources_text=format("%d\t%d\t%d\t%d",int(st.current_minerals[p]),int(st.current_gas[p]),
+             st.supply_used[p][ri].raw_value/2,std::min<int>(max_supply95(p,ri).raw_value/2,available_supply(p,ri).raw_value/2));
+@@ -2313,7 +2343,7 @@
+ 		for (int i = 0; i != 8; ++i) {
+ 			if (!score_player_visible(i)) continue;
+ 			stats_out += format("\n%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
+-				i == my_player ? 1 : 0, (int)st.players[i].race, st.players[i].color,
++				!observer159 && i == my_player ? 1 : 0, (int)st.players[i].race, st.players[i].color,
+ 				st.total_non_buildings_ever_completed[i], st.total_buildings_ever_completed[i],
+ 				st.total_minerals_gathered[i], st.total_gas_gathered[i],
+ 				st.unit_score[i] + st.building_score[i]);
+@@ -2580,7 +2610,7 @@
+         if (enabled) rep_on = false; // a replay must never omit a local cheat
+     }
+     void apply_testing_cheats() {
+-        if (!test_instant || campaign_control_lock || scenario_units_paused()) return;
++        if (observer159 || !test_instant || campaign_control_lock || scenario_units_paused()) return;
+         for (unit_t* u : ptr(st.player_units[my_player])) {
+             if (unit_dying(u)) continue;
+             // Leave placement, resource/supply checks, morph animations and completion
+@@ -2915,6 +2945,7 @@
+ 	// Execute the command bound to `key` in the current card. Returns false if
+ 	// the key isn't a command (so base key handling can run).
+ 	bool run_command(char key, int command_index = -1) {
++        if(observer159)return true;
+         for (int index = 0; index < int(card.size()); ++index) {
+             // Menu/build commands can replace card; keep the executing command alive.
+             cmd_t c = card[index];
+@@ -4241,6 +4272,13 @@
+ 
+ 	bool handle_game_input(const native_window::event_t& e) override {
+ 		using ev = native_window::event_t;
++        if(observer159) {
++            // Only camera and local inspection may pass to the base UI.
++            if(e.type==ev::type_command_button)return true;
++            if(e.type==ev::type_mouse_button_down&&e.button!=1)return true;
++            if(e.type==ev::type_key_down&&e.scancode!=43&&e.scancode!=44&&
++               e.scancode!=79&&e.scancode!=80&&e.scancode!=81&&e.scancode!=82)return true;
++        }
+         if (e.type == ev::type_command_button) {
+             if (paused || campaign_control_lock || spectator) return true;
+             refresh_card();
+@@ -4278,7 +4316,7 @@
+ 			if (e.type == ev::type_mouse_button_down && e.button == 1) {
+ 				// Inspection is local UI state. Never pass this click through the
+ 				// placement/target-order handlers, even if a stale mode existed.
+-				if (paused_replay_inspection && spectator && !campaign_control_lock) return false;
++				if ((paused_replay_inspection || observer159) && spectator && !campaign_control_lock) return false;
+ 				xy p; return minimap_point(e.mouse_x, e.mouse_y, p) ? false : true;
+ 			}
+ 			if (e.type == ev::type_mouse_button_down) return true;
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -183,7 +183,7 @@
+ 
+ // Build the game with `n` occupied slots. Every peer must pass an identical slot list (and
+ // the same map) or their initial states differ and lockstep is broken from frame 0.
+-static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr) {
++static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr, bool observer159 = false) {
+     if(original_ai_slot>=0)ai_mask|=1u<<original_ai_slot;
+ 	g_loader = new loader_t(data_loading::data_files_directory<loader_t>(""));
+ 
+@@ -198,6 +198,8 @@
+         g_campaign->use_map_settings = use_map_settings;
+ 	} else g_ui = new play_ui(std::move(player), my_slot, my_race);
+ 	g_ui->exit_on_close = false;
++    g_ui->observer159=observer159;g_ui->spectator=observer159;
++    if(observer159)g_ui->fog_player=-1;
+ 	g_ui->competitive = campaign || use_map_settings || n > 1;   // victory/defeat only matters with an opponent
+ 	g_ui->load_data_file = load_scenario_resource101;
+ 	g_ui->refresh_sound_resources102 = refresh_scenario_audio102;
+@@ -327,7 +329,7 @@
+     if(!campaign && !use_map_settings) {
+         // Melee computers form a team; FFA gives every occupied slot its own side.
+         for(int i=0;i<8;++i) for(int j=0;j<8;++j)
+-            g_ui->st.alliances[i][j] = i==j || (!free_for_all && (ai_mask&(1u<<i)) && (ai_mask&(1u<<j))) ? 1 : 0;
++            g_ui->st.alliances[i][j] = i==j || (!free_for_all && !observer159 && (ai_mask&(1u<<i)) && (ai_mask&(1u<<j))) ? 1 : 0;
+     }
+ 
+ 	g_ui->wnd.create("OpenBW Web", 0, 0, width, height);
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1069,7 +1069,7 @@
+         }
+     }
+     void ai_garrison(int owner) {
+-        if(owner<0||owner>=8||owner==my_player||!towns[owner].active||scenario_units_paused()||campaign_control_lock
++        if(owner<0||owner>=8||(owner==my_player&&!observer159)||!towns[owner].active||scenario_units_paused()||campaign_control_lock
+             ||st.players[owner].controller!=player_t::controller_computer_game)return;
+         ai_enter_bunkers(owner,map_bounds(),true);
+     }
+@@ -1703,7 +1703,7 @@
+         return false;
+     }
+     void ai_combat_abilities(int owner) {
+-        if(campaign_control_lock||scenario_units_paused()||owner<0||owner>=8||owner==my_player||st.players[owner].controller!=player_t::controller_computer_game)return;
++        if(campaign_control_lock||scenario_units_paused()||owner<0||owner>=8||(owner==my_player&&!observer159)||st.players[owner].controller!=player_t::controller_computer_game)return;
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(unit_dying(u)||!u_completed(u)||ut_building(u)||ut_turret(u)||u_hallucination(u)||us_hidden(u)
+                 ||u_loaded(u)||unit_is_disabled(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)||u_burrowed(u)
+@@ -1754,7 +1754,7 @@
+         // Ammunition belongs to the unit, not its owner's town or chosen race.
+         // Campaign guards, captured units and heroes need the same paid queue
+         // as melee armies, even when they have no active base script.
+-        if(campaign_control_lock||scenario_units_paused()||owner<0||owner>=8||owner==my_player
++        if(campaign_control_lock||scenario_units_paused()||owner<0||owner>=8||(owner==my_player&&!observer159)
+             ||st.players[owner].controller!=player_t::controller_computer_game)return;
+         action_functions af(st,ai_actions);
+         for(auto* u:ptr(st.player_units[owner])) {
+@@ -2145,7 +2145,7 @@
+     void ai_detect(unit_t* victim,unit_t* source) {
+         if(!victim)return;
+         int owner=victim->owner;
+-        if(owner>=8||owner==my_player||!towns[owner].active||!source||unit_dying(source)
++        if(owner>=8||(owner==my_player&&!observer159)||!towns[owner].active||!source||unit_dying(source)
+             ||st.players[owner].controller!=player_t::controller_computer_game
+             ||!unit_target_is_enemy(victim,source)||!unit_is_undetected(source,owner))return;
+         action_functions af(st,ai_actions);
+@@ -2204,7 +2204,7 @@
+         int owner=victim->owner;
+         // UMS disables optional nearby assistance, not authored AI commands.
+         if(custom_melee_ai112()&&!base_defence_enabled)return;
+-        if(owner>=8 || owner==my_player || (!towns[owner].active&&!custom_melee_ai112()) || !source
++        if(owner>=8 || (owner==my_player&&!observer159) || (!towns[owner].active&&!custom_melee_ai112()) || !source
+             || st.players[owner].controller!=player_t::controller_computer_game
+             || !unit_target_is_enemy(victim,source) || unit_dying(source))return;
+         // Protect a base and its harvesters. Do not recall distant scripted armies
+@@ -2344,11 +2344,11 @@
+         threads.erase(std::remove_if(threads.begin(),threads.end(),[](const thread& t){return t.done;}),threads.end());
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+-            if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
++            if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
+         // Explicit map scripts may assign attacks to a human controller too.
+         if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
+             {if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);ai_assault_tick158(p);}
+-        if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
++        if(ai_clock%24==0)for(int p=0;p<8;++p)if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
+     }
+     a_string ai_status() {
+         a_string s="";
+--- a/web/campaign_transports117.h
++++ b/web/campaign_transports117.h
+@@ -31,7 +31,7 @@
+         return true;
+     }
+     void ai_transport_return_tick117(int owner) {
+-        if(!custom_melee_ai112()||owner<0||owner>=8||owner==my_player
++        if(!custom_melee_ai112()||owner<0||owner>=8||(owner==my_player&&!observer159)
+             ||transports_off95[owner]
+             ||scenario_units_paused()||campaign_control_lock
+             ||st.players[owner].controller!=player_t::controller_computer_game)return;

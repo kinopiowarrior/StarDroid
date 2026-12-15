@@ -1,0 +1,171 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;import org.json.*;
+public class ReplayUi161Harness {
+ static int checks,cases,violations,wideGeometryViolations,fractionalRasterDifferences;static boolean fixed;static void check(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ NativeGlue glue;NativeArt art=new NativeArt();String page="replays",modal="",replayDetails="Test map\nBrood War\n12:00\nPlayer One · Terran\nPlayer Two · Protoss";
+ boolean replayValid=true,replayPreviewUnavailable;Bitmap replayThumbnail;float replayOffset;int logicalWidth=640;long replayBrowserGeneration,downAt;File selectedReplay;List<File>replayFiles=new ArrayList<>();Paint paint=new Paint();String action="";
+ List<Button>buttons=new ArrayList<>();static class Button{RectF rect;Runnable action;boolean enabled,vertical;java.util.function.Consumer<Float>slider;String label;Button(RectF r,Runnable a,boolean e){rect=r;action=a;enabled=e;}}
+ static class Activity{byte[]saved;long request;void recordReplay(byte[]b,ReplayUi161Harness h,long n){saved=b;request=n;}void runOnUiThread(Runnable r){r.run();}void pickReplay(){}void saveReplay(byte[]b,Object s,long n){}}Activity activity=new Activity();
+ static class Store{byte[]read(File f){return new byte[32];}}Store replays=new Store();
+ void showCampaign(){action="cancel";}void navigate(Runnable r){r.run();}void selectReplay(File f){selectedReplay=f;}void replayMessage(String m){modal="notice";replayNotice=m;}void drawMenuUnavailable(Canvas c,Runnable r){}
+ void add(RectF r,Runnable a,boolean e){buttons.add(new Button(r,a,e));}
+ void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int align,int color){c.save();c.clipRect(x,y,x+w,y+h);f.draw(c,NativeResults.fit(f,s,w),x,y+Math.max(0,(h-f.height)/2),w,align,color,0);c.restore();}
+ Button pressed;
+ void redBorder(Canvas c,float x,float y,float w,float h,boolean hot){paint.setColor(0xff752421);c.drawRect(x,y,x+w,y+1,paint);c.drawRect(x,y+h-1,x+w,y+h,paint);c.drawRect(x,y,x+1,y+h,paint);c.drawRect(x+w-1,y,x+w,y+h,paint);}
+ int menuColor(float x,float y,int w,int h,boolean e){return e?3:5;}
+ NativeArt.Font replayFont(boolean large){return large?glue.large:glue.small;}
+ void fallbackMenu(Canvas c,String text,float x,float y,int w,int h,int color){}
+ void queueMenuButton(RectF rect,Runnable action,boolean enabled,String label,boolean navigation,java.util.function.Consumer<String>draw){draw.accept(label);Button b=new Button(rect,action,enabled);b.label=label;buttons.add(b);}
+ Runnable pendingScreen;void resetDesktop(boolean ignored){}void startReplay(File f){action="open";}
+ void queueMenuButtonVisual(RectF rect,Runnable action,boolean available,boolean enabled,String label,java.util.function.Consumer<String>draw){draw.accept(label);Button b=new Button(rect,action,available);b.label=NativeArt.clean(label);buttons.add(b);}
+
+ String musicPhase="",currentMusicPath="",failure="",replayNotice="";int musicIndex,missionRace=1,musicThemeBoundary;boolean expansion,currentMusicExpansion;Map<String,Boolean>separateMusicThemes140=new HashMap<>();Map<String,Integer>musicThemeStarts=new HashMap<>();
+ NativeResults results,replaySaveScreen;long replaySaveRequest;Runnable replayAcknowledgement;ArrayDeque<Runnable>tasks=new ArrayDeque<>();void enqueue(Runnable r){tasks.add(r);}void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+ /* BROWSER_METHODS */
+ /* KEY_METHOD */
+ Bitmap browser(){buttons.clear();Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);glue.draw(c,1000,640);drawReplayBrowser(c);return b;}
+ static void write(Path p,Bitmap b)throws Exception{ImageIO.write(b.image,"png",p.toFile());}
+ static void put16(byte[]b,int p,int v){b[p]=(byte)v;b[p+1]=(byte)(v>>8);}static void put32(byte[]b,int p,int v){put16(b,p,v);put16(b,p+2,v>>16);}
+ static byte[] resized(byte[]raw,int scale){NativeArt.PCX pcx=new NativeArt.PCX(raw,true,-1);int w=pcx.width*scale,h=pcx.height*scale,stride=(w+1)&~1;byte[]b=new byte[128+stride*h+769];System.arraycopy(raw,0,b,0,128);b[2]=0;put16(b,4,0);put16(b,6,0);put16(b,8,w-1);put16(b,10,h-1);put16(b,66,stride);for(int y=0;y<h;y++)for(int x=0;x<w;x++)b[128+y*stride+x]=pcx.pixels[y/scale*pcx.stride+x/scale];b[b.length-769]=12;System.arraycopy(raw,raw.length-768,b,b.length-768,768);return b;}
+ static boolean equal(Bitmap a,Bitmap b){return Arrays.equals(a.image.getRGB(0,0,a.getWidth(),a.getHeight(),null,0,a.getWidth()),b.image.getRGB(0,0,b.getWidth(),b.getHeight(),null,0,b.getWidth()));}
+ static byte[] dds(NativeArt.PCX pcx,int scale){int w=pcx.width*scale,h=pcx.height*scale;byte[]b=new byte[128+w*h*4];put32(b,0,0x20534444);put32(b,4,124);put32(b,12,h);put32(b,16,w);put32(b,76,32);put32(b,80,0x41);put32(b,88,32);put32(b,92,0xff0000);put32(b,96,0xff00);put32(b,100,0xff);put32(b,104,0xff000000);for(int y=0;y<h;y++)for(int x=0;x<w;x++)put32(b,128+(y*w+x)*4,pcx.image.getPixel(x/scale,y/scale));return b;}
+ static void writeBytes(Path p,byte[]b)throws Exception{Files.createDirectories(p.getParent());Files.write(p,b);}
+ static final int[]FLAG_BITS={8,16,64,0x200,0x400,0x800,0x2000,0x4000,0x10000,0x40000,0x80000,0x100000,0x200000,0x400000,0x1000000,0x2000000,0x4000000};
+ static final String[]FLAG_NAMES={"WS_VISIBLE","WS_TABSTOP","CTRL_ESCAPE","WS_HOTKEY","RC_SMALLTEXT","RC_BIGTEXT","WS_EX_TRANSPARENT","RC_BIGGERTEXT","RC_NO_TEXTKERN","CTRL_TRANSLUCENT","CTRL_ENTER","FB_HTEXTLEFT","FB_HTEXTCENTER","FB_HTEXTRIGHT","FB_VTEXTTOP","FB_VTEXTCENTER","FB_VTEXTBOTTOM"};
+ static String kind(int type){switch(type){case 1:return"DEFPUSHBUTTON";case 2:return"PUSHBUTTON";case 3:return"CHECKBOX";case 4:return"RADIOBUTTON";case 5:return"RECT";case 8:return"EDITTEXT";case 9:return"LTEXT";case 10:return"CTEXT";case 11:return"RTEXT";case 12:return"LISTBOX";case 13:return"COMBOBOX";case 14:return"FLCBTN";case 15:return"SLIDER";default:throw new IllegalArgumentException("type"+type);}}
+ static RectF panelDraw(Canvas canvas,NativeArt.PCX pcx){Bitmap hd=RemasteredArt.replacement(pcx.image);for(Canvas.Draw draw:canvas.draws)if(draw.bitmap==pcx.image||draw.bitmap==hd)return draw.bounds;return null;}
+ static boolean sameBounds(RectF a,RectF b){return a!=null&&b!=null&&Math.abs(a.left-b.left)<.001&&Math.abs(a.top-b.top)<.001&&Math.abs(a.right-b.right)<.001&&Math.abs(a.bottom-b.bottom)<.001;}
+ static byte[] converted(byte[]raw,String name,boolean displaced)throws Exception{
+  NativeArt.Dialog original=new NativeArt.Dialog(raw);JSONArray children=new JSONArray();Map<String,String>labels=new HashMap<>();
+  for(NativeArt.Widget w:original.widgets){JSONArray flags=new JSONArray();for(int i=0;i<FLAG_BITS.length;i++)if((w.flags&FLAG_BITS[i])!=0)flags.put(FLAG_NAMES[i]);String label="label"+w.id;labels.put(label,w.text);int x=w.x,y=w.y,width=w.w,height=w.h;
+   if(displaced&&name.equals("gluscore")&&w.id==61){x=32;y=72;}if(displaced&&name.equals("gluscore")&&w.id==9)y=396;
+   if(displaced&&name.equals("gluload")){x*=2;y*=2;width*=2;height*=2;}
+   children.put(new JSONObject().put("id",name.equals("gluload")&&displaced&&w.id<100?w.id+10:w.id).put("type",kind(w.type)).put("flags",flags).put("content",w.type==5?NativeArt.normal(w.text).replace(".pcx",".dds"):label).put("rect",new JSONArray(new int[]{x,y,width,height})));
+  }
+  return ClassicLayouts140.convert(name,new JSONObject().put("type","DIALOG").put("rect",new JSONArray(new int[]{0,0,640,480})).put("children",children).toString().getBytes("UTF-8"),labels);
+ }
+ static void assertButtons(ReplayUi161Harness h){
+  int named=0;for(Button b:h.buttons)if(b.label!=null){named++;check(b.rect.left>=0&&b.rect.right<=640&&b.rect.top>=0&&b.rect.bottom<=480,"Browser target clipped");if(b.label.equals("OK")){b.action.run();check(h.action.equals("open"),"OK route");}if(b.label.equals("Cancel")){b.action.run();check(h.action.equals("cancel"),"Cancel route");}}
+  check(named==5,"Browser actions lost");
+ }
+ static void contract(boolean good,String reason){checks++;if(!good){violations++;if(fixed)throw new AssertionError(reason);}}
+ static byte[] authoredDds(NativeArt.PCX pcx,int left,int right,boolean marker){
+  int w=pcx.width*2+left+right,h=pcx.height*2;byte[] b=new byte[128+w*h*4];
+  put32(b,0,0x20534444);put32(b,4,124);put32(b,12,h);put32(b,16,w);put32(b,76,32);put32(b,80,0x41);put32(b,88,32);put32(b,92,0xff0000);put32(b,96,0xff00);put32(b,100,0xff);put32(b,104,0xff000000);
+  for(int y=0;y<h;y++)for(int x=0;x<pcx.width*2;x++)put32(b,128+(y*w+x+left)*4,pcx.image.getPixel(x/2,y/2));
+  // An opaque HD-only marker proves replacement selection, not its similarity
+  // to a Classic replica. Side scenery deliberately differs in canvas extent.
+  if(marker){for(int y=2;y<6;y++)for(int x=2;x<6;x++)put32(b,128+(y*w+x)*4,0xff5fa4d2);put32(b,128+(2*w+6)*4,0x995fa4d2);}
+  return b;
+ }
+ static byte[] wideBackdrop(NativeArt.PCX pcx){
+  byte[] b=authoredDds(pcx,213,213,false);int w=pcx.width*2+426,h=pcx.height*2;
+  // Extend each genuine edge independently. This gives an opaque asymmetric
+  // 1706x960 room fixture without stretching the original central640 controls.
+  for(int y=0;y<h;y++)for(int x=0;x<213;x++){
+   put32(b,128+(y*w+x)*4,pcx.image.getPixel((212-x)/2,y/2)|0xff000000);
+   put32(b,128+(y*w+w-213+x)*4,pcx.image.getPixel(pcx.width-1-x/2,y/2)|0xff000000);
+  }
+  return b;
+ }
+ static NativeArt.PCX pcx(String path,int glass){return new NativeArt.PCX(NativeBridge.asset(0,path),true,glass);}
+ static int glass(String pal){return new NativeArt.PCX(NativeBridge.asset(0,"glue/"+pal+"/teffect.pcx"),false,-1).pixels[1]&255;}
+ static boolean intersects(RectF a,RectF b){return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;}
+ static void authoredPack(Path pack)throws Exception {
+  for(String path:new String[]{"glue/load/plist.pcx","glue/load/pinfo.pcx","glue/palnl/pcancel.pcx","glue/palnl/pok.pcx"}) {
+   boolean list=path.endsWith("plist.pcx");writeBytes(pack.resolve("hd2/"+path.replace(".pcx",".dds")),authoredDds(pcx(path,glass("palnl")),list?428:0,list?0:428,false));
+  }
+  for(String key:new String[]{"nl","tv","td","zv","zd","pv","pd"}){
+   String path="glue/pal"+key+"/backgnd.pcx";
+   NativeArt.PCX background=new NativeArt.PCX(NativeBridge.asset(0,path),false,-1);
+   writeBytes(pack.resolve("hd2/"+path.replace(".pcx",".dds")),wideBackdrop(background));
+  }
+  for(String key:new String[]{"tv","td","zv","zd","pv","pd"})for(String p:new String[]{"pmain","pinset","scorebox","untab"}){
+   String path="glue/score"+key+"/"+p+".pcx";
+   writeBytes(pack.resolve("hd2/"+path.replace(".pcx",".dds")),authoredDds(pcx(path,glass("pal"+key)),p.equals("pmain")?213:0,p.equals("pmain")?213:0,true));
+  }
+ }
+ static ReplayUi161Harness browserFixture(){
+  ReplayUi161Harness h=new ReplayUi161Harness();h.glue=new NativeGlue(h.art,"gluload","palnl",false);
+  for(int i=0;i<40;i++)h.replayFiles.add(new File(i==0?"Binary Burghs 2026-11-11 19-14.rep":"Replay "+i+".rep"));h.selectedReplay=h.replayFiles.get(0);
+  h.replayThumbnail=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);Canvas preview=new Canvas(h.replayThumbnail);h.paint.setColor(0xff8a5430);preview.drawRect(0,0,96,96,h.paint);return h;
+ }
+ public static void main(String[] args)throws Exception {
+  NativeBridge.root=Paths.get(args[0]);Path out=Paths.get(args[1]);fixed=args[2].equals("fixed");PortText.load(Files.newInputStream(Paths.get(args[3])));
+  Path pack=out.resolve("private/authored-hd");authoredPack(pack);
+  String[] paths={"glue/load/plist.pcx","glue/load/pinfo.pcx","glue/palnl/pcancel.pcx","glue/palnl/pok.pcx"};Map<String,byte[]> originals=new HashMap<>();for(String p:paths)originals.put(p,NativeBridge.asset(0,p));
+  byte[] originalLoad=NativeBridge.asset(0,"rez/gluload.bin"),originalScore=NativeBridge.asset(0,"rez/gluscore.bin");
+  for(boolean hd:new boolean[]{false,true})for(int scale:new int[]{1,2,3}) {
+   NativeBridge.overrides.clear();for(String p:paths)NativeBridge.overrides.put("0/"+p,resized(originals.get(p),scale));RemasteredArt.configure(hd?pack.toFile():null);
+   ReplayUi161Harness h=browserFixture();Bitmap image=h.browser();cases++;write(out.resolve((hd?"hd":"classic")+"-replay-"+scale+".png"),image);assertButtons(h);
+   Canvas panels=new Canvas(Bitmap.createBitmap(853,480,Bitmap.Config.ARGB_8888));panels.translate(106.5f,0);h.glue.draw(panels,0,853);
+   NativeArt.PCX list=null;for(NativeArt.Widget w:h.glue.layout.widgets)if(NativeArt.normal(w.text).endsWith("/plist.pcx"))list=h.glue.panels.get(w.id);
+   RectF bounds=panelDraw(panels,list);
+   contract(sameBounds(bounds,hd?new RectF(-214,0,364,356):new RectF(0,0,364,356)),"List art no longer meets its text/hit rectangle (authored HD side extent)");
+   // Details glass must reveal the background, including the fallback panel
+   // absent from the original gluload BIN. Inspect the actual draw's bitmap.
+   Canvas replay=new Canvas(Bitmap.createBitmap(853,480,Bitmap.Config.ARGB_8888));h.drawReplayBrowser(replay);
+   boolean pinfoGlass=false,actionCrop=false;
+   for(Canvas.Draw d:replay.draws){
+    if(d.bounds.top==55&&d.bounds.left==388){int px=(int)(100*d.bitmap.getWidth()/(hd?454f:240f));int py=d.bitmap.getHeight()/2;pinfoGlass=(d.bitmap.getPixel(px,py)>>>24)<255;contract(Math.abs(d.bounds.width()-(hd?454:240))<.001,"Details panel squeezed into Classic width");}
+    if(d.bounds.top==328&&d.bounds.left==217&&d.bounds.width()==141){
+     actionCrop=true;
+     Rect crop=d.source;
+     // Invert the exact authored-panel transform used by drawMenuPanel.
+     float origin=hd?364-d.bitmap.getWidth()/2f:0;
+     int left=hd?Math.round((43-origin)*2):43*scale;
+     int right=hd?Math.round((212-origin)*2):212*scale;
+     contract(crop!=null&&crop.left==left&&crop.top==328*(hd?2:scale)&&crop.right==right&&crop.bottom==356*(hd?2:scale),"File-action crop does not invert the actual panel mapping");
+    }
+   }
+   contract(pinfoGlass,"Details panel is opaque");contract(actionCrop,"Export action has no original frame artwork");
+   h.action="";check(h.replayBrowserKey160(13)&&h.action.equals("open"),"Enter replay route");h.action="";check(h.replayBrowserKey160(27)&&h.action.equals("cancel"),"Escape replay route");
+   h.glue.elapsed=0;h.action="";h.replayBrowserKey160(13);check(h.action.isEmpty(),"Entry input gate");h.glue.elapsed=1000;h.replayOffset=h.replayMaxOffset();h.browser();boolean last=false;for(Button b:h.buttons)if(b.label==null&&b.enabled&&b.rect.left==64){b.action.run();last|=h.selectedReplay.equals(h.replayFiles.get(39));}check(last,"Last replay scroll target");
+   h.replayFiles.clear();h.selectedReplay=null;h.replayValid=false;h.browser();for(Button b:h.buttons)if("OK".equals(b.label)||"Export".equals(b.label)||"Delete".equals(b.label))check(!b.enabled,"Empty action enabled");h.glue.close();
+  }
+  NativeBridge.overrides.clear();RemasteredArt.configure(null);NativeBridge.overrides.put("0/rez/gluload.bin",converted(originalLoad,"gluload",true));ReplayUi161Harness converted=browserFixture();converted.browser();assertButtons(converted);check(converted.replayListBounds().left==64,"Converted BIN list role");converted.glue.close();
+  NativeBridge.overrides.clear();String raw="1\t38016";for(int i=0;i<8;i++)raw+="\n0\t"+i%3+"\t"+i+"\t85\t26\t14500\t8900\t3200\t43\t12\t11\t3\t8300\t4900\t7200\t6500\t"+i+"\t1\t2";
+  for(boolean hd:new boolean[]{false,true})for(int race=0;race<3;race++)for(int outcome:new int[]{1,2,3,4}) {
+   RemasteredArt.configure(hd?pack.toFile():null);NativeArt art=new NativeArt();NativeResults r=new NativeResults(art,race,outcome,raw);r.canSave=true;r.counting=true;Bitmap hdBar=null;if(hd){hdBar=Bitmap.createBitmap(8,20,Bitmap.Config.ARGB_8888);RemasteredArt.register(r.barParts[0][0],hdBar);}
+   Bitmap image=Bitmap.createBitmap(hd?853:640,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);if(hd)c.translate(106.5f,0);r.draw(c,670,hd?853:640);check(r.ready(),"Score entry gate");r.draw(c,1100,hd?853:640);r.progress=1;r.draw(c,0,hd?853:640);cases++;
+   NativeArt.Widget time=r.layout.get(9),ok=r.layout.get(7),save=r.layout.get(61);contract(time.y>=430&&time.x+time.w<=save.x-8,"Elapsed time not inside left footer");check(save.y==ok.y&&save.x+save.w+10==ok.x,"Replay save placement");contract(!intersects(time.rect(),save.rect()),"Time and Save overlap");
+   int alpha=-1;for(int y=0;y<r.main.height&&alpha<0;y++)for(int x=0;x<r.main.width;x++){int a=r.main.image.getPixel(x,y)>>>24;if(a>0&&a<255){alpha=a;break;}}
+   contract(alpha>0&&alpha<=102,"Score glass remained too dark");
+   RectF main=panelDraw(c,r.main);contract(sameBounds(main,hd?new RectF(-106.5f,0,746.5f,480):new RectF(0,0,640,480)),"Score frame does not use authored widescreen geometry");
+   if(hd){Bitmap replacement=RemasteredArt.replacement(r.main.image);boolean used=false;for(Canvas.Draw d:c.draws)used|=d.bitmap==replacement;contract(used,"HD results draw bypasses registered artwork");boolean usedBar=false;for(Canvas.Draw d:c.draws)usedBar|=d.bitmap==hdBar;contract(usedBar,"HD score bar draw bypasses registered artwork");contract(replacement!=null&&replacement.getPixel(2,2)==0xff5fa4d2&&replacement.getPixel(6,2)==0x995fa4d2,"HD metal/frame highlights were faded");}
+   String key=new String[]{"z","t","p"}[race]+(outcome==1?"v":"d");NativeArt.PCX cached=art.pcx("glue/score"+key+"/pmain.pcx",true,glass("pal"+key));boolean originalAlpha=false;for(int y=0;y<cached.height&&!originalAlpha;y++)for(int x=0;x<cached.width;x++)if((cached.image.getPixel(x,y)>>>24)==153){originalAlpha=true;break;}check(originalAlpha,"Result transparency mutated shared menu assets");
+   if(outcome==2)write(out.resolve((hd?"hd":"classic")+"-result-race"+race+".png"),image);r.exiting=true;check(!r.ready(),"Score exit gate");
+  }
+  // Render through the same physical-surface transform and clip as
+  // NativeSurface.renderCanvas.1040 is a physical width, not a new logical UI.
+  NativeBridge.overrides.clear();RemasteredArt.configure(pack.toFile());
+  NativeResults wide=new NativeResults(new NativeArt(),1,4,raw);wide.animationElapsed=1000;wide.progress=1;wide.canSave=true;
+  Map<Integer,RectF> controlBounds=new HashMap<>();for(NativeArt.Widget w:wide.layout.widgets)controlBounds.put(w.id,w.hit());
+  for(int[] size:new int[][]{{853,480},{1040,480},{1536,709}}){
+   int width=size[0],height=size[1];float scale=Math.min(width/640f,height/480f),origin=(width-640*scale)/2;
+   float viewport=FrontendViewport131.width(width,height,true),left=FrontendViewport131.left(viewport);
+   check(viewport==853,"Wide frontend changed its authored cap");
+   Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(image);Paint black=new Paint();black.setColor(0xff000000);c.drawRect(0,0,width,height,black);c.translate(origin,(height-480*scale)/2);c.scale(scale,scale);c.clipRect(left,0,640-left,480);
+   wide.draw(c,0,viewport);cases++;
+   Bitmap backdrop=RemasteredArt.fullBackdrop137(wide.background.image);RectF backdropBounds=null;for(Canvas.Draw d:c.draws)if(d.bitmap==backdrop)backdropBounds=d.bounds;
+   check(sameBounds(backdropBounds,new RectF(-106.5f,0,746.5f,480)),"Wide background stretched or cropped to Classic bounds");
+   check(backdrop.getWidth()==1706&&backdrop.getHeight()==960,"Wide background fixture not loaded");
+   // No transparent/black filler may replace the authored side scenery. The
+   // panel's bottom10 logical pixels are clear, so compare that raster slice.
+   int y=Math.min(height-1,Math.round(475*scale));
+   for(int logicalX:new int[]{-104,-80,720,744}){
+    int x=Math.max(0,Math.min(width-1,Math.round(origin+logicalX*scale)));
+    int color=image.getPixel(x,y);check((color>>>24)==255&&(color&0xffffff)!=0,"Missing side scenery inside wide frontend");
+   }
+   if(width>853){check(image.getPixel(0,height/2)==0xff000000&&image.getPixel(width-1,height/2)==0xff000000,"Ultra-wide letterbox changed");}
+   for(NativeArt.Widget w:wide.layout.widgets)check(sameBounds(w.hit(),controlBounds.get(w.id)),"Widescreen stretched or shifted controls");
+   write(out.resolve("hd-result-surface-"+width+"x"+height+".png"),image);
+  }
+  RemasteredArt.configure(null);NativeBridge.overrides.clear();NativeBridge.overrides.put("0/rez/gluscore.bin",converted(originalScore,"gluscore",true));NativeResults moved=new NativeResults(new NativeArt(),1,4,raw);contract(moved.layout.get(9).y==438,"Converted elapsed time stayed above the footer");check(moved.layout.get(61).y==moved.layout.get(7).y,"Converted Save placement");
+  RemasteredArt.configure(null);NativeBridge.overrides.clear();NativeGlue custom=new NativeGlue(new NativeArt(),"glucustm","palnl",false);Bitmap unrelated=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);custom.draw(new Canvas(unrelated),1000);write(out.resolve("unchanged-custom.png"),unrelated);custom.close();
+  System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks).put("cases",cases).put("violations",violations));
+ }
+}
+class NativeReplays{static String label(File f){return f.getName();}}
+class NativeHud{static int number(String[]s,int i,int d){try{return Integer.parseInt(s[i]);}catch(Exception e){return d;}}}
+class MusicThemes{static int appendedThemeMs(byte[]a,byte[]b){return 0;}}

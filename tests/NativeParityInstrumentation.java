@@ -29,6 +29,20 @@ public final class NativeParityInstrumentation extends NativeInstrumentation {
     Thread.sleep(900);
   }
 
+  private void importFixture(File file) throws Exception {
+    GameDataOperation.Lease lease=GameDataOperation.begin("Parity map import");
+    check(lease!=null,"A game-data operation is already active");
+    long ticket=MapImportState.begin(false,(Boolean)field(game,"expansion"));
+    if(ticket==0){GameDataOperation.finish(lease,"");throw new IllegalStateException("A map import is already active");}
+    ArchiveImports.Source source=new ArchiveImports.Source(){
+      public String name(){return file.getName();}
+      public InputStream open() throws IOException{return new FileInputStream(file);}
+    };
+    MapImportTask.run(ticket,lease,Collections.singletonList(source),getTargetContext().getCacheDir(),
+        (File)field(game,"gameFiles"),NativeMapCatalog113.validator(map->NativeBridge.mapScenario(map.getPath())));
+    game.mapImportChanged(MapImportState.snapshot());
+  }
+
   int[] camera() {
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("camera=(\\d+),(\\d+)").matcher(NativeBridge.text(13));
     if (!m.find()) throw new RuntimeException("No camera diagnostic");
@@ -115,19 +129,27 @@ public final class NativeParityInstrumentation extends NativeInstrumentation {
       task(() -> {
         File bad = new File(getTargetContext().getCacheDir(), "parity-invalid.scx");
         try (FileOutputStream out = new FileOutputStream(bad)) {out.write(new byte[80]);}
-        game.mapsSelected(java.util.Collections.singletonList(new NativeMaps.Staged(bad,bad.getName())), "");
+        importFixture(bad);
       }); task(() -> {});
-      task(() -> {check(field(game, "page").equals("custom") && field(game, "modal").equals("map-error"), "Bad map closed setup"); set(game, "modal", "");});
+      task(() -> {
+        MapImportState.Snapshot status=MapImportState.snapshot();
+        check(field(game,"page").equals("custom") && field(game,"modal").equals("map-import")
+            && status!=null && status.accepted==0 && status.rejected+status.sourceFailures>0,"Bad map did not report an import failure");
+        call(game,"closeMapImport",new Class<?>[0]);
+      });
       task(() -> {
         File map = new File(getTargetContext().getCacheDir(), "parity-weave.scx");
         try (InputStream in = getTargetContext().getAssets().open("native/weave.scx"); FileOutputStream out = new FileOutputStream(map)) {
           byte[] b = new byte[65536]; int n; while ((n = in.read(b)) >= 0) out.write(b, 0, n);
         }
-        game.mapsSelected(java.util.Collections.singletonList(new NativeMaps.Staged(map,map.getName())), "");
+        importFixture(map);
       }); task(() -> {});
       task(() -> {
         check(field(game, "page").equals("custom") && !(Boolean) field(game, "activeGame"), "Map import launched immediately");
+        MapImportState.Snapshot status=MapImportState.snapshot();
+        check(status!=null && status.accepted==1 && status.first!=null,"Valid map import did not complete");
         check(((Integer) field(game, "customWidth")) == 64, "Map dimensions missing");
+        call(game,"closeMapImport",new Class<?>[0]);
         report.put("mapValidationAndExplicitStart", true);
       });
       glueTap(12); settle();
@@ -167,11 +189,13 @@ public final class NativeParityInstrumentation extends NativeInstrumentation {
         int checked = 0;
         for (int i = 0; i < campaign.actions.size(); i++) if (campaign.actions.get(i).type == 8) {
           campaign.transmission = false; campaign.remaining = 0; campaign.index = i; campaign.tick(0);
-          check(campaign.remaining >= campaign.spokenLength, "Briefing truncates original WAV");
+          NativeCampaign.Action line=campaign.actions.get(i);
+          check(campaign.messageDuration==Integer.toUnsignedLong(line.duration),
+              "Briefing text duration differs from the authored timer");
           checked++;
         }
         check(checked > 0, "No Protoss speech checked");
-        report.put("untruncatedBriefingRecordings", checked);
+        report.put("authoredBriefingTimings", checked);
         campaign.replay(); campaign.tick(0);
       });
       task(() -> {

@@ -1,0 +1,191 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -208,6 +208,7 @@
+ 	bool retail_parity226 = true;
+ 	bool retail_parity227 = true;
+ 	bool retail_parity228 = true;
++	bool retail_parity229 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1162,6 +1163,18 @@
+ 		if (u->subunit) destroy_image_from_to(u->subunit->sprite, first_id, last_id);
+ 	}
+ 
++	// A normal handoff skips disabled workers. Only an unserved waiter
++	// can claim a free resource when its last disabling effect ends.
++	bool can_resume_wait229(const unit_t* u) const {
++		auto* target = u->worker.gather_target;
++		if (!target || !ut_resource(target)) return false;
++		if (u->order_state != 2) return false;
++		if (u->order_type->id != Orders::WaitForMinerals && u->order_type->id != Orders::WaitForGas) return false;
++		if (game_st.retail_parity229)
++			return !u->worker.is_gathering && !target->building.resource.is_being_gathered;
++		return u->worker.is_gathering && target->building.resource.is_being_gathered;
++	}
++
+ 	void disable_effect_end(unit_t* u, ImageTypes first, ImageTypes last) {
+ 		bool still_disabled = unit_is_disabled(u);
+ 		if (!still_disabled && u_hallucination(u)) u->eud_buttonset169 = uint16_t(u->unit_type->id);
+@@ -1172,19 +1185,12 @@
+ 		image_t* image = find_image(u->sprite, first, last);
+ 		if (!image && u->subunit) image = find_image(u->subunit->sprite, first, last);
+ 		if (image) iscript_run_anim(image, iscript_anims::Death);
+-		if (ut_worker(u) && !still_disabled) {
++		if (ut_worker(u) && !still_disabled && can_resume_wait229(u)) {
+ 			unit_t* target = u->worker.gather_target;
+-			if (target && ut_resource(target)) {
+-				if (u->worker.is_gathering && target->building.resource.is_being_gathered) {
+-					if (u->order_type->id == Orders::WaitForMinerals || u->order_type->id == Orders::WaitForGas) {
+-						if (u->order_state == 2) {
+-							target->building.resource.gather_queue.remove(*u);
+-							remove_one_order(u, get_order_type(Orders::GatherWaitInterrupted));
+-							try_gather_resource(u, target);
+-						}
+-					}
+-				}
+-			}
++			target->building.resource.gather_queue.remove(*u);
++			if (game_st.retail_parity229) u->worker.gather_target = nullptr;
++			remove_one_order(u, get_order_type(Orders::GatherWaitInterrupted));
++			try_gather_resource(u, target);
+ 		}
+ 		u->order_process_timer = 15;
+ 	}
+@@ -6423,23 +6429,51 @@
+ 		}
+ 	}
+ 
++    xy junkyard_destination229(const unit_t* u, direction_t direction, int distance) const {
++        auto delta=direction_xy(direction,distance);
++        if (game_st.retail_parity229) {
++            // The signed fixed-point step is rounded down before clipping.
++            return restrict_move_target_to_valid_bounds(u,u->sprite->position+to_xy(delta));
++        }
++        xy step{int(delta.x.raw_value)/256,int(delta.y.raw_value)/256};
++        return restrict_move_target_to_valid_bounds(u,u->position+step);
++    }
++
++    void junkyard_attack229(unit_t* u, unit_t* target) {
++        // This is a new attack followed by an empty wander order. The
++        // current wander point and pending interruptible orders are discarded.
++        set_unit_order(u,u->unit_type->attack_unit,target);
++        queue_order_back(u,get_order_type(Orders::JunkYardDog),{});
++        u_set_status_flag(u,unit_t::status_flag_ready_to_attack);
++        if (u->subunit) u_set_status_flag(u->subunit,unit_t::status_flag_ready_to_attack);
++    }
++
+     // Junk Yard Dog (47C210) chooses a new long wander after arrival, or when
+     // its ground-movement timer expires. After an attack it starts a new wander.
+     void order_JunkYardDog221(unit_t* u) {
+         if (u->order_state==0) {
+             auto direction=direction_from_index(lcg_rand(48,0,255));
+             int distance=lcg_rand(48,1024,2048);
+-            auto delta=direction_xy(direction,distance);
+-            xy step{int(delta.x.raw_value)/256,int(delta.y.raw_value)/256};
+-            u->order_target.pos=restrict_move_target_to_valid_bounds(u,u->position+step);
++            u->order_target.pos=junkyard_destination229(u,direction,distance);
+             set_unit_move_target(u,u->order_target.pos);
+             u->order_state=1;
+             u->spell_cooldown=255;
+         }
+-        if (!attack_move_movement(u,false) || u->main_order_timer) return;
++        if (game_st.retail_parity229) {
++            auto* target=u->auto_target_unit;
++            if (target && unit_target_is_enemy(u,target) && !us_hidden(target) &&
++                !u_invincible(target) && !unit_target_is_undetected(u,target)) {
++                junkyard_attack229(u,target);
++                u->auto_target_unit=nullptr;
++                return;
++            }
++        } else if (!attack_move_movement(u,false)) return;
++        if (u->main_order_timer) return;
+         u->main_order_timer=15;
+         if (unit_is_at_move_target(u) || (!u->spell_cooldown && !u_flying(u))) u->order_state=0;
+-        else attack_move_acquire_target(u,false);
++        else if (game_st.retail_parity229) {
++            if (auto* target=find_acquire_target(u)) junkyard_attack229(u,target);
++        } else attack_move_acquire_target(u,false);
+     }
+ 
+ 	void order_Critter(unit_t* u) {
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1587,6 +1587,9 @@
+                         if (ally==t.owner || !st.alliances[t.owner][ally] || !st.alliances[ally][t.owner]) continue;
+                         for (const auto& region : regions112[t.owner]) {
+                             if (!region.state) continue;
++                            // Help If In Trouble walks the physical region array starting at 1.
++                            if (game_st.retail_parity229 && (region.region<=0 ||
++                                    size_t(region.region)>=game_st.regions.regions.size())) continue;
+                             auto& shared=ai_region112(ally,region.region);
+                             if (!shared.state) shared.state=4;
+                         }
+@@ -1640,6 +1643,12 @@
+                 Orders order=op==103?Orders::CastDisruptionWeb:op==104?Orders::CastRecall:Orders::NukePaint;
+                 if (game_st.retail_parity221) {
+                     if (t.done) break;
++                    if (game_st.retail_parity229 && (op==103 || op==104)) {
++                        // Web and Recall use the signed half-span of the location.
++                        // This differs from averaging its edges for inverted regions.
++                        const auto& area=t.script_area197;
++                        target=area.from+(area.to-area.from)/2;
++                    }
+                     if (op==102) {last_nuke_seconds221[t.owner]=uint32_t(scenario_elapsed_seconds())+1u;break;}
+                     UnitTypes type=op==103?UnitTypes::Protoss_Corsair:op==104?UnitTypes::Protoss_Arbiter:UnitTypes::Terran_Ghost;
+                     unsigned energy=op==103?get_tech_type(TechTypes::Disruption_Web)->energy_cost:
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -858,18 +858,33 @@
+ 
+ 	// Play one of a unit's voice-ack sounds (first..last inclusive), the way the
+ 	// original game client did on select/order — the sim never plays these.
+-    bool play_unit_ack(unit_t* u, int first, int last) {
+-        if (spectator || unit_speech_muted() || !u || first <= 0 || last <= 0) return false;
+-        // The original uses the first data entry as its base even for a reversed range.
+-        // Its signed random-range calculation returns offsets zero and one in that case.
+-        if (last < first) last = first + 1;
++    int voice_candidate229(int first, int last) {
++        if (game_st.retail_parity229) {
++            // Fixed entries bypass the CRT draw. Its top seven bits and signed
++            // remainder also matter for the two reversed stock voice ranges.
++            if (first==last) return first;
++            sound_rotation = sound_rotation * 214013u + 2531011u;
++            const int span = last-first+1;
++            if (!span) return first; // malformed custom range
++            int id = first + int((sound_rotation >> 24) & 127u) % span;
++            if (id==previous_ack_sound) id = id>=last ? first : id+1;
++            return id;
++        }
++        if (last < first) last = first+1;
+         sound_rotation = sound_rotation * 1664525u + 1013904223u;
+         int id = first + ((sound_rotation >> 8) % (last - first + 1));
+         if (id == previous_ack_sound && first != last) id = id == last ? first : id + 1;
++        return id;
++    }
++    bool play_unit_ack(unit_t* u, int first, int last, bool ordinary=true) {
++        if (spectator || unit_speech_muted() || !u || first <= 0 || last <= 0) return false;
++        const int id = voice_candidate229(first,last);
+         auto before = sound_play_serial;
+         play_sound_impl151(id,u->sprite->position,u,false,-1,nullptr,true,99);
+         if (sound_play_serial == before) return false;
+-        previous_ack_sound = id;
++        // Scripted annoyed lines and damage/disable sounds bypass the
++        // random picker, so they must not displace the previous response.
++        if (ordinary || !game_st.retail_parity229) previous_ack_sound = id;
+         if((get_sound_type(Sounds(id))->flags & 2) || (id==15 && unit_is_disabled(u))){
+             selection_speaker223=get_unit_id(u);
+             selection_talking_until223=std::chrono::steady_clock::now()+std::chrono::milliseconds(portrait_duration223(id));
+@@ -1022,10 +1037,10 @@
+         // Once the final annoyed line has played, the next ordinary response
+         // is the first of the next four. Disabled feedback bypasses the voice range.
+         if (status_sound < 0 && annoyed && ack_count >= 4 + annoyed) ack_count = 0;
+-        if (status_sound >= 0) played = play_unit_ack(u, status_sound, status_sound);
++        if (status_sound >= 0) played = play_unit_ack(u, status_sound, status_sound, false);
+         else if (annoyed && ack_count >= 4) {
+             int sound = std::min(ut->first_pissed_sound, ut->last_pissed_sound) + ack_count - 4;
+-            played = play_unit_ack(u, sound, sound);
++            played = play_unit_ack(u, sound, sound, false);
+         } else played = play_unit_ack(u, ut->first_what_sound, ut->last_what_sound);
+         if (played) {
+             if (!ut_building(u) && ack_count < std::max(13, 4 + annoyed)) ++ack_count;

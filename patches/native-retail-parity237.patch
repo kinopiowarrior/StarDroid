@@ -1,0 +1,24 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -216,6 +216,7 @@
+ 	bool retail_parity234 = true;
+ 	bool retail_parity235 = true;
+ 	bool retail_parity236 = true;
++	bool retail_parity237 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2713,9 +2713,9 @@
+             || u->order_type->id==Orders::NukePaint || u->order_type->id==Orders::NukeUnit
+             || (ai_hard_tactics()&&ai_nuclear_order(u->order_type->id));
+     }
+-    bool ai_spell_enemy(unit_t* caster,unit_t* target) {
++    bool ai_spell_enemy(unit_t* caster,unit_t* target,bool allow_copy=false) {
+         return target && !unit_dying(target) && !ut_turret(target) && !us_hidden(target)
+-            && !u_invincible(target) && !target->stasis_timer && !u_hallucination(target)
++            && !u_invincible(target) && !target->stasis_timer && (allow_copy || !u_hallucination(target))
+             && unit_target_is_enemy(caster,target) && unit_can_see_target(caster,target);
+     }
+     bool ai_spell_ready(unit_t* caster,Orders order) {

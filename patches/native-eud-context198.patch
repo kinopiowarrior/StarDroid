@@ -1,0 +1,497 @@
+--- a/actions.h
++++ b/actions.h
+@@ -1747,11 +1747,18 @@
+ 	}
+ 
+ 	void execute_actions(uint8_t* actions_data_begin, uint8_t* actions_data_end) {
+-		if (st.current_frame != action_st.next_action_frame) return;
++		if (st.current_frame != action_st.next_action_frame &&
++            !(st.updated_rules198 && game_st.eud_enabled95 && st.current_frame>action_st.next_action_frame)) return;
+ 		while (action_st.actions_data_position != size_t(actions_data_end - actions_data_begin)) {
+ 			data_loading::data_reader_le r(actions_data_begin + action_st.actions_data_position, actions_data_end);
+ 			int frame = r.get<int32_t>();
+-			if (frame != st.current_frame) {
++			if (st.updated_rules198 && game_st.eud_enabled95 && frame<st.current_frame) {
++                const size_t size=r.get<uint8_t>();
++                r.get_n(size);
++                action_st.actions_data_position=r.ptr-actions_data_begin;
++                continue;
++            }
++            if (frame != st.current_frame) {
+ 				action_st.next_action_frame = frame;
+ 				return;
+ 			}
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -7506,6 +7506,12 @@
+ 				u->order_signal &= ~1;
+ 				replace_sprite_images(u->sprite, u->sprite->sprite_type->image, 0_dir);
+ 				sprite_run_anim(u->sprite, iscript_anims::WarpIn);
++                // Cross-race EUD placement can select a building with no warp
++                // animation. In that case no image can send the last signal.
++                if (st.updated_rules198 && game_st.eud_enabled95 && unit_race(u)!=race_t::protoss &&
++                    std::none_of(u->sprite->images.begin(),u->sprite->images.end(),[](const image_t& image) {
++                        return image.iscript_state.animation==iscript_anims::WarpIn;
++                    })) u->order_signal|=1;
+ 				u->order_state = 3;
+ 			}
+ 			return;
+@@ -16141,7 +16147,13 @@
+ 		return image;
+ 	}
+ 
++    void eud198_clear_sprite_fields(const sprite_t* sprite) {
++        if (!st.updated_rules198 || st.eud95.scratch.empty() || sprite->index>=2500u) return;
++        const uint32_t address=0x629d98u+uint32_t(sprite->index)*36u;
++        for (uint32_t offset:{8u,16u,20u}) st.eud95.scratch.erase(address+offset);
++    }
+ 	void destroy_sprite(sprite_t* sprite) {
++        eud198_clear_sprite_fields(sprite);
+ 		for (auto i = sprite->images.begin(); i != sprite->images.end();) {
+ 			image_t* image = &*i++;
+ 			destroy_image(image);
+@@ -16156,6 +16168,7 @@
+ 		sprite_t* sprite = st.sprites_container.top();
+ 		if (!sprite) return nullptr;
+ 		st.sprites_container.pop();
++        eud198_clear_sprite_fields(sprite);
+ 
+ 		auto initialize_sprite = [&]() {
+ 			if ((size_t)pos.x >= game_st.map_width || (size_t)pos.y >= game_st.map_height) return false;
+@@ -18288,6 +18301,7 @@
+ 		return game_st.tech_available.at(owner).at(tech_id);
+ 	}
+ 	bool player_has_researched(int owner, TechTypes tech_id) const {
++        if (game_st.eud_enabled95 && st.updated_rules198 && int(tech_id)>=24 && !eud198_expansion()) return false;
+ 		return st.tech_researched.at(owner).at(tech_id);
+ 	}
+ 	bool player_is_researching(int owner, TechTypes tech_id) const {
+@@ -18302,7 +18316,19 @@
+ 	bool player_is_upgrading(int owner, UpgradeTypes upgrade_id) const {
+ 		return st.upgrade_upgrading.at(owner).at(upgrade_id);
+ 	}
+-	int player_upgrade_level(int owner, UpgradeTypes upgrade_id) const {
++	uint32_t eud198_expansion() const {
++        auto it=st.eud95.scratch.find(0x58f440u);
++        return st.updated_rules198 && it!=st.eud95.scratch.end() ? it->second : uint32_t(game_st.eud_expansion95);
++    }
++    xy eud198_start_location(int owner) const {
++        if (st.updated_rules198 && owner>=0 && owner<8) {
++            auto it=st.eud95.scratch.find(0x58d720u+uint32_t(owner)*4u);
++            if (it!=st.eud95.scratch.end()) return xy(int(it->second & 65535u),int(it->second>>16));
++        }
++        return game_st.start_locations[owner];
++    }
++    int player_upgrade_level(int owner, UpgradeTypes upgrade_id) const {
++        if (game_st.eud_enabled95 && st.updated_rules198 && int(upgrade_id)>=46 && !eud198_expansion()) return 0;
+ 		return st.upgrade_levels.at(owner).at(upgrade_id);
+ 	}
+ 	bool unit_is(unit_type_autocast ut, UnitTypes unit_type_id) const {
+--- a/eud_pools95.h
++++ b/eud_pools95.h
+@@ -2,6 +2,11 @@
+ // four free-list replacements in euddraft c1169e19 plugins/unlimiter.py.
+ // Registered STR allocations become live native pools. Their byte backing is
+ // retained for validation only and must never be used as live object memory.
++eud_pool95_layout eud198_pool_layout(unsigned kind) const {
++    auto layout=eud95_pool_layout95(kind);
++    if (st.updated_rules198 && kind==3) layout.classic_base=0x6416a0u;
++    return layout;
++}
+ uint32_t eud95_bullet_count() const {
+     return uint32_t(st.active_bullets_size)+st.eud95.bullet_count_bias;
+ }
+@@ -10,7 +15,7 @@
+     if(!length)return false;
+     for(unsigned kind=0;kind<4;++kind){
+         const auto& p=st.eud95.pools[kind]; if(!p.count)continue;
+-        const auto layout=eud95_pool_layout95(kind);
++        const auto layout=eud198_pool_layout(kind);
+         if(uint64_t(address)<uint64_t(p.base)+uint64_t(p.count)*layout.stride&&
+            uint64_t(address)+length>p.base)return true;
+     }
+@@ -21,7 +26,7 @@
+ uint32_t eud95_pool_pointer(unsigned kind,const Pool& pool,const Object* object) const {
+     if(!object||object==&*pool.free_list.end())return 0;
+     if(pool.try_get(object->index)!=object)error("EUD pool pointer has no native object");
+-    const auto layout=eud95_pool_layout95(kind);const auto& p=st.eud95.pools[kind];
++    const auto layout=eud198_pool_layout(kind);const auto& p=st.eud95.pools[kind];
+     if(object->index>=layout.legacy_size){
+         size_t offset=object->index-layout.legacy_size;
+         if(!p.count||offset>=p.count)error("EUD pool object exceeds its registered range");
+@@ -34,9 +39,14 @@
+ 
+ template<typename Pool>
+ uint32_t eud95_pool_root(unsigned kind,const Pool& pool,bool tail) const {
+-    const auto& descriptor=st.eud95.pools[kind];const auto layout=eud95_pool_layout95(kind);
++    const auto& descriptor=st.eud95.pools[kind];const auto layout=eud198_pool_layout(kind);
++    if (!tail && descriptor.base==eud198_chain_base(kind) && !pool.free_list.empty() &&
++        pool.free_list.front().index==layout.legacy_size) {
++        auto head=st.eud95.scratch.find(layout.head);
++        if (head!=st.eud95.scratch.end()) return head->second;
++    }
+     if(tail&&descriptor.pending_tail)return descriptor.pending_tail;
+-    if(!tail&&descriptor.pending_head)return descriptor.pending_head;
++    if(!tail&&descriptor.pending_head)return descriptor.pending_head==UINT32_MAX ? 0 : descriptor.pending_head;
+     if(!descriptor.count&&pool.size<pool.allocation_limit&&(tail||pool.free_list.empty())){
+         const auto offset=tail?pool.allocation_limit-1:pool.size;
+         return layout.classic_base+uint32_t(Pool::index_for(offset))*layout.stride;
+@@ -48,7 +58,7 @@
+ template<typename Pool>
+ bool eud95_read_pool_free_index(unsigned kind,Pool& pool,size_t index,uint32_t field,uint32_t& value) const {
+     if(field!=0&&field!=4)return false;
+-    const auto layout=eud95_pool_layout95(kind);const auto& descriptor=st.eud95.pools[kind];
++    const auto layout=eud198_pool_layout(kind);const auto& descriptor=st.eud95.pools[kind];
+     if(eud95_pool_retired95(descriptor,index)){value=0;return true;}
+     auto* object=pool.try_get(index);
+     if(!object){
+@@ -66,7 +76,12 @@
+     // Object links outside the free list belong to type-specific active lists;
+     // exposing those requires a separate, verified ABI rather than stale STR.
+     for(const auto& free:pool.free_list)if(&free==object){
+-        value=eud95_pool_pointer(kind,pool,static_cast<decltype(object)>(field==0?object->link.first:object->link.second));
++        auto* linked=static_cast<decltype(object)>(field==0?object->link.first:object->link.second);
++        value=eud95_pool_pointer(kind,pool,linked);
++        if (value==eud198_chain_base(kind) && descriptor.base==eud198_chain_base(kind)) {
++            auto source=st.eud95.scratch.find(layout.head);
++            if(source!=st.eud95.scratch.end() && source->second) value=source->second;
++        }
+         if(field==4&&!value&&!descriptor.count&&pool.size<pool.allocation_limit)
+             value=layout.classic_base+uint32_t(Pool::index_for(pool.size))*layout.stride;
+         return true;
+@@ -76,7 +91,7 @@
+ 
+ template<typename Pool>
+ bool eud95_read_pool_object(unsigned kind,Pool& pool,uint32_t address,uint32_t& value) const {
+-    const auto layout=eud95_pool_layout95(kind);const auto& descriptor=st.eud95.pools[kind];
++    const auto layout=eud198_pool_layout(kind);const auto& descriptor=st.eud95.pools[kind];
+     const uint32_t offset=address-descriptor.base;
+     return eud95_read_pool_free_index(kind,pool,layout.legacy_size+offset/layout.stride,offset%layout.stride,value);
+ }
+@@ -84,8 +99,19 @@
+ bool eud95_read_pool_dword(uint32_t address,uint32_t& value) const {
+     if(address&3u)return false;
+     if(address==0x0064debcu){value=eud95_bullet_count();return true;}
++    if (st.updated_rules198 && address>=0x38000000u && address<0x38000000u+2000u*20u)
++        address=0x6416a0u+(address-0x38000000u);
+     for(unsigned kind=0;kind<4;++kind){
+-        const auto layout=eud95_pool_layout95(kind);const auto& p=st.eud95.pools[kind];
++        const auto layout=eud198_pool_layout(kind);const auto& p=st.eud95.pools[kind];
++        if (p.base==eud198_chain_base(kind)) {
++            auto stored=st.eud95.scratch.find(layout.head);
++            if (stored!=st.eud95.scratch.end() && stored->second &&
++                (address==stored->second || address==stored->second+4u)) {
++                const auto field=address-stored->second;
++                if (kind==1) return eud95_read_pool_free_index(kind,st.sprites_container,layout.legacy_size,field,value);
++                if (kind==3) return eud95_read_pool_free_index(kind,st.orders_container,layout.legacy_size,field,value);
++            }
++        }
+         if(address==layout.head||address==layout.tail){
+             const bool tail=address==layout.tail;
+             if(kind==0)value=eud95_pool_root(kind,st.bullets_container,tail);
+@@ -122,8 +148,8 @@
+ }
+ 
+ template<typename Pool>
+-void eud95_replace_pool(unsigned kind,Pool& pool,uint32_t base) {
+-    const auto layout=eud95_pool_layout95(kind);auto& p=st.eud95.pools[kind];
++void eud95_replace_pool(unsigned kind,Pool& pool,uint32_t base,uint32_t count=0) {
++    const auto layout=eud198_pool_layout(kind);auto& p=st.eud95.pools[kind];
+     // Finish the old segments without making previously unallocated slots
+     // available. Every old active object retains its index and identity.
+     const size_t previous_size=pool.size;
+@@ -134,13 +160,41 @@
+     std::sort(p.retired_indices.begin(),p.retired_indices.end());
+     pool.free_list.clear();pool.allocation_limit=layout.legacy_size;
+     while(pool.size<pool.allocation_limit)pool.grow(false);
+-    p.base=base;p.count=layout.count;p.pending_head=0;p.pending_tail=0;
+-    pool.allocation_limit=layout.legacy_size+layout.count;
++    p.base=base;p.count=count?count:layout.count;p.pending_head=0;p.pending_tail=0;
++    pool.allocation_limit=layout.legacy_size+p.count;
+     while(pool.size<pool.allocation_limit)pool.grow(true);
++    if (count) {
++        // The first fresh slot remains the head; subsequent slots insert after it.
++        pool.free_list.clear();
++        for (unsigned i=1;i<count;++i) pool.free_list.push_front(*pool.try_get(layout.legacy_size+i));
++        pool.free_list.push_front(*pool.try_get(layout.legacy_size));
++    }
++}
++
++bool eud198_install_chain(unsigned kind,uint32_t head) {
++    // These two record formats have independently checked head-only fixtures.
++    if (!st.updated_rules198 || (kind!=1 && kind!=3)) return false;
++    const auto layout=eud198_pool_layout(kind);
++    auto& e=st.eud95;auto& descriptor=e.pools[kind];
++    if (descriptor.count || descriptor.pending_tail) return false;
++    std::unordered_set<uint32_t> visited;
++    uint32_t at=head;
++    while (at) {
++        if (!eud198_chain_address(e,at) || eud95_pool_contains(at,8) ||
++            visited.size()>=layout.count-1u || !visited.insert(at).second) return false;
++        const size_t pos=at-eud95_pool_blob_base95+4;
++        at=uint32_t(e.strings[pos])|(uint32_t(e.strings[pos+1])<<8)|
++           (uint32_t(e.strings[pos+2])<<16)|(uint32_t(e.strings[pos+3])<<24);
++    }
++    const uint32_t count=uint32_t(visited.size())+1u;
++    if (kind==1) eud95_replace_pool(kind,st.sprites_container,eud198_chain_base(kind),count);
++    else eud95_replace_pool(kind,st.orders_container,eud198_chain_base(kind),count);
++    e.scratch[layout.head]=head;
++    return true;
+ }
+ 
+ void eud95_try_install_pool(unsigned kind) {
+-    auto& p=st.eud95.pools[kind];const auto layout=eud95_pool_layout95(kind);
++    auto& p=st.eud95.pools[kind];const auto layout=eud198_pool_layout(kind);
+     if(p.count||!p.pending_head||!p.pending_tail)return;
+     if(uint64_t(p.pending_head)+uint64_t(layout.count-1)*layout.stride!=p.pending_tail)
+         error("EUD pool replacement has an unsupported count or layout");
+@@ -181,9 +235,15 @@
+         const uint32_t combined=(eud95_bullet_count()&~mask)|(value&mask);
+         st.eud95.bullet_count_bias=combined-uint32_t(st.active_bullets_size);return true;
+     }
+-    for(unsigned kind=0;kind<4;++kind){const auto layout=eud95_pool_layout95(kind);auto& p=st.eud95.pools[kind];
++    for(unsigned kind=0;kind<4;++kind){const auto layout=eud198_pool_layout(kind);auto& p=st.eud95.pools[kind];
+         if(address!=layout.head&&address!=layout.tail)continue;
++        if (st.updated_rules198 && p.base==eud198_chain_base(kind) && address==layout.head &&
++            mask==0xffffffffu && value && !eud198_chain_address(st.eud95,value)) return true;
+         if(p.count)error("EUD replacement of an installed object pool is unsupported");
++        if (st.updated_rules198 && (kind==1 || kind==3) && address==layout.head && mask==0xffffffffu) {
++            if (!value) {p.pending_head=UINT32_MAX;return true;}
++            if (p.pending_head==UINT32_MAX) p.pending_head=0;
++        }
+         if(mask!=0xffffffffu||!value||(value&3u))error("EUD object pool header requires a complete aligned pointer");
+         if(address==layout.head){if(p.pending_head)error("EUD duplicate pending object pool head");p.pending_head=value;}
+         else{if(p.pending_tail)error("EUD duplicate pending object pool tail");p.pending_tail=value;}
+@@ -195,7 +255,16 @@
+     return false;
+ }
+ 
+-void eud95_finish_pool_writes() const {
+-    for(const auto& p:st.eud95.pools)if(p.pending_head||p.pending_tail)
++void eud95_finish_pool_writes() {
++    for(unsigned kind=0;kind<st.eud95.pools.size();++kind) {
++        const auto& p=st.eud95.pools[kind];
++        if (!p.pending_head && !p.pending_tail) continue;
++        if (!p.pending_tail && st.updated_rules198 && (kind==1 || kind==3)) {
++            const uint32_t head=p.pending_head==UINT32_MAX ? 0 : p.pending_head;
++            st.eud95.pools[kind].pending_head=0;
++            if ((head && !eud198_chain_address(st.eud95,head)) || eud198_install_chain(kind,head)) continue;
++            error("EUD object pool head contains an invalid map-string chain");
++        }
+         error("EUD object pool installation did not finish within a trigger pass");
+-}
++    }
++}
+--- a/eud_requirements95.h
++++ b/eud_requirements95.h
+@@ -138,7 +138,7 @@
+     case 0xff1d:return unit_can_hold_position(u);
+     case 0xff1e:return true;
+     case 0xff22:case 0xff23:return false;
+-    case 0xff24:return game_st.eud_expansion95;
++    case 0xff24:return eud198_expansion()!=0;
+     case 0xff25:return player_has_researched(owner,TechTypes(arg));
+     case 0xff26:return u_burrowed(u);
+     default:error("EUD compatibility: unsupported requirement opcode 0x%04X",code);
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -22,7 +22,16 @@
+ // fallback for unknown addresses. See EUD_DATA99.md and the static witnesses.
+ static constexpr uint32_t eud_game_tail_begin99=0x58f44cu;
+ static constexpr uint32_t eud_game_tail_end99=0x5967f0u;
+-static constexpr uint32_t eud_scratch_limit99=8u+(eud_game_tail_end99-eud_game_tail_begin99)/4u;
++static constexpr uint32_t eud_scratch_limit99=21u+2500u*3u+(eud_game_tail_end99-eud_game_tail_begin99)/4u;
++// The corresponding values are kept with the bounded, saved EUD overlays.
++inline bool eud198_sprite_field(uint32_t address) {
++    if (address<0x629d98u || address>=0x629d98u+2500u*36u) return false;
++    const auto field=(address-0x629d98u)%36u;
++    return field==8 || field==16 || field==20;
++}
++inline bool eud198_start_address(uint32_t address) {
++    return !(address&3u) && address>=0x58d720u && address<0x58d740u;
++}
+ inline bool eud_game_tail_address99(uint32_t address) {
+     return !(address&3u)&&address>=eud_game_tail_begin99&&address<eud_game_tail_end99;
+ }
+@@ -151,12 +160,25 @@
+     }
+     return true;
+ }
+-inline bool eud95_validate_pools95(const eud_state95& state) {
++// Disjoint virtual records for small, head-only chains. The STR nodes themselves
++// are data and may be edited by their map after the commit.
++inline uint32_t eud198_chain_base(unsigned kind) {return 0x39000000u+kind*0x00400000u;}
++inline bool eud198_chain_address(const eud_state95& state,uint32_t ptr) {
++    return ptr>=eud95_pool_blob_base95 && !(ptr&3u) &&
++        uint64_t(ptr-eud95_pool_blob_base95)+8u<=state.strings.size();
++}
++inline bool eud95_validate_pools95(const eud_state95& state,bool allow_small=true) {
+     for(unsigned kind=0;kind<4;++kind){
+         const auto& pool=state.pools[kind]; const auto layout=eud95_pool_layout95(kind);
+         if(pool.pending_head||pool.pending_tail)return false;
+         if(!pool.count){if(pool.base||!pool.retired_indices.empty())return false;continue;}
+-        if(!state.initialized||!eud95_validate_pool_payload95(state,kind,pool.base,pool.count))return false;
++        if(!state.initialized)return false;
++        if (pool.base==eud198_chain_base(kind)) {
++            auto stored=state.scratch.find(layout.head);
++            if (!allow_small || (kind!=1 && kind!=3) || pool.count>layout.count || stored==state.scratch.end() ||
++                (!stored->second && pool.count!=1) ||
++                (stored->second && !eud198_chain_address(state,stored->second))) return false;
++        } else if (!eud95_validate_pool_payload95(state,kind,pool.base,pool.count)) return false;
+         if(pool.retired_indices.size()>layout.legacy_size)return false;
+         for(size_t i=0;i<pool.retired_indices.size();++i)
+             if(pool.retired_indices[i]>=layout.legacy_size||
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -118,6 +118,25 @@
+         auto* sprite = st.sprites_container.try_get(index);
+         bool free = !sprite || eud95_pool_retired95(st.eud95.pools[1],index);
+         if (sprite) for (const auto& n : st.sprites_container.free_list) if (&n == sprite) { free = true; break; }
++        if (st.updated_rules198 && eud198_sprite_field(address)) {
++            auto found=st.eud95.scratch.find(address);
++            if (offset==16) {
++                if (found!=st.eud95.scratch.end()) value=0;
++                else value=uint32_t(index)|(free?0u:uint32_t(sprite->width)<<16|uint32_t(sprite->height)<<24);
++                return true;
++            }
++            if (free) { value=found==st.eud95.scratch.end()?0u:found->second; return true; }
++            if (offset==20) { value=eud95_unit_xy(sprite->position); return true; }
++            unsigned id=unsigned(sprite->sprite_type->id),owner=unsigned(sprite->owner);
++            unsigned selection=unsigned(std::max(0,eud95_sprite_selection_index95(sprite)));
++            if (found!=st.eud95.scratch.end()) {
++                const uint32_t raw=found->second;
++                if (uint16_t(raw)>=228) id=uint16_t(raw);
++                if (uint8_t(raw>>16)>=12) owner=uint8_t(raw>>16);
++                selection=raw>>24;
++            }
++            value=id|(owner<<16)|(selection<<24);return true;
++        }
+         if (offset != 8 && offset != 20) return false;
+         if (free) { value = 0; return true; }
+         if (offset == 8) value = uint16_t(sprite->sprite_type->id) |
+@@ -279,6 +298,32 @@
+     if (!eud95_read_unit_dword(address, old)) return false;
+     value = (old & ~mask) | (value & mask);
+     if (address >= eud95_sprite_base && address - eud95_sprite_base < 2500u * 36u) {
++        if (st.updated_rules198 && eud198_sprite_field(address)) {
++            const unsigned index=(address-eud95_sprite_base)/36u,field=(address-eud95_sprite_base)%36u;
++            auto* sprite=st.sprites_container.try_get(index);
++            bool free=!sprite || eud95_pool_retired95(st.eud95.pools[1],index);
++            if (sprite) for (const auto& entry:st.sprites_container.free_list) if (&entry==sprite) {free=true; break;}
++            auto& overrides=st.eud95.scratch;
++            if (field==16) {
++                if (!free) sprite->width=sprite->height=0;
++                overrides[address]=0;
++            } else if (free) {
++                if (value) overrides[address]=value; else overrides.erase(address);
++            } else if (field==20) {
++                xy pos(int(value&65535u),int(value>>16));
++                if (!is_in_map_bounds(pos)) return false;
++                move_sprite(sprite,pos);
++            } else {
++                const uint16_t id=uint16_t(value);const uint8_t owner=uint8_t(value>>16),selection=uint8_t(value>>24);
++                if (id<228) sprite->sprite_type=get_sprite_type(SpriteTypes(id));
++                if (owner<12) sprite->owner=owner;
++                sprite->selection_index=selection;
++                if (id>=228 || owner>=12 || selection!=unsigned(std::max(0,eud95_sprite_selection_index95(sprite))))
++                    overrides[address]=value;
++                else overrides.erase(address);
++            }
++            return true;
++        }
+         // Color changes are distinct from simulation ownership. Other sprite
+         // fields require renderer/list changes and are not writable here.
+         if ((address - eud95_sprite_base) % 36u != 8 || ((old ^ value) & ~0x00ff0000u) || ((value >> 16) & 255u) >= 12) return false;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -434,7 +434,7 @@
+             return;
+         }
+         thread t; t.owner=owner; t.id=id;
+-        t.pos=game_st.start_locations[owner];
++        t.pos=eud198_start_location(owner);
+         if (location>0 && size_t(location)<=st.locations.size()) {
+             t.script_area197=st.locations[location-1].area;
+             t.pos=(t.script_area197.from+t.script_area197.to)/2;
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -87,7 +87,7 @@
+         need(e.text_index96[player]<=12,"Invalid saved EUD text index");
+         need(!e.text_bytes96[player][2834]&&!e.text_bytes96[player][2835],"Invalid saved EUD text padding");
+     }
+-    need(eud95_validate_pools95(e),"Invalid saved EUD replacement pool");
++    need(eud95_validate_pools95(e,st.updated_rules198),"Invalid saved EUD replacement pool");
+     need(e.owner>=0&&e.owner<8,"Invalid saved EUD trigger owner");
+     for(const auto& row:st.eud_keys95)for(auto key:row)need(key<=1,"Invalid saved EUD key state");
+     for(const auto& row:st.eud_supply_max95)for(auto supply:row)need(supply.raw_value>=0,"Invalid saved EUD supply limit");
+@@ -124,6 +124,12 @@
+              &&eud95_can_write_dword(p.first,p.second),"Invalid saved EUD DAT overlay");
+     }
+     for(const auto& p:e.scratch)need((p.first>=0x51a280u&&p.first<0x51a2e0u&&(p.first-0x51a280u)%12==0)
++                                  ||(st.updated_rules198 && ((p.first==0x63fe30u && e.pools[1].base==eud198_chain_base(1)) ||
++                                      (p.first==0x64b2e0u && e.pools[3].base==eud198_chain_base(3))))
++                                  ||(st.updated_rules198 && eud198_sprite_field(p.first) &&
++                                       ((p.first-0x629d98u)%36u!=16u || p.second==0))
++                                  ||(st.updated_rules198 && ((p.first==0x58f440u && p.second<=255u) ||
++                                      (eud198_start_address(p.first) && (p.second&65535u)<game_st.map_width && (p.second>>16)<game_st.map_height)))
+                                   ||(eud_game_tail_address99(p.first)&&p.second!=0),
+                                   "Invalid saved EUD scratch memory");
+     eud95_validate_buttons95(e);
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -282,6 +282,14 @@
+     if(address==0x58f440u){value=game_st.eud_expansion95?1:0;return true;} // Expansion byte and static zero padding.
+     if(address==0x6d0f14u){value=0;return true;} // Playback must execute the same scenario as recording.
+     if(address==0x57f23cu){value=uint32_t(st.current_frame);return true;}
++    if (st.updated_rules198 && !game_st.eud_archive95.empty() &&
++        (address==::eud_archive95::handle_base+0x120u || address==::eud_archive95::handle_base+0x12cu)) {
++        const auto& blob=game_st.eud_archive95;
++        const auto archive=::eud_archive95::validate(blob);
++        value=address==::eud_archive95::handle_base+0x120u ?
++            512u<<(::eud_archive95::u32(archive.header+12)>>16&31u) : ::eud_archive95::u32(blob.data()+24);
++        return true;
++    }
+     return ::eud_archive95::read_dword(game_st.eud_archive95,address,value);
+ }
+ bool eud105_read_command_buffer105(uint32_t address,uint32_t& value) const {
+@@ -357,6 +365,10 @@
+ uint32_t eud95_read(uint32_t address) const {
+     if(address&3)eud95_fault("unaligned memory read",address);
+     auto& e=st.eud95;++e.reads;
++    if (st.updated_rules198) {
++        if (address==0x58f440u) return eud198_expansion();
++        if (eud198_start_address(address)) return eud95_unit_xy(eud198_start_location((address-0x58d720u)/4));
++    }
+     uint32_t command_value105=0;if(eud105_read_command_buffer105(address,command_value105))return command_value105;
+     uint32_t archive_value101=0;
+     if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.read(e.archive_links101,e.archive_changed101,address,archive_value101))return archive_value101;
+@@ -412,6 +424,29 @@
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
++    if (st.updated_rules198) {
++        if (address==0x57f23cu) {
++            const uint32_t next=merge(uint32_t(st.current_frame));
++            // Native clocks use signed frame arithmetic. Leave room for pending timers.
++            if (next>0x3fffffffu) eud95_fault("frame counter outside supported range",address);
++            st.current_frame=int(next);
++            return;
++        }
++        if (eud198_start_address(address) || address==0x58f440u) {
++            const uint32_t next=merge(eud95_read(address));
++            uint32_t original;
++            if (address==0x58f440u) {
++                if (next>255u) eud95_fault("expansion byte padding",address);
++                original=uint32_t(game_st.eud_expansion95);
++            } else {
++                if ((next&65535u)>=game_st.map_width || (next>>16)>=game_st.map_height)
++                    eud95_fault("start location outside map",address);
++                original=eud95_unit_xy(game_st.start_locations[(address-0x58d720u)/4]);
++            }
++            if (next==original) e.scratch.erase(address); else e.scratch[address]=next;
++            return;
++        }
++    }
+     if(eud102_write_repulse102(address,value,mask))return;
+     if(!game_st.eud_archive95.empty()&&eud101_archive_transaction.write(e.archive_links101,e.archive_changed101,address,value,mask))return;
+     if(eud105_write_command_buffer105(address,value,mask))return;

@@ -1,0 +1,144 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.util.*;
+import java.nio.file.*;
+import javax.imageio.ImageIO;
+import org.json.JSONObject;
+
+public final class Interface125Harness {
+  static int checks;
+  static void check(boolean value, String why) {
+    checks++;
+    if (!value) throw new AssertionError(why);
+  }
+  static void near(float a, float b, String why) { check(Math.abs(a-b)<.01f, why); }
+  static final class Controls { int selectionButton=1; boolean controlGroups=true; }
+  static final class Button {
+    RectF rect; Runnable action,longAction; boolean enabled,controlGroup;
+    Button(RectF rect,Runnable action,boolean enabled) { this.rect=rect;this.action=action;this.enabled=enabled; }
+  }
+  NativeHud hud;
+  Controls controls=new Controls();
+  List<Button> buttons=new ArrayList<>();
+  Paint paint=new Paint();
+  Button pressed;
+  int logicalWidth=1040,resourcePercent=100,commandPercent=100,touchPercent=100,descriptionPercent=100,groupPercent=100;
+  void controlGroup(int group,boolean assign) {}
+  /* PRODUCTION_METHODS */
+
+  static void png(Bitmap bitmap, java.nio.file.Path path) throws Exception {
+    ImageIO.write(bitmap.image,"png",path.toFile());
+  }
+  static boolean overlaps(RectF a,RectF b) {
+    return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+  }
+  void drawHud(Bitmap bitmap) {
+    hud.commandScale=commandPercent/100f;
+    hud.resourceScale=resourcePercent/100f;
+    hud.descriptionScale=descriptionPercent/100f;
+    hud.draw(new Canvas(bitmap),Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888),logicalWidth,1,0);
+  }
+  static void setGroup(int count) {
+    StringBuilder wire=new StringBuilder();
+    for(int i=0;i<count;i++) {
+      if(i>0)wire.append('\n');
+      wire.append(100+i).append("\t0\t0\t0\t0\t0\t13");
+    }
+    NativeBridge.texts.put(3,wire.toString());
+    NativeBridge.values.put(6,32);
+  }
+  public static void main(String[] args) throws Exception {
+    NativeBridge.root=Paths.get(args[0]);
+    java.nio.file.Path out=Paths.get(args[1]);
+    PortText.load(Files.newInputStream(Paths.get(args[2])));
+    NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+    NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);
+    Interface125Harness h=new Interface125Harness();
+    NativeArt art=new NativeArt();
+    String[] messages={
+      "ZERATUL\n    Fear not, comrades, for we have Archons of our own! Should the dire need arise, all Dark Templar may merge to become Dark Archons. Though we sacrifice our warriors in doing so, only the might of the Dark Archons can match the forces of Aldaris.",
+      "KERRIGAN\n    Fine. I've done what I came here to do. I've insured the destruction of the renegade Cerebrates, and I used you to do it. Have fun, mighty Protoss... We'll be seeing each other again, real soon...",
+      "ALDARIS\n    Yet again, Executor, you destroy only a simulacrum of myself! You believe me to be a traitor, but it is you and the Matriarch who will usher our race to oblivion!",
+      "KERRIGAN\n    I just cleaned up your mess, Protoss. Don't be so squeamish.",
+      "Objectives\nProtect your allies and rebuild the base.\n"+String.join(" ",Collections.nCopies(180,"Hold the entrance."))
+    };
+    int renders=0,groupLayouts=0;
+    for(int race=0;race<3;race++) {
+      h.hud=new NativeHud(art,race,new JSONObject());
+      check(!h.hud.small.fallback,"Original font missing");
+      for(int width:new int[]{640,853,1040})for(int command:new int[]{100,110,120})for(int text:new int[]{100,125,150}) {
+        h.logicalWidth=width;h.commandPercent=command;h.descriptionPercent=text;
+        setGroup(0);
+        Bitmap base=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);h.drawHud(base);
+        for(String message:messages) {
+          Bitmap letters=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);
+          h.drawGameMessage113(new Canvas(letters),message);
+          int visible=0;
+          for(int y=0;y<480;y++)for(int x=0;x<width;x++)if((letters.getPixel(x,y)>>>24)!=0) {
+            visible++;
+            check(!h.hud.blocksWorld113(x+.5f,y+.5f,width),"Dialogue overlaps console/minimap/commands at "+race+"/"+width+"/"+command+"/"+text+" "+x+","+y);
+          }
+          check(visible>100,"Message disappeared");
+        }
+        if(width==1040&&command==100&&text==100) {
+          h.drawGameMessage113(new Canvas(base),messages[0]);h.drawControlGroups(new Canvas(base));h.buttons.clear();
+          png(base,out.resolve("dialogue-race"+race+".png"));renders++;
+        }
+      }
+      // Compare the right cap to the original full-width art, at partial and
+      // exact middle-tile widths. The right cap must never shrink to a sliver.
+      for(boolean enabled:new boolean[]{false,true})for(int width:new int[]{16,20,28,30,32,37,64}) {
+        Bitmap panel=h.hud.panel(width,30,true,enabled);
+        Bitmap cap=NativeArt.grp(h.hud.dialogGrp,(enabled?115:112)+2,h.hud.palette,true,false);
+        Bitmap expected=Bitmap.createBitmap(width,30,Bitmap.Config.ARGB_8888);
+        new Canvas(expected).drawBitmap(cap,null,new RectF(width-8,0,width,30),NativeArt.PIXELS);
+        int opaque=0;
+        for(int y=0;y<30;y++)for(int x=width-8;x<width;x++) {
+          check(panel.getPixel(x,y)==expected.getPixel(x,y),"Right button border was compressed");
+          if((panel.getPixel(x,y)>>>24)!=0)opaque++;
+        }
+        check(opaque>20,"Empty original button cap");
+      }
+      NativeBridge.groupWire=NativeArt.grp(art.read("unit/wirefram/grpwire.grp"),61,h.hud.palette,false,false);
+      check(NativeBridge.groupWire!=null,"Missing group wireframe");
+      for(int width:new int[]{640,853,1040})for(boolean large:new boolean[]{false,true})for(int count=2;count<=12;count++) {
+        h.logicalWidth=width;h.hud.largeGroupIcons=large;setGroup(count);
+        Bitmap bitmap=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);h.drawHud(bitmap);
+        List<RectF> rects=new ArrayList<>();
+        for(NativeHud.Hit hit:h.hud.hits)if(hit.selectUnit>=0) {
+          check(hit.selectUnit==100+rects.size(),"Unit selection ID changed");
+          RectF rect=hit.rect;rects.add(rect);
+          if(large) {
+            check(rect.left>=167.99f&&rect.right<=width-262+.01f&&rect.top>=398&&rect.bottom<=466.01f,"One-row icon outside central HUD");
+            check(rect.width()>=15&&rect.width()<=68.01f,"One-row icon size exceeds safe bounds");
+            near((rect.top+rect.bottom)/2,432,"Expanded icons no longer share one centered row");
+            if(count<=4)check(rect.width()>32,"Roomy one-row icons did not grow");
+          }
+          check(rect.contains((rect.left+rect.right)/2,(rect.top+rect.bottom)/2),"Unit hitbox misses rendered center");
+          for(int i=0;i<rects.size()-1;i++)check(!overlaps(rect,rects.get(i)),"Selection hitboxes overlap");
+          if(!large) {
+            int cols=(count+1)/2;float extra=width-640,gap=Math.min(18,3+extra*.04f);
+            float start=extra>0?168+(213+extra-(cols*33+(cols-1)*gap))/2:168;
+            near(rect.left,start+(rects.size()-1)%cols*(33+gap),"Compact icon moved horizontally");
+            near(rect.top,396+(rects.size()-1)/cols*37,"Compact icon moved vertically");
+          }
+        }
+        check(rects.size()==count,"Group icon tap target missing");
+        if(large) {
+          near(rects.get(0).left,168,"Expanded row does not start inside the panel trim");
+          near(rects.get(count-1).right,width-262,"Expanded row does not fill the safe panel width");
+        }
+        if(width==1040&&count==12) {png(bitmap,out.resolve("group-race"+race+"-"+(large?"large":"compact")+".png"));renders++;}
+        groupLayouts++;
+      }
+      h.logicalWidth=640;h.groupPercent=150;h.buttons.clear();
+      Bitmap bar=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);h.drawControlGroups(new Canvas(bar));
+      check(h.buttons.size()==10,"Control group button missing");
+      for(int i=0;i<h.buttons.size();i++)for(int j=i+1;j<h.buttons.size();j++)check(!overlaps(h.buttons.get(i).rect,h.buttons.get(j).rect),"Two-row control group hitboxes overlap");
+      png(bar,out.resolve("control-groups-race"+race+".png"));renders++;
+      h.hud.close();
+    }
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"dialogueLayouts\":405,\"groupLayouts\":"+groupLayouts+",\"renders\":"+renders+"}");
+  }
+}

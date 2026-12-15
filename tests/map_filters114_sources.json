@@ -1,0 +1,21 @@
+{
+  "bloodBath": {
+    "title": "Blood Bath",
+    "sourceUrl": "https://github.com/Ar3sgice/starcraft-maps/blob/master/Starcraft-1GB/MELEE/(4)Blood_Bath.scm",
+    "repository": "Ar3sgice/starcraft-maps",
+    "path": "Starcraft-1GB/MELEE/(4)Blood_Bath.scm",
+    "blobSha": "91942e75502fe6f0ca8ec2cb17a34918b840eee8",
+    "mapSha256": "7a0913c9d42b1cdd4eafc052c98bb810ee18775d613f938f2fd813ee76249064",
+    "chkSha256": "126b825c0ede8240e8aa31f99f085c32d915a7c146d67dac08972c55a33a9f9a",
+    "mapBytes": 30788,
+    "chkBytes": 68581,
+    "before113": {
+      "meleeCompatible": true,
+      "hasCustomUnits": false,
+      "hasCustomUnitSettings": false,
+      "hasCustomTriggers": true,
+      "umsRecommended": true
+    },
+    "cause": "Original three melee triggers use Command(Current Player, Any Unit, at most 0), Command(Foes, Any Unit, at most 0), and Elapsed Time(at most 0) -> Set Resources(Current Player,50 minerals). The113 classifier only recognized later StarEdit forms."
+  }
+}

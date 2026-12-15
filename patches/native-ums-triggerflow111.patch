@@ -1,0 +1,139 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13648,7 +13648,8 @@
+ 
+ 		trigger_count_scope count_scope(*this);
+ 		execute_trigger_struct ets;
+-        for (size_t p = 0; p < st.players.size(); ++p) ets.victory_state[p] = st.players[p].victory_state;
++        // Retail pending results are cleared for each trigger pass. Committed
++        // results remain in players; state4 continues playing without a popup.
+ 
+ 		bool any_triggers_executed = false;
+ 		for (int i = 0; i < 8; ++i) {
+@@ -13686,7 +13687,7 @@
+                 ++participants;
+                 if (ets.victory_state[p] >= 3) {
+                     ++winners;
+-                    if (!st.players[p].victory_state) new_result = true;
++                    new_result = true;
+                 }
+             }
+             if (new_result) for (int p = 0; p < 8; ++p) {
+@@ -13697,7 +13698,7 @@
+             }
+ 			for (int i = 0; i != 8; ++i) {
+ 				int s = ets.victory_state[i];
+-				if (s != st.players[i].victory_state) {
++				if (s && !st.players[i].victory_state) {
+ 					st.players[i].victory_state = s;
+ 					on_victory_state(i, s);
+ 					if (s == 2) {
+@@ -20092,8 +20093,10 @@
+         if ((a.type == 38 || a.type == 46) && (a.group2_n < 1 || size_t(a.group2_n) > st.locations.size())) return true;
+         if (a.type == 38 && uint32_t(a.group2_n) > 255u) return true;
+         if (a.type == 44 && (a.extra_n < 0 || a.extra_n >= 228)) return true;
+-        // A player's first result in a pass takes precedence.
+-        if ((a.type == 1 || a.type == 2 || a.type == 56) && ets.victory_state[owner]) return true;
++        // Defeat/Draw yield at this action after a pending victory or flag2
++        // continuation result. Victory itself may replace an earlier result.
++        if ((a.type == 2 || a.type == 56)
++            && (ets.victory_state[owner] == 3 || ets.victory_state[owner] == 4)) return false;
+ 		switch (a.type) {
+ 		case 1: // victory
+ 			if (st.players[owner].controller == player_t::controller_occupied || st.players[owner].controller == player_t::controller_computer_game) {
+@@ -20385,6 +20388,7 @@
+ 
+ 	void execute_trigger(execute_trigger_struct& ets, int owner, running_trigger& rt, const trigger& t) {
+ 		rt.flags |= 1;
++        if (rt.flags & 2) ets.victory_state[owner] = 4;
+ 		size_t index = std::min<size_t>(rt.current_action_index, 64);
+ 		for (;index < 64; ++index) {
+ 			auto& a = t.actions[index];
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -9,6 +9,7 @@
+ 	void poll_eliminations() override {if(melee_ai)play_ui::poll_eliminations();} // Original mission triggers announce results.
+ 	void check_last_standing() override {if(melee_ai)play_ui::check_last_standing();} // Intro triggers may create the player's first units later.
+ 	void on_victory_state(int owner, int state) override {
++		if (state == 4) return; // Trigger flag2 defeats unsettled opponents but keeps this game running.
+ 		if(melee_ai){play_ui::on_victory_state(owner,state);return;}
+ 		if (owner == my_player && state && !outcome) outcome = state == 5 ? 3 : state >= 3 ? 1 : 2;
+ 	}
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -644,6 +644,10 @@
+                 if(!okay)break;
+             }
+             if(okay){
++                if(flags&2){
++                    if(e.cp<8)ets.victory_state[e.cp]=4;
++                    else if(!eud109_recover(4,e.cp))eud95_fault("continued-game player context",e.cp);
++                }
+                 ++e.executed;if(address<eud95_trigger_base||address>=eud95_trigger_base+e.triggers.size())++e.payload_executed;
+                 unsigned index=(flags&1)?std::min(64u,eud95_read_bytes(address+2407,1)):0;
+                 flags|=1;eud95_write_bytes(address+2376,flags,4);
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13564,7 +13564,7 @@
+ 	void player_left(int owner) {
+ 		auto& p = st.players.at(owner);
+ 		clear_player_triggers(owner);
+-		if (p.victory_state) return;
++		if (p.victory_state && p.victory_state != 4) return;
+ 		p.victory_state = 2;
+ 		on_victory_state(owner, 2);
+ 		remove_player(owner);
+@@ -13573,7 +13573,7 @@
+ 	void player_dropped(int owner) {
+ 		auto& p = st.players.at(owner);
+ 		clear_player_triggers(owner);
+-		if (p.victory_state) return;
++		if (p.victory_state && p.victory_state != 4) return;
+ 		p.victory_state = 1;
+ 		on_victory_state(owner, 1);
+ 		remove_player(owner);
+@@ -13682,19 +13682,20 @@
+             int participants = 0, winners = 0;
+             bool new_result = false;
+             for (int p = 0; p < 8; ++p) {
+-                const auto controller = st.players[p].controller;
+-                if (controller != player_t::controller_occupied && controller != player_t::controller_computer_game) continue;
+-                ++participants;
+-                if (ets.victory_state[p] >= 3) {
+-                    ++winners;
+-                    new_result = true;
++                // The all-winner draw uses the original participant mask,
++                // retained after a player leaves or loses and across saves.
++                if (st.players[p].initially_active) {
++                    ++participants;
++                    if (ets.victory_state[p] >= 3) ++winners;
+                 }
++                if (player_slot_active(p) && ets.victory_state[p] >= 3) new_result = true;
+             }
+-            if (new_result) for (int p = 0; p < 8; ++p) {
+-                const auto controller = st.players[p].controller;
+-                if (controller != player_t::controller_occupied && controller != player_t::controller_computer_game) continue;
+-                if (winners == participants) ets.victory_state[p] = 5;
+-                else if (!ets.victory_state[p]) ets.victory_state[p] = 2;
++            if (new_result) {
++                for (int p = 0; p < 8; ++p)
++                    if (player_slot_active(p) && !ets.victory_state[p]) ets.victory_state[p] = 2;
++                if (participants && winners == participants)
++                    for (int p = 0; p < 8; ++p)
++                        if (st.players[p].initially_active) ets.victory_state[p] = 5;
+             }
+ 			for (int i = 0; i != 8; ++i) {
+ 				int s = ets.victory_state[i];
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13655,8 +13655,8 @@
+ 
+ 		bool any_triggers_executed = false;
+ 		for (int i = 0; i < 8; ++i) {
+-			// Campaign neutral/rescuable players also own triggers (e.g. the
+-			// Antigan rebellion). They are not participants in victory voting.
++			// Neutral/rescuable players can own triggers and are retained in
++			// the original active-player mask used for all-winner settlement.
+ 			if (!player_slot_active(i)) continue;
+ 			if (scenario_eud_triggers95(i, ets)) { any_triggers_executed = true; continue; }
+ 			for (auto& rt : st.running_triggers[i]) {

@@ -1,0 +1,169 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -232,6 +232,7 @@
+     bool retail_parity248 = true;
+     bool retail_parity249 = true;
+     bool retail_parity251 = true;
++    bool retail_parity253 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -715,7 +715,7 @@
+         return best;
+     }
+     xy ai_drop_target(int owner,unit_t* u) {
+-        if(melee_ai&&melee_ai_level==3){auto id=get_unit_id(u);for(const auto& group:assaults158[owner])
++        if((melee_ai&&melee_ai_level==3)||campaign_attacks253()){auto id=get_unit_id(u);for(const auto& group:assaults158[owner])
+             if(std::find(group.units.begin(),group.units.end(),id)!=group.units.end())return group.target;}
+         if(u->order_type->id==Orders::AttackMove&&is_in_map_bounds(u->order_target.pos)
+             &&(!custom_melee_ai112()||ai_melee_destination115(owner,u,u->order_target.pos)))return u->order_target.pos;
+@@ -731,8 +731,8 @@
+         // They may run without a production town; ferry their existing army too.
+         for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&u_completed(u)&&!u_flying(u)&&!ut_building(u)&&!ut_worker(u)
+             &&!ut_turret(u)&&!u_loaded(u)&&!us_hidden(u)&&u->order_type->id==Orders::AttackMove
+-            &&!(custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))
+-            &&!(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))
++            &&!((custom_melee_ai112()||campaign_attacks253())?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))
++            &&!(((melee_ai&&melee_ai_level==3)||campaign_attacks253())&&ai_assault_member158(owner,u))
+             &&!ai_defence_reserved97(owner,u)&&is_in_map_bounds(u->order_target.pos)&&!is_reachable(u,u->order_target.pos))towns[owner].attackers.push_back(get_unit_id(u));
+     }
+     void ai_airlifts(int owner,a_vector<request>& req) {
+@@ -819,7 +819,7 @@
+         }
+         int spaces=0;
+         auto ferry_units158=a.attackers;
+-        if(melee_ai&&melee_ai_level==3&&active_town_index==0)
++        if(((melee_ai&&melee_ai_level==3)||campaign_attacks253())&&active_town_index==0)
+             for(const auto& group:assaults158[owner])ferry_units158.insert(ferry_units158.end(),group.units.begin(),group.units.end());
+         for(auto id:ferry_units158) {
+             auto* u=get_unit(id);if(!u)continue;xy target=ai_drop_target(owner,u);
+@@ -1318,7 +1318,7 @@
+             case 11:
+                 if(retail_ai224()){
+                     auto& plan=region_policy112s[t.owner];
+-                    if(melee_ai && plan.attack_phase==2)ai_retire_assault158(t.owner);
++                    if((melee_ai || campaign_attacks253()) && plan.attack_phase==2)ai_retire_assault158(t.owner);
+                     ai_end_attack112(t.owner,false);
+                     plan.target_region=plan.staging_region=-1;
+                     plan.started=plan.last_progress=0;
+@@ -1330,6 +1330,7 @@
+                 wave.fill(0); break;
+             case 12: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid attack unit",op);break;}add_wave_units207(t.owner,a,type,n);break;}
+             case 13: // Preparation continues alongside the authored build script.
++                if(campaign_attacks253()){campaign_dispatch253(t.owner,t.pos);break;}
+                 if(retail_ai223()||(melee_ai&&melee_ai_level==3)){
+                     if(std::any_of(wave.begin(),wave.end(),[](int n){return n>0;}))ai_attack112(t.owner);
+                     break;
+@@ -1337,6 +1338,10 @@
+                 {bool ready=true;for(int i=0;i<228;++i)if(a.wave[i] && ai_count(t.owner,i,true,true)<a.wave[i]+a.defence[i])ready=false;
+                 if(!ready){t.pc=at;t.wake=ai_clock+8;return;}}break;
+             case 14:
++                if(campaign_attacks253()) {
++                    if(campaign_dispatch253(t.owner,t.pos))break;
++                    t.pc=at;t.wake=ai_clock+31;return;
++                }
+                 if(retail_ai224()) {
+                     const auto& plan=region_policy112s[t.owner];
+                     if(readiness224[t.owner]&accepted224)break;
+@@ -1394,7 +1399,10 @@
+             case 54: request_policies112[t.owner].default_build=true;break;
+             case 17: case 52: ai_request_static_defences112(t.owner,op==17);break;
+             case 18: case 53:
+-                if(!ai_static_defences_ready112(t.owner,op==18)){t.pc=at;t.wake=ai_clock+30;return;}break;
++                if(!ai_static_defences_ready112(t.owner,op==18)){
++                    t.pc=at;t.wake=ai_clock+((game_st.retail_parity253 && retail_ai224() && !melee_ai)?31:30);
++                    return;
++                }break;
+             case 40: ai_fail(t,"Illegal AI script executed.",op);break;
+             case 36: t.done=true;break;
+             case 39: { // debug: WORD destination, inline NUL text, then jump.
+@@ -1591,7 +1599,13 @@
+                 if(blocked){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}
+                 break;
+             }
+-            case 100: if(original_ai112())ai_attack112(t.owner,false,true);else ai_attack(t.owner);break;
++            case 100:
++                if(campaign_attacks253()) {
++                    campaign_dispatch253(t.owner,t.pos);
++                    region_policy112s[t.owner].started=ai_clock-175*16;
++                } else if(original_ai112())ai_attack112(t.owner,false,true);
++                else ai_attack(t.owner);
++                break;
+             case 110: // help_iftrouble
+                 if (st.updated_rules197) {
+                     for (int ally=0;ally<8;++ally) {
+@@ -3512,6 +3526,7 @@
+         if(sent)ai_trace=format("P%d base defence: %d units at frame %d",owner+1,sent,st.current_frame);
+     }
+     #include "campaign_regions112.h"
++    #include "../../native/campaign_attack253.h"
+     #include "campaign_panic97.h"
+     #include "campaign_requests112.h"
+     #include "campaign_skirmish158.h"
+@@ -3681,6 +3696,10 @@
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+             if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){if(game_st.updated_ai193&&ai_clock%48==0)ai_clear_friendly_choke(p);ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
++        if(campaign_attacks253())for(int p=0;p<8;++p) {
++            campaign_attack_tick253(p);
++            if(ai_clock%24==0&&!assaults158[p].empty())campaign_prune253(p);
++        }
+         // Explicit map scripts may assign attacks to a human controller too.
+         if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
+             {if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);ai_assault_tick158(p);}
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -104,6 +104,10 @@
+             r.flags|=1;r.state=(r.flags&(guard_depot223|engaged_area222))?6:5;
+         }
+         const auto& p=region_policy112s[owner];
++        if(campaign_attacks253()) {
++            if(p.attack_phase==1 && p.staging_region>=0)ai_region112(owner,p.staging_region).state=8;
++            return;
++        }
+         if(p.attack_phase&&p.target_region>=0)ai_region112(owner,p.target_region).state=8;
+         if(p.attack_phase==1&&p.staging_region>=0)ai_region112(owner,p.staging_region).state=7;
+     }
+@@ -170,6 +174,8 @@
+             auto* u=get_unit(id);if(u&&u->owner==owner&&!unit_dying(u)&&!u_loaded(u)&&!ai_casting(u))
+                 issue_order(u,false,get_order_type(Orders::Move),{a.center,nullptr});
+         }
++        if(campaign_attacks253() && p.staging_region>=0 && ai_drop_region_state223(owner,p.staging_region)==8)
++            ai_region112(owner,p.staging_region).state=0;
+         a.attackers.clear();p.attack_phase=0;p.target_unit={};p.target_region=-1;p.staging_region=-1;
+     }
+     bool ai_attack112(int owner,bool all=false,bool quick=false) {
+@@ -240,6 +246,7 @@
+     }
+     void ai_attack_tick112(int owner) {
+         if(!original_ai112())return;
++        if(campaign_attacks253() && region_policy112s[owner].attack_phase)return;
+         ai_refresh_regions112(owner);auto& p=region_policy112s[owner];
+         if(!p.attack_phase) {
+             if(p.target_expansion&&p.repeat_attacks) {
+@@ -247,7 +254,10 @@
+                 for(int type=0;type<228;++type)if(towns[owner].wave[type]){
+                     force=true;if(ai_count(owner,type,true,true)<towns[owner].wave[type])ready=false;
+                 }
+-                if(force&&ready)ai_attack112(owner);
++                if(force&&ready) {
++                    if(campaign_attacks253())campaign_dispatch253(owner,towns[owner].center);
++                    else ai_attack112(owner);
++                }
+             }
+             return;
+         }
+--- a/web/campaign_requests112.h
++++ b/web/campaign_requests112.h
+@@ -89,7 +89,8 @@
+         int available=ai_count(owner,type);
+         for(auto* u:ptr(st.player_units[owner])) {
+             if(unit_dying(u)||!u_completed(u)||!ai_type(u,type)||ai_attacking_any115(owner,u))continue;
+-            if(u_loaded(u)||us_hidden(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))--available;
++            if(u_loaded(u)||us_hidden(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u)
++               ||(campaign_attacks253()&&ai_assault_member158(owner,u)))--available;
+         }
+         return available;
+     }

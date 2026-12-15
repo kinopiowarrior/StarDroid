@@ -1,0 +1,106 @@
+package org.openbw.androidtest;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.Map;
+import org.json.JSONObject;
+
+public final class EudProfile171Test {
+    private static int checks;
+    private static void check(boolean value, String reason) {
+        checks++;
+        if (!value) throw new AssertionError(reason);
+    }
+    private static final class Preferences {
+        final Map<String,Integer> values = new HashMap<>();
+        int getInt(String key, int fallback) { return values.getOrDefault(key, fallback); }
+    }
+    private final Preferences prefs = new Preferences();
+    private File inspectedMap107;
+    private int customMapProfile171;
+
+    __PRODUCTION_METHODS__
+
+    private void inspect(File path, byte[] chk) {
+        inspectedMap107 = path;
+        customMapProfile171 = EudMapProfile171.identify(chk);
+    }
+
+    public static void main(String[] args) throws Exception {
+        check(EudMapProfile171.identify(null) == 0, "null map");
+        check(EudMapProfile171.identify(new byte[0]) == 0, "empty map");
+        check(EudMapProfile171.identify(new byte[24406592]) == 0, "size alone cannot match");
+        for (String path : args) {
+            byte[] chk = Files.readAllBytes(new File(path).toPath());
+            byte[] original = chk.clone();
+            int profile = EudMapProfile171.identify(chk);
+            check(profile != 0, "tested Poker scenario not recognized: " + path);
+            check(java.util.Arrays.equals(chk, original), "matching modified scenario bytes");
+            EudProfile171Test ui = new EudProfile171Test();
+            File renamed = new File("any-name.scx");
+            ui.inspect(renamed, chk);
+            check(ui.preferredEudTiming(renamed) == 2, "Modern timing default");
+            check(ui.preferredEudOptions109(renamed) == 2, "64-bit strict default");
+            MatchSetup fresh = new MatchSetup(false);
+            fresh.eudTiming99 = ui.preferredEudTiming(renamed);
+            fresh.eudOptions109 = ui.preferredEudOptions109(renamed);
+            fresh.setMapSettings(new int[]{6,6,0,0,0,0,0,0},
+                new int[]{1,1,1,1,1,1,1,1}, new int[8], false, -1);
+            check(fresh.eudTiming99 == 2 && fresh.nativeEudOptions109() == 2,
+                "applying the scenario roster reset its tested profile");
+            check(ui.preferredEudTiming(new File("uninspected.scx")) == 1, "stale profile timing");
+            check(ui.preferredEudOptions109(new File("uninspected.scx")) == 1, "stale profile options");
+            check(ui.preferredEudTiming(null) == 1 && ui.preferredEudOptions109(null) == 1, "null selection");
+            String timingKey = "custom-eud-timing99:" + renamed.getName();
+            String optionsKey = "custom-eud-options109:" + renamed.getName();
+            for (int timing = 1; timing <= 2; timing++) {
+                for (int options = 0; options <= 3; options++) {
+                    ui.prefs.values.put(timingKey, timing);
+                    ui.prefs.values.put(optionsKey, options);
+                    check(ui.preferredEudTiming(renamed) == timing, "explicit timing overridden");
+                    check(ui.preferredEudOptions109(renamed) == options, "explicit options overridden");
+                    for (boolean multiplayer : new boolean[]{false, true}) {
+                        MatchSetup setup = new MatchSetup(multiplayer);
+                        setup.setMapSettings(new int[]{6,6,0,0,0,0,0,0},
+                            new int[]{1,1,1,1,1,1,1,1}, new int[8], multiplayer, 0);
+                        setup.eudTiming99 = timing;
+                        setup.eudOptions109 = options;
+                        MatchSetup restored = MatchSetup.read(setup.json(), multiplayer);
+                        check(restored.eudTiming99 == timing && restored.eudOptions109 == options,
+                            "saved settings changed");
+                        JSONObject legacy = setup.json();
+                        legacy.remove("eudOptions");
+                        check(MatchSetup.read(legacy, multiplayer).eudOptions109 == 0,
+                            "legacy strict save changed");
+                    }
+                }
+            }
+            for (int invalid : new int[]{-1,4,Integer.MIN_VALUE,Integer.MAX_VALUE}) {
+                ui.prefs.values.put(timingKey, invalid);
+                ui.prefs.values.put(optionsKey, invalid);
+                check(ui.preferredEudTiming(renamed) == 2 && ui.preferredEudOptions109(renamed) == 2,
+                    "invalid preferences should use tested defaults");
+            }
+            for (int invalidTiming : new int[]{0,3}) {
+                ui.prefs.values.put(timingKey, invalidTiming);
+                ui.prefs.values.put(optionsKey, 3);
+                check(ui.preferredEudTiming(renamed) == 2 && ui.preferredEudOptions109(renamed) == 3,
+                    "invalid timing must not discard valid manual options");
+            }
+            ui.prefs.values.clear();
+            for (int index : new int[]{0, chk.length/2, chk.length-1}) {
+                chk[index] ^= 1;
+                ui.inspect(renamed, chk);
+                check(ui.preferredEudTiming(renamed) == 1 && ui.preferredEudOptions109(renamed) == 1,
+                    "modified scenario incorrectly recognized");
+                chk[index] ^= 1;
+            }
+            ui.inspect(new File("[EUD]Poker Defense 7.1.4.scx"), new byte[24406592]);
+            check(ui.preferredEudTiming(ui.inspectedMap107) == 1
+                && ui.preferredEudOptions109(ui.inspectedMap107) == 1, "filename spoof");
+        }
+        System.out.println("RESULT {\"passed\":true,\"checks\":" + checks
+            + ",\"realScenarioFixtures\":" + args.length + "}");
+    }
+}

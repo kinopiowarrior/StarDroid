@@ -1,0 +1,45 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -16019,8 +16019,13 @@
+ 	}
+ 
+ 	void update_unit_speed(unit_t* u) {
+-
+-		if (u->flingy_movement_type == 2) {
++        // 454310 selects the current units.dat Flingy entry, not the cached
++        // CUnit movement byte. Its non-0/1 path calls 42D8C0, which updates
++        // speed only when the cached movement byte is exactly 2.
++        const auto* speed_type = game_st.eud_enabled95 ? static_cast<const flingy_type_t*>(u->unit_type->flingy) : u->flingy_type;
++        const int movement_control = game_st.eud_enabled95 ? speed_type->movement_type : u->flingy_movement_type;
++		if (movement_control != 0 && movement_control != 1) {
++            if (u->flingy_movement_type != 2) return;
+ 			image_t* image = u->sprite->main_image;
+ 			if (!image) error("null image");
+ 			int anim = iscript_anims::Walking;
+@@ -16047,9 +16052,9 @@
+ 				u->flingy_top_speed = avg_distance_moved;
+ 			}
+ 		} else {
+-			u->flingy_top_speed = get_modified_unit_speed(u, u->flingy_type->top_speed);
+-			u->flingy_acceleration = get_modified_unit_acceleration(u, u->flingy_type->acceleration);
+-			u->flingy_turn_rate = get_modified_unit_turn_rate(u, u->flingy_type->turn_rate);
++			u->flingy_top_speed = get_modified_unit_speed(u, speed_type->top_speed);
++			u->flingy_acceleration = get_modified_unit_acceleration(u, speed_type->acceleration);
++			u->flingy_turn_rate = get_modified_unit_turn_rate(u, speed_type->turn_rate);
+ 		}
+ 
+ 	}
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -314,7 +314,10 @@
+     EUD95_FIELD(0x6C9930u, 209, 4, g.flingy_types.vec[i].halt_distance.raw_value, true, g.flingy_types.vec[i].halt_distance = fp8::from_raw(eud95_signed(next)));
+     EUD95_FIELD(0x6C9E20u, 209, 1, g.flingy_types.vec[i].turn_rate.raw_value, true, g.flingy_types.vec[i].turn_rate = fp8::from_raw(int(next)));
+     EUD95_INT(0x6CA240u, 209, 1, g.flingy_types.vec[i].unused);
+-    EUD95_FIELD(0x6C9858u, 209, 1, g.flingy_types.vec[i].movement_type, next <= 2, g.flingy_types.vec[i].movement_type = int(next));
++    // The DAT entry is a raw byte. Legacy arithmetic readers temporarily borrow
++    // through adjacent entries; 1.16.1 copies all eight bits at creation and
++    // its movement branches distinguish 0, 1, 2 and the remaining byte values.
++    EUD95_FIELD(0x6C9858u, 209, 1, g.flingy_types.vec[i].movement_type, true, g.flingy_types.vec[i].movement_type = int(uint8_t(next)));
+     // Bytes between the documented DAT array end and its dword alignment
+     // are zero-initialized padding, not an arbitrary unknown-memory fallback.
+     EUD95_READ(0x665C43u, 1, 1, 0u);

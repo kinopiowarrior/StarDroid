@@ -1,0 +1,21 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -674,7 +674,7 @@
+ 	// (annoyed) lines when the same single unit is clicked repeatedly.
+ 	void on_selection(bool) override {
+         ready_portrait_serial=0;ready_portrait_type=-1;
+-		if (current_selection.size() > 12) current_selection.resize(12);   // BW's 12-unit cap
++		prune_selection();
+ 		// Pointer selection already rejects fogged units. Keep an owned unit
+         // recalled from a control group while UMS self vision is off; that
+         // is the classic way to control a builder during lights-off stacking.
+@@ -712,6 +712,9 @@
+ 				if (first) current_selection_add(first);
+ 			}
+ 		}
++		// Filter the complete candidate list before the cap. Otherwise a building,
++		// enemy, or expired selection can consume one of the twelve unit slots.
++		if (current_selection.size() > 12) current_selection.resize(12);
+ 		menu = 0;
+ 		last_recalled_group = -1;   // a fresh selection resets group double-tap tracking
+         unit_t* u = primary_selected();

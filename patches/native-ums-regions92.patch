@@ -1,0 +1,20 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -21972,6 +21972,9 @@
+ 					for (auto& v : i->second) {
+ 						tag_funcs[tag](v);
+ 					}
++                    // Protected maps overlay multiple MTXM sections, including
++                    // odd trailing bytes. Generate paths only from final terrain.
++                    if (tag == tag_t("MTXM")) regions_create();
+ 				}
+ 			}
+ 		};
+@@ -22086,7 +22089,6 @@
+ 			tiles_flags_and(0, game_st.map_tile_height - 1, game_st.map_tile_width, 1, ~(tile_t::flag_walkable | tile_t::flag_has_creep | tile_t::flag_partially_walkable));
+ 			tiles_flags_or(0, game_st.map_tile_height - 1, game_st.map_tile_width, 1, tile_t::flag_unbuildable);
+ 
+-			regions_create();
+ 		};
+ 
+ 		bool use_map_settings = setup_info.victory_condition == 0 && setup_info.tournament_mode == 0 && setup_info.starting_units == 0;

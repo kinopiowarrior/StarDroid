@@ -1,0 +1,198 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -306,6 +306,84 @@
+     bool ai_attacking(const town& a, unit_t* u) {
+         auto id=get_unit_id(u); return std::find(a.attackers.begin(),a.attackers.end(),id)!=a.attackers.end();
+     }
++    bool ai_attacking_any115(int owner,unit_t* u) {
++        if(ai_attacking(towns[owner],u))return true;
++        for(const auto& a:extra_towns[owner])if(ai_attacking(a,u))return true;
++        return false;
++    }
++    // Native skirmish objectives must be usable by this army. Prefer reachable
++    // enemies over a nearer island or lifted structure; keep an unreachable
++    // objective only when the transport manager really is needed.
++    unit_t* ai_melee_objective115(int owner,unit_t* u,xy from) {
++        unit_t* best=nullptr;int best_rank=5,best_distance=0x7fffffff;
++        for(int player=0;player<8;++player)if(player!=owner&&!st.alliances[owner][player])
++            for(auto* enemy:ptr(st.player_units[player])) {
++                if(unit_dying(enemy)||!enemy->sprite||ut_turret(enemy)||us_hidden(enemy)
++                    ||u_loaded(enemy)||u_invincible(enemy))continue;
++                if(!ut_has_energy(u)&&!unit_target_weapon(u,enemy)&&!unit_is_carrier(u)
++                    &&!(unit_is_reaver(u)&&!u_flying(enemy)))continue;
++                int rank=(is_reachable(u,enemy->position)?0:2)+(ut_building(enemy)?0:1);
++                int distance=xy_length(enemy->position-from);
++                if(rank<best_rank||(rank==best_rank&&distance<best_distance)) {
++                    best=enemy;best_rank=rank;best_distance=distance;
++                }
++            }
++        return best;
++    }
++    bool ai_melee_destination115(int owner,unit_t* u,xy destination) {
++        for(int player=0;player<8;++player)if(player!=owner&&!st.alliances[owner][player])
++            for(auto* enemy:ptr(st.player_units[player]))
++                if(!unit_dying(enemy)&&enemy->sprite&&!ut_turret(enemy)&&!us_hidden(enemy)
++                    &&!u_loaded(enemy)&&!u_invincible(enemy)
++                    &&xy_length(enemy->position-destination)<=96
++                    &&(ut_has_energy(u)||unit_target_weapon(u,enemy)||unit_is_carrier(u)
++                        ||(unit_is_reaver(u)&&!u_flying(enemy))))return true;
++        return false;
++    }
++    bool ai_melee_idle115(unit_t* u) {
++        const auto order=u->order_type->id;
++        // These units have dedicated guard orders rather than PlayerGuard.
++        // A Carrier/Reaver with a target is already fighting in that order.
++        return ai_idle(u)||order==Orders::MedicIdle
++            ||((order==Orders::Carrier||order==Orders::Reaver)&&!u->order_target.unit);
++    }
++    bool ai_melee_support115(unit_t* u) {
++        auto* target=u->order_target.unit;
++        return u->order_type->id==Orders::HealMove&&target&&!unit_dying(target)
++            &&!unit_target_is_enemy(u,target);
++    }
++    void ai_resume_attackers115(int owner,town& a) {
++        if(!custom_melee_ai112())return;
++        for(auto id:a.attackers) {
++            auto* u=get_unit(id);
++            if(!u||u->owner!=owner||unit_dying(u)||!u_completed(u)||ut_building(u)||ut_worker(u)
++                ||ut_turret(u)||u_loaded(u)||us_hidden(u)||unit_is_disabled(u)||u_burrowed(u)
++                ||ai_lifting(owner,u)||ai_defence_reserved97(owner,u)||u_order_not_interruptible(u)
++                ||u_iscript_nobrk(u)||ai_casting(u)||!u->order_queue.empty()||ai_melee_support115(u))continue;
++            const auto order=u->order_type->id;
++            const bool idle=ai_melee_idle115(u),advance=order==Orders::AttackMove||order==Orders::HealMove;
++            // In-range attacks, spell casts, escort/transport and explicit movement
++            // retain their current orders. Only this manager's advance is repaired.
++            if(!idle&&!advance)continue;
++            auto* objective=ai_melee_objective115(owner,u,u->position);
++            if(!objective)continue;
++            const xy target=objective->position;
++            const bool reachable=is_reachable(u,target);
++            const bool stale=advance&&!ai_melee_destination115(owner,u,u->order_target.pos);
++            const bool stranded=advance&&!is_reachable(u,u->order_target.pos)&&reachable;
++            const bool stopped=advance&&u->order_state!=0&&unit_is_at_move_target(u)
++                &&xy_length(u->position-u->order_target.pos)>32;
++            if(!idle&&!stale&&!stranded&&!stopped)continue;
++            // A reachable visible target is attacked as a unit, so an occupied
++            // building footprint cannot become a permanent move-only destination.
++            if(reachable&&unit_can_see_target(u,objective)&&unit_can_attack_target(u,objective)
++                &&(stopped||unit_target_in_weapon_movement_range(u,objective))) {
++                issue_order(u,false,u->unit_type->attack_unit,{target,objective});
++            } else if(reachable&&(idle||stale||stranded||ai_clock%240==0)) {
++                issue_order(u,false,get_order_type(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove),{target,nullptr});
++            }
++        }
++    }
+     bool ai_type(unit_t* u,int type) {
+         int actual=int(u->unit_type->id);
+         // A morphed Zerg depot/spire also satisfies its prerequisite building.
+@@ -321,7 +399,7 @@
+         int n=0;
+         for (auto* u:ptr(st.player_units[owner])) {
+             if (unit_dying(u) || ut_turret(u)) continue;
+-            if (home && (ai_attacking(towns[owner],u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))) continue;
++            if (home && ((custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))) continue;
+             if (ai_type(u,type) && (!complete || u_completed(u))) ++n;
+             if (!complete) {
+                 size_t start=u->current_build_unit ? 1:0;
+@@ -396,7 +474,12 @@
+         return best;
+     }
+     xy ai_drop_target(int owner,unit_t* u) {
+-        if(u->order_type->id==Orders::AttackMove&&is_in_map_bounds(u->order_target.pos))return u->order_target.pos;
++        if(u->order_type->id==Orders::AttackMove&&is_in_map_bounds(u->order_target.pos)
++            &&(!custom_melee_ai112()||ai_melee_destination115(owner,u,u->order_target.pos)))return u->order_target.pos;
++        if(custom_melee_ai112()) {
++            if(auto* objective=ai_melee_objective115(owner,u,towns[owner].center))return objective->position;
++            return u->position;
++        }
+         return ai_target(owner,towns[owner].center);
+     }
+     void ai_register_blocked_attacks(int owner) {
+@@ -404,7 +487,8 @@
+         // Trigger Order actions and area-attack scripts also use AttackMove.
+         // They may run without a production town; ferry their existing army too.
+         for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&u_completed(u)&&!u_flying(u)&&!ut_building(u)&&!ut_worker(u)
+-            &&!ut_turret(u)&&!u_loaded(u)&&!us_hidden(u)&&u->order_type->id==Orders::AttackMove&&!ai_attacking(towns[owner],u)
++            &&!ut_turret(u)&&!u_loaded(u)&&!us_hidden(u)&&u->order_type->id==Orders::AttackMove
++            &&!(custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))
+             &&!ai_defence_reserved97(owner,u)&&is_in_map_bounds(u->order_target.pos)&&!is_reachable(u,u->order_target.pos))towns[owner].attackers.push_back(get_unit_id(u));
+     }
+     void ai_airlifts(int owner,a_vector<request>& req) {
+@@ -509,15 +593,26 @@
+     }
+     void ai_attack(int owner,bool all=false) {
+         if(original_ai112()){ai_attack112(owner,all);return;}
+-        auto& a=ai_town(owner); auto need=a.wave; xy target=ai_target(owner,a.center);
++        auto& a=ai_town(owner); auto need=a.wave;
+         int sent=0;
+         for(auto* u:ptr(st.player_units[owner])) {
+             int type=int(u->unit_type->id);
+-            if(unit_dying(u)||!u_completed(u)||ut_building(u)||ut_worker(u)||ut_turret(u)||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||type>=228||ai_attacking(a,u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
++            if(unit_dying(u)||!u_completed(u)||ut_building(u)||ut_worker(u)||ut_turret(u)||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||type>=228||ai_attacking_any115(owner,u)||ai_lifting(owner,u)||unit_is_disabled(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
+             if (!u->unit_type->ground_weapon && !u->unit_type->air_weapon && !unit_is_carrier(u) && !unit_is_reaver(u) && !ut_has_energy(u)) continue;
+             if(!all && need[type]<=0)continue;
+             if(all&&melee_ai&&ai_count(owner,type,true,true)<=a.defence[type])continue;
++            // A periodic reserve sweep must not take over live combat, base
++            // retaliation, support/transport work or explicitly queued orders.
++            if(all) {
++                if(!u->order_queue.empty()||ai_melee_support115(u))continue;
++                const auto current=u->order_type->id;
++                if(!ai_melee_idle115(u)&&current!=Orders::Burrowed
++                    &&((current!=Orders::AttackMove&&current!=Orders::HealMove)
++                        ||ai_melee_destination115(owner,u,u->order_target.pos)))continue;
++            }
+             if((u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed) || u_iscript_nobrk(u) || (ai_casting(u)&&u->order_type->id!=Orders::Burrowed))continue;
++            auto* objective=ai_melee_objective115(owner,u,a.center);if(!objective)continue;
++            const xy target=objective->position;
+             auto* order=get_order_type(is_reachable(u,target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
+             if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
+             else issue_order(u,false,order,{target,nullptr});
+@@ -1791,8 +1886,7 @@
+         ai_old_peons(owner);
+         if(index==0)ai_clear_expansion_path(owner);
+         ai_mine(owner);
+-        // Reissue only idle attackers, allowing normal targeting/pathfinding to run.
+-        if(custom_melee_ai112())for(auto id:a.attackers) {auto* u=get_unit(id);if(u&&!u_loaded(u)&&!ai_lifting(owner,u)&&ai_idle(u)&&!u_burrowed(u)&&is_reachable(u,ai_target(owner,u->position)))issue_order(u,false,get_order_type(Orders::AttackMove),{ai_target(owner,u->sprite->position),nullptr});}
++        ai_resume_attackers115(owner,a);
+         bool reserveExpansion=false;
+         ai_hero_requests(owner,req);ai_spell_research(owner);
+         // A running town stocks each completed silo through ordinary production.
+@@ -1828,6 +1922,11 @@
+             allowed_requests(); ai_melee_prerequisites(req);
+             if(bases>1)ai_request(req,110,bases,94);
+             reserveExpansion=ai_expand(owner);ai_support(owner);ai_resume_construction(owner);ai_repair_structures(owner);
++            // The imported wave can wait for a particular composition while
++            // surviving defenders and supplemental Battlecruisers already exist.
++            // Dispatch those reserves just as the other native races do. One
++            // owner-wide launch prevents expansion towns from stealing a wave.
++            if(index==0&&ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
+         }
+         if(custom_melee_ai112() && st.players[owner].race==race_t::protoss) {
+             int bases=int(ai_depots(owner).size());
+@@ -1849,7 +1948,7 @@
+             reserveExpansion=ai_expand(owner);ai_protoss_support(owner);
+             // Script waves remain authoritative; supplement late game units
+             // that do not occur in the selected campaign army definition.
+-            if(ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
++            if(index==0&&ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
+         }
+         if(custom_melee_ai112() && st.players[owner].race==race_t::zerg) {
+             int bases=std::max(1,ai_zerg_bases(owner));
+@@ -1867,7 +1966,7 @@
+             // cramped; the expansion manager separately finds fresh resources.
+             if(ai_clock>6000)ai_request(req,131,std::min(5,bases+1),75);
+             reserveExpansion=ai_expand(owner);ai_zerg_support(owner);
+-            if(ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
++            if(index==0&&ai_clock%2400==0&&ai_clock>techTime+4500)ai_attack(owner,true);
+         }
+         if(custom_melee_ai112() && ai_clock>3600+(2-melee_ai_level)*1800) {
+             int level=std::min(melee_ai_level+1,1+(ai_clock>14000)+(ai_clock>24000));
+@@ -1889,7 +1988,7 @@
+                 if(st.players[owner].race==race_t::terran){ai_request(req,111,std::min(4,bases+1),81);ai_request(req,113,std::min(3,bases),81);ai_request(req,114,2,80);}
+                 if(st.players[owner].race==race_t::protoss){ai_request(req,160,std::min(5,bases+2),81);ai_request(req,155,2,80);ai_request(req,167,2,80);}
+             }
+-            if(ai_clock>6000&&ai_clock%1800==0)ai_attack(owner,true);
++            if(index==0&&ai_clock>6000&&ai_clock%1800==0)ai_attack(owner,true);
+         }
+         int race=int(st.players[owner].race),supply=int(kit_for(st.players[owner].race).supply);
+         if(custom_melee_ai112()&&a.supply && race>=0 && race<3 && st.supply_available[owner][race]<max_supply95(owner,race) && st.supply_available[owner][race]-st.supply_used[owner][race]<fp1::integer(ai_supply_demand(owner,req)) && ai_count(owner,supply)==ai_count(owner,supply,true))ai_request(req,supply,ai_build_count(owner,supply)+1,140);

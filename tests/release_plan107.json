@@ -1,0 +1,28 @@
+{
+  "reports": [
+    "validation/eud-detection107.json",
+    "validation/eud-options107.json",
+    "validation/multiplayer107.json",
+    "validation/eud-text-native107.json",
+    "validation/eud-migration107.json",
+    "validation/bounce-diagnostic107.json"
+  ],
+  "corpora": [],
+  "newRegressionMaps": [],
+  "limits": [
+    "Current evidence targets EUD options rendering/callbacks, conservative pre-launch admission classification, retained native text/audio/save/replay and transport behavior. No fresh full corpus is claimed.",
+    "The UI gate executes production drawing and popup callbacks through host adapters. Android touch/keyboard dispatch, physical phones and two-phone radio behavior remain unverified.",
+    "EUD classification predicts the currently supported native admission rules. Unknown or protected inputs retain options; classification is not proof of map compatibility.",
+    "Bounce Ball has a current diagnostic-integrity receipt with mapCompatibilityPassed=false. Keys Movement retains its explicitly historical106 trace; neither original map is newly claimed playable.",
+    "Fifteen genuine schema15-18 saves include three delivered106 upgrade cases. Affected collapsed-string105 checkpoints are rejected atomically by the separate native text gate.",
+    "All107 baseline maps remain byte-identical:28 original maps and79 regression maps. No additional map bytes are introduced.",
+    "Room76 and save schema18 remain unchanged because no native simulation correction is included. Nearby and replay build identifiers advance to107.",
+    "Features beyond the broad classic EUD scope are documented for later implementation with evidence and acceptance requirements."
+  ],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Current EUD options popup/menu/callbacks and language refresh, conservative Java/native admission parity, retained native text/audio/save/replay and fifteen genuine upgrade saves, Room/Nearby gates, and a separately labeled Bounce Ball diagnostic. Full105 corpus and106 original-map traces remain historical."
+  }
+}

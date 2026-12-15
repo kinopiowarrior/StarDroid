@@ -1,0 +1,13 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2383,5 +2383,9 @@
+     int completion_type_key(UnitTypes type) const {
+-        // Duke's Siege/Unsiege animation changes his DAT type, not his identity.
++        // A tank changes its DAT type while sieging; its production identity stays the same.
++        if (type == UnitTypes::Terran_Siege_Tank_Siege_Mode)
++            type = UnitTypes::Terran_Siege_Tank_Tank_Mode;
++        if (type == UnitTypes::Hero_Edmund_Duke_Siege_Mode)
++            type = UnitTypes::Hero_Edmund_Duke_Tank_Mode;
+         if(game_st.hero_mode)if(const auto* hero=hero_definition(type))return hero->id;
+         return int(type);
+     }

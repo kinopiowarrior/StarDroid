@@ -1,0 +1,41 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -478,12 +478,26 @@
+     case 0x0f8: if (!ut_building(u) || !position(value)) return false; u->building.rally.pos = eud95_unit_unpack_xy(value); return true;
+     case 0x0fc: { unit_t* target; if (!ut_building(u) || !pointer(value, target)) return false; u->building.rally.unit = target; return true; }
+     case 0x110: u->remove_timer = uint16_t(value); u->defensive_matrix_hp = fp8::from_raw(uint16_t(value >> 16)); return true;
++    // These are raw remaining-time bytes. Their normal status-timer tick
++    // supplies damage/expiry behavior; storing a byte does not cast the spell,
++    // add its overlays/flags, or refresh the cached movement speed.
++    case 0x114:
++        u->defensive_matrix_timer = uint8_t(value); u->stim_timer = uint8_t(value >> 8);
++        u->ensnare_timer = uint8_t(value >> 16); u->lockdown_timer = uint8_t(value >> 24); return true;
++    case 0x118:
++        u->irradiate_timer = uint8_t(value); u->stasis_timer = uint8_t(value >> 8);
++        u->plague_timer = uint8_t(value >> 16); u->storm_timer = uint8_t(value >> 24); return true;
+     case 0x120:
+         // Parasite and optical-flare bytes are independent player bitmasks.
+         // Raw memory writes do not cast a spell or force an early vision tick.
+         // Validate both neighboring bytes before committing either mask.
+         if ((old ^ value) & 0x00ff00ffu) return false;
+         u->parasite_flags = uint8_t(value >> 8); u->blinded_by = uint8_t(value >> 24); return true;
++    case 0x124:
++        // The adjacent unused byte and acid-spore bookkeeping are not part
++        // of the timer. Keep destructive readers shadowed until restored.
++        if ((old ^ value) & 0xffffff00u) return false;
++        u->maelstrom_timer = uint8_t(value); return true;
+     default: return false;
+     }
+ }
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -409,7 +409,8 @@
+     }
+     if(address>=eud95_unit_base&&address-eud95_unit_base<1700u*eud95_unit_stride) {
+         const unsigned offset=(address-eud95_unit_base)%eud95_unit_stride;
+-        if(offset==0x8cu||offset==0x94u||offset==0x98u||offset==0x9cu||offset==0xa0u){
++        if(offset==0x8cu||offset==0x94u||offset==0x98u||offset==0x9cu||offset==0xa0u||
++           offset==0x114u||offset==0x118u||offset==0x124u){
+             auto shadow=eud95_read_shadow.find(address);const bool reading=shadow!=eud95_read_shadow.end();
+             const uint32_t candidate=reading?merge(shadow->second.second):value;
+             if(eud95_write_unit_dword(address,candidate,reading?0xffffffffu:mask)) {

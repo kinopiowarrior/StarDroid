@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "physicalDevices": false,
+  "output": "PASS 53 UMS presentation checks (STR/STRx, protected sections, briefing ownership, portraits, leaderboard bounds, Draw)\nPASS 9 production UMS replay UI start/seek/state clearing checks\n",
+  "sourceSha256": {
+    "app/src/main/java/org/openbw/androidtest/NativeMapInfo.java": "652ed8e762cd8c6cc40fb9e83932af1142f90c8376454bad93c8a0ae3b7d99c6",
+    "app/src/main/java/org/openbw/androidtest/NativeScenarioText.java": "3087c0243e1a5ea6ae1f66cba1f07651fa1740c2ac4df4939f463f674cf41c03",
+    "app/src/main/java/org/openbw/androidtest/NativeCampaign.java": "149058afbe6e8eb6cd88e8ce35c6fb58c7f29837aaccfa6df57f10d3f7a8eb2b",
+    "app/src/main/java/org/openbw/androidtest/MapExpansion116.java": "9257604a725cdfc70bfbd017e32f0c4a036c800a5e7e1e27903f8a4980a5f115",
+    "app/src/main/java/org/openbw/androidtest/GameLanguage.java": "e0e74d34c61f7670b364a6af2bb7c081f5496c08525c437cc5f02b5243eacb3e",
+    "app/src/main/java/org/openbw/androidtest/GameLocales149.java": "a437be738773f9363f0c8c7960895eb520058fddee2d0fc19f63253d4b978e54",
+    "app/src/main/java/org/openbw/androidtest/InstalledLanguageKeys149.java": "a09ab1806dc6e9369081f0c1d0f63816d2d8cedbfd8f7fd85dd180754a5e05b1",
+    "app/src/main/java/org/openbw/androidtest/LocaleAvailability150.java": "a7c23982e8baa88515a9c0bf38646a2085ef03c0702c8a5d3c80d38df7e0d1d6",
+    "app/src/main/java/org/openbw/androidtest/LaunchTiming205.java": "cabba26068788b44272e149a947d68080f3c3374533d32e8e5f3aa0df4252a65",
+    "app/src/main/java/org/openbw/androidtest/ImportGeneration160.java": "58e009e6d4b036e9edc4c32ca537430e14a1f159941c781514aa3e99cf73c603",
+    "app/src/main/java/org/openbw/androidtest/CampaignVoiceIndex207.java": "83e73b80d8aa3c5f496d38e2a4c08e7cb4249e498a0af034d828bf513a9f4a6c",
+    "app/src/main/java/org/openbw/androidtest/PortText.java": "0751905cd7cfdc2d82594a045a80d46c7d486fe478c3955d24fffd6d032efbb1",
+    "app/src/main/java/org/openbw/androidtest/StockText143.java": "1fda22125659a77b6298bd40646447df2c1d53dc77efda1b5ed9633f44217d7b",
+    "app/src/main/java/org/openbw/androidtest/ClassicLayouts140.java": "0047c6a3ac1bb9bc4558ba1cf2969efb09fdc6ddca28d3d66b45f8dd94d963c4",
+    "app/src/main/java/org/openbw/androidtest/NativeData.java": "dfd8fb2025f63dd9119b8af76b5a51c345450eac26f9b33a81a948aa08bf2e8d",
+    "app/src/main/java/org/openbw/androidtest/ProjectFiles.java": "b762639c742f539346bcc2e92810dfb46089949590e84aa81f0b23de5a073622",
+    "app/src/main/java/org/openbw/androidtest/CampaignData.java": "0c428aa5ec5c490128569e99e9d494f4e4b84bb4c56eb669ad94e4ec8a503056",
+    "app/src/main/java/org/openbw/androidtest/CampaignCatalog.java": "55ac52559bac6c754b0105bb2c52008f0b19e02ea3e15d81fa6dcdb96c2c5f80",
+    "app/src/main/java/org/openbw/androidtest/StoryScript151.java": "cf91c79d8d6ce85f588825baf8c2b562678ef8ae15291933b6ad8d9dc83f4702",
+    "app/src/main/java/org/openbw/androidtest/UmsLeaderboard.java": "e136e5958fea0cf834f20517747ee0ad2ac1207e8b4a788d4faa975a3a4df2a1",
+    "app/src/main/java/org/openbw/androidtest/MatchOutcome.java": "acf537cba432de898a7433e15270ce4c2f3e31b05bf6e6df9da46a820b439a8d",
+    "tests/UmsPresentation89Test.java": "bcc8b136bb4eaa85d18c549e4d7d106d593c540c950a5cfd2a0cf596dc938e42",
+    "build-native/ums-presentation89/UmsReplayUi89Harness.java": "7a721c703406c675e74acf4d293d94e32208f4718288fe4bb0b1f275e479c0c6",
+    "tests/UmsReplayUi89Test.java": "bbdf47aa8c406eda96127465f46cb634cecebf69d93604d1a55a77db80f1f9ad",
+    "app/src/main/java/org/openbw/androidtest/NativeSurface.java": "2eec2e8d3a5b3b1e2750b6392294f2ae7e0a37fb90b376e00e170b3221f12ff3",
+    "tests/run_ums_presentation89.py": "56a557cee09519374d3948e2b04eedc49223910fcf171f004f787a16ba125aa4"
+  }
+}

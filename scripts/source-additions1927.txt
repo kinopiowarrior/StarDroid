@@ -1,0 +1,17 @@
+BUILD-1.9.27.txt
+docs/CHANGES-1.9.27.md
+patches/native-campaign-areas208.patch
+scripts/build_native_normal1927.py
+scripts/package_normal1927.py
+scripts/seal_normal1927.py
+scripts/sign_normal1927.py
+scripts/source-additions1927.txt
+tests/native_campaign_watch208.cpp
+tests/native_resource_catalog208.cpp
+tests/run_campaign_watch208.py
+validation/campaign-retail-android208.json
+validation/campaign-watch208.json
+validation/normal1927-android-build.json
+validation/normal1927-android-package.json
+validation/normal1927-signed-package.json
+validation/resource-areas208.json

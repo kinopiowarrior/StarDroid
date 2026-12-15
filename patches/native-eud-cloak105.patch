@@ -1,0 +1,45 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -8680,13 +8680,30 @@
+ 
+ 	void secondary_order_CloakNearbyUnits(unit_t* u) {
+ 		auto* w = unit_air_weapon(u);
+-		if (!w) error("secondary_order_CloakNearbyUnits: no air weapon");
+-		int range = weapon_max_range(u, w);
+-		auto area = square_at(u->sprite->position, range);
++        uint32_t range;
++        // Obtain only the unit's bonus through the shared consumer, then add
++        // it as a DWORD so authored near-limit ranges cannot overflow int.
++        weapon_type_t range_bonus{};range_bonus.id=w?w->id:WeaponTypes(130);
++        if(w) range=uint32_t(w->max_range);
++        else {
++            // Retail491C20 passes air weapon None(130) to475870. Its DWORD
++            // max-range lookup aliases the first two live damage-bonus words.
++            range=(uint32_t(game_st.weapon_types.vec[0].damage_bonus)&0xffffu)
++                |((uint32_t(game_st.weapon_types.vec[1].damage_bonus)&0xffffu)<<16);
++        }
++        range+=uint32_t(weapon_max_range(u,&range_bonus));
++        // The retail search box stores signed16 coordinates; in particular a
++        // None range65537 wraps to a one-pixel radius, not the whole map.
++        auto coord=[](uint32_t v){v&=0xffffu;return v<0x8000u?int(v):int(v)-0x10000;};
++        const auto pos=u->sprite->position;
++        rect area{{coord(uint32_t(pos.x)-range),coord(uint32_t(pos.y)-range)},
++                  {coord(uint32_t(pos.x)+range),coord(uint32_t(pos.y)+range)}};
+ 		if (area.from.x < 0) area.from.x = 0;
+ 		else if (area.to.x > (int)game_st.map_width) area.to.x = (int)game_st.map_width;
+ 		if (area.from.y < 0) area.from.y = 0;
+ 		else if (area.to.y > (int)game_st.map_height) area.to.y = (int)game_st.map_height;
++        // Retail42FF80 scans only endpoints below the upper bounds.
++        if(area.from.x>=area.to.x||area.from.y>=area.to.y)return;
+ 		for (unit_t* target : find_units_noexpand(area)) {
+ 			if (target->owner != u->owner) continue;
+ 			if (ut_building(target)) continue;
+@@ -8695,7 +8712,7 @@
+ 			if (ut_powerup(target)) continue;
+ 			if (unit_is(target, UnitTypes::Terran_Nuclear_Missile)) continue;
+ 			if (target->order_type->id == Orders::WarpIn) continue;
+-			if (!unit_target_in_range(u, target, range)) continue;
++			if (uint32_t(units_distance(unit_main_unit(u), target)) > range) continue;
+ 			set_unit_cloaked(target);
+ 			if (!u_passively_cloaked(target)) u_set_status_flag(target, unit_t::status_flag_passively_cloaked);
+ 		}

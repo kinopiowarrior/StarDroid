@@ -119,6 +119,7 @@ int main(int argc, char** argv) {
         close_game();
         std::cout << "PASS both evolving Zerg depots, local/global Android button taps, morph completion, "
                      "cancel, independent rally, and fresh Hatchery creation\n";
+        return 0;
     } catch (const std::exception& e) {
         std::cerr << "FAIL " << e.what() << "\n";
         return 1;

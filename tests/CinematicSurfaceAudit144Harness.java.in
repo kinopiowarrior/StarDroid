@@ -1,0 +1,86 @@
+package org.openbw.androidtest;
+import android.graphics.*;import android.view.SurfaceHolder;import android.os.Handler;import android.media.MediaPlayer;import java.io.*;import java.util.*;
+public final class CinematicSurfaceAudit144Test{
+ static int checks;static final String PATH="smk/starintr.smk";static final File SD=new File("localized-sd.webm");
+ static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+ static void reset(){NativeBridge.failSmk=false;NativeData.missing=false;ClassicMovies140.bad=false;ClassicMovies140.files.clear();Hd2Movie.all.clear();Hd2Movie.failNew=false;RemasteredArt.mode=0;}
+ static SurfaceCinema144 surface(){SurfaceCinema144 s=new SurfaceCinema144();ClassicMovies140.files.put(PATH,SD);s.refresh();return s;}
+ static MediaPlayer player(){return MediaPlayer.all.get(MediaPlayer.all.size()-1);}
+ static Hd2Movie stream(boolean classic){for(int i=Hd2Movie.all.size()-1;i>=0;i--)if(Hd2Movie.all.get(i).classic==classic)return Hd2Movie.all.get(i);return null;}
+ static void ready(SurfaceCinema144 s){Handler.flush();player().firePrepared();stream(true).ready=true;s.sync();Handler.flush();}
+ static void cleanup(SurfaceCinema144 s){s.end();Handler.flush();check(Handler.scheduled()==0,"Cleanup left audio work");}
+ public static void main(String[]args){
+  for(int mode=0;mode<3;mode++){
+   reset();RemasteredArt.mode=mode;SurfaceCinema144 s=surface();int[]done={0};check(s.play(()->done[0]++),"CASC-only film not playable");check(s.page.equals("movie")&&!s.activeGame,"Cinematic did not own movie page");
+   s.sync();Handler.flush();MediaPlayer p=player();p.firePrepared();check(p.starts==0,"Playback began before picture");check(p.source.equals(SD.getAbsolutePath()),"HD/Carbot used nonlocalized soundtrack");
+   Hd2Movie sd=stream(true),hd=stream(false);check(sd.cinema&&sd.prepared,"CASC cinema did not prewarm scoped decoder");
+   if(mode==1){hd.ready=true;}else{sd.ready=true;if(hd!=null){hd.ready=true;hd.duration=10000;}}
+   s.sync();Handler.flush();check(p.starts==1,"Ready video did not start soundtrack");p.position=555;Handler.advance();s.draw(90000);
+   check((mode==1?hd:sd).drawTime==555,"Video ignored audio-master time or mismatched HD cut");check(!s.finished(90000),"Wall clock prematurely ended CASC film");
+   s.effects=.25f;s.music=.8f;s.sync();Handler.flush();check(p.left==.25f,"Cinematic volume did not follow effects");s.muted=true;s.sync();Handler.flush();check(p.left==0&&p.starts==1,"Mute changed playback or ignored gain");s.muted=false;
+   s.activity.options();s.flush();check(!s.foreground&&p.pauses==1,"Actual App Options stopGame did not pause movie");
+   s.resume();s.flush();check(p.starts==2,"Resume failed after App Options");
+   s.audio.focus=false;s.sync();Handler.flush();check(p.pauses==2,"Audio focus loss did not pause");s.audio.focus=true;s.sync();Handler.flush();check(p.starts==3,"Audio focus return did not resume");
+   for(String modal:new String[]{"gamepad-guide","control-desktop"}){s.modal=modal;s.sync();Handler.flush();int at=p.starts;s.modal="";s.sync();Handler.flush();check(p.starts==at+1,"Controls guide pause/resume missing");}
+   int at=p.pauses;s.surfaceDestroyed(null);s.flush();check(p.pauses==at+1,"Surface destruction left soundtrack playing");s.surface=true;s.sync();Handler.flush();
+   // A memory-budget trim loses frames, so audio must wait without resetting time.
+   sd.ready=false;if(hd!=null)hd.ready=false;at=p.pauses;s.sync();Handler.flush();check(p.pauses==at+1,"Lost decoder frames did not hold soundtrack");sd.ready=true;s.sync();Handler.flush();check(s.cinematic.cinematicTime144(1)==555,"Frame recovery reset audio clock");
+   boolean[]allowed={true};s.checkDataMove(v->allowed[0]=v);s.flush();check(!allowed[0],"Movie page allowed installation/storage replacement");
+   p.fireComplete();check(s.finished(0),"Audio completion not recognized");s.finish();s.finish();Handler.flush();check(done[0]==1&&p.releases==1&&sd.closes==1,"Completion/skip continuation or resources ran twice");
+   check(s.cinematic==null&&s.cinematicDone==null,"Completed movie retained owner/callback");
+  }
+  // Imported SMK remains first choice, including its native audio channel.
+  reset();SurfaceCinema144 s=surface();s.availableSmkMovies144.add(PATH);int count=MediaPlayer.all.size(),smk=NativeBridge.smkOpens;
+  check(s.play(()->{}),"SMK play failed");check(NativeBridge.smkOpens==smk+1&&MediaPlayer.all.size()==count,"Existing SMK did not retain native sound route");
+  s.draw(123);check(NativeBridge.smkTime==123&&s.cinematic.cinematicTime144(321)==321,"SMK timeline changed");check(s.finished(1000),"SMK completion timeline changed");cleanup(s);
+  // A broken optional SMK can use the installed SD cinema without losing data.
+  reset();s=surface();s.availableSmkMovies144.add(PATH);NativeBridge.failSmk=true;check(s.play(()->{}),"Damaged SMK failed to fall back");ready(s);check(player().source.equals(SD.getAbsolutePath()),"SMK fallback chose wrong source");cleanup(s);
+  // Missing film leaves caller/navigation intact; corrupt installed metadata errors safely.
+  reset();s=new SurfaceCinema144();int[]calls={0};check(!s.play(()->calls[0]++),"Missing film claimed playback");check(s.messages==1&&calls[0]==0&&s.cinematic==null,"Missing film changed callback/owner");
+  reset();s=surface();ClassicMovies140.bad=true;check(s.play(()->calls[0]++),"Installed corrupt film not handled");check(s.modal.equals("error")&&s.page.equals("main")&&s.cinematic==null&&calls[0]==0,"Corrupt metadata stranded playback or invoked continuation");
+  // Replacing a not-yet-prepared movie cancels only its own audio/continuation.
+  reset();s=surface();int[]oldDone={0},newDone={0};s.play(()->oldDone[0]++);Handler.flush();MediaPlayer old=player();s.play(()->newDone[0]++);ready(s);MediaPlayer current=player();old.firePrepared();check(old.releases==1&&old.starts==0,"Replaced prepared callback leaked soundtrack");s.finish();s.finish();Handler.flush();check(oldDone[0]==0&&newDone[0]==1&&current.releases==1,"Replacement continuation was duplicated/wrong");
+  // Errors and menu exits clear the callback before releasing the asynchronous player.
+  reset();s=surface();s.play(()->calls[0]++);ready(s);MediaPlayer failed=player();s.fail(new IOException("removed storage"));Handler.flush();failed.fireComplete();s.finish();check(s.cinematic==null&&s.cinematicDone==null&&failed.releases==1&&calls[0]==0,"Error cleanup fired old continuation");
+  reset();s=surface();s.play(()->calls[0]++);ready(s);MediaPlayer abandoned=player();s.main();Handler.flush();abandoned.fireComplete();s.finish();check(abandoned.releases==1&&calls[0]==0,"Main-menu exit kept a stale callback");
+  // Decoder failure is surfaced after partial initialization, then fully released.
+  reset();s=surface();s.play(()->calls[0]++);Handler.flush();stream(true).failure=true;boolean rejected=false;try{s.sync();}catch(IllegalStateException e){rejected=true;s.fail(e);}Handler.flush();check(rejected&&player().releases==1&&s.cinematic==null,"Broken decoder stalled/leaked instead of safe error");
+  System.out.println("PASS "+checks+" independent movie/Surface routing assertions");
+ }
+}
+final class NativeArt{
+ static String normal(String s){return s==null?"":s.replace('\\','/').toLowerCase(Locale.ROOT);}static Paint bitmapPaint(Paint p){return p;}
+ @@MOVIE@@
+}
+final class SurfaceCinema144{
+ NativeArt.Movie cinematic;Runnable cinematicDone;double cinematicStart,clock=1000,lastTime,accumulator;boolean foreground=true,surface=true,muted,activeGame;
+ String page="main",modal="",failure,hint;float effects=1,music=1,speechMusicGain=1;NativeAudio audio=new NativeAudio();ActivityCinema144 activity=new ActivityCinema144(this);
+ Set<String>availableMovies=new HashSet<>(),availableSmkMovies144=new HashSet<>();File gameFiles=new File("game"),cache=new File("cache");int logicalWidth=640,messages;
+ Thread worker=Thread.currentThread();Object nearby,nearbyRadio,pendingScreen;boolean replayGame,expansion,replayReturnExpansion,multiplayerSaves,multiplayerGame;Object results,campaign,currentMission;int lastOutcome;
+ HudStub144 hud;Object surfaceGate=new Object();int surfaceEpoch132,presenterEpoch132;ArrayDeque<Runnable>engine=new ArrayDeque<>();
+ void enqueue(Runnable r){engine.add(r);}void flush(){while(!engine.isEmpty())engine.remove().run();Handler.flush();}
+ void sync(){syncAudio();}boolean play(Runnable next){return playCinematic(CinematicSurfaceAudit144Test.PATH,false,next,true);}void finish(){finishCinematic();}void end(){closeCinematic144();}void refresh(){refreshCascCinematics144();}void main(){showMain();}void fail(Exception e){error(e);}void draw(double t){cinematic.drawCinematic(new Canvas(),800,480,t,new Paint());}boolean finished(double t){return cinematic.cinematicFinished144(t);}
+ void closeGlue(){}void closeBriefMovies(){}void closeNearby(){nearby=null;}void message(String s){messages++;}void interruptInputNow136(){}void interruptInput136(){}void applyHd2Selection(){}void refreshGraphicsMemory133(boolean b){}boolean remasteredGraphics(){return RemasteredArt.enabled();}void closePresenter132(){}void screen(String p,String b,String q,boolean slide){page=p;}void music(String s){}
+ @@SURFACE@@
+}
+final class ActivityCinema144{SurfaceCinema144 game;boolean optionsVisible;ActivityCinema144(SurfaceCinema144 s){game=s;}void runOnUiThread(Runnable r){r.run();}void refreshDisplayArea(){}void options(){stopGame();}@@STOP_GAME@@}
+final class NativeAudio{boolean focus=true,foreground=true;boolean canPlay(){return focus&&foreground;}void foreground(boolean b){foreground=b;}}
+final class HudStub144{void close(){}}
+final class AppDiagnostics{static void recordFailure(String s,Exception e){}}
+final class StoryData{static final String EXP_MOVIES="bw.zip",MOVIES="sc.zip";}
+final class ProjectFiles{static File existing(File root,String n){return new File(root,n);}}
+final class NativeData{static boolean missing;static File prepareEntry(File a,File b,String c,String d){return missing?null:new File("smk.mpq");}static void discard(File f,String p){}}
+final class CinematicCatalog{static List<String>names(){return Arrays.asList("smk\\starintr.smk");}}
+final class NativeBridge{
+ static boolean failSmk;static int smkOpens,smkCloses;static double smkTime;
+ static void endGame(){}static void sound(Object s,int channel,boolean loop){}static void open(int n,String s){}static void audio(boolean paused,float effects,float music){}
+ static int[]movieOpen(byte[]b,boolean a){return new int[]{1,640,480,1000,1,1000};}static int[]movieOpenAsset(int n,String s,boolean a){smkOpens++;if(failSmk)throw new IllegalStateException("broken SMK");return movieOpen(null,a);}static void movieClose(int n){smkCloses++;}static void movieFrame(int n,double time,boolean loop,Bitmap b){smkTime=time;}
+}
+final class ClassicMovies140{static Map<String,File>files=new HashMap<>();static boolean bad;static File file(String p){return files.get(p);}static class Info{int width=640,height=480,duration=1000;}static Info info(File f){if(bad)throw new IllegalArgumentException("bad metadata");return new Info();}}
+final class RemasteredArt{static int mode;static boolean enabled(){return mode>0;}static File file(String s){return enabled()?new File("hd.webm"):null;}}
+final class Hd2Movie{
+ static List<Hd2Movie>all=new ArrayList<>();static boolean failNew;boolean classic,cinema,ready,failure,prepared;int closes;long duration=1000;double drawTime=-1;
+ Hd2Movie(File f,int w,int h){this(f,w,h,false,false);}Hd2Movie(File f,int w,int h,boolean c){this(f,w,h,c,false);}Hd2Movie(File f,int w,int h,boolean c,boolean cinema){if(failNew)throw new IllegalStateException("bad WebM");classic=c;this.cinema=cinema;all.add(this);}
+ void prepareFrame(double t,boolean loop){prepared=true;}boolean prepareHandoffFrame(double t,boolean l){return ready;}boolean hasFrame(){return ready&&closes==0;}boolean failed(){return failure;}long durationMs(){return duration;}int displayWidth(){return 640;}int displayHeight(){return 480;}
+ boolean draw(Canvas c,float x,float y,float w,float h,double time,boolean l,Paint p){drawTime=time;return hasFrame()&&!failure;}void close(){closes++;}
+}

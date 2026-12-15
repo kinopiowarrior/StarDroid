@@ -1,0 +1,101 @@
+package org.openbw.androidtest;
+
+import android.content.ContentResolver;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import java.io.*;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.util.*;
+
+/** Actual Activity archive/folder dispatch, opaque SAF IDs and production commit path. */
+public final class SourceImport1910Harness {
+  static int checks,cases;
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  interface Task { void run() throws Exception; }
+  final File root,game,missions;
+  Provider provider;
+  boolean remasteredCancelRequested;
+  SourceImport1910Harness(File root,File missions)throws IOException {this.root=root;this.missions=missions;game=new File(root,"game");Files.createDirectories(game.toPath());}
+  File getNoBackupFilesDir(){return new File(root,"private");}
+  File gameDataDir(){return game;}
+  ContentResolver getContentResolver(){return provider;}
+  Assets getAssets(){return new Assets();}
+  class Assets {InputStream open(String path)throws IOException{return new FileInputStream(new File(missions,path.substring("missions/".length())));}}
+  RemasteredPack.Result installRemastered145(RemasteredPack.Source source,RemasteredPack.Progress progress)throws IOException {throw new AssertionError("Developer archive reached CASC conversion");}
+  /* METHODS */
+  static final ArchiveImports.Progress GO=(m,d,t)->true;
+  static ArchiveImports.Source source(File file,String name){return new ArchiveImports.Source(){public String name(){return name;}public InputStream open()throws IOException{return new FileInputStream(file);}};}
+  String load(File file,String name,ArchiveImports.Progress progress)throws IOException {return importContent(ArchiveImports.groups(Collections.singletonList(source(file,name))).get(0),progress);}
+  static String sha(File file)throws Exception {MessageDigest digest=MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] bytes=new byte[65536];int count;while((count=in.read(bytes))!=-1)digest.update(bytes,0,count);}return Base64.getEncoder().encodeToString(digest.digest());}
+  static Map<String,String> snapshot(File directory)throws Exception {Map<String,String> out=new TreeMap<>();try(java.util.stream.Stream<Path> paths=Files.walk(directory.toPath())){for(Path path:(Iterable<Path>)paths.filter(Files::isRegularFile)::iterator)out.put(directory.toPath().relativize(path).toString(),sha(path.toFile()));}return out;}
+  void clean() {File[] staged=archiveWork170().listFiles();check(staged==null||staged.length==0,"Temporary input staging removed");check(!new File(game,"content-import.pending").exists(),"No transaction left behind");}
+  void reject(String label,Task action,String expected)throws Exception {
+    cases++;Map<String,String> before=snapshot(game);
+    try {action.run();throw new AssertionError("Unexpectedly accepted "+label);}
+    catch(IOException failure){check(failure.getMessage().contains(expected),label+": "+failure.getMessage());}
+    check(snapshot(game).equals(before),label+" changed active game files or receipt");check(CoreImport175.current(game),"Previously imported data remains current");clean();System.out.println("PASS "+label);
+  }
+  void accept(String label,File file,String name)throws Exception {cases++;check(load(file,name,GO).contains("Imported"),label);check(CoreImport175.current(game),"Import receipt remains current");clean();System.out.println("PASS "+label);}
+
+  /** Real filesystem fixture exposed through opaque document IDs and partial streams. */
+  static final class Provider extends ContentResolver {
+    final Map<String,File> byId=new HashMap<>();final Map<File,String> ids=new HashMap<>();final String rootId;
+    int opened,closed;boolean denied,nullStream;
+    Provider(File root){rootId=id(root);}
+    String id(File file){String value=ids.get(file);if(value==null){value="opaque:"+ids.size();ids.put(file,value);byId.put(value,file);}return value;}
+    Uri tree(){return new Uri(rootId,false);}
+    public Cursor query(Uri uri,String[] projection,String selection,String[] args,String order){
+      if(denied)throw new SecurityException("revoked");
+      File[] children=byId.get(uri.id).listFiles();if(children==null)return null;
+      Arrays.sort(children,Comparator.comparing(File::getName));
+      return new Cursor(){int at=-1;File row(){return children[at];}public boolean moveToNext(){return ++at<children.length;}public String getString(int c){return c==0?id(row()):c==1?row().getName():row().isDirectory()?DocumentsContract.Document.MIME_TYPE_DIR:"application/octet-stream";}public boolean isNull(int c){return true;}public long getLong(int c){return 0;}public void close(){}};
+    }
+    public InputStream openInputStream(Uri uri)throws IOException {
+      if(denied)throw new SecurityException("revoked");if(nullStream)return null;opened++;
+      return new FilterInputStream(new FileInputStream(byId.get(uri.id))){public int available(){return 0;}public int read(byte[] bytes,int offset,int length)throws IOException{return super.read(bytes,offset,Math.min(length,17));}public void close()throws IOException{super.close();closed++;}};
+    }
+  }
+
+  public static void main(String[] args)throws Exception {
+    File fixtures=new File(args[0]),work=new File(args[1]),missions=new File(args[2]),sourceZip=new File(args[3]),sourceTree=new File(args[4]);
+    SourceImport1910Harness app=new SourceImport1910Harness(work,missions);
+    app.accept("fresh independently authored core bundle",new File(fixtures,"legitimate.zip"),"source.zip");
+    for(String label:new String[]{"StarDroid-1.9.9-source.zip","renamed-download.zip"})app.reject("published source ZIP named "+label,()->app.load(sourceZip,label,GO),GameImportSource1910.SOURCE_ERROR);
+    app.reject("oversized nested published source ZIP keeps archive bounds",()->app.load(new File(fixtures,"nested-source.zip"),"backup.zip",GO),"too many files");
+    app.reject("nested source project",()->app.load(new File(fixtures,"nested-project.zip"),"backup.zip",GO),GameImportSource1910.SOURCE_ERROR);
+    app.reject("wrapped source project",()->app.load(new File(fixtures,"wrapped-source.zip"),"files.zip",GO),GameImportSource1910.SOURCE_ERROR);
+    app.reject("source markers take precedence over CASC files",()->app.load(new File(fixtures,"source-and-casc.zip"),"files.zip",GO),GameImportSource1910.SOURCE_ERROR);
+    app.provider=new Provider(sourceTree);
+    app.reject("extracted published source folder",()->app.importInstallationFolder199(app.provider.tree(),(m,d,t)->true),GameImportSource1910.SOURCE_ERROR);
+    check(app.provider.opened==app.provider.closed,"All SAF marker streams closed after rejection");
+    app.provider=new Provider(new File(fixtures,"wrapped-folder"));
+    app.reject("source project in an enclosing folder",()->app.importInstallationFolder199(app.provider.tree(),(m,d,t)->true),GameImportSource1910.SOURCE_ERROR);
+    app.provider=new Provider(sourceTree);app.provider.nullStream=true;
+    app.reject("unreadable source marker",()->app.importInstallationFolder199(app.provider.tree(),(m,d,t)->true),"Cannot read selected file");
+    app.provider=new Provider(sourceTree);
+    app.reject("folder cancellation",()->app.importInstallationFolder199(app.provider.tree(),(m,d,t)->false),"cancelled");
+    app.reject("archive cancellation",()->app.load(sourceZip,"source.zip",(m,d,t)->false),"cancelled");
+    for(String name:new String[]{"StarDat.mpq","BrooDat.mpq","patch_rt.mpq"}){
+      final File fixture=new File(fixtures,"published-"+name);
+      app.reject("published test fixture "+name,()->app.load(fixture,name,GO),GameImportSource1910.FIXTURE_ERROR);
+      app.reject("renamed test fixture "+name,()->app.load(fixture,"PATCH_RT (2).mpq",GO),GameImportSource1910.FIXTURE_ERROR);
+    }
+    app.reject("valid core followed by test fixture rolls back",()->app.load(new File(fixtures,"mixed-fixture.zip"),"mixed.zip",GO),GameImportSource1910.FIXTURE_ERROR);
+    for(String name:new String[]{"unrelated-project.zip","split-markers.zip","single-marker.zip","oversized-marker.zip","source-name.zip"})app.accept("legitimate bundle: "+name,new File(fixtures,name),name);
+    app.accept("art-only patch with no version probe members",new File(fixtures,"art-only.mpq"),"patch_rt.mpq");
+    app.accept("sound-only patch",new File(fixtures,"sound-only.mpq"),"Patch_rt (1).mpq");
+    app.accept("same-size non-fixture archive",new File(fixtures,"same-size.mpq"),"patch_rt.mpq");
+    for(int i=6;i<args.length;i++){File file=new File(args[i]);app.accept("caller-owned core "+file.getName(),file,file.getName());check(sha(file).equals(sha(new File(app.game,"mpq/"+GameContentImport.canonical(file.getName())))),"Caller-owned core copied byte for byte");}
+    PortText.load(new FileInputStream(args[5]));
+    String hint="The StarDroid source download is developer code, not game data. Import files from your own StarCraft installation.";
+    for(String language:new String[]{"en","ru","de","es","fr","zh","zh-TW","ko","ja"}){
+      PortText.select(language);
+      for(String text:new String[]{hint,GameImportSource1910.SOURCE_ERROR,GameImportSource1910.FIXTURE_ERROR,"Developer test data — import StarCraft game files"})check(!PortText.text(text).isEmpty()&&(language.equals("en")||!PortText.text(text).equals(text)),"Translated guidance for "+language);
+      if(!language.equals("en"))check(!PortText.text("Import failed: "+GameImportSource1910.SOURCE_ERROR).contains("This is StarDroid"),"Folder error translated through prefix");
+    }
+    cases++;System.out.println("PASS source import guidance in all nine interface languages");
+    System.out.println("RESULT {\"passed\":true,\"cases\":"+cases+",\"checks\":"+checks+"}");
+  }
+}

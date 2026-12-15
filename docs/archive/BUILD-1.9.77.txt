@@ -1,0 +1,23 @@
+StarDroid 1.9.77 • Android release • Build 258
+
+Use the source directory as the working directory. Keep the original PC
+game data and the Android signing configuration outside it. Use Linux,
+Python 3.12, GNU make, patch, and a C++17 toolchain.
+
+Prepare the native source
+    python3 scripts/prepare_native.py
+
+To compile for Android 8 or newer on ARM64 and x86-64
+    python3 scripts/setup_toolchain161.py
+    python3 scripts/build_test258.py --build-native --jobs 2
+
+For a signed APK, supply the existing external signing configuration
+    python3 scripts/build_test258.py --config /external/signing.json --output /external/StarDroid-1.9.77.apk
+
+The public APK, its checksum and the source archive are available at
+https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.77
+
+See validation/android-native258.json and validation/android-default258.json
+for the official build hashes. See docs/CAMPAIGN-1.9.77.md for the host
+simulation results and limitations. Older records cover their named versions.
+Historical test reports omit private attachment identifiers and host paths.

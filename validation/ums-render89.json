@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "physicalAndroid": false,
+  "renderer": "Production Java methods, AWT Canvas shim and imported original artwork",
+  "output": "PASS 297929 production UMS rendering checks;4 leaderboard layouts,3 Draw screens, original fonts/colors, UI size/control bounds",
+  "images": [
+    "draw-0.png",
+    "draw-1.png",
+    "draw-2.png",
+    "leaderboard-0.png",
+    "leaderboard-1.png",
+    "leaderboard-2.png",
+    "leaderboard-3.png"
+  ],
+  "sourceSha256": {
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NativeArt.java": "3d14c1df34a0f3a878260f72aea19010d1c8cb40fd96506570fd30a5cc6b1262",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NativeGlue.java": "784744f759c401912dc265ed8786e5bb9325b2c526d1adaee3e97ddf802bad38",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NativeResults.java": "e2ce270ed054a6346c674433417650ef753a14a77e2236ccf44193cb0e998208",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\MenuLabels.java": "6524d413cc8d23c1d7ce4dfd94b344ef8d87d76173e7e55931e0d70b5befa1d9",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\MenuHotkeys.java": "6687d5928efc58d7b9f7c5d1d4f29b0ce572f87e4566a2e9790d5bf8214d4b32",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\ClassicFontCipher.java": "ebabcdf34074db16f9bda7e2283ac5eddd6b6b115430d9ee4aa6602cd00b04f2",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\GameLanguage.java": "050dfe1147654785351e3060a3cb7cc455bbfb07fe07f1f0f419b4d06410be21",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\PortText.java": "715d49b416621a93b488e553f53fb317ef378707795f2d927523e1fa89e2b971",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\MatchSetup.java": "bd2e1cc0b9e6a9e32b7b9a148e247deafff2302214ce216b8e9a04bd2dc03c86",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\UmsLeaderboard.java": "8ee2ac23f6e06f6335c65ee77f0e3e1e0eece30c2545ab674a9096a8009401ae",
+    "app\\src\\main\\java\\org\\openbw\\androidtest\\NativeSurface.java": "4765516912c1c8c8d97d2e019d5c8ec631f766e332b30e853928a7b90c59d5a0",
+    "tests\\run_ums_render89.py": "77d354b900ca46ca5a3d62a59f164d21767f3c897316422c5d91faafc69130be"
+  }
+}

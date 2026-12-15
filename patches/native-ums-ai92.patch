@@ -1,0 +1,13 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -404,6 +404,10 @@
+             case 64: {int dest=ai_read(t,2);if(t.calls.size()>=16){ai_fail(t,"call depth limit");break;}t.calls.push_back(t.pc);t.pc=dest;break;}
+             case 65: if(t.calls.empty())ai_fail(t,"return without call",op);else{t.pc=t.calls.back();t.calls.pop_back();}break;
+             case 69: case 70: case 76: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid training unit",op);break;}ai_request(a.builds,type,n,50);break;}
++            case 82: // give_money: replenish each low resource independently
++                if(uint32_t(st.current_minerals[t.owner])<500)st.current_minerals[t.owner]+=2000;
++                if(uint32_t(st.current_gas[t.owner])<500)st.current_gas[t.owner]+=2000;
++                break;
+             case 87: case 88: {int p=ai_read(t,1);if(p>=8){ai_fail(t,"invalid vision player",op);break;}if(op==87)st.shared_vision[p]|=1<<t.owner;else st.shared_vision[p]&=~(1<<t.owner);break;}
+             // capt_expand chooses an expansion as attack target in the original
+             // manager; this first implementation chooses the nearest enemy base.

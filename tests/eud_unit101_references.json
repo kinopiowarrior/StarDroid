@@ -1,0 +1,72 @@
+{
+  "build": 101,
+  "references": [
+    {
+      "file": "teippi-unit.cpp",
+      "repository": "neivv/teippi",
+      "path": "src/unit.cpp",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "gitBlobSha1": "8b0286c5c09ca836b69ccee40b9178ae61736c53",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.cpp",
+      "license": "MIT",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "11a5c4e2fd190316cfd4ce48007a9a188b67211e9ae99e4c06902a5524e7213c"
+    },
+    {
+      "file": "teippi-unit.h",
+      "repository": "neivv/teippi",
+      "path": "src/unit.h",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "gitBlobSha1": "66ec223560c19920b7a5b847eeb25ae7e1aa2433",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit.h",
+      "license": "MIT",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "66910b469b1837d24ae0cc3ee7a4a449ff5495459da89b7148007f28572fb2d6"
+    },
+    {
+      "file": "bwapi-CUnit.h",
+      "repository": "bwapi/bwapi",
+      "path": "bwapi/BWAPI/Source/BW/CUnit.h",
+      "commit": "d727fed68558c506163048ea889131d8cbb33915",
+      "gitBlobSha1": "726289785599d7055f850e8c6ec312aa06ae57a0",
+      "url": "https://github.com/bwapi/bwapi/blob/d727fed68558c506163048ea889131d8cbb33915/bwapi/BWAPI/Source/BW/CUnit.h",
+      "license": "LGPL-3.0",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "31abf4ea7871490c7adb9c6f99644cbd3c960d4f1bb3e6ebed45aa8ba1b41a3a"
+    },
+    {
+      "file": "teippi-unit_death.cpp",
+      "repository": "neivv/teippi",
+      "path": "src/unit_death.cpp",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "gitBlobSha1": "5bffef783eb68d0cc037f5e810828257d3ddd950",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/src/unit_death.cpp",
+      "license": "MIT",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "1903653836fa839f2113275121cef4a240edab2694f78d07259f770cc15df550"
+    },
+    {
+      "file": "teippi-LICENSE",
+      "repository": "neivv/teippi",
+      "path": "LICENSE",
+      "commit": "05c006c2f74ad11285c39d37135aed03d1fb8806",
+      "gitBlobSha1": "71b20fd74bde57dd53986dc31c4673119edb09f5",
+      "url": "https://github.com/neivv/teippi/blob/05c006c2f74ad11285c39d37135aed03d1fb8806/LICENSE",
+      "license": "MIT",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "f9b9505d746cf0c87bafda5ddbecddc51702fbe9cd465cdc825001fd4c823cc5"
+    },
+    {
+      "file": "bwapi-LICENSE",
+      "repository": "bwapi/bwapi",
+      "path": "LICENSE",
+      "commit": "d727fed68558c506163048ea889131d8cbb33915",
+      "gitBlobSha1": "65c5ca88a67c30becee01c5a8816d964b03862f9",
+      "url": "https://github.com/bwapi/bwapi/blob/d727fed68558c506163048ea889131d8cbb33915/LICENSE",
+      "license": "LGPL-3.0",
+      "usage": "Research reference only; no source copied into production.",
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+    }
+  ],
+  "method": "Retrieved through the GitHub connector at exact commits; layouts and control-flow evidence only. No upstream code copied into production."
+}

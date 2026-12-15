@@ -1,0 +1,808 @@
+{
+  "build": 95,
+  "createdUtc": "2026-10-30T00:22:04.028826+00:00",
+  "passed": false,
+  "complete": true,
+  "mapCount": 6,
+  "runnableMaps": 4,
+  "failedMaps": 2,
+  "classificationCounts": {
+    "runnable_smoke_pass": 4,
+    "unresolved_eud_runtime_gap": 1,
+    "unsupported_eud_capability": 1
+  },
+  "requestedFrames": 6000,
+  "sourceSha256": {
+    "native-engine/actions.h": "730a1525f2044669607409744379098a7e370e1b3c73fc4a219434f65a02bb23",
+    "native-engine/bwenums.h": "8941989594df54f5ebe65a75e0d0414183fb29e90a4d3519c980aa0fd9cb6264",
+    "native-engine/bwgame.h": "c0890d0f72c00fd7f3f6615b4931417efcb9e2bd34e235a2ebaafea0ef8b7831",
+    "native-engine/circular_vector.h": "f8f5bedc30d76563639fca4abf6346ab538ce8811c9056a60419ee78744dcc68",
+    "native-engine/containers.h": "2194c3b780a39f703881c90baed28cbcf9ef3b9f67acea6a1992d913f5e75ca1",
+    "native-engine/data_loading.h": "65e6b8fbbe66248cb73a262d31fbdac9ee35494d4080eddc41bbfa4077ccdb5d",
+    "native-engine/data_types.h": "9ce5aa1ed99ce4e75bc929ee30dfeabd6d83aa291173e95048f3a49642b2f1dd",
+    "native-engine/eud_memory95.h": "929f211a939b9926024dda7871f162c655dcb7c4036e8c74e1a50440af76b72a",
+    "native-engine/eud_owners95.h": "84c861322c70bc754645bc781b1f4e10e555655f9c5dce626910780e9331fc61",
+    "native-engine/eud_pools95.h": "68445529a4257265c2ebe025a46d9f15d2bf655d744fd700a73655dfb761bf68",
+    "native-engine/eud_requirement_data95.h": "e9d425c59c216223f2f6ed05680af241040ba1480eda9399a890f4c433134277",
+    "native-engine/eud_requirements95.h": "73bc6194ba2043000455828ad805fc88471a7f51446531466f48ce7c17b593ed",
+    "native-engine/eud_state95.h": "e5f00ff24e01349bae37101d47198c9bd07ea19a71e2294b7cac688192e8afc3",
+    "native-engine/eud_unit95.h": "8db59c6858e24554aef4796ea703114d8985c107e380f11fd814b961444b2e02",
+    "native-engine/game_types.h": "969f1520da1eadbeeed3ffe430e95080a74a9c3c32d00d103320e8890ad2a11f",
+    "native-engine/intrusive_list.h": "104b93bfa2917560c5e38967e1b5babb331ee3f21ee9251c2aab71a54767afb7",
+    "native-engine/korean.h": "ad16286e3087b26c2315b7a45dabcce2897ac5fe1276ecd12a9590b270715a44",
+    "native-engine/replay.h": "0089b1b3e3667c71a492c93a6340d3adf5d9f7799e27bb62fd0960e9fe11fb5b",
+    "native-engine/replay_saver.h": "091bd9b5878f8a3c54d3078485243b71e7111fd8f74264e58db6460222db88f9",
+    "native-engine/static_vector.h": "ddd88713cafc5d93f2c8cbc049279261aed3760bf13f5b08bbe954903b3fb997",
+    "native-engine/strf.h": "7348fbc3366ae8ad7049a203ec684fcb474865c8a025d52700d8339eca3b9769",
+    "native-engine/sync.h": "a4c2cae3b6183a2146798b3b931f19d0ba7a321e9f2ddfdfc7a745441576a5b4",
+    "native-engine/sync_server_asio_local.h": "f08c408b68a61a57a842fef15f0bf1276f9dec8958f2545d5b30e2f0ad831f68",
+    "native-engine/sync_server_asio_posix_stream.h": "1d6961d2c724727f75e6ff1c1eec4ba55b724d22d03c1b55cd7242ee5d4e16ea",
+    "native-engine/sync_server_asio_socket.h": "fe2a5299b9ee9cc8d906cdb68741dc85b512514a5064a24f14d5befa23deed0d",
+    "native-engine/sync_server_asio_tcp.h": "0e1fca553dd1dc62bb3bd5037a8f95a0569e52b9577b410af6bcecdb4dba2bdc",
+    "native-engine/terrain_compat94.h": "0c47b66eeb1cfd55e9392a3c1db182840eb9038a4d6bd6c637e23dd9b79ebd65",
+    "native-engine/ui/common.h": "d6c45d3a47357ba94279c754ad3d94faae4ce528c660e1d651ae7259d6eb24ae",
+    "native-engine/ui/native_sound.h": "c93f192025bb2109cb61737538d214265e4bbb8e12175b9d2f83ba14776812f4",
+    "native-engine/ui/native_window.h": "9f04edbe6e869962bc0da62e135166d4d535180512244f521a8b943d90247093",
+    "native-engine/ui/native_window_drawing.h": "52eaa67b768d2c0bdaee0be64bcfdcd3ae79b414463749e4806cb588049ef072",
+    "native-engine/ui/ui.h": "554ad5e9b8d9ae8259827af2dfed2b057178f6ecdf4d1fdb97b2ade5c446be06",
+    "native-engine/util.h": "779cd2d92761c144b2cd31a4f5d36de468b102652bffe5a19e9150c07ba6f3e1",
+    "native-engine/web/campaign.h": "9173ecf8ce656fed8f953eca3d0d9db82523dbd9b627531245a40079a409252c",
+    "native-engine/web/campaign_ai.h": "05e665ea900bed18e32dc2a04995d30e327bda2b268c6c8acf52ea56b53ecc3a",
+    "native-engine/web/campaign_catalog.h": "47be1b51c739e6b82c3172c80d045ceb59c956ddc0d74111998b0b8c4d81083b",
+    "native-engine/web/eud_archive95.h": "4922b786a1d9d869ffbd667fd3def7df0b7d5fb484713282a0a26fab5cc6f83a",
+    "native-engine/web/eud_buttons95.h": "f28ac8c68e4755c6a05b9468138072f30109c6418d636692e1fe762dde06a56a",
+    "native-engine/web/eud_restore95.h": "7d0b3655dbd6525a58711dea6bb35ae5f81b6e073133dbba3111cd5b5c590d46",
+    "native-engine/web/eud_runtime95.h": "c0be39be82d8841023f7f3e0de83c3947093085a75574ddbeaec740f24f77381",
+    "native-engine/web/sandbox.h": "a078bb51490b360127c3045290ca1a6ddd0de8bced1a4ee4f09912a88253cb34",
+    "native/audio.h": "b80165e910ca4a2a0db0869526ed624d2692e82a46c032682339d1afd707db99",
+    "native/hero_mode.h": "371cce07d5ff3fffbd9fd7244f47b21bff83306fabd210e75b869eae38ea80c7",
+    "native/multiplayer.h": "9064473808f4a20adb38ff7a02a6d598bc9e348f833f0ab97e2f3a461dd89680",
+    "native/replay.h": "cbb92c327864e4f266fe6adaf68637b1806d475f039ae8d693590c755f7a5730",
+    "native/save_state.h": "a4f5f287dbed719cf6dfe95da08b9febbd8332471daebea6376d18029c5975f5",
+    "native/ums_compat.h": "3d4055ecedf26d512848ede1b5c77a7ff3d52087a8df5e912046713412c70d19",
+    "native/generated/wasm_backend.cpp": "9c747d48a7d5860a94a8cf09d9ce83ae2f368e4757ac93b2b41ce78dfe682f4a",
+    "native/generated/wasm_main.cpp": "7baee0253236be69cc10ffadbc6d27b05bfaedb92bf4666cc31265f675b4524a",
+    "native/runtime.cpp": "b4a955327ef83a774ef9074cfdeb5bdf06c309d452d65703ac6c2098268db2fa",
+    "tests/run_eud_maps95.py": "0b3d346ad34245050801ec4f1c8a6446f227e685737e3ebdcc2295a9d3e65ee3",
+    "tests/native_eud_maps95.cpp": "cec9ae85e520d19caffca6aa815fe5dbd7347c2c3ec8cb08be200527734ffe92",
+    "tests/native_ums_integration89.cpp": "d0831e621b655205eb82b98cfa32cc28761127c822d8c00a7a6333814a24147e",
+    "tests/audit_eud_corpus95.py": "10ce17b57631419fad24dd821b57c5584ddf14decafc3dae9b8ba535cfe9c408",
+    "tests/ums_corpus92_sources.json": "a7ecabb49ea8dc0c58a20deff8e4faf558d2bda2931b21c2c587a37188454610",
+    "tests/eud_classification95.py": "6c3f82e3e002615e5ad50c58255e16917906df067ebd93a2fd24c75656906899"
+  },
+  "sourcesUnchangedDuringRun": true,
+  "inputSha256": {
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD릴레이케리건키우기5.9.scx": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/r3h3hgy5-WW2 War in the East 2.15.scx": "5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/xk9hpy5k-[미궁]_이브이와_함께_춤을F.v.scx": "2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/dDzjhH8B-긔엽긔 라바 피해.scx": "44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+    "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx": "6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+    "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-audit/EndWar2014.scx": "b25cf1a35426362fd84d3a59b55c889e4be744c7ffb57b473a003e3580b0d71b",
+    "/work/runtime-inputs93/StarDat.mpq": "dede48dd9b313817b118a4c117101c9a70cf19264756e9db4e9be1af7f852e9a",
+    "/work/runtime-inputs93/BrooDat.mpq": "5315b4f166bd4cbb125e5009883e52975cac9a669860abc92ab718341c569a35",
+    "/work/runtime-inputs93/patch_rt.mpq": "58bd856aac2328b42af4b9538c248367150c876e57ec596a9f30e3e81d8ddf11"
+  },
+  "originalInputsUnchangedDuringRun": true,
+  "binarySha256": "c5ec8f663efbf2595082465638a278262c2db72e2542e68f9e3d147001be52f1",
+  "buildSkipped": false,
+  "commands": [
+    [
+      "gcc",
+      "-O2",
+      "-c",
+      "/work/project/StarDroid-1.1.1-UMS-test95/vendor/libsmacker/smacker.c",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/smacker.o"
+    ],
+    [
+      "g++",
+      "-std=c++17",
+      "-O1",
+      "-g1",
+      "-rdynamic",
+      "-pthread",
+      "-DOPENBW_ENABLE_UI",
+      "-DOPENBW_NO_SDL_IMAGE",
+      "-DOPENBW_NO_SDL_MIXER",
+      "-I/work/project/StarDroid-1.1.1-UMS-test95/native-engine",
+      "-I/work/project/StarDroid-1.1.1-UMS-test95/native-engine/ui",
+      "-I/work/project/StarDroid-1.1.1-UMS-test95/native-engine/web",
+      "/work/project/StarDroid-1.1.1-UMS-test95/tests/native_eud_maps95.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test95/native/generated/wasm_backend.cpp",
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/smacker.o",
+      "-o",
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/G4Dqc2dr-EUD릴레이케리건키우기5.9.scx",
+      "payload",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/r3h3hgy5-WW2 War in the East 2.15.scx",
+      "smoke",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/r3h3hgy5-WW2 War in the East 2.15.scx",
+      "controls"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/r3h3hgy5-WW2 War in the East 2.15.scx",
+      "ww2-camera"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/r3h3hgy5-WW2 War in the East 2.15.scx",
+      "viewpoints"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/xk9hpy5k-[미궁]_이브이와_함께_춤을F.v.scx",
+      "payload",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/dDzjhH8B-긔엽긔 라바 피해.scx",
+      "smoke",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/dDzjhH8B-긔엽긔 라바 피해.scx",
+      "controls"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/dDzjhH8B-긔엽긔 라바 피해.scx",
+      "larva-camera"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx",
+      "smoke",
+      "6000"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test94/build-native/ums92-maps/maps/97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx",
+      "controls"
+    ],
+    [
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-final2-maps/native-eud-maps95",
+      "/work/work/game-data93",
+      "/work/project/StarDroid-1.1.1-UMS-test95/build-native/eud95-audit/EndWar2014.scx",
+      "smoke",
+      "6000"
+    ]
+  ],
+  "results": [
+    {
+      "name": "build-smacker",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 0.349,
+      "log": "build-smacker.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "build-native",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 42.798,
+      "log": "build-native.log",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "G4Dqc2dr-payload",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 148.377,
+      "log": "G4Dqc2dr-payload.log",
+      "logSha256": "0f923889b3827850cf7fe5d037a1f597c1e48d83f1dd6ae4540c790687d49063",
+      "summaries": [
+        {
+          "frames": 6000,
+          "requestedFrames": 6000,
+          "outcome": 0,
+          "initialUnits": 562,
+          "peakUnits": 746,
+          "finalUnits": 739,
+          "eudReads": 45873845,
+          "eudWrites": 62718631,
+          "eudExecutedTriggers": 28043400,
+          "eudPayloadTriggers": 28019088,
+          "createdLiveUnits": 471,
+          "payloadTriggersAfterStartup": 26838147,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 6000,
+          "checks": 6012,
+          "fullPlaythrough": false
+        }
+      ]
+    },
+    {
+      "name": "r3h3hgy5-smoke",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 291.802,
+      "log": "r3h3hgy5-smoke.log",
+      "logSha256": "32c2afd636a2ca26fedc258e6f9bae8ee43cad675d4274d52566b9d68324d172",
+      "summaries": [
+        {
+          "frames": 6000,
+          "requestedFrames": 6000,
+          "outcome": 0,
+          "initialUnits": 1154,
+          "peakUnits": 1172,
+          "finalUnits": 1163,
+          "eudReads": 108000,
+          "eudWrites": 176,
+          "eudExecutedTriggers": 60738,
+          "eudPayloadTriggers": 0,
+          "createdLiveUnits": 335,
+          "payloadTriggersAfterStartup": 0,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 6000,
+          "checks": 6009,
+          "fullPlaythrough": false
+        }
+      ]
+    },
+    {
+      "name": "r3h3hgy5-controls",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 0.432,
+      "log": "r3h3hgy5-controls.log",
+      "logSha256": "cd9189052962d26cc62a0c02e3eefa2a7f220fa02e4e70feafc066ea85551cc7",
+      "summaries": [
+        {
+          "controlChecks": 41,
+          "authoredKeyConditions": 6,
+          "authoredCameraConditions": 0,
+          "originalMapBytesUsed": true
+        }
+      ]
+    },
+    {
+      "name": "r3h3hgy5-camera",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 1.097,
+      "log": "r3h3hgy5-camera.log",
+      "logSha256": "db3b6cf32de3b2ff640270374688f0e589b43d270da9f34df47b38a813ba7d66",
+      "summaries": [
+        {
+          "ww2AuthoredCameraAction": true,
+          "frame": 100,
+          "checks": 6
+        }
+      ]
+    },
+    {
+      "name": "r3h3hgy5-viewpoints",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 57.578,
+      "log": "r3h3hgy5-viewpoints.log",
+      "logSha256": "74cc954037854e862e41882fc5cd0dafa9dbe98d6cf8edfc354576805793f196",
+      "summaries": [
+        {
+          "viewpointFrames": 1200,
+          "viewpointIndependent": true,
+          "checks": 10
+        }
+      ]
+    },
+    {
+      "name": "xk9hpy5k-payload",
+      "exitCode": 1,
+      "passed": false,
+      "seconds": 1.694,
+      "log": "xk9hpy5k-payload.log",
+      "logSha256": "b3e20b5b038b703567147ed28d79d9f048124b3d24b0be0c5ffad0a932c59d51",
+      "failure": "openbw_init: map '[미궁]이브이와 함께 춤을' 6144x6144, slot 0 of 8, units=0, fog_player=0\nFAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).\n"
+    },
+    {
+      "name": "dDzjhH8B-smoke",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 11.391,
+      "log": "dDzjhH8B-smoke.log",
+      "logSha256": "75e9c21ebeeed8d0a205b1470b467c7163e2213a3cec9a430c92eec904604eb9",
+      "summaries": [
+        {
+          "frames": 1904,
+          "requestedFrames": 6000,
+          "outcome": 3,
+          "initialUnits": 107,
+          "peakUnits": 107,
+          "finalUnits": 107,
+          "eudReads": 17558,
+          "eudWrites": 53,
+          "eudExecutedTriggers": 64644,
+          "eudPayloadTriggers": 0,
+          "createdLiveUnits": 0,
+          "payloadTriggersAfterStartup": 0,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 1904,
+          "checks": 1913,
+          "fullPlaythrough": false
+        }
+      ]
+    },
+    {
+      "name": "dDzjhH8B-controls",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 0.36,
+      "log": "dDzjhH8B-controls.log",
+      "logSha256": "a6ac2cc89a474a5c33e656e6d72c9bdd5ebc9aeb47ca5749254944d1c28d44d7",
+      "summaries": [
+        {
+          "controlChecks": 17,
+          "authoredKeyConditions": 1,
+          "authoredCameraConditions": 2,
+          "originalMapBytesUsed": true
+        }
+      ]
+    },
+    {
+      "name": "dDzjhH8B-camera",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 2.165,
+      "log": "dDzjhH8B-camera.log",
+      "logSha256": "0bfa62afa840e1b9e3bb1ce90ac69d8233dcde873dce6979c2919c831291b58f",
+      "summaries": [
+        {
+          "larvaSamePassCameraChain": true,
+          "viewportWidth": 640,
+          "viewportHeight": 480,
+          "samePassCreatedKilledUnits": 20,
+          "totalCreatedKilledUnits": 40,
+          "logicalCameraX": 704,
+          "logicalCameraY": 824,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 120,
+          "checks": 130
+        },
+        {
+          "larvaSamePassCameraChain": true,
+          "viewportWidth": 1280,
+          "viewportHeight": 720,
+          "samePassCreatedKilledUnits": 20,
+          "totalCreatedKilledUnits": 40,
+          "logicalCameraX": 704,
+          "logicalCameraY": 824,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 120,
+          "checks": 259
+        }
+      ]
+    },
+    {
+      "name": "97RxyDYs-smoke",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 31.443,
+      "log": "97RxyDYs-smoke.log",
+      "logSha256": "e6507d4e06b124d8ed6980521f88d2dfb8e1c16a1b29c6866f427e32bfbb401f",
+      "summaries": [
+        {
+          "frames": 6000,
+          "requestedFrames": 6000,
+          "outcome": 0,
+          "initialUnits": 159,
+          "peakUnits": 159,
+          "finalUnits": 159,
+          "eudReads": 480000,
+          "eudWrites": 19,
+          "eudExecutedTriggers": 45012,
+          "eudPayloadTriggers": 0,
+          "createdLiveUnits": 0,
+          "payloadTriggersAfterStartup": 0,
+          "saveContinuationVerified": true,
+          "replayVerified": true,
+          "replayFrames": 6000,
+          "checks": 6009,
+          "fullPlaythrough": false
+        }
+      ]
+    },
+    {
+      "name": "97RxyDYs-controls",
+      "exitCode": 0,
+      "passed": true,
+      "seconds": 0.407,
+      "log": "97RxyDYs-controls.log",
+      "logSha256": "d3d6d2fadcbca24a5360ae5807020d344f9c63490600272f07a1cba4a7c020e7",
+      "summaries": [
+        {
+          "controlChecks": 11,
+          "authoredKeyConditions": 1,
+          "authoredCameraConditions": 0,
+          "originalMapBytesUsed": true
+        }
+      ]
+    },
+    {
+      "name": "EndWar2014-smoke",
+      "exitCode": 1,
+      "passed": false,
+      "seconds": 0.514,
+      "log": "EndWar2014-smoke.log",
+      "logSha256": "f45bab4aa843309f09bbfbee4f5e2ac779ab65980730178ac1f235ec76967092",
+      "failure": "openbw_init: map '菱撈契槿씐뺏훨蛟' 8192x8192, slot 1 of 7, units=53, fog_player=1\nFAIL: EUD compatibility: unsupported memory write at 0x005A49DC (trigger 0x10036160, player 8, frame 2).\n"
+    }
+  ],
+  "maps": [
+    {
+      "id": "G4Dqc2dr",
+      "filename": "G4Dqc2dr-EUD릴레이케리건키우기5.9.scx",
+      "archiveSha256": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+      "sourceUrl": "https://scmscx.com/map/G4Dqc2dr",
+      "runnable": true,
+      "classification": "runnable_smoke_pass",
+      "classificationReason": "All requested smoke, authored-control and replay/save checks passed; not a complete playthrough.",
+      "failures": [],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "G4Dqc2dr-payload",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 148.377,
+          "log": "G4Dqc2dr-payload.log",
+          "logSha256": "0f923889b3827850cf7fe5d037a1f597c1e48d83f1dd6ae4540c790687d49063",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "outcome": 0,
+              "initialUnits": 562,
+              "peakUnits": 746,
+              "finalUnits": 739,
+              "eudReads": 45873845,
+              "eudWrites": 62718631,
+              "eudExecutedTriggers": 28043400,
+              "eudPayloadTriggers": 28019088,
+              "createdLiveUnits": 471,
+              "payloadTriggersAfterStartup": 26838147,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6012,
+              "fullPlaythrough": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r3h3hgy5",
+      "filename": "r3h3hgy5-WW2 War in the East 2.15.scx",
+      "archiveSha256": "5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+      "sourceUrl": "https://scmscx.com/map/r3h3hgy5",
+      "runnable": true,
+      "classification": "runnable_smoke_pass",
+      "classificationReason": "All requested smoke, authored-control and replay/save checks passed; not a complete playthrough.",
+      "failures": [],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "r3h3hgy5-smoke",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 291.802,
+          "log": "r3h3hgy5-smoke.log",
+          "logSha256": "32c2afd636a2ca26fedc258e6f9bae8ee43cad675d4274d52566b9d68324d172",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "outcome": 0,
+              "initialUnits": 1154,
+              "peakUnits": 1172,
+              "finalUnits": 1163,
+              "eudReads": 108000,
+              "eudWrites": 176,
+              "eudExecutedTriggers": 60738,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 335,
+              "payloadTriggersAfterStartup": 0,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6009,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        {
+          "name": "r3h3hgy5-controls",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 0.432,
+          "log": "r3h3hgy5-controls.log",
+          "logSha256": "cd9189052962d26cc62a0c02e3eefa2a7f220fa02e4e70feafc066ea85551cc7",
+          "summaries": [
+            {
+              "controlChecks": 41,
+              "authoredKeyConditions": 6,
+              "authoredCameraConditions": 0,
+              "originalMapBytesUsed": true
+            }
+          ]
+        },
+        {
+          "name": "r3h3hgy5-camera",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 1.097,
+          "log": "r3h3hgy5-camera.log",
+          "logSha256": "db3b6cf32de3b2ff640270374688f0e589b43d270da9f34df47b38a813ba7d66",
+          "summaries": [
+            {
+              "ww2AuthoredCameraAction": true,
+              "frame": 100,
+              "checks": 6
+            }
+          ]
+        },
+        {
+          "name": "r3h3hgy5-viewpoints",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 57.578,
+          "log": "r3h3hgy5-viewpoints.log",
+          "logSha256": "74cc954037854e862e41882fc5cd0dafa9dbe98d6cf8edfc354576805793f196",
+          "summaries": [
+            {
+              "viewpointFrames": 1200,
+              "viewpointIndependent": true,
+              "checks": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "xk9hpy5k",
+      "filename": "xk9hpy5k-[미궁]_이브이와_함께_춤을F.v.scx",
+      "archiveSha256": "2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+      "sourceUrl": "https://scmscx.com/map/xk9hpy5k",
+      "runnable": false,
+      "classification": "unresolved_eud_runtime_gap",
+      "classificationReason": "EUD runtime failure remains unresolved and is not converted into an expected rejection.",
+      "failures": [
+        {
+          "classification": "unresolved_eud_runtime_gap",
+          "reason": "Executed EUD failed; the diagnostic alone does not establish whether the map requires an unsupported capability or the interpreter is incomplete.",
+          "diagnostic": "EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2)."
+        }
+      ],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "xk9hpy5k-payload",
+          "exitCode": 1,
+          "passed": false,
+          "seconds": 1.694,
+          "log": "xk9hpy5k-payload.log",
+          "logSha256": "b3e20b5b038b703567147ed28d79d9f048124b3d24b0be0c5ffad0a932c59d51",
+          "failure": "openbw_init: map '[미궁]이브이와 함께 춤을' 6144x6144, slot 0 of 8, units=0, fog_player=0\nFAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).\n"
+        }
+      ]
+    },
+    {
+      "id": "dDzjhH8B",
+      "filename": "dDzjhH8B-긔엽긔 라바 피해.scx",
+      "archiveSha256": "44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+      "sourceUrl": "https://scmscx.com/map/dDzjhH8B",
+      "runnable": true,
+      "classification": "runnable_smoke_pass",
+      "classificationReason": "All requested smoke, authored-control and replay/save checks passed; not a complete playthrough.",
+      "failures": [],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "dDzjhH8B-smoke",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 11.391,
+          "log": "dDzjhH8B-smoke.log",
+          "logSha256": "75e9c21ebeeed8d0a205b1470b467c7163e2213a3cec9a430c92eec904604eb9",
+          "summaries": [
+            {
+              "frames": 1904,
+              "requestedFrames": 6000,
+              "outcome": 3,
+              "initialUnits": 107,
+              "peakUnits": 107,
+              "finalUnits": 107,
+              "eudReads": 17558,
+              "eudWrites": 53,
+              "eudExecutedTriggers": 64644,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 1904,
+              "checks": 1913,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        {
+          "name": "dDzjhH8B-controls",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 0.36,
+          "log": "dDzjhH8B-controls.log",
+          "logSha256": "a6ac2cc89a474a5c33e656e6d72c9bdd5ebc9aeb47ca5749254944d1c28d44d7",
+          "summaries": [
+            {
+              "controlChecks": 17,
+              "authoredKeyConditions": 1,
+              "authoredCameraConditions": 2,
+              "originalMapBytesUsed": true
+            }
+          ]
+        },
+        {
+          "name": "dDzjhH8B-camera",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 2.165,
+          "log": "dDzjhH8B-camera.log",
+          "logSha256": "0bfa62afa840e1b9e3bb1ce90ac69d8233dcde873dce6979c2919c831291b58f",
+          "summaries": [
+            {
+              "larvaSamePassCameraChain": true,
+              "viewportWidth": 640,
+              "viewportHeight": 480,
+              "samePassCreatedKilledUnits": 20,
+              "totalCreatedKilledUnits": 40,
+              "logicalCameraX": 704,
+              "logicalCameraY": 824,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 120,
+              "checks": 130
+            },
+            {
+              "larvaSamePassCameraChain": true,
+              "viewportWidth": 1280,
+              "viewportHeight": 720,
+              "samePassCreatedKilledUnits": 20,
+              "totalCreatedKilledUnits": 40,
+              "logicalCameraX": 704,
+              "logicalCameraY": 824,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 120,
+              "checks": 259
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "97RxyDYs",
+      "filename": "97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx",
+      "archiveSha256": "6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+      "sourceUrl": "https://scmscx.com/map/97RxyDYs",
+      "runnable": true,
+      "classification": "runnable_smoke_pass",
+      "classificationReason": "All requested smoke, authored-control and replay/save checks passed; not a complete playthrough.",
+      "failures": [],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "97RxyDYs-smoke",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 31.443,
+          "log": "97RxyDYs-smoke.log",
+          "logSha256": "e6507d4e06b124d8ed6980521f88d2dfb8e1c16a1b29c6866f427e32bfbb401f",
+          "summaries": [
+            {
+              "frames": 6000,
+              "requestedFrames": 6000,
+              "outcome": 0,
+              "initialUnits": 159,
+              "peakUnits": 159,
+              "finalUnits": 159,
+              "eudReads": 480000,
+              "eudWrites": 19,
+              "eudExecutedTriggers": 45012,
+              "eudPayloadTriggers": 0,
+              "createdLiveUnits": 0,
+              "payloadTriggersAfterStartup": 0,
+              "saveContinuationVerified": true,
+              "replayVerified": true,
+              "replayFrames": 6000,
+              "checks": 6009,
+              "fullPlaythrough": false
+            }
+          ]
+        },
+        {
+          "name": "97RxyDYs-controls",
+          "exitCode": 0,
+          "passed": true,
+          "seconds": 0.407,
+          "log": "97RxyDYs-controls.log",
+          "logSha256": "d3d6d2fadcbca24a5360ae5807020d344f9c63490600272f07a1cba4a7c020e7",
+          "summaries": [
+            {
+              "controlChecks": 11,
+              "authoredKeyConditions": 1,
+              "authoredCameraConditions": 0,
+              "originalMapBytesUsed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EndWar2014",
+      "filename": "EndWar2014.scx",
+      "archiveSha256": "b25cf1a35426362fd84d3a59b55c889e4be744c7ffb57b473a003e3580b0d71b",
+      "sourceUrl": "https://github.com/charleschwang/SC-UMS-Maps/blob/00baf1dfb2064e60ab527d3aa8177d077283b2dc/Co-op%20Missions/EndWar2014.scx",
+      "runnable": false,
+      "classification": "unsupported_eud_capability",
+      "classificationReason": "Each failure matches an independently inspected unsupported authored capability.",
+      "failures": [
+        {
+          "classification": "unsupported_eud_capability",
+          "reason": "Original trigger 17 action 10 writes the next dword of its x86 injection payload into CUnit storage.",
+          "diagnostic": "EUD compatibility: unsupported memory write at 0x005A49DC (trigger 0x10036160, player 8, frame 2)."
+        }
+      ],
+      "fullPlaythrough": false,
+      "runs": [
+        {
+          "name": "EndWar2014-smoke",
+          "exitCode": 1,
+          "passed": false,
+          "seconds": 0.514,
+          "log": "EndWar2014-smoke.log",
+          "logSha256": "f45bab4aa843309f09bbfbee4f5e2ac779ab65980730178ac1f235ec76967092",
+          "failure": "openbw_init: map '菱撈契槿씐뺏훨蛟' 8192x8192, slot 1 of 7, units=53, fog_player=1\nFAIL: EUD compatibility: unsupported memory write at 0x005A49DC (trigger 0x10036160, player 8, frame 2).\n"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Original archives are unchanged; no payload is removed or rewritten to obtain a passing map.",
+    "The smoke run retains all authored human slots with idle peers; it is not a winning playthrough.",
+    "Compiled maps must create live gameplay units, execute payload beyond startup, and perform virtual reads before counting as runnable.",
+    "Reads, writes, payload execution, save continuation and replay parity are reported explicitly.",
+    "No physical Android or two-phone test is implied."
+  ]
+}

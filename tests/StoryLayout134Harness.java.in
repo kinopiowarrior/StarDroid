@@ -1,0 +1,122 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.lang.reflect.Field;
+import java.nio.file.*;
+import java.nio.file.Path;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** All installed story scripts, actual fonts and decoded imported video frames. */
+public final class RemasteredUiHarness {
+  static int checks, pages, videos, transitions, draws, fadeComparisons, stressCases, renders;
+  static float minimumCaptionScale = 1;
+  static void check(boolean value,String reason) {
+    checks++;
+    if(!value)throw new AssertionError(reason);
+  }
+  static void near(float value,float expected,String reason) {
+    check(Math.abs(value-expected)<.02f,reason+": "+value+" != "+expected);
+  }
+  static Object field(Object value,String name)throws Exception {
+    Field f=value.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(value);
+  }
+  static Bitmap render(RemasteredStory story,int width,int height) {
+    Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+    Canvas canvas=new Canvas(image);canvas.drawColor(Color.BLACK);
+    float scale=Math.min(width/640f,height/480f);
+    canvas.translate((width-640*scale)/2,(height-480*scale)/2);
+    canvas.scale(scale,scale);
+    story.draw(canvas,FrontendViewport131.width(width,height,true));
+    near(Hd2Movie.lastX,0,"Illustration moved horizontally");
+    near(Hd2Movie.lastY,0,"Illustration moved vertically");
+    near(Hd2Movie.lastW,640,"Caption/page changed illustration width");
+    near(Hd2Movie.lastH,360,"Caption/page changed illustration height");
+    draws++;return image;
+  }
+  static void sameArtwork(Bitmap before,Bitmap after) {
+    check(before.getWidth()==640&&before.getHeight()==480,"Comparison uses exact logical viewport");
+    for(int y=0;y<360;y++)for(int x=0;x<640;x++)
+      if(before.getPixel(x,y)!=after.getPixel(x,y))throw new AssertionError("Caption fade moved/covered artwork at "+x+","+y);
+    checks++;fadeComparisons++;
+  }
+  static void caption(RemasteredStory story,RemasteredStory.Page page,int physicalWidth,int physicalHeight)throws Exception {
+    if(page.text.isEmpty())return;
+    RemasteredStory.Caption c=(RemasteredStory.Caption)field(story,"caption");
+    float viewport=FrontendViewport131.storyWidth(FrontendViewport131.width(physicalWidth,physicalHeight,true));
+    check(c!=null&&c.scale>0&&c.scale<=1.001f,"Missing/invalid caption fit");
+    near(c.availableWidth,viewport-64,"Caption did not use viewport width");
+    check(c.height<=104.01f,"Caption exceeds fixed text band");
+    float top=360+(120-c.height)/2;
+    check(top>=367.99f&&top+c.height<=472.01f,"Caption escapes its padded text band");
+    minimumCaptionScale=Math.min(minimumCaptionScale,c.scale);
+  }
+  static void save(Bitmap image,Path output,String name)throws Exception {
+    ImageIO.write(image.image,"png",output.resolve("presentation-story134-"+name+".png").toFile());renders++;
+  }
+  public static void main(String[]args)throws Exception {
+    NativeBridge.root=Paths.get(args[0]);Path generation=Paths.get(args[1]),output=Paths.get(args[2]);
+    PortText.load(Files.newInputStream(Paths.get(args[3])));
+    Hd2Movie.root=generation;Hd2Movie.frames=output.resolve("movies");
+    RemasteredArt.setMemoryLimit(48L<<20);RemasteredArt.configure(generation.toFile());
+    List<Path> scripts=new ArrayList<>();
+    try(java.util.stream.Stream<Path> list=Files.list(generation.resolve("locales/enus/assets/rez"))) {
+      list.filter(p->p.getFileName().toString().endsWith("_hd.txt")).sorted().forEach(scripts::add);
+    }
+    check(scripts.size()==16,"Installed story corpus changed");
+    String shortest="",longest="";int fewest=Integer.MAX_VALUE,most=0;
+    for(Path script:scripts)for(RemasteredStory.Page page:RemasteredStory.parse(new String(Files.readAllBytes(script),java.nio.charset.StandardCharsets.UTF_8))) {
+      if(page.video.isEmpty()||page.text.isEmpty())continue;
+      if(page.text.length()<fewest){fewest=page.text.length();shortest=page.video;}
+      if(page.text.length()>most){most=page.text.length();longest=page.video;}
+    }
+    for(Path script:scripts) {
+      String opening="rez/"+script.getFileName().toString().replace("_hd.txt",".txt");
+      RemasteredStory story=RemasteredStory.open(opening,new NativeArt(),4,"en");
+      check(story!=null,"Could not open real script "+opening);
+      for(int index=0;index<story.pages.size();index++) {
+        RemasteredStory.Page page=story.pages.get(index);pages++;
+        if(!page.video.isEmpty()) {
+          videos++;if(page.automatic)transitions++;
+          Hd2Movie.available=false;render(story,640,480);
+          check(!story.tick(100),"Loading completed a story");
+          Hd2Movie.available=true;Bitmap first=render(story,640,480);
+          check(!story.tick(100),"Caption fade completed story");
+          Bitmap fading=render(story,640,480);sameArtwork(first,fading);
+          check(!story.tick(250)&&!story.tick(250),"Caption fade completed story");
+          Bitmap shown=render(story,640,480);sameArtwork(first,shown);
+          for(int[] size:new int[][]{{640,480},{1280,720},{1536,709},{2560,1080}}) {
+            Bitmap frame=render(story,size[0],size[1]);caption(story,page,size[0],size[1]);
+            if(size[0]==1536) {
+              if(page.video.equals(shortest))save(frame,output,"shortest");
+              if(page.video.equals(longest))save(frame,output,"longest");
+              if(opening.equals("rez/estp01x.txt"))save(frame,output,"protoss-"+index+(page.automatic?"-transition":""));
+            }
+          }
+        }
+        if(index+1<story.pages.size())check(!story.next(),"Page advance skipped the script remainder");
+      }
+      check(story.next(),"Final page did not end script");story.close();
+    }
+    check(videos==61&&transitions==16,"Missing video/transition coverage");
+    float minimumCorpusCaptionScale=minimumCaptionScale;
+    minimumCaptionScale=1;
+    // Caption content can change independently of the illustration, including
+    // long text and scripts whose available glyphs use different advances.
+    RemasteredStory stress=RemasteredStory.open("rez/estp01x.txt",new NativeArt(),4,"en");
+    RemasteredStory.Page page=stress.pages.get(0);String original=page.text;
+    String[] texts={"", "A short page.", original, "OBJECTIVES\n\n"+original+"\n\n"+original+"\n\n"+original,
+      "作戦目標\n\n残された人々を集め、故郷の未来を守ってください。部隊を導き、安全な場所へ進んでください。",
+      "ЦЕЛИ МИССИИ\n\nСоберите оставшиеся силы и защитите союзников. Продолжайте путь к вратам."};
+    for(String text:texts) {
+      page.text=text;
+      Field cache=RemasteredStory.class.getDeclaredField("caption");cache.setAccessible(true);cache.set(stress,null);
+      for(int[]size:new int[][]{{640,480},{1280,720},{1536,709},{2560,1080}}) {
+        render(stress,size[0],size[1]);caption(stress,page,size[0],size[1]);stressCases++;
+      }
+    }
+    stress.close();RemasteredArt.configure(null);
+    check(RemasteredStory.open("rez/estp01x.txt",new NativeArt(),4,"en")==null,"Classic mode selected an HD script");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"scripts\":"+scripts.size()+",\"pages\":"+pages+",\"videos\":"+videos+",\"automaticTransitions\":"+transitions+",\"draws\":"+draws+",\"captionFadeArtworkComparisons\":"+fadeComparisons+",\"captionStressCases\":"+stressCases+",\"minimumCorpusCaptionScale\":"+minimumCorpusCaptionScale+",\"minimumStressCaptionScale\":"+minimumCaptionScale+",\"renders\":"+renders+"}");
+  }
+}

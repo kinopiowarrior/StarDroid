@@ -1,0 +1,33 @@
+--- a/native/multiplayer.h
++++ b/native/multiplayer.h
+@@ -177,6 +177,14 @@
+  if(!g_ui||!net_active)throw std::runtime_error("No multiplayer game");
+  auto& st=g_ui->st;uint64_t h=14695981039346656037ull;
+  auto mix=[&](uint64_t n){for(int i=0;i<8;i++){h^=uint8_t(n>>(8*i));h*=1099511628211ull;}};
++ auto status_timers108=[&](const auto& unit){
++  // Raw EUD timer edits affect the next damage/expiry tick even when the
++  // position/HP checksum has not changed yet. Dormant phase determines the
++  // first tick after a later timer write, so it belongs in the hash too.
++  mix(unit.defensive_matrix_timer);mix(unit.stim_timer);mix(unit.ensnare_timer);mix(unit.lockdown_timer);
++  mix(unit.irradiate_timer);mix(unit.stasis_timer);mix(unit.plague_timer);mix(unit.storm_timer);mix(unit.maelstrom_timer);
++  mix(unit.cycle_counter);
++ };
+  mix(st.units_container.allocation_limit);mix(bwgame::sim_checksum(st));mix(g_ui->game_st.hero_mode);mix(g_ui->game_st.team_game);
+  for(auto& player:st.players)mix(player.color);
+  for(auto vision:st.shared_vision)mix(vision);
+@@ -246,6 +254,7 @@
+   // Authored CUnit scalars remain readable during native death animations;
+   // player-list checksums no longer see these still-allocated records.
+   for(const auto& unit:st.dead_units){
++   mix(0x54494d45313038ull);mix(unit.index);status_timers108(unit);
+    if(unit.unused_0x08c105){
+     mix(0x554e4944313035ull);mix(unit.index);mix(unit.unused_0x08c105);
+    }
+@@ -380,6 +389,7 @@
+    mix(u->index);mix(u->unit_id_generation);mix(u->map_owner);mix(int(u->unit_type->id));mix(u->status_flags);
+    mix(u->energy.raw_value);mix(u->shield_points.raw_value);mix(u->remaining_build_time);
+    if(g_ui->game_st.eud_enabled95){mix(u->flingy_movement_type);mix(u->parasite_flags);mix(u->blinded_by);mix(u->detected_flags);
++    status_timers108(*u);
+     mix(u->repulse_flags);mix(u->repulse_direction.raw_value);mix(u->repulse_index);
+     mix(u->wireframe_randomizer);
+     if(u->unused_0x08c105){mix(0x554e4954313035ull);mix(u->unused_0x08c105);}}

@@ -1,0 +1,183 @@
+package org.openbw.androidtest;
+import android.content.Context;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+class NativeBridge {
+  static boolean active, speaking, mutedSpeech, modern, paused, firstCorrect, firstSyncCorrect;
+  static boolean missingAll, missingExpansion, failOriginal;
+  static int starts, position, seeks, syncs;
+  static Map<String,byte[]> fixtures = new HashMap<>();
+  static float settingsEffects = 1, settingsMusic = .65f;
+  static AtomicInteger mixes = new AtomicInteger();
+  static void mix(short[] samples, int rate) {mixes.incrementAndGet();}
+  static byte[] asset(int archive, String path) {
+    if (missingAll || missingExpansion && archive == 6) return null;
+    if (failOriginal && archive == 5) throw new IllegalArgumentException("Unavailable reference");
+    byte[] fixture = fixtures.get(archive+":"+path);
+    if (fixture != null) return fixture;
+    return !modern && path.endsWith("4.wav") ? null : new byte[]{1};
+  }
+  static void sound(byte[] clip,int channel,boolean loop) {
+    if (channel != 63) throw new AssertionError("Music channel");
+    if (starts == 0) firstCorrect = !paused && settingsEffects == .2f && settingsMusic == .125f;
+    active = clip != null; position = 0; starts++;
+  }
+  static boolean lastFade,ducking,localZerg;
+  static boolean radioAvailable223(){return localZerg;}
+  static void music223(byte[] clip,boolean loop,boolean fade){lastFade=fade;sound(clip,63,loop);}
+  static void soundOptions223(int flags,boolean duck,boolean muted){ducking=duck;}
+  static boolean playing(int ch) {return ch == 62 ? speaking : active;}
+  static int value(int id,int n) {return id==79 && mutedSpeech ? 1 : 0;}
+  static void seekSound(int ch,int ms) {position = ms; seeks++;}
+  static double soundPosition(int ch) {return position;}
+  static void audio(boolean pause, float effects, float music) {
+    if (syncs++ == 0) firstSyncCorrect = pause && effects == .2f && music == .125f;
+    paused = pause; settingsEffects = effects; settingsMusic = music*(ducking?.4216965f:1f);
+  }
+}
+
+class NativeArt {
+  byte[] data, names;
+  byte[] read(String path) {return path.endsWith(".dat") ? data : names;}
+  static String[] tbl(byte[] b) {
+    int n = (b[0] & 255) + 256 * (b[1] & 255);
+    String[] result = new String[n];
+    for (int i = 0; i < n; i++) {
+      int p = (b[2+i*2] & 255) + 256*(b[3+i*2] & 255), end = p;
+      while (end < b.length && b[end] != 0) end++;
+      result[i] = new String(b,p,end-p,StandardCharsets.ISO_8859_1);
+    }
+    return result;
+  }
+}
+
+public class MusicChecks {
+  static class Mission {
+    String prefix;
+    Mission(String name) {prefix = name;}
+    String optString(String key) {return prefix;}
+  }
+  static class Movie {void syncCinematic144(boolean paused, float gain) {}}
+  Context activity = new Context();
+  List<Runnable> queued = new ArrayList<>();
+  void enqueue(Runnable action) {queued.add(action);}
+  NativeAudio audio;
+  NativeArt art = new NativeArt();
+  Mission currentMission;
+  Movie cinematic;
+  Object campaign;
+  boolean foreground = true, surface = true, muted, expansion, currentMusicExpansion;
+  int musicMissionCode, missionCode, missionRace, musicIndex, musicThemeBoundary;
+  String musicPhase="", currentMusicPath="", page="main", modal="", failure="";
+  float effects=.2f, music=.125f;
+  boolean radioFreeZerg223;int soundFlags223=7;
+  static class Room {boolean closed;} Room nearby; Object scrClient200;
+  Map<String,Integer> musicThemeStarts = new HashMap<>();
+  Map<String,Boolean> separateMusicThemes140 = new HashMap<>();
+  Runnable nextAction = this::nextMusicTrack;
+  void play(String phase) {music(phase);}
+  void finish() {NativeBridge.active=false; advanceMusic();}
+  boolean nextButton() {
+    if (!canNextMusicTrack()) return false;
+    nextMusicTrack();
+    return true;
+  }
+  @PRODUCTION_METHODS@
+  static void need(boolean test, String message) {if (!test) throw new AssertionError(message);}
+  static int slot(int row, boolean modern) {
+    int first = row < 12 ? 1 : row < 22 ? 12 : row < 32 ? 22 : row < 40 ? 32 : row < 49 ? 40 : row == 63 ? 32 : 49;
+    int offset = (row-first)%3;
+    return row >= 32 && modern && offset == 0 ? 4 : offset+1;
+  }
+  static void setup(MusicChecks h, String[] args) throws Exception {
+    if (args.length == 2) {
+      h.art.data = Files.readAllBytes(Paths.get(args[0]));
+      h.art.names = Files.readAllBytes(Paths.get(args[1]));
+      return;
+    }
+    h.art.data = new byte[65*4];
+    byte[] table = new byte[8192];
+    table[0] = 64;
+    int p=130;
+    for (int row=1;row<=64;row++) {
+      h.art.data[row*4] = (byte)row;
+      table[row*2]=(byte)p;table[row*2+1]=(byte)(p>>8);
+      byte[] name = ("campaign\\fixture"+row).getBytes(StandardCharsets.ISO_8859_1);
+      System.arraycopy(name,0,table,p,name.length);
+      p += name.length+1;
+    }
+    h.art.names = Arrays.copyOf(table,p);
+  }
+  public static void main(String[] args) throws Exception {
+    MusicChecks h = new MusicChecks();
+    setup(h,args);
+    Context.onLookup = () -> need(NativeBridge.firstSyncCorrect,
+        "Audio device construction preceded saved gains and the initial pause");
+    h.startAudio197();
+    Context.onLookup = () -> {};
+    try {
+      h.music("title");
+      need(NativeBridge.firstCorrect, "First track did not inherit saved gains before event queue ran");
+      int first = NativeBridge.starts;
+      NativeBridge.position=1234;
+      h.expansion=true;h.music("title");
+      need(NativeBridge.starts==first && NativeBridge.position==1234, "Title restarted across expansion switch");
+      for (String phase : new String[]{"briefing","victory","defeat"}) {
+        h.music(phase);int started=NativeBridge.starts;h.music(phase);
+        need(started==NativeBridge.starts && !h.canNextMusicTrack(), "Menu restart/skip on "+phase);
+      }
+      for (boolean modern : new boolean[]{false,true}) {
+        NativeBridge.modern=modern;h.separateMusicThemes140.clear();
+        String[] names = NativeArt.tbl(h.art.names);
+        for (int row=1;row<=64;row++) {
+          int index=(h.art.data[4*row]&255)+256*(h.art.data[4*row+1]&255);
+          String path=names[index-1].replace('\\','/')+"/";
+          h.currentMission=new Mission(path);h.missionCode=row;h.expansion=row>=32;
+          h.missionRace=row<12?1:row<22?0:row<40?2:row<49?1:row==63?2:0;
+          String prefix="music/"+new String[]{"zerg","terran","protoss"}[h.missionRace];
+          h.music("game");
+          int expected=slot(row,modern);
+          for(int step=0;step<5;step++) {
+            need(h.currentMusicPath.equals(prefix+expected+".wav"),"row "+row+" expected "+expected+" got "+h.currentMusicPath);
+            int starts=NativeBridge.starts;
+            h.music("game");
+            need(NativeBridge.starts==starts,"Game track restarted");
+            if(step%2==0){NativeBridge.active=false;h.advanceMusic();}else{h.nextMusicTrack();}
+            expected=expected%(modern && h.expansion?4:3)+1;
+          }
+        }
+      }
+      h.page="game";NativeBridge.speaking=true;h.syncAudio();
+      need(NativeBridge.settingsMusic==h.music,"Transmission without a mute action changed music");
+      NativeBridge.speaking=false;NativeBridge.mutedSpeech=true;h.syncAudio();
+      need(Math.abs(NativeBridge.settingsMusic/h.music-.421697f)<.00001f && NativeBridge.settingsEffects==h.effects,
+           "Standalone mute did not attenuate music by 7.5 dB");
+      h.page="main";h.syncAudio();
+      need(NativeBridge.settingsMusic==h.music,"Mission mute leaked into menu");
+      h.page="game";NativeBridge.mutedSpeech=false;h.syncAudio();
+      need(NativeBridge.settingsMusic==h.music,"Unmute did not restore the saved gain");
+      h.muted=true;h.syncAudio();need(NativeBridge.settingsMusic==0 && NativeBridge.settingsEffects==0,"Mute");
+      System.out.println("PASS saved first gains, title and menu continuity, 64 campaign rows in two layouts, natural/manual follow, campaign mute and unmute");
+      h.muted=false;h.page="game";h.expansion=true;h.missionRace=0;h.music("game");NativeBridge.localZerg=true;
+      need(h.canRadio223(),"Local Zerg Brood War radio unavailable");
+      h.toggleRadio223();need(h.currentMusicPath.equals("music/radiofreezerg.wav"),"Radio Free Zerg did not select the hidden track");
+      h.toggleRadio223();need(h.currentMusicPath.equals("music/zerg1.wav"),"Radio toggle did not return to Zerg 1");
+      NativeBridge.localZerg=false;need(!h.canRadio223(),"Non-Zerg radio leaked");NativeBridge.localZerg=true;
+      h.expansion=false;need(!h.canRadio223(),"Original campaign radio leaked");
+      h.expansion=true;h.scrClient200=new Object();need(!h.canRadio223(),"Network radio leaked");h.scrClient200=null;
+      for(int race=0;race<3;race++){h.missionRace=race;h.music("briefing");need(NativeBridge.lastFade,"Missing briefing fade");
+         h.music("victory");need(NativeBridge.lastFade==(race!=2),"Victory fade race");
+         h.music("defeat");need(NativeBridge.lastFade==(race==0),"Defeat fade race");}
+      System.out.println("PASS Brood War local Zerg radio, original return track, race and network restrictions; race-specific score transitions");
+    } finally {h.audio.close();}
+    NativeBridge.modern=false;
+    MusicThemesTest.runSynthetic();
+    OutputChecks.run();
+  }
+}
+
+// Historical combined-wave cases share the current production controller.
+class Music79Test extends MusicChecks {}

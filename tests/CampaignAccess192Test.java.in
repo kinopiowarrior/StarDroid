@@ -1,0 +1,39 @@
+package org.openbw.androidtest;
+import java.io.*;import java.util.*;
+public final class CampaignAccess192Test {
+  static int checks;static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static class Paint{void setColor(int c){}} static class Canvas{void drawRect(float a,float b,float c,float d,Paint p){}void save(){}void restore(){}void clipRect(float a,float b,float c,float d){}}
+  static class RectF{float left,top,right,bottom;RectF(){}RectF(float a,float b,float c,float d){set(a,b,c,d);}void set(float a,float b,float c,float d){left=a;top=b;right=c;bottom=d;}boolean intersect(RectF r){return true;}}
+  static class NativeArt{static String clean(String s){return s;}static class Widget{int x=100,y=150,w=250,h=200;}static class Layout{Widget get(int id){return new Widget();}}static class Font{void draw(Canvas c,String s,float x,float y,int w,int a,int b,int d){}}}
+  static class NativeGlue{static int ENTER_MS=200;int elapsed=200;NativeArt.Layout layout=new NativeArt.Layout();NativeArt.Font large=new NativeArt.Font(),dialogue=new NativeArt.Font();float shift(NativeArt.Widget w){return 0;}void label(Canvas c,int id,String s,boolean enabled){}}
+  static class MenuHotkeys{static String fit(NativeArt.Font f,String s,int w){return s;}}
+  static class GameDataOperation{static boolean busy;static boolean busy(){return busy;}}
+  static class Activity{void runOnUiThread(Runnable r){r.run();}}
+  static class Prefs{boolean fail;String value="";Prefs edit(){return this;}Prefs putString(String k,String v){if(!fail)value=v;return this;}boolean commit(){boolean result=!fail;fail=false;return result;}}
+  static class Action{final Runnable action;final boolean enabled;final RectF r;Action(Runnable a,boolean e,RectF r){action=a;enabled=e;this.r=r;}void click(){if(enabled)action.run();}}
+  static class Surface{
+    String page="registry",modal="",selectedProfile="Alice",campaignAccessProfile192="",hint="";boolean campaignAccessBusy192,profileEditing,running=true,registryForMultiplayer;Runnable pendingScreen;
+    final ArrayList<String> profiles=new ArrayList<>(Arrays.asList("Alice","Bob"));final CampaignProgress campaignProgress=new CampaignProgress("",profiles);final ArrayDeque<Runnable> tasks=new ArrayDeque<>();
+    final Activity activity=new Activity();final Prefs prefs=new Prefs();final Paint paint=new Paint();final RectF profileViewport=new RectF();NativeGlue glue=new NativeGlue();int logicalWidth=640,profileScroll,listRace;float profileOffset;final Map<String,Action> buttons=new LinkedHashMap<>();
+    void enqueue(Runnable r){tasks.add(r);}void run(){while(!tasks.isEmpty())tasks.remove().run();}void missionList(int race){}void cancelGesture(){}void closeChat(){}void message(String s){hint=s;modal="message";}
+    void dimBackground134(Canvas c,int color){}void redBorder(Canvas c,float x,float y,int w,int h,boolean a){}void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int a,int b){}void text(Canvas c,String s,float x,float y,int w,int a,int b){}void body(Canvas c,String s,float x,float y,int w,int h){}void fallbackMenu(Canvas c,String s,float x,float y,int w,int h,int color){}void panel(Canvas c,float x,float y,int w,int h){}
+    void button(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean enabled){buttons.put(s,new Action(a,enabled,new RectF(x,y,x+w,y+h)));}void button(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean enabled,boolean hot){button(c,s,x,y,w,h,a,enabled);}void redButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e);}void redNavigationButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){button(c,s,x,y,w,h,a,e);}
+    void add(RectF r,Runnable a,boolean e){}void saveProfiles(){}void acceptPlayerId114(){}void navigate(Runnable r){r.run();}void showMain(){}void newProfile(){}void deleteProfile(){}void glueButton(Canvas c,int id,String s,Runnable a){}
+@METHODS@
+  }
+  public static void main(String[] args){
+    for(boolean artwork:new boolean[]{true,false})for(boolean multiplayer:new boolean[]{true,false}){
+      Surface s=new Surface();s.glue=artwork?s.glue:null;s.registryForMultiplayer=multiplayer;s.drawRegistry(new Canvas());
+      check(s.buttons.containsKey("Unlock all missions"),"Registry lacks discoverable campaign setting");Action launch=s.buttons.get("Unlock all missions");check(launch.enabled&&launch.r.left>=0&&launch.r.right<=640&&launch.r.top>=0&&launch.r.bottom<=480,"Campaign setting hidden/outside viewport");launch.click();check(s.modal.equals("profile-campaign")&&s.campaignAccessProfile192.equals("Alice"),"Registry campaign setting wrong profile");
+      s.drawCampaignAccess192(new Canvas());check(s.buttons.containsKey("Cancel")&&s.buttons.containsKey("Unlock all missions"),"Confirmation choices absent");s.buttons.get("Cancel").click();check(s.modal.isEmpty()&&!s.campaignProgress.unlockAll("Alice"),"Cancel changes access");
+      s.openCampaignAccess192();String owner=s.campaignProgress.playerId("Alice");s.campaignProgress.record(owner,"terran01",1,true,false,false);s.campaignProgress.unlockScenario(owner,"expbonus");s.selectedProfile="Bob";s.confirmCampaignAccess192();s.confirmCampaignAccess192();check(s.tasks.size()==1&&!s.campaignProgress.unlockAll("Alice"),"Duplicate or nonworker mutation");s.run();
+      check(s.modal.isEmpty()&&s.campaignProgress.unlockAll("Alice")&&!s.campaignProgress.unlockAll("Bob"),"Toggle leaks to selected rather than captured profile");
+      CampaignProgress persisted=new CampaignProgress(s.prefs.value,s.profiles);check(persisted.unlockAll("Alice")&&persisted.completed("Alice","terran01")&&!persisted.completed("Alice","terran02"),"Override persistence fabricates/losses completion");
+      s.selectedProfile="Alice";s.drawRegistry(new Canvas());check(s.buttons.containsKey("All missions unlocked"),"Enabled state not visible");s.openCampaignAccess192();s.drawCampaignAccess192(new Canvas());check(s.buttons.containsKey("Use normal progression"),"Disable override unavailable");s.buttons.get("Use normal progression").click();s.run();check(!s.campaignProgress.unlockAll("Alice")&&s.campaignProgress.completed("Alice","terran01")&&s.campaignProgress.missionUnlocked("Alice","terran02")&&s.campaignProgress.missionUnlocked("Alice","expbonus")&&!s.campaignProgress.missionUnlocked("Alice","terran03"),"Normal progression erased earned state or retained future missions");
+    }
+    Surface s=new Surface();s.openCampaignAccess192();s.prefs.fail=true;s.confirmCampaignAccess192();s.run();check(s.modal.equals("message")&&!s.hint.isEmpty()&&!s.campaignProgress.unlockAll("Alice"),"Commit failure falsely claims success");
+    s=new Surface();s.openCampaignAccess192();s.profiles.remove("Alice");s.confirmCampaignAccess192();check(s.tasks.isEmpty(),"Deleted profile queued");s=new Surface();s.pendingScreen=()->{};s.openCampaignAccess192();check(s.modal.isEmpty(),"Transition accepted obsolete click");s.pendingScreen=null;s.modal="other";s.openCampaignAccess192();check(s.modal.equals("other"),"Campaign access replaces active modal");s.modal="";s.page="game";s.openCampaignAccess192();check(s.modal.isEmpty(),"In-game stale callback accepted");
+    s=new Surface();s.selectedProfile="";s.drawRegistry(new Canvas());check(!s.buttons.get("Unlock all missions").enabled,"No profile enables override");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

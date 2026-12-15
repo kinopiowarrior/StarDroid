@@ -1,0 +1,42 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -22469,10 +22469,12 @@
+ 			}
+ 		};
+ 		auto read_map_strings = [&](data_reader_le r, bool wide) {
+-            eud_string_allocation_size103(r.left()); // Bound raw compiled STR/STRx before allocation.
+-            game_st.eud_strings95.assign(r.ptr,r.ptr+r.left()); game_st.eud_wide_strings95=wide;
+ 			size_t stride = wide ? 4 : 2;
+ 			if (r.left() < stride) return;
++            // A protected trailing short copy cannot replace only the live
++            // EUD table while leaving decoded map strings from an earlier copy.
++            eud_string_allocation_size103(r.left());
++            game_st.eud_strings95.assign(r.ptr,r.ptr+r.left()); game_st.eud_wide_strings95=wide;
+ 			auto start = r;
+ 			size_t count = wide ? r.get<uint32_t>() : r.get<uint16_t>();
+ 			// Truncated protected tables cannot allocate from an unchecked count.
+--- a/web/eud_text96.h
++++ b/web/eud_text96.h
+@@ -63,6 +63,9 @@
+     if(line==12)eud96_status_dirty[owner]=true;
+ }
+ a_string eud96_live_text96(int string_index) const {
++    // Classic lookup consumes a WORD, including protected padded action IDs.
++    // Preserve the stored DWORD and the wider STRx index namespace.
++    if(!game_st.eud_wide_strings95)string_index=int(uint32_t(string_index)&0xffffu);
+     if(string_index<1)return {};
+     const auto& e=st.eud95;
+     if(!e.initialized)return size_t(string_index)<=game_st.map_strings.size()?game_st.map_strings[string_index-1]:a_string();
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -142,7 +142,9 @@
+     error("data_files_loader: %s: file not found",filename);
+ }
+ const a_vector<uint8_t>& mission_sound(int index) {
+-	if (!g_campaign || (!g_mission&&!g_replay_map_reader101) || index < 1) return g_empty_sound;
++	if (!g_campaign || (!g_mission&&!g_replay_map_reader101)) return g_empty_sound;
++	if (!g_campaign->game_st.eud_wide_strings95) index = int(uint32_t(index) & 0xffffu);
++	if (index < 1) return g_empty_sound;
+ 	refresh_scenario_audio102();
+ 	const a_string authored=g_campaign->eud96_live_text96(index);
+ 	auto found = g_mission_sounds.find(index);

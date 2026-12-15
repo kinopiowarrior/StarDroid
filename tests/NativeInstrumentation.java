@@ -5,6 +5,10 @@ import android.content.*;
 import android.graphics.*;
 import android.os.*;
 import android.view.MotionEvent;
+import android.text.*;
+import android.text.style.BackgroundColorSpan;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import java.io.*;
 import java.lang.reflect.*;
 import java.util.concurrent.*;
@@ -15,6 +19,68 @@ public class NativeInstrumentation extends Instrumentation {
   NativeSurface game;
   File output;
   JSONObject report = new JSONObject();
+
+  static final class EditorChecks {
+  static void need(boolean value,String why){if(!value)throw new AssertionError(why);}
+  public static void run(Context context) {
+    View view=new View(context);
+    SpannableStringBuilder text=new SpannableStringBuilder();
+    boolean[] current={true};
+    int[] published={0}, submitted={0};
+    NativeTextInput192 bridge=new NativeTextInput192(view,text,180,false,()->current[0],
+        ()->published[0]++,()->submitted[0]++,new EditorState198.History(),new EditorInfo());
+    bridge.commitText("\ud800",1);
+    need(text.toString().equals("\ufffd"),"Malformed paste reached the editor");
+    bridge.setSelection(0,1);
+    bridge.commitText("A😀B",1);
+    bridge.setSelection(2,2);
+    need(Selection.getSelectionStart(text)==1,"Caret inside supplementary character");
+    bridge.deleteSurroundingText(0,1);
+    need(text.toString().equals("AB"),"UTF16 unit deletion split a character");
+    need(bridge.performContextMenuAction(android.R.id.undo),"Undo unavailable");
+    need(text.toString().equals("A😀B") && Selection.getSelectionEnd(text)==1,"Undo text/caret");
+    need(bridge.performContextMenuAction(android.R.id.redo) && text.toString().equals("AB"),"Redo");
+    bridge.setSelection(0,text.length());
+    bridge.commitText("",1);
+    int previous=published[0];
+    bridge.beginBatchEdit();
+    bridge.setComposingText("に",1);
+    SpannableStringBuilder composition=new SpannableStringBuilder("日本語");
+    composition.setSpan(new BackgroundColorSpan(0xff808080),1,3,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    bridge.setComposingText(composition,1);
+    bridge.setSelection(2,2);
+    EditorState198 state=bridge.snapshot();
+    need(state.compositionStart==0 && state.compositionEnd==3 && state.clauseStart==1 && state.clauseEnd==3,
+        "Japanese composition/target clause");
+    need(published[0]==previous,"Unfinished batch published");
+    bridge.commitText("日本語",1);
+    bridge.endBatchEdit();
+    need(bridge.snapshot().compositionStart<0 && published[0]==previous+1,"Commit/batch publication");
+    bridge.performContextMenuAction(android.R.id.undo);
+    need(text.length()==0,"IME preedit was split into undo steps");
+    bridge.performContextMenuAction(android.R.id.redo);
+    need(text.toString().equals("日本語"),"Composition redo");
+    bridge.setSelection(0,text.length());
+    bridge.commitText("𠀀😀Z",1);
+    bridge.setSelection(4,1);
+    need(Selection.getSelectionStart(text)==4 && Selection.getSelectionEnd(text)==0,"Reversed selection bisected code point");
+    bridge.commitText("한",1);
+    need(text.toString().equals("한Z"),"Selected replacement");
+    for(int i=0;i<40;i++)bridge.commitText("x",1);
+    int undos=0;while(bridge.performContextMenuAction(android.R.id.undo))undos++;
+    need(undos==32,"Undo history must be bounded");
+    bridge.commitText("new",1);
+    need(!bridge.performContextMenuAction(android.R.id.redo),"Redo survived divergent edit");
+    StringBuilder full=new StringBuilder();for(int i=0;i<179;i++)full.append("x");
+    bridge.setSelection(0,text.length());bridge.commitText(full+"😀",1);
+    need(text.length()==179 && RoomProtocol.chat(full+"😀").length()==179,"Wire/edit truncation split surrogate");
+    bridge.performEditorAction(EditorInfo.IME_ACTION_SEND);
+    need(submitted[0]==1,"Send action not routed");
+    current[0]=false;
+    need(!bridge.commitText("stale",1),"Retired connection edited a fresh field");
+    bridge.closeConnection();
+  }
+  }
 
   interface Task {
     void run() throws Exception;
@@ -225,6 +291,8 @@ public class NativeInstrumentation extends Instrumentation {
       report.put("android", Build.VERSION.RELEASE);
       report.put("abi", Build.SUPPORTED_ABIS[0]);
       recordPackageHashes();
+      runOnMainSync(() -> EditorChecks.run(getTargetContext()));
+      report.put("unicodeIme198",true);
       Intent launch =
           new Intent(getTargetContext(), MainActivity.class)
               .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

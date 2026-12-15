@@ -1,0 +1,13 @@
+BUILD-1.9.38.txt
+docs/CHANGES-1.9.38.md
+patches/native-campaign-voice-mute219.patch
+scripts/build_test219.py
+scripts/seal_normal1938.py
+scripts/source-additions1938.txt
+scripts/source-removals1938.txt
+tests/PausedTransmission219Test.java
+tests/run_campaign_voice_mute219.py
+tests/run_paused_transmission219.py
+validation/android-default219.json
+validation/android-native219.json
+validation/campaign-pause-219.json

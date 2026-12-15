@@ -1,0 +1,98 @@
+public final class HudLayout135Test {
+  static int checks;
+  static void check(boolean value, String reason) {
+    checks++; if (!value) throw new AssertionError(reason);
+  }
+  static void near(float actual, float expected, String reason) {
+    check(Math.abs(actual - expected) < .002f, reason + ": " + actual + " != " + expected);
+  }
+  static class RectF {
+    final float left, top, right, bottom;
+    RectF(float l, float t, float r, float b) {left=l;top=t;right=r;bottom=b;}
+    float width() {return right-left;}
+    float height() {return bottom-top;}
+  }
+  static class NativeArt {
+    static class Widget {int x,y,w=36,h=34;}
+  }
+  static class Layout {
+    final NativeArt.Widget[] widgets = new NativeArt.Widget[9];
+    NativeArt.Widget get(int id) {return widgets[id-1];}
+  }
+  static class Console {final Object image=new Object();}
+  static class RemasteredArt {
+    static boolean hd;
+    static Object replacement(Object bitmap) {return hd ? bitmap : null;}
+  }
+  static class Hud {
+    float extra; boolean largeGroupIcons; int race;
+    final Console console=new Console(); final Layout commandLayout=new Layout();
+    /* PRODUCTION_LAYOUT */
+  }
+  public static void main(String[] args) {
+    Hud hud=new Hud(); int groupCases=0, commandCases=0;
+    for (int width : new int[]{640, 853, 1040, 1280, 1600}) {
+      hud.extra=width-640;
+      for (int race=0; race<3; race++) for (boolean hd:new boolean[]{false,true}) {
+        hud.race=race; RemasteredArt.hd=hd;
+        for (int count=1;count<=12;count++) for (int cell:new int[]{32,33,34,64,71}) {
+          hud.largeGroupIcons=true; RectF prior=null;
+          for (int i=0;i<count;i++) {
+            RectF r=hud.selectionIconRect125(i,count,cell);
+            check(r.width()>0&&r.height()>0,"Positive icon footprint");
+            near(r.width(),r.height(),"Uniform raster scaling");
+            if(count==1) {
+              near(r.left,168+hud.extra*.4f,"Single icon X unchanged");
+              near(r.top,388,"Single icon Y unchanged");
+              near(r.width(),cell,"Single icon size unchanged");
+            } else {
+              check(r.left>=167.999f&&r.right<=378+hud.extra+.002f,"Icon under side trim");
+              check(r.top>=398&&r.bottom<=466,"Icon under top/bottom trim");
+              if(prior!=null) {
+                near(r.top,prior.top,"One row top");near(r.bottom,prior.bottom,"One row bottom");
+                check(r.left>=prior.right+1.998f,"Ordered independent hit targets");
+              }
+            }
+            prior=r;
+          }
+          hud.largeGroupIcons=false;
+          for(int i=0;i<count;i++) {
+            RectF compact=hud.selectionIconRect125(i,count,cell);
+            // The original compact layout uses two rows with 33px column pitch
+            // before its existing spacing; it is intentionally not the new row.
+            if(count>1) {
+              int columns=(count+1)/2;
+              near(compact.top,396+(i/columns)*37,"Compact row unchanged");
+              near(compact.width(),cell,"Compact footprint unchanged");
+            }
+          }
+          groupCases++;
+        }
+        for(int slot=0;slot<9;slot++) {
+          NativeArt.Widget w=new NativeArt.Widget();
+          w.x=(race==0?4:9)+(slot%3)*46;w.y=(race==0?7:4)+(slot/3)*40;
+          hud.commandLayout.widgets[slot]=w;
+          RectF r=hud.commandRect(slot,width);
+          // Ground truth: first-cell DDS coordinates and the existing console
+          // composition's crop/height transform, measured independently of UI.
+          int[] sourceX={664,658,644}, sourceY={94,104,116};
+          int[] rightCrop={456,468,442}, textureHeight={336,350,360};
+          float x=hd?(808+sourceX[race]-rightCrop[race])/2f:496+(race==0?4:9);
+          float y=hd?(960-textureHeight[race]+sourceY[race])/2f:354+(race==0?7:4);
+          near(r.left,x+width-640+(slot%3)*46,"Authored command X");
+          near(r.top,y+(slot/3)*40,"Authored command Y");
+          near(r.width(),36,"Command width retained");near(r.height(),34,"Command height retained");
+          w.x+=3;w.y-=2;w.w=39;w.h=32;
+          RectF edited=hud.commandRect(slot,width);
+          near(edited.left,r.left+3,"Map widget X retained");
+          near(edited.top,r.top-2,"Map widget Y retained");
+          near(edited.width(),39,"Map widget width retained");
+          near(edited.height(),32,"Map widget height retained");
+          commandCases++;
+        }
+      }
+    }
+    System.out.println("{\"passed\":true,\"checks\":"+checks+
+        ",\"groupCases\":"+groupCases+",\"commandCases\":"+commandCases+"}");
+  }
+}

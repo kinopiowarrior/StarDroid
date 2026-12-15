@@ -1,0 +1,77 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;import javax.imageio.ImageIO;
+public class ConnectionUi154Harness {
+ static int checks,renders,normalizationCases,normalizationViolations,filteredEdgeCases;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
+ static byte[] gateway;static final String GATEWAY="2/glue/selconn/pgateway.pcx";
+ NativeGlue glue;String nearbyStage="connection",action="";boolean nearbyWifi=true,multiplayerSaves;final Paint paint=new Paint();
+ final List<Click> clicks=new ArrayList<>();static class Click{String label;RectF r;Runnable run;Click(String l,RectF b,Runnable a){label=l;r=b;run=a;}}
+ void navigate(Runnable r){r.run();}void hostCustom(){action="host";}void joinNearby(){action="join";}void showMain(){action="cancel";}void openSaves(boolean save){action="load";}
+ void customLabel(Canvas c,int id,String s,NativeArt.Font f,int align){NativeArt.Widget w=glue.layout.get(id);if(w!=null)f.draw(c,s,w.x,w.y,w.w,align,2,0);}
+ void uiLine(Canvas c,String s,NativeArt.Font f,float x,float y,int w,int h,int a,int color){f.draw(c,s,x,y,w,a,color,0);}
+ void body(Canvas c,String s,float x,float y,int w,int h){glue.small.draw(c,s,x,y,w,0,2,0);}
+ void redButton(Canvas c,String s,float x,float y,float w,float h,Runnable r,boolean enabled){paint.setColor(0xff7f1014);paint.setStyle(Paint.Style.STROKE);c.drawRect(x,y,x+w,y+h,paint);paint.setStyle(Paint.Style.FILL);glue.large.draw(c,s,x,y+5,(int)w,1,4,0);if(enabled)clicks.add(new Click(s,new RectF(x,y,x+w,y+h),r));}
+ void redNavigationButton(Canvas c,String s,float x,float y,float w,float h,Runnable r,boolean enabled){redButton(c,s,x,y,w,h,r,enabled);}
+ void glueButton(Canvas c,int id,String override,Runnable run){NativeArt.Widget w=glue.layout.get(id);if(w==null)return;glue.label(c,id,override,true);clicks.add(new Click(override==null?NativeArt.clean(w.text):override,w.hit(),run));}
+ void drawConnection(Canvas c){/* CONNECTION_BRANCH */}
+ static int pixel(Bitmap b,int x,int y){return b.getPixel(x,y);}
+ void assertActions(){
+  check(clicks.size()==6,"Connection action count changed: "+clicks.size());
+  check(clicks.get(0).r.left==60&&clicks.get(0).r.top==102,"Transport hit box changed");
+  clicks.get(1).run.run();check(!nearbyWifi,"Bluetooth click lost");clicks.get(0).run.run();check(nearbyWifi,"Wi-Fi preference click lost");
+  clicks.get(2).run.run();check(action.equals("host"),"Host callback changed");clicks.get(3).run.run();check(action.equals("join"),"Join callback changed");
+  clicks.get(4).run.run();check(multiplayerSaves&&action.equals("load"),"Load saved callback changed");clicks.get(5).run.run();check(action.equals("cancel"),"Cancel callback changed");
+ }
+ static byte[] scaledPcx(byte[] source,int factor,boolean mismatch){
+  NativeArt.PCX original=new NativeArt.PCX(source,true,-1);int w=original.width*factor,h=original.height*factor+(mismatch?1:0),stride=(w+1)&~1;
+  byte[] b=new byte[128+stride*h+769];System.arraycopy(source,0,b,0,128);b[2]=0;put16(b,4,0);put16(b,6,0);put16(b,8,w-1);put16(b,10,h-1);put16(b,66,stride);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++)b[128+y*stride+x]=original.pixels[Math.min(original.height-1,y/factor)*original.stride+x/factor];
+  b[b.length-769]=12;System.arraycopy(source,source.length-768,b,b.length-768,768);return b;
+ }
+ static void put16(byte[] b,int at,int v){b[at]=(byte)v;b[at+1]=(byte)(v>>>8);}
+ static boolean same(Bitmap a,Bitmap b){return Arrays.equals(a.image.getRGB(0,0,640,480,null,0,640),b.image.getRGB(0,0,640,480,null,0,640));}
+ // Filtered fractional motion is judged by the independently recorded native
+ // rectangle and unchanged pixels outside it; settled content remains exact.
+ static boolean outsideSame(Bitmap reference,Bitmap candidate,RectF bounds){
+  int left=(int)Math.floor(bounds.left)-1,right=(int)Math.ceil(bounds.right)+1;
+  int top=(int)Math.floor(bounds.top)-1,bottom=(int)Math.ceil(bounds.bottom)+1;
+  for(int y=0;y<480;y++)for(int x=0;x<640;x++)
+   if((x<left||x>=right||y<top||y>=bottom)&&reference.getPixel(x,y)!=candidate.getPixel(x,y))return false;
+  return true;
+ }
+ static RectF drawBounds(Canvas c,Bitmap bitmap){for(Canvas.Draw draw:c.draws)if(draw.bitmap==bitmap)return draw.bounds;return null;}
+ static void replacements(NativeGlue g,String mode){
+  if(mode.equals("classic")||mode.equals("partial"))return;
+  for(Map.Entry<Integer,NativeArt.PCX> entry:g.panels.entrySet()){
+   Bitmap b=entry.getValue().image;Bitmap original=g.name.equals("gluconn")&&entry.getKey()==11&&gateway!=null?new NativeArt.PCX(gateway,true,138).image:b;Bitmap hd=Bitmap.createBitmap(original.getWidth()*2,original.getHeight()*2,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(hd);c.drawBitmap(original,null,new RectF(0,0,hd.getWidth(),hd.getHeight()),NativeArt.PIXELS);RemasteredArt.register(b,hd);
+  }
+ }
+ public static void main(String[]args)throws Exception{
+  Path assets=Paths.get(args[0]),out=Paths.get(args[1]);NativeBridge.root=assets;gateway=NativeBridge.asset(2,"glue/selconn/pgateway.pcx");check(gateway!=null,"Missing exact original gateway fixture");
+  for(String mode:new String[]{"classic","hd","carbot","partial"})for(boolean smooth:new boolean[]{false,true}){
+   File generation=out.resolve(mode).toFile();generation.mkdirs();RemasteredArt.configure(mode.equals("classic")?null:generation);RemasteredArt.setMemoryLimit(48L<<20);NativeArt.setSmoothGraphics(smooth);
+   for(String menu:new String[]{"gluconn","glujoin","gluchat","glucustm","glumain","glucmpgn","glulogin"}){
+    if(!Files.isRegularFile(assets.resolve("0/rez/"+menu+".bin")))continue;
+    for(int phase:menu.equals("gluconn")?new int[]{0,250,670,900,-180,-365}:new int[]{0,250,670,900}){int elapsed=Math.abs(phase);Bitmap originalScreen=null;
+     for(int density:menu.equals("gluconn")?new int[]{1,2,4,5,6}:new int[]{1}){
+     if(menu.equals("gluconn")){NativeBridge.overrides.put(GATEWAY,density==1?gateway:scaledPcx(gateway,density>=5?4:density,density==5));}
+     ConnectionUi154Harness h=new ConnectionUi154Harness();h.glue=new NativeGlue(new NativeArt(),menu,menu.equals("glumain")?"palmm":menu.equals("glucmpgn")?"palcs":"palnl",true);h.glue.elapsed=elapsed;h.glue.exiting=phase<0;h.glue.layers.clear();replacements(h.glue,mode);
+     if(density==6)h.glue.layout.get(11).text="glue/selconn/unrelated.pcx";
+     Bitmap b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);h.glue.draw(c,0,640);
+     if(menu.equals("gluconn")&&phase>=670){h.drawConnection(c);h.assertActions();}
+     if(menu.equals("gluconn")){
+      if(density==1)originalScreen=b;
+      else if(density<5){normalizationCases++;if(!same(originalScreen,b)){
+       RectF drawn=drawBounds(c,h.glue.panels.get(11).image);NativeArt.Widget widget=h.glue.layout.get(11);
+       boolean correctBounds=drawn!=null&&Math.abs(drawn.width()-340)<.001&&Math.abs(drawn.height()-234)<.001&&Math.abs(drawn.left-widget.x-h.glue.shift(widget))<.001&&drawn.top==widget.y;
+       if(smooth&&(phase==250||phase==-180)&&correctBounds&&outsideSame(originalScreen,b,drawn))filteredEdgeCases++;else normalizationViolations++;
+      }}
+     }
+     String name=(menu.equals("gluconn")?"connection":menu)+"-"+mode+"-"+smooth+"-"+phase+"-density"+density+".png";ImageIO.write(b.image,"png",out.resolve(name).toFile());renders++;h.glue.close();
+     }
+    }
+    NativeBridge.overrides.remove(GATEWAY);
+   }
+  }
+  System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"normalizationCases\":"+normalizationCases+",\"normalizationViolations\":"+normalizationViolations+",\"filteredEdgeCases\":"+filteredEdgeCases+"}");
+ }
+}

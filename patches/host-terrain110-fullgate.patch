@@ -1,0 +1,39 @@
+--- a/app/src/main/java/org/openbw/androidtest/NativeMapPreview.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeMapPreview.java
+@@ -18,8 +18,8 @@
+     if(era!=null&&era.length<2)throw new IOException("Preview tileset is missing");
+     int tileset=era==null?0:era[0]&7;boolean modern110=NativeTerrain110.modern(tileset,mtxm,width*height);int key=tileset*2+(modern110?1:0);int[] palette=colors.get(key);
+     if(palette==null) {
+-      String path="tileset/"+TILESETS[tileset];byte[] cv5=NativeBridge.asset(-1,path+".cv5"),vx4=NativeBridge.asset(-1,path+".vx4"),vr4=NativeBridge.asset(-1,path+".vr4"),wpe=NativeBridge.asset(-1,path+".wpe");
+-      if(cv5==null||vx4==null||vr4==null||wpe==null||wpe.length<1024)throw new IOException("Preview tileset is missing");
++      String path="tileset/"+TILESETS[tileset];byte[] cv5=NativeBridge.asset(-1,path+".cv5"),vf4=NativeBridge.asset(-1,path+".vf4"),vx4=NativeBridge.asset(-1,path+".vx4"),vr4=NativeBridge.asset(-1,path+".vr4"),wpe=NativeBridge.asset(-1,path+".wpe");
++      if(cv5==null||vf4==null||vx4==null||vr4==null||wpe==null||wpe.length<1024)throw new IOException("Preview tileset is missing");
+       int nativeTiles=cv5.length/52*16;
+       boolean rampFallback=tileset==7&&cv5.length==77688&&vx4.length==167424&&vr4.length>=1799936;
+       palette=new int[rampFallback||modern110?32768:nativeTiles];
+@@ -39,7 +39,7 @@
+           palette[ids[i]]=0xff000000|(wpe[pixel*4]&255)<<16|(wpe[pixel*4+1]&255)<<8|wpe[pixel*4+2]&255;
+         }
+       }
+-      if(modern110)NativeTerrain110.apply(tileset,cv5,vx4,vr4,wpe,palette);
++      if(modern110)NativeTerrain110.apply(tileset,cv5,vf4,vx4,vr4,wpe,palette);
+       colors.put(key,palette);
+     }
+     boolean modernTerrain=false;
+--- a/app/src/main/java/org/openbw/androidtest/NativeTerrain110.java
++++ b/app/src/main/java/org/openbw/androidtest/NativeTerrain110.java
+@@ -4,6 +4,7 @@
+ final class NativeTerrain110 {
+  private static final int[] CLASSIC={1665,1513,1265,1262,1578,1520,1415,1494};
+  private static final long[] CV5={0xc70297a9a1006312L,0x60f683f0acb54125L,0x7e1fd329203585cbL,0x38cd16c6f129de4fL,0x9044d691e39ddf56L,0x1768e765a2a1f37fL,0xc50fcee71e3cb99eL,0x023114032cb9c000L};
++ private static final long[] VF4={0x4de0a2f16f27262eL,0x24336a1bf22ccd88L,0x243a3b45fabf3d87L,0x40162d16e7ee385fL,0xba3e90e47d4f405dL,0x777881f87c2e2015L,0xda08a652adf90efbL,0x0766116e0922d564L};
+  private static final long[] VX4={0xdbb358b37a884560L,0x173720c202950f9eL,0x70c78d3f6bf3803dL,0x3861b0fdbbc5f572L,0x999871b8e4e93e66L,0x1850f304ae9007dcL,0xd24df5246943c008L,0x9fc8f14d997f5820L};
+  private static final long[] VR4={0xd1c37e74f40ce733L,0x0713c50e5d7fead1L,0x64a1f0431338e66dL,0x31a608e2c27b6cffL,0x3fd03d1b24416366L,0xb8827c3da87aec7fL,0xcd094566301562ffL,0x76f413411c675636L};
+  private static final byte[][] CACHE=new byte[8][];
+@@ -21,5 +22,5 @@
+  private static int u16(byte[] b,int p){return (b[p]&255)|((b[p+1]&255)<<8);}
+  private static long hash(byte[] b){long h=0xcbf29ce484222325L;for(byte v:b)h=(h^(v&255))*0x100000001b3L;return h;}
+  static boolean modern(int era,byte[] mtxm,int cells){byte[] d=data(era);for(int p=0;p<cells*2;p+=2){int raw=u16(mtxm,p)&32767,g=raw>>4;if(g<CLASSIC[era])continue;if(era==7&&(raw==29687||raw==30145||raw==30388||raw==30883||raw==31122))continue;int lo=0,hi=d.length/36;while(lo<hi){int m=(lo+hi)/2;if(u16(d,m*36)<g)lo=m+1;else hi=m;}if(lo<d.length/36&&u16(d,lo*36)==g&&(u16(d,lo*36+2)&(1<<(raw&15)))!=0)return true;}return false;}
+- static boolean apply(int era,byte[] cv,byte[] vx,byte[] vr,byte[] wpe,int[] palette){if(hash(cv)!=CV5[era]||hash(vx)!=VX4[era]||hash(vr)!=VR4[era])return false;byte[] d=data(era);for(int p=0;p<d.length;p+=36){int group=u16(d,p);for(int j=0;j<16;j++){int mini=u16(d,p+4+j*2)/2,pixel=vr[mini*64+55]&255;palette[group*16+j]=0xff000000|((wpe[pixel*4]&255)<<16)|((wpe[pixel*4+1]&255)<<8)|(wpe[pixel*4+2]&255);}}return true;}
++ static boolean apply(int era,byte[] cv,byte[] vf,byte[] vx,byte[] vr,byte[] wpe,int[] palette){if(hash(cv)!=CV5[era]||hash(vf)!=VF4[era]||hash(vx)!=VX4[era]||hash(vr)!=VR4[era])return false;byte[] d=data(era);for(int p=0;p<d.length;p+=36){int group=u16(d,p);for(int j=0;j<16;j++){int mini=u16(d,p+4+j*2)/2,pixel=vr[mini*64+55]&255;palette[group*16+j]=0xff000000|((wpe[pixel*4]&255)<<16)|((wpe[pixel*4+1]&255)<<8)|(wpe[pixel*4+2]&255);}}return true;}
+ }

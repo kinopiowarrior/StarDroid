@@ -1,0 +1,67 @@
+package org.openbw.androidtest;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Arrays;
+import android.content.Context;
+import android.content.SharedPreferences;
+
+class NativeSurface {}
+class NativeBridge {
+  static String archive;
+  static int starts, stops;
+  static boolean paused;
+  static float music, effects;
+  static void open(int slot, String path) { if(slot!=10) throw new AssertionError("Non-scratch slot"); archive=path; }
+  static byte[] asset(int slot, String name) {
+    if(slot!=10 || archive.isEmpty() || !name.equals("music/title.wav")) throw new AssertionError();
+    try {
+      File output=File.createTempFile("title-track", ".wav", new File(System.getProperty("qa.dir")));
+      try {
+        int result=new ProcessBuilder(System.getProperty("mpq.extract"),archive,name,output.toString()).redirectError(ProcessBuilder.Redirect.DISCARD).start().waitFor();
+        return result==0 ? Files.readAllBytes(output.toPath()) : null;
+      } finally { Files.deleteIfExists(output.toPath()); }
+    } catch(Exception e) { throw new AssertionError(e); }
+  }
+  static void audio(boolean p,float e,float m){paused=p;effects=e;music=m;}
+  static int sound(byte[] wave,int channel,boolean loop){if(channel!=63||loop!=(wave!=null)) throw new AssertionError();if(wave==null)stops++;else starts++;return 1;}
+}
+class NativeAudio {
+  static int outputs,closes;
+  Runnable listener;boolean foreground,focused=true;
+  NativeAudio(Context unused,Runnable callback){listener=callback;outputs++;}
+  void setFocusListener201(Runnable l){listener=l;}
+  void foreground(boolean yes){foreground=yes;listener.run();}
+  void focus(boolean yes){focused=yes;listener.run();}
+  boolean canPlay(){return foreground&&focused;}
+  void close(){closes++;}
+}
+class TitleMusic201Test {
+  static void need(boolean value,String why){if(!value)throw new AssertionError(why);}
+  static final class Prefs implements SharedPreferences {
+    boolean muted, enabled=true;
+    public boolean getBoolean(String k,boolean d){return k.equals("muted")?muted:k.equals("music-enabled")?enabled:d;}
+    public float getFloat(String k,float d){return k.equals("music")?.37f:.56f;}
+  }
+  public static void main(String[] args)throws Exception{
+    File source=new File(args[0]);File cache=new File(System.getProperty("qa.dir"),"cache");
+    byte[] song=LaunchMusic201.read(source,cache,false);
+    need(song!=null&&song.length>44,"Imported title track");need(NativeBridge.archive.isEmpty(),"Temporary archive closed");
+    need(Arrays.equals(song,LaunchMusic201.read(source,cache,true)),"Expansion without override uses base title");
+    Files.write(new File(System.getProperty("qa.dir"),"title.wav").toPath(),song);
+    Prefs prefs=new Prefs();Context context=new Context();LaunchMusic201 title=new LaunchMusic201();
+    title.play(context,prefs,song);need(NativeBridge.paused && NativeBridge.starts==1,"loading in background stays paused");
+    title.foreground(true);need(!NativeBridge.paused&&NativeBridge.music==.37f&&NativeBridge.effects==.56f,"saved music/effect gains on foreground");
+    title.foreground(false);need(NativeBridge.paused,"background pauses title");title.foreground(true);
+    title.play(context,prefs,song);int[] focusCallbacks={0};NativeAudio output=title.take(()->focusCallbacks[0]++);
+    need(output!=null&&output.canPlay()&&NativeAudio.outputs==1&&NativeBridge.starts==1,"single playing output transferred to menu");
+    title.close();output.focus(false);need(focusCallbacks[0]==1&&!output.canPlay()&&NativeAudio.closes==0&&NativeBridge.stops==0,"detached owner leaves menu and focus listener intact");output.close();
+    for(boolean mute:new boolean[]{false,true}){
+      prefs.enabled=mute;prefs.muted=mute;LaunchMusic201 options=new LaunchMusic201();options.foreground(true);options.play(context,prefs,song);
+      need(NativeBridge.music==0,"mute and legacy music-off each silence the title");if(mute)need(NativeBridge.effects==0,"muted effects");options.close();options.close();
+    }
+    LaunchMusic201 closed=new LaunchMusic201();closed.close();int voices=NativeBridge.starts;closed.play(context,prefs,song);
+    need(voices==NativeBridge.starts&&NativeBridge.stops==2,"no late restart or duplicate teardown");
+    System.out.println("PASS imported WAV, expansion fallback, background launch, gain/mute, focus transfer, lifecycle and one continuing channel");
+  }
+}

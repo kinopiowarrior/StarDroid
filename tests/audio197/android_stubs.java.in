@@ -1,0 +1,94 @@
+// android.media.AudioAttributes
+package android.media;
+public class AudioAttributes {
+  public static final int USAGE_GAME = 14, CONTENT_TYPE_MUSIC = 2;
+  public static class Builder {
+    public Builder setUsage(int value) {return this;}
+    public Builder setContentType(int value) {return this;}
+    public AudioAttributes build() {return new AudioAttributes();}
+  }
+}
+// android.media.AudioFocusRequest
+package android.media;
+import android.os.Handler;
+public class AudioFocusRequest {
+  public static class Builder {
+    public Builder(int gain) {}
+    public Builder setAudioAttributes(AudioAttributes attributes) {return this;}
+    public Builder setAcceptsDelayedFocusGain(boolean value) {return this;}
+    public Builder setWillPauseWhenDucked(boolean value) {return this;}
+    public Builder setOnAudioFocusChangeListener(AudioManager.OnAudioFocusChangeListener listener, Handler handler) {return this;}
+    public AudioFocusRequest build() {return new AudioFocusRequest();}
+  }
+}
+// android.media.AudioManager
+package android.media;
+public class AudioManager {
+  public static final int AUDIOFOCUS_GAIN = 1, AUDIOFOCUS_REQUEST_GRANTED = 1;
+  public interface OnAudioFocusChangeListener {void onAudioFocusChange(int change);}
+  public int requestAudioFocus(AudioFocusRequest request) {return AUDIOFOCUS_REQUEST_GRANTED;}
+  public int abandonAudioFocusRequest(AudioFocusRequest request) {return 1;}
+}
+// android.media.AudioFormat
+package android.media;
+public class AudioFormat {
+  public static final int CHANNEL_OUT_STEREO = 12, ENCODING_PCM_16BIT = 2;
+  public static class Builder {
+    public Builder setSampleRate(int value) {return this;}
+    public Builder setChannelMask(int value) {return this;}
+    public Builder setEncoding(int value) {return this;}
+    public AudioFormat build() {return new AudioFormat();}
+  }
+}
+// android.media.AudioTrack
+package android.media;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
+public class AudioTrack {
+  public static final int MODE_STREAM = 1, PERFORMANCE_MODE_LOW_LATENCY = 1, WRITE_BLOCKING = 0;
+  public static AtomicInteger opened = new AtomicInteger(), released = new AtomicInteger(), writes = new AtomicInteger();
+  public static volatile int deadThrough;
+  public static volatile float lastVolume;
+  private int id = opened.incrementAndGet();
+  public static int getMinBufferSize(int rate, int channels, int format) {return 8192;}
+  public int write(short[] samples, int start, int count, int mode) {
+    if (id <= deadThrough) return -6;
+    LockSupport.parkNanos(2_000_000L);
+    writes.incrementAndGet();
+    return Math.min(count, 256); // Also exercise partial writes.
+  }
+  public void setVolume(float volume) {lastVolume = volume;}
+  public void play() {}
+  public void stop() {}
+  public void release() {released.incrementAndGet();}
+  public void pause() {}
+  public void flush() {}
+  public static class Builder {
+    public Builder setAudioAttributes(AudioAttributes attributes) {return this;}
+    public Builder setAudioFormat(AudioFormat format) {return this;}
+    public Builder setTransferMode(int mode) {return this;}
+    public Builder setBufferSizeInBytes(int size) {return this;}
+    public Builder setPerformanceMode(int mode) {return this;}
+    public AudioTrack build() {return new AudioTrack();}
+  }
+}
+// android.content.Context
+package android.content;
+import android.media.AudioManager;
+public class Context {
+  public static final String AUDIO_SERVICE = "audio";
+  public static Runnable onLookup = () -> {};
+  public Object getSystemService(String name) {onLookup.run(); return new AudioManager();}
+}
+// android.os.Looper
+package android.os;
+public class Looper {public static Looper getMainLooper(){return new Looper();}}
+// android.os.Handler
+package android.os;
+public class Handler {public Handler(Looper looper){}}
+// android.os.Process
+package android.os;
+public class Process {public static final int THREAD_PRIORITY_AUDIO = -16;public static void setThreadPriority(int priority){}}
+// android.util.Log
+package android.util;
+public class Log {public static int e(String tag, String message, Throwable error) {return 0;}}

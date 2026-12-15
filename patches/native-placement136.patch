@@ -1,0 +1,109 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -3049,16 +3049,40 @@
+ 			play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
+ 	}
+ 
++    // Local-only anchor guides. Match the same visible geysers and detached
++    // neutral add-ons that the simulation can actually use; never expose fog.
++    bool placement_anchor136(unit_t* target, unit_t* builder, int& tx, int& ty) {
++        if (!pending_build || !target || !target->sprite || unit_dying(target)
++            || unit_hidden_by_fog(target) || s_hidden(target->sprite)
++            || (fog_player >= 0 && !(target->sprite->visibility_flags & (1 << fog_player)))) return false;
++        xy origin = target->sprite->position - target->unit_type->placement_size / 2;
++        if (unit_is_refinery(pending_build)) {
++            if (!unit_is(target, UnitTypes::Resource_Vespene_Geyser)) return false;
++        } else {
++            if (!pending_land || pending_addon || !builder || target->owner != 11
++                || !ut_addon(target) || !u_completed(target)
++                || !unit_can_attach_addon(builder, target)) return false;
++            origin -= target->unit_type->addon_position;
++        }
++        tx = origin.x / 32; ty = origin.y / 32;
++        return origin.x >= 0 && origin.y >= 0;
++    }
++
+ 	// The tile a building would be placed at for cursor map position `map_pos`.
+ 	// Refineries (Assimilator / Refinery / Extractor) must sit exactly on a geyser,
+ 	// so snap to the geyser under the cursor rather than centering on the cursor.
+ 	void placement_tile(xy map_pos, int& tx, int& ty) {
+ 		unit_t* g;
++        int anchor_x, anchor_y;
++        auto* builder = primary_selected();
+ 		if (unit_is_refinery(pending_build) && (g = select_get_unit_at(map_pos)) &&
+ 		    unit_is(g, UnitTypes::Resource_Vespene_Geyser)) {
+ 			tx = (g->sprite->position.x - g->unit_type->placement_size.x / 2) / 32;
+ 			ty = (g->sprite->position.y - g->unit_type->placement_size.y / 2) / 32;
+-		} else {
++		} else if (pending_land && (g = select_get_unit_at(map_pos))
++            && placement_anchor136(g, builder, anchor_x, anchor_y)) {
++            tx = anchor_x; ty = anchor_y;
++        } else {
+ 			tx = (map_pos.x - pending_build->placement_size.x / 2 + 16) / 32;   // +16 = round to nearest tile
+ 			ty = (map_pos.y - pending_build->placement_size.y / 2 + 16) / 32;
+ 		}
+@@ -3846,6 +3870,19 @@
+ 			return builder && can_place_building(builder, my_player, t, c, false, false);
+ 		};
+ 
++        // Keep target guides visible while the cursor is between valid spots.
++        // Do not double-blend the guide currently occupied by the cursor ghost.
++        if (builder && (unit_is_refinery(pending_build) || pending_land && !pending_addon)) {
++            for (auto* target : ptr(st.visible_units)) {
++                int ax, ay;
++                if (!placement_anchor136(target, builder, ax, ay) || (ax == tx && ay == ty)) continue;
++                const int left = ax * 32 - screen_pos.x, top = ay * 32 - screen_pos.y;
++                if (left + pending_build->placement_size.x <= 0 || top + pending_build->placement_size.y <= 0
++                    || left >= int(screen_width) || top >= int(screen_height)) continue;
++                draw_placement_ghost(pending_build, ax, ay, ok_at(pending_build, ax, ay), data, data_pitch);
++            }
++        }
++
+ 		if (pending_addon) {
+ 			int ax = tx + pending_addon->addon_position.x / 32, ay = ty + pending_addon->addon_position.y / 32;
+ 			// One placement: both the parent's new footprint and the addon's must be clear,
+@@ -3864,6 +3901,36 @@
+ 		int w = type->placement_size.x, h = type->placement_size.y;
+ 		xy center(32 * tx + w / 2, 32 * ty + h / 2);
+ 
++        bool hd_ghost = false;
++#ifdef STARDROID_HD2_RUNTIME
++        namespace hd2 = stardroid::remastered::live;
++        if (hd2_palette.ready && !game_st.eud_enabled95 && !use_new_images && hd2_details.active()
++            && type->flingy && type->flingy->sprite && type->flingy->sprite->image) {
++            const unsigned id = unsigned(type->flingy->sprite->image->id);
++            const size_t slot = hd2::slot_for(id);
++            const grp_t* source = id < global_st.image_grp.size() ? global_st.image_grp[id] : nullptr;
++            const auto pack = std::atomic_load(&hd2::active_pack);
++            if (pack && source && slot < hd2::body_count
++                && source->width == hd2::bodies[slot].grp_width && source->height == hd2::bodies[slot].grp_height
++                && source->frames.size() == hd2::bodies[slot].frames) {
++                const auto frame = pack->get(id, 0, false);
++                if (frame && !frame->poses.empty()) {
++                    const auto& pose = frame->poses[0];
++                    const uint8_t tint[3] = {uint8_t(ok ? 40 : 240), uint8_t(ok ? 240 : 40), 40};
++                    hd2::DrawOptions options; options.opacity = 144;
++                    hd_ghost = hd2_details.draw(pose, center.x-screen_pos.x, center.y-screen_pos.y,
++                        false, tint, hd2_palette, tileset_img.wpe.data(), data, false, options);
++                    if (hd_ghost) {
++                        options.effect = hd2::SpriteEffect::Solid; options.opacity = 64;
++                        options.solid = {{tint[0], tint[1], tint[2]}};
++                        hd2_details.draw(pose, center.x-screen_pos.x, center.y-screen_pos.y,
++                            false, tint, hd2_palette, tileset_img.wpe.data(), data, false, options);
++                    }
++                }
++            }
++        }
++#endif
++        if (!hd_ghost) {
+ 		// Render the frame into a scratch buffer with the tint table applied, then
+ 		// dithered-blit it (checkerboard = translucency).
+ 		const grp_t* grp = global_st.image_grp[(size_t)type->flingy->sprite->image->id];
+@@ -3888,6 +3955,7 @@
+ 			}
+ 		}
+ 
++        }
+ 		int ox = tx * 32 - screen_pos.x, oy = ty * 32 - screen_pos.y;
+ 		line_rectangle(data, data_pitch, {{ox, oy}, {ox + w, oy + h}},
+ 		               (uint8_t)(ok ? place_ok_color : place_bad_color));

@@ -1,0 +1,138 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -214,6 +214,7 @@
+ 	bool retail_parity232 = true;
+ 	bool retail_parity233 = true;
+ 	bool retail_parity234 = true;
++	bool retail_parity235 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -2506,6 +2507,25 @@
+ 		});
+ 	}
+ 
++	// 4F3E10 calls 4E8280, which uses the original, unexpanded area
++	// query (42FF80). The first matching worker wins, even if another
++	// worker is closer. Only a flag excludes its own owner.
++	unit_t* powerup_carrier235(const unit_t* item) const {
++		const xy p = item->sprite->position;
++		const rect area{p - xy(24,24), p + xy(24,24)};
++		const bool flag = unit_is(item, UnitTypes::Powerup_Flag);
++		auto matches = [&](auto&& search) -> unit_t* {
++			for (auto* u : search) {
++				if (!ut_worker(u) || !u_completed(u) || unit_dying(u) || us_hidden(u) ||
++					u_burrowed(u) || u_hallucination(u) || u->worker.powerup) continue;
++				if (!flag || u->owner != item->owner) return u;
++			}
++			return nullptr;
++		};
++		if (game_st.retail_parity235) return matches(find_indexed_area230(area, true));
++		return matches(find_units(area));
++	}
++
+ 	#include "ctf105.h"
+ 
+ 	void drop_carried_items(unit_t* u) {
+@@ -2548,14 +2568,7 @@
+ 	}
+ 	void order_campaign_powerup(unit_t* item) {
+ 		if(!campaign_carryable_powerup(item))return;
+-		xy p=item->sprite->position;unit_t* carrier=nullptr;
+-        // Retail 440930/4F3E10 use the first eligible worker in a +/-24px
+-        // rectangle. Mineral/gas carry, disability and nonplayable ownership
+-        // are not exclusions; only an already carried powerup blocks pickup.
+-		for(auto* u:find_units(rect{p-xy(24,24),p+xy(24,24)})) {
+-			if(!ut_worker(u)||!u_completed(u)||unit_dying(u)||us_hidden(u)||u_burrowed(u)||u_hallucination(u)||u->worker.powerup)continue;
+-            carrier=u;break;
+-		}
++		unit_t* carrier=powerup_carrier235(item);
+ 		if(!carrier)return;
+         destroy_carrying_images(carrier);
+ 		const image_type_t* art=item->sprite->main_image->image_type;
+@@ -6315,7 +6328,12 @@
+ 				return;
+ 			}
+ 			u->order_target.unit = ship;
+-			if (retail && !unit_can_load_target(ship, u)) return;
++			if (retail && !unit_can_load_target(ship, u)) {
++				// A ship already targeting this passenger can still be
++				// returned by the selector even after its last seat fills.
++				if (game_st.retail_parity235) u->order_target.unit = nullptr;
++				return;
++			}
+ 		}
+ 		if (unit_target_in_range(u, ship, 1)) {
+ 			const auto destination = u->order_target.pos;
+@@ -13793,6 +13811,23 @@
+ 		}
+ 	}
+ 
++	// A released item can still be on the hidden list on its first
++	// order tick. The PC reveals it and scans for a carrier immediately.
++	void hidden_powerup235(unit_t* item, bool dropped) {
++		const bool flag = unit_is(item, UnitTypes::Powerup_Flag);
++		if (!flag && !campaign_carryable_powerup(item)) return;
++		if (item->ctf_carrier105) return;
++		if (auto* worker = item->order_target.unit) {
++			if (ut_worker(worker) && worker->worker.powerup == item) {
++				order_carried_powerup(item);
++				return;
++			}
++		}
++		show_unit(item);
++		if (flag) order_flag105(item,dropped);
++		else order_campaign_powerup(item);
++	}
++
+ 	void execute_hidden_unit_main_order(unit_t* u) {
+ 		switch (u->order_type->id) {
+ 		case Orders::Die:
+@@ -13805,7 +13840,7 @@
+ 			set_unit_order(u, get_order_type(u_in_bunker(u) ? Orders::BunkerGuard : Orders::Nothing));
+ 			return;
+ 		case Orders::UnusedPowerup:
+-			error("hidden UnusedPowerup");
++			hidden_powerup235(u, true);
+ 			return;
+ 		case Orders::Nothing:
+ 			return;
+@@ -13818,7 +13853,8 @@
+ 			order_HarvestGas(u);
+ 			return;
+ 		case Orders::PowerupIdle:
+-			order_carried_powerup(u);
++			if (game_st.retail_parity235) hidden_powerup235(u, false);
++			else order_carried_powerup(u);
+ 			return;
+ 		case Orders::NukeLaunch:
+ 			order_NukeLaunch(u);
+@@ -13847,8 +13883,8 @@
+ 		case Orders::BunkerGuard:
+ 			order_hidden_BunkerGuard(u);
+ 			break;
+-		case Orders::EnterTransport:
+-			error("hidden EnterTransport");
++		case Orders::Pickup4:
++			if (game_st.retail_parity235) order_pickup_wait(u);
+ 			break;
+ 		case Orders::ComputerAI:
+             if (game_st.retail_parity224) {
+--- a/ctf105.h
++++ b/ctf105.h
+@@ -26,14 +26,7 @@
+ }
+ void ctf_pickup105(unit_t* flag) {
+     if(us_hidden(flag)||unit_dying(flag))return;
+-    const xy pos=flag->sprite->position;
+-    // The original first-match rectangle search is intentionally not nearest-unit.
+-    unit_t* carrier=nullptr;
+-    for(auto* u:find_units(rect{pos-xy(24,24),pos+xy(24,24)})) {
+-        if(!ut_worker(u)||!u_completed(u)||u_burrowed(u)||u_hallucination(u)
+-            ||unit_dying(u)||us_hidden(u)||u->worker.powerup||u->owner==flag->owner)continue;
+-        carrier=u;break;
+-    }
++    unit_t* carrier=powerup_carrier235(flag);
+     if(!carrier)return;
+     // A worker carrying only minerals/gas loses that carry presentation when
+     // it takes a powerup (4F3CB2-4F3CC9); the new carry state is bit2.

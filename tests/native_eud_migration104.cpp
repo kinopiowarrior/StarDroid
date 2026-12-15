@@ -1,0 +1,127 @@
+// Read genuine schema15/16 full saves; the candidate never creates old inputs.
+#define main migration104_retained_integration_main
+#include "native_ums_integration89.cpp"
+#undef main
+#include <filesystem>
+
+static unsigned migrated104=0,continuation104=0,captured104=0;
+struct fixture104 {
+ std::string label,map,file;unsigned frame=0,profile=0,damage=0,redraw=0;
+ int image_index=-1,image_id=-1;unsigned remap=0;
+};
+static std::vector<uint8_t> bytes104(const std::filesystem::path& path){
+ std::ifstream in(path,std::ios::binary);need89(bool(in),"Cannot open genuine migration input");
+ return std::vector<uint8_t>(std::istreambuf_iterator<char>(in),{});
+}
+static uint64_t version104(const std::vector<uint8_t>& bytes){
+ need89(bytes.size()>=16,"Save header truncated");uint64_t value=0;
+ for(unsigned i=0;i<8;++i)value|=uint64_t(bytes[8+i])<<(8*i);return value;
+}
+static void load104(const fixture104& f){
+ close_game();open_archive(3,f.map);
+ int races[]={2,0,1,1,1,1,2,1},controllers[]={1,0,0,0,0,0,2,0},teams[]={1,2,3,4,5,6,7,8};
+ configured_init(640,480,0,races,controllers,0,true,false,false,teams,false,false,true,nullptr,nullptr,0,f.profile,24);
+ need89(g_campaign&&g_ui->game_st.eud_enabled95==(f.profile!=0),"Fixture EUD mode differs");
+}
+static image_t* image104(const fixture104& f){
+ if(f.image_index<0)return nullptr;
+ auto* image=g_ui->st.images_container.try_get(size_t(f.image_index));
+ need89(image&&image->image_type&&int(image->image_type->id)==f.image_id,"Saved image identity differs");
+ need89(image->modifier==9,"Saved image modifier differs");return image;
+}
+static void defaults104(const fixture104& f,unsigned schema){
+ auto& e=g_ui->st.eud95;
+ need89(e.pause_remaining104==eud_pause104::defaults&&!e.game_paused104,"Old save retained future pause quota/state");
+ need89(g_ui->st.current_frame==int(f.frame)&&!g_ui->outcome,"Old save did not restore an active frame120 world");
+ need89(e.timing_profile99==f.profile,"Old save lost its timing profile");
+ if(schema==15){
+  need89(e.damage_factors103==eud_damage_defaults103,"Schema15 did not default damage factors");
+  need89(!eud_redraw103::dirty(e.screen_redraw_tiles103),"Schema15 retained future redraw state");
+ }else{
+  need89(e.damage_factors103[6]==f.damage,"Schema16 lost authored damage factor");
+  need89(e.screen_redraw_tiles103[17]==f.redraw,"Schema16 lost authored redraw request");
+ }
+ if(auto* image=image104(f)){
+  need89(image->remap_palette104==f.remap,"Schema16 capture did not derive from restored DAT overlay");
+  // Inspect the restored native DAT directly: an EUD memory read increments
+  // canonical read counters and would perturb the continuation under test.
+  need89(image->image_type->color_shift==f.remap,"Saved DAT overlay was not restored");
+  ++captured104;
+ }
+ // Check every allocated live image, not only the deliberately changed one.
+ auto& pool=g_ui->st.images_container;using pool_t=std::decay_t<decltype(pool)>;
+ std::unordered_set<const image_t*> free;for(const auto& image:pool.free_list)free.insert(&image);
+ for(size_t offset=0;offset<pool.size;++offset){const size_t index=pool_t::index_for(offset);
+  const auto* image=pool.try_get(index);if(free.count(image)||eud95_pool_retired95(e.pools[2],index))continue;
+  const unsigned expected=image->modifier==9&&image->image_type?image->image_type->color_shift:0;
+  need89(image->remap_palette104==expected,"Migrated live image capture differs from restored DAT");
+ }
+ for(const auto& fog:g_ui->fog_snapshots)for(const auto& image:fog.images){
+  const unsigned expected=image.modifier==9&&image.image_type?image.image_type->color_shift:0;
+  need89(image.remap_palette104==expected,"Migrated fog image capture differs from restored DAT");
+ }
+}
+static void dirty104(const fixture104& f){
+ auto& e=g_ui->st.eud95;e.pause_remaining104.fill(0);e.game_paused104=true;
+ e.damage_factors103[6]=991;e.screen_redraw_tiles103[17]=255;
+ if(f.image_id>=0)g_campaign->eud95_write_bytes(0x669a40u+unsigned(f.image_id),7,1);
+ for(auto* unit:ptr(g_ui->st.player_units[0]))if(unit->sprite&&unit->sprite->main_image)
+  unit->sprite->main_image->remap_palette104=7;
+}
+static void current_fields104(const fixture104& f,std::vector<uint8_t>& old,unsigned schema){
+ restore_game(old);defaults104(f,schema);
+ if(!f.profile)return;
+ auto& e=g_ui->st.eud95;
+ const eud_pause104::table quotas{{0,1,2,3,4,5,254,255}};
+ e.pause_remaining104=quotas;e.game_paused104=true;
+ if(image104(f))g_campaign->eud95_write_bytes(0x669a40u+unsigned(f.image_id),5,1);
+ auto current=save_game();need89(version104(current)==17,"Current writer did not use schema17");
+ e.pause_remaining104.fill(3);e.game_paused104=false;
+ if(auto* image=image104(f))image->remap_palette104=6;
+ restore_game(current);
+ need89(g_ui->st.eud95.pause_remaining104==quotas&&g_ui->st.eud95.game_paused104,"Schema17 lost pause quota/state");
+ if(auto* image=image104(f)){
+  need89(image->remap_palette104==f.remap,"Schema17 recomputed existing capture from later DAT");
+  need89(image->image_type->color_shift==5,"Schema17 lost independent later DAT edit");
+ }
+}
+static void run104(const std::filesystem::path& dir,unsigned schema){
+ std::ifstream manifest(dir/"manifest.tsv");need89(bool(manifest),"Missing genuine fixture manifest");
+ std::string line;unsigned count=0;
+ while(std::getline(manifest,line)){
+  std::vector<std::string> columns;std::istringstream split(line);std::string value;
+  while(std::getline(split,value,'\t'))columns.push_back(value);
+  need89(columns.size()==(schema==16?10u:5u),"Unexpected manifest columns");
+  fixture104 f;f.label=columns[0];f.map=columns[1];f.file=columns[2];f.frame=std::stoul(columns[3]);f.profile=std::stoul(columns[4]);
+  if(schema==16){f.damage=std::stoul(columns[5]);f.redraw=std::stoul(columns[6]);f.image_index=std::stoi(columns[7]);f.image_id=std::stoi(columns[8]);f.remap=std::stoul(columns[9]);}
+  auto old=bytes104(dir/f.file);need89(version104(old)==schema,"Input is not the claimed old save schema");
+  load104(f);dirty104(f);restore_game(old);defaults104(f,schema);
+  auto current=save_game();need89(version104(current)==17,"Migrated save did not re-encode as schema17");
+  const auto initial=world_bytes89();std::vector<uint64_t> hashes;
+  for(unsigned i=0;i<120;++i){const auto before=g_ui->st.current_frame;native_step();
+   need89(g_ui->st.current_frame==before+1&&!g_ui->outcome,"Migration continuation failed to advance");
+   hashes.push_back(sync89());++continuation104;
+  }
+  const auto final=world_bytes89();
+  for(unsigned branch=0;branch<2;++branch){
+   dirty104(f);if(branch)restore_game(current);else restore_game(old);defaults104(f,schema);
+   compare_world89(initial,"Migration reread changed canonical frame120 world");
+   for(unsigned i=0;i<120;++i){const auto before=g_ui->st.current_frame;native_step();
+    need89(g_ui->st.current_frame==before+1&&!g_ui->outcome,"Restored continuation failed to advance");
+    need89(sync89()==hashes[i],"Old/current saved continuation hash diverged");++continuation104;
+   }
+   compare_world89(final,"Old/current saved continuation world differs");
+  }
+  current_fields104(f,old,schema);++count;++migrated104;
+  std::cout<<"PASS genuine schema"<<schema<<' '<<f.label<<" ->17, 3x120 actual continuation frames\n";
+ }
+ need89(count==3,"Expected ordinary, Classic and Modern genuine saves");
+}
+int main(int argc,char** argv){try{
+ std::cout.setf(std::ios::unitbuf);need89(argc==4,"Usage: native-eud-migration104 CORE SCHEMA15_SAVES SCHEMA16_SAVES");
+ need89(native_replay::ENGINE==104,"Migration tests require candidate104");core89(argv[1]);
+ run104(argv[2],15);run104(argv[3],16);close_game();
+ std::cout<<"RESULT {\"testedBuild\":104,\"targetSchema\":17,\"genuineOldSaves\":"<<migrated104
+  <<",\"actualContinuationFrames\":"<<continuation104<<",\"nondefaultRemapRestorations\":"<<captured104
+  <<",\"checks\":"<<checks89<<"}\n";return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

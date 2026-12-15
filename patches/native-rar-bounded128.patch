@@ -1,0 +1,106 @@
+--- a/volume.cpp
++++ b/volume.cpp
+@@ -70,6 +70,12 @@
+ 
+   uint OpenMode = Cmd->OpenShared ? FMF_OPENSHARED : 0;
+ 
++#ifdef STARDROID_RAR_BOUNDED
++  // Authorize the exact selected local volume before any filesystem read.
++  if (!FailedOpen && !DllVolChange(Cmd,NextName))
++    FailedOpen=true;
++#endif
++
+   if (!FailedOpen)
+     while (!Arc.Open(NextName,OpenMode))
+     {
+@@ -87,7 +93,11 @@
+         std::wstring AltNextName=Arc.FileName;
+         NextVolumeName(AltNextName,true);
+         OldSchemeTested=true;
+-        if (Arc.Open(AltNextName,OpenMode))
++        if (
++#ifdef STARDROID_RAR_BOUNDED
++            DllVolChange(Cmd,AltNextName) &&
++#endif
++            Arc.Open(AltNextName,OpenMode))
+         {
+           NextName=AltNextName;
+           break;
+--- a/rdwrfn.cpp
++++ b/rdwrfn.cpp
+@@ -142,6 +142,11 @@
+   
+     CommandData *Cmd=SrcArc->GetCommandData();
+     CheckRuntime(Cmd->StartRuntime,Cmd->MaxRuntime,SrcArc->FileName);
++#ifdef STARDROID_RAR_BOUNDED
++    // Poll cancellation even while a solid stream has no output yet.
++    if (Cmd->Callback!=NULL && Cmd->Callback(1000,Cmd->UserData,0,0)==-1)
++      ErrHandler.Exit(RARX_USERBREAK);
++#endif
+   }
+   if (ReadSize!=-1)
+   {
+--- a/dll.cpp
++++ b/dll.cpp
+@@ -280,6 +280,11 @@
+       if (Data->Arc.FailedHeaderDecryption)
+         return ERAR_BAD_PASSWORD;
+       
++#ifdef STARDROID_RAR_BOUNDED
++      // A complete RAR4/RAR5 stream must end with its validated end header.
++      if (Data->Arc.GetHeaderType()!=HEAD_ENDARC)
++        return ERAR_BAD_DATA;
++#endif
+       return ERAR_END_ARCHIVE;
+     }
+     FileHeader *hd=&Data->Arc.FileHead;
+--- a/arcread.cpp
++++ b/arcread.cpp
+@@ -362,6 +362,14 @@
+         if (ReadNameSize>0) // Can't refer to str[0] below if str.size()==0.
+           Raw.GetB((byte *)&FileName[0],ReadNameSize);
+ 
++#ifdef STARDROID_RAR_BOUNDED
++        // RAR4 Unicode names use one ANSI/Unicode separator; plain names do not.
++        if ((hd->Flags & LHD_UNICODE)==0 && FileName.find(char(0))!=std::string::npos)
++        {
++          BrokenHeaderMsg();
++          return 0;
++        }
++#endif
+         if (FileBlock)
+         {
+           hd->FileName.clear();
+@@ -912,6 +920,13 @@
+         if (ReadNameSize>0) // Can't refer to str[0] below if str.size()==0.
+           Raw.GetB((byte *)&FileName[0],ReadNameSize);
+ 
++#ifdef STARDROID_RAR_BOUNDED
++        if (FileName.find(char(0))!=std::string::npos)
++        {
++          BrokenHeaderMsg();
++          return 0;
++        }
++#endif
+         UtfToWide(FileName.data(),hd->FileName);
+ 
+         // Should do it before converting names, because extra fields can
+@@ -1378,6 +1393,18 @@
+ 
+ void Archive::ConvertFileHeader(FileHeader *hd)
+ {
++#ifdef STARDROID_RAR_BOUNDED
++  // Preserve raw names for the caller's strict path checks, never sanitize.
++  if (hd->FileName.find(wchar(0))!=std::wstring::npos)
++  {
++    BrokenHeaderMsg();
++    return;
++  }
++  for (wchar &C:hd->FileName)
++    if (C==L'\\' && Format!=RARFMT50)
++      C=CPATHDIVIDER;
++  return;
++#endif
+ #ifdef _WIN_ALL
+   if (hd->HSType==HSYS_UNIX) // Convert Unix, OS X and Android decomposed chracters to Windows precomposed.
+     ConvertToPrecomposed(hd->FileName);

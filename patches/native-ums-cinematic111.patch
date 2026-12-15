@@ -1,0 +1,88 @@
+--- a/actions.h
++++ b/actions.h
+@@ -1482,6 +1482,30 @@
+     virtual bool on_eud_drop105(int owner,uint32_t closed_at,unsigned remaining) {return true;}
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
++    virtual bool cinematic_skip_campaign111() const { return true; }
++    bool cinematic_skip_available111(int owner) const {
++        // Retail Escape reaches this path only during a single-player trigger
++        // Pause Game. EUD VM nodes have a separate flags/list contract.
++        if (!cinematic_skip_campaign111() || game_st.eud_enabled95 || !scenario_units_paused()
++            || !scenario_pause_applicable(owner)) return false;
++        for (const auto& rt : st.running_triggers[owner])
++            if ((rt.flags & 1) && !(rt.flags & 0x40)) return true;
++        return false;
++    }
++    virtual void on_cinematic_skip111(int owner) {}
++    bool action_cinematic_skip111(int owner) {
++        if (!cinematic_skip_available111(owner)) return false;
++        for (auto& rt : st.running_triggers[owner])
++            if ((rt.flags & 1) && !(rt.flags & 0x40)) rt.flags |= 0x10;
++        // Retail clears the owner's shared slot when any eligible trigger was
++        // skipped; waits belonging to other players are untouched.
++        st.trigger_waiting[owner] = false;
++        st.trigger_wait_timers[owner] = 0;
++        st.trigger_timer = 1;
++        on_cinematic_skip111(owner);
++        return true;
++    }
++
+ 	virtual void on_action(int owner, int action) {
+ 	}
+ 
+@@ -1498,6 +1521,7 @@
+ 		int action_id = r.template get<uint8_t>();
+ 		on_action(owner, action_id);
+ 		switch (action_id) {
++        case 216:return action_cinematic_skip111(owner);
+         case 16:case 17:return on_game_pause104(owner,action_id==16);
+         case 215:{uint32_t closed_at=r.template get<uint32_t>();unsigned remaining=r.template get<uint8_t>();if(remaining>45)error("Invalid drop-window countdown");return on_eud_drop105(owner,closed_at,remaining);}
+         case 206: case 207: case 208: case 209: case 211: case 212: case 213: case 214:
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2440,7 +2440,7 @@
+ 	// record any occurrence with its owner so debug_dump can name the culprit.
+ 	int susp_action = 0, susp_owner = -1, susp_count = 0;
+ 	void on_action(int owner, int action) override {
+-        if((action>=206&&action<=209)||action==211||action==212||action==213||action==214)return; // Input snapshots/chat are not game orders/APM.
++        if((action>=206&&action<=209)||action==211||action==212||action==213||action==214||action==216)return; // Input snapshots/chat/cinematic skip are not game orders/APM.
+ 		ui_functions::on_action(owner, action);
+ 		if (action == 13 || action == 14 || action == 18) {
+ 			susp_action = action; susp_owner = owner; ++susp_count;
+@@ -3747,6 +3747,18 @@
+ 			return true;
+ 		}
+ 
++        if (e.type == ev::type_key_down && (e.scancode == 41 || e.sym == 27)) {
++            // Local cancel modes retain precedence, including a mode left
++            // pending when the map starts its cinematic pause.
++            if (pending_build || targeting || menu != 0) {
++                clear_pending(); targeting = false; menu = 0; refresh_card();
++                return true;
++            }
++            if (!paused && !spectator && cinematic_skip_available111(my_player)) {
++                cmd_bare(216); // Recorded input, applied at the next frame.
++                return true;
++            }
++        }
+ 		if (paused || campaign_control_lock) {
+ 			// No selection, orders, or hotkeys (nor their sounds/markers) while paused;
+ 			// let the base still pan (minimap click, arrow keys, edge scroll).
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -98,6 +98,14 @@
+     bool scenario_pause_applicable(int owner) const override {
+         return !network_scenario && owner >= 0 && owner < 8
+             && st.players[owner].controller == player_t::controller_occupied;
++    }
++    bool cinematic_skip_campaign111() const override {
++        // Retail Campaign Index <32: ordinary maps/base campaign only.
++        return presentation_mission < 300; // Catalog expansion codes start at301.
++    }
++    void on_cinematic_skip111(int owner) override {
++        const int viewer=scenario_view_player>=0?scenario_view_player:my_player;
++        if(owner==viewer)events += "216\t0\t0\t0\t0\n";
+     }
+     int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+ 	static unsigned u32(const uint8_t* p) { return p[0] | unsigned(p[1]) << 8 | unsigned(p[2]) << 16 | unsigned(p[3]) << 24; }

@@ -1,0 +1,2288 @@
+--- a/actions.h
++++ b/actions.h
+@@ -906,18 +906,7 @@
+ 		bool retval = false;
+ 		for (unit_t* u : selected_units(owner)) {
+ 			if (u->owner != owner || (game_st.updated_rules194 && unit_dying(u))) continue;
+-			const tech_type_t* tech = nullptr;
+-			if (unit_is_ghost(u) || unit_is(u, UnitTypes::Hero_Infested_Kerrigan)) tech = get_tech_type(TechTypes::Personnel_Cloaking);
+-			else if (unit_is_wraith(u)) tech = get_tech_type(TechTypes::Cloaking_Field);
+-			if (!tech) continue;
+-			if (!unit_can_use_tech(u, tech)) continue;
+-            // Several packets may arrive before the first simulation update.
+-            // Starting an already-requested cloak must not charge it again.
+-            if (unit_cloak_active151(u) || u_requires_detector(u)) continue;
+-			if (u->energy < fp8::integer(tech->energy_cost)) continue;
+-			u->energy -= fp8::integer(tech->energy_cost);
+-			set_secondary_order(u, get_order_type(Orders::Cloak));
+-            retval = true;
++			if (start_personal_cloak(u)) retval = true;
+ 		}
+ 		return retval;
+ 	}
+@@ -973,15 +962,7 @@
+ 		bool retval = false;
+ 		for (unit_t* u : selected_units(owner)) {
+ 			if (u->owner != owner) continue;
+-			if (!unit_can_use_tech(u, get_tech_type(TechTypes::Stim_Packs))) continue;
+-			if (u->hp <= fp8::integer(10)) continue;
+-			play_sound(lcg_rand(31, 278, 279), u);
+-			unit_deal_damage(u, fp8::integer(10), nullptr, ~0);
+-			if (u->stim_timer < 37) {
+-				u->stim_timer = 37;
+-				update_unit_speed(u);
+-			}
+-			retval = true;
++			if (use_stim_pack(u)) retval = true;
+ 		}
+ 		return retval;
+ 	}
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -203,6 +203,7 @@
+ 	bool retail_parity221 = true;
+ 	bool retail_parity222 = true;
+ 	bool retail_parity223 = true;
++	bool retail_parity224 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -2094,10 +2095,14 @@
+ 	virtual bool has_computer_town222(int owner) const { return false; }
+ 	bool uses_computer_acquisition222(const unit_t* u) const {
+ 		if (u->owner >= 8 || st.players[u->owner].controller != player_t::controller_computer_game ||
+-			ut_turret(u) || unit_is_fighter(u) || u_hallucination(u)) return false;
++			ut_turret(u)) return false;
++		if (game_st.retail_parity224 && u->military_home_region223 >= 0) return true;
++		if (u_hallucination(u) || unit_is_fighter(u)) return false;
+ 		// GiveAi (0x463040) gives ordinary combatants guard AI. Types marked
+ 		// No Guard AI only acquire a worker/building AI through a computer town.
+ 		if (!(u->unit_type->ai_internal & 2)) return true;
++		xy home;
++		if (game_st.retail_parity224 && scenario_ai_guard_home112(u, home)) return true;
+ 		return (ut_worker(u) || ut_building(u)) && has_computer_town222(u->owner);
+ 	}
+ 	unit_t* find_acquire_target(const unit_t* u) const {
+@@ -2180,6 +2185,8 @@
+ 		if (!u->order_queue.empty()) {
+ 			u->user_action_flags |= 1;
+ 			activate_next_order(u);
++		} else if (game_st.retail_parity224 && has_order_ai223(u)) {
++			set_unit_order(u, get_order_type(Orders::ComputerAI));
+ 		} else set_unit_order(u, u->unit_type->return_to_idle, target);
+ 	}
+ 
+@@ -2369,7 +2376,7 @@
+ 			image_type = get_image_type((ImageTypes)((int)image_type->id + 1));
+ 			if (is_minerals) {
+ 				gathered = resource->building.resource.resource_count;
+-				kill_unit(resource);
++				kill_unit(resource, !game_st.retail_parity224);
+ 			} else {
+ 				resource->building.resource.resource_count = 0;
+ 				gathered = 2;
+@@ -2379,7 +2386,7 @@
+ 			gathered = 8;
+ 			if (is_minerals) {
+ 				if (resource->building.resource.resource_count == 0) {
+-					kill_unit(resource);
++					kill_unit(resource, !game_st.retail_parity224);
+ 				}
+ 			} else if (resource->building.resource.resource_count < 8) {
+ 				on_geyser_depleted(resource->owner);
+@@ -2738,7 +2745,9 @@
+ 				if (unit_is_ghost(u->connected_unit)) {
+ 					u->connected_unit->ghost.nuke_dot = nullptr;
+ 				}
+-				u->connected_unit->order_state = 0;
++                const auto* parent=u->connected_unit;
++                if (!game_st.retail_parity224 || !unit_is(parent, UnitTypes::Terran_Nuclear_Silo) || parent->building.silo.nuke==u)
++                    u->connected_unit->order_state = 0;
+ 			}
+ 			kill_unit(u);
+ 		}
+@@ -3259,7 +3268,7 @@
+ 		sprite_run_anim(u->sprite, anim);
+ 	}
+ 
+-	void set_unit_owner(unit_t* u, int owner, bool increment_score) {
++	void set_unit_owner(unit_t* u, int owner, bool increment_score, bool transfer_stored_missile = true) {
+ 		if (u->owner == owner && !eud95_extended_counter_unit95(u)) return;
+ 		bool is_morphing = unit_is_morphing_building(u);
+ 		if (is_morphing) {
+@@ -3297,7 +3306,7 @@
+         // Stored ammunition follows its silo through capture, scripted handover
+         // and addon reconnection. A launched missile is already linked to its
+         // Ghost instead and must not change sides with its former silo.
+-        if (unit_is(u, UnitTypes::Terran_Nuclear_Silo) && u->building.silo.nuke
++        if (transfer_stored_missile && unit_is(u, UnitTypes::Terran_Nuclear_Silo) && u->building.silo.nuke
+             && (u->building.silo.nuke->connected_unit == u || (game_st.retail_parity221 && u->building.silo.ready))) {
+             if (game_st.retail_parity221 && u->building.silo.ready) u->building.silo.nuke->connected_unit=u;
+             set_unit_owner(u->building.silo.nuke, owner, increment_score);
+@@ -3809,6 +3818,17 @@
+ 		on_unit_given(u, old_owner, new_owner);
+ 	}
+ 
++    void rescue_unit224(unit_t* u, int owner) {
++        if (!u->sprite || unit_dying(u)) return;
++        const int old_owner = u->owner;
++        if (old_owner != owner) {
++            set_unit_owner(u, owner, true, false);
++            on_unit_given(u, old_owner, owner);
++        }
++        u->user_action_flags |= 1;
++        set_unit_order(u, u_in_bunker(u) ? get_order_type(Orders::BunkerGuard) : static_cast<const order_type_t*>(u->unit_type->human_ai_idle));
++    }
++
+ 	void order_RescuePassive(unit_t* u) {
+ 		if (u->main_order_timer) return;
+ 		u->main_order_timer = game_st.retail_parity223 ? 1 : 8;
+@@ -3818,7 +3838,16 @@
+ 			if ((!game_st.retail_parity223 && !u_completed(visitor)) || unit_dying(visitor) || us_hidden(visitor)) continue;
+ 			int rescued_owner = u->owner, new_owner = visitor->owner;
+ 			bool rescue_all = game_st.retail_parity223 ? unit_is_active_resource_depot(u) : ut_resource_depot(u);
+-			if (!trigger_give_unit_to(u, new_owner)) continue;
++			if (game_st.retail_parity224) {
++                if (rescue_all) {
++                    a_vector<unit_t*> roster;
++                    for (auto* member : ptr(st.player_units[rescued_owner])) roster.push_back(member);
++                    for (auto* member : roster) rescue_unit224(member, new_owner);
++                } else rescue_unit224(u, new_owner);
++                on_units_rescued(rescued_owner, new_owner, unit_race(u), u);
++                return;
++            }
++            if (!trigger_give_unit_to(u, new_owner)) continue;
+ 			if (rescue_all) {
+ 				a_vector<unit_t*> units;
+ 				for (unit_t* other : ptr(st.player_units[rescued_owner])) units.push_back(other);
+@@ -4287,7 +4316,7 @@
+ 	}
+ 
+ 	void order_SelfDestructing(unit_t* u) {
+-		kill_unit(u);
++		kill_unit(u, !game_st.retail_parity224);
+ 	}
+ 
+ 	void copy_status_effects(unit_t* to, unit_t* from) {
+@@ -4601,7 +4630,10 @@
+ 		} else {
+ 			unit_t* new_target = find_acquire_random_target(u);
+ 			if (!new_target) {
+-				if (can_move && u->order_type->id != Orders::CarrierIgnore2) {
++				if (game_st.retail_parity224 && has_order_ai223(u) &&
++					(u->order_type->id == Orders::Carrier || u->order_type->id == Orders::Reaver)) {
++					order_done(u);
++				} else if (can_move && u->order_type->id != Orders::CarrierIgnore2) {
+ 					if (unit_is_reaver(u)) u->order_type = get_order_type(Orders::Reaver);
+ 					else u->order_type = get_order_type(Orders::Carrier);
+ 				}
+@@ -4655,7 +4687,7 @@
+ 		return r;
+ 	}
+ 
+-	unit_t* create_hallucination(unit_t* source_unit, int owner) {
++	unit_t* create_hallucination(unit_t* source_unit, int owner, bool assign_ai = true) {
+ 		unit_t* u = create_unit(source_unit->unit_type, source_unit->sprite->position, owner);
+ 		if (!u) {
+ 			display_last_error_for_player(owner);
+@@ -4666,7 +4698,7 @@
+ 		set_unit_order(u, u->unit_type->human_ai_idle);
+ 		if (unit_is_reaver(source_unit) && unit_is_reaver(u)) {
+ 			for (unit_t* source_n : ptr(source_unit->reaver.inside_units)) {
+-				unit_t* n = create_hallucination(source_n, owner);
++				unit_t* n = create_hallucination(source_n, owner, false);
+ 				if (n) {
+ 					hide_unit(n);
+ 					if (unit_is_fighter(n)) {
+@@ -4678,7 +4710,7 @@
+ 				}
+ 			}
+ 			for (unit_t* source_n : ptr(source_unit->reaver.outside_units)) {
+-				unit_t* n = create_hallucination(source_n, owner);
++				unit_t* n = create_hallucination(source_n, owner, false);
+ 				if (n) {
+ 					hide_unit(n);
+ 					if (unit_is_fighter(n)) {
+@@ -4690,6 +4722,11 @@
+ 				}
+ 			}
+ 		}
++		// GiveUnitToAi routes workers, Overlords and Broodlings separately,
++		// and skips Guardian/Devourer here. Hangar ammunition is attached to its parent.
++		if (game_st.retail_parity224 && assign_ai && !ut_worker(u) &&
++			!unit_is(u, UnitTypes::Zerg_Overlord) && !unit_is(u, UnitTypes::Zerg_Guardian) &&
++			!unit_is(u, UnitTypes::Zerg_Devourer)) assign_created_military(u);
+ 		return u;
+ 	}
+ 
+@@ -4735,7 +4772,19 @@
+ 			if (u->order_target.unit) {
+ 				move_to_target_reset(u, u->order_target.unit);
+ 			} else {
+-				set_unit_move_target(u, u->order_target.pos);
++				const xy destination = u->order_target.pos;
++				if (game_st.retail_parity224 && has_order_ai223(u) && u_can_move(u) && !u_flying(u) &&
++					destination != u->move_target.pos && is_in_map_bounds(destination) &&
++					get_region_at(destination)->walkable() && !is_reachable(u->position, destination)) {
++					bool available = false;
++					if (find_pickup_transport223(u, available)) {
++						queue_order_front(u, u->order_type, {destination, u->order_target.unit});
++						queue_order_front(u, get_order_type(Orders::Pickup4), {destination, nullptr});
++						activate_next_order(u);
++						return;
++					}
++				}
++				set_unit_move_target(u, destination);
+ 				set_next_target_waypoint(u, u->order_target.pos);
+ 			}
+ 			u->order_state = 1;
+@@ -5047,6 +5096,26 @@
+ 		order_done(u);
+ 	}
+ 
++    virtual void on_construction_notice224(unit_t*, unit_t*, const unit_type_t*) {}
++    virtual void on_trigger_create224(unit_t*) {}
++
++    bool can_afford_site224(unit_t* builder, const unit_type_t* type) {
++        if (!has_available_supply_for(builder->owner, type, true)) return false;
++        if (has_available_resources_for(builder->owner, type, true)) return true;
++        if (game_st.retail_parity224) {
++            if (st.current_minerals[builder->owner] < type->mineral_cost)
++                on_worker_order_error223(builder, 0x352);
++            else if (st.current_gas[builder->owner] < type->gas_cost)
++                on_worker_order_error223(builder, 0x353);
++        }
++        return false;
++    }
++    bool site_still_open224(unit_t* builder, const unit_type_t* type, xy pos, bool zerg) {
++        if (can_place_building(builder, builder->owner, type, pos, true, zerg)) return true;
++        if (game_st.retail_parity224) on_worker_order_error223(builder, 0x358);
++        return false;
++    }
++
+ 	void order_PlaceBuilding(unit_t* u) {
+ 		// A canceled/stale placement is recoverable; never abort the whole game.
+ 		if (u->build_queue.empty()) {
+@@ -5066,8 +5135,8 @@
+ 				auto can_build = [&]() {
+ 					if (u_immovable(u)) return false;
+ 					if (xy_length(to_xy_fp8(u->order_target.pos) - u->exact_position).integer_part() > 128) return false;
+-					if (!player_has_supply_and_resources_for(u->owner, unit_type, true)) return false;
+-					if (!can_place_building(u, u->owner, unit_type, u->order_target.pos, true, false)) return false;
++					if (!can_afford_site224(u, unit_type)) return false;
++					if (!site_still_open224(u, unit_type, u->order_target.pos, false)) return false;
+ 					return true;
+ 				};
+ 				if (can_build()) {
+@@ -5218,6 +5287,7 @@
+ 		if (build) {
+ 			resume_building_unit(target, false);
+ 			if (u_completed(target)) {
++                if (game_st.retail_parity224) on_construction_notice224(u,target,target->unit_type);
+ 				done();
+ 			}
+ 		}
+@@ -5306,9 +5376,31 @@
+ 		}
+ 	}
+ 
++	bool use_stim_pack(unit_t* u) {
++		if (!unit_can_use_tech(u, get_tech_type(TechTypes::Stim_Packs)) || u->hp <= fp8::integer(10)) return false;
++		play_sound(lcg_rand(31, 278, 279), u);
++		unit_deal_damage(u, fp8::integer(10), nullptr, ~0);
++		if (u->stim_timer < 37) {
++			u->stim_timer = 37;
++			update_unit_speed(u);
++		}
++		return true;
++	}
++
++	void consider_attack_stim224(unit_t* u) {
++		if (!unit_is(u, UnitTypes::Terran_Marine) && !unit_is(u, UnitTypes::Terran_Firebat)) return;
++		const int boost = int(u->stim_timer != 0) + int(u_speed_upgrade(u)) - int(u->ensnare_timer != 0);
++		auto* target = u->order_target.unit;
++		if (boost > 0 || !target || u->hp.ceil().integer_part() < max_visible_hp(u) / 2 ||
++			visible_hp_plus_shields(target) < 100 || !unit_can_see_target(u, target) || !unit_can_attack_target(u, target) ||
++			!unit_target_in_weapon_movement_range(u, target)) return;
++		use_stim_pack(u);
++	}
++
+ 	void order_AttackUnit(unit_t* u) {
+ 		attack_unit_reacquire_target(u);
+ 		if (attack_unit_move_in_range(u)) {
++			if (game_st.retail_parity224 && has_order_ai223(u)) consider_attack_stim224(u);
+ 			attack_unit_fire_weapon(u);
+ 		}
+ 	}
+@@ -5696,10 +5788,9 @@
+ 			u->order_target.pos -= u->unit_type->placement_size / 2;
+ 			u->order_target.pos += addon_type->addon_position;
+ 			u->order_target.pos += addon_type->placement_size / 2;
+-			if (!player_has_supply_and_resources_for(u->owner, addon_type, true)) {
++			if (!can_afford_site224(u, addon_type)) {
+ 				order_done(u);
+-			} else if (!can_place_building(u, u->owner, addon_type, u->order_target.pos, true, false)){
+-				// todo: callback for error/sound
++			} else if (!site_still_open224(u, addon_type, u->order_target.pos, false)){
+ 				order_done(u);
+ 			} else {
+ 				unit_t* addon = create_unit(addon_type, u->order_target.pos, u->owner);
+@@ -5782,7 +5873,7 @@
+ 					for (unit_t* n : find_units_noexpand(unit_sprite_inner_bounding_box(u))) {
+ 						if (n == u) continue;
+ 						if (unit_target_is_enemy(n, u)) continue;
+-						if ((!unit_can_move(n) && unit_can_attack(n)) || u_burrowed(n)) kill_unit(n);
++						if ((!unit_can_move(n) && unit_can_attack(n)) || u_burrowed(n)) kill_unit(n, !game_st.retail_parity224);
+ 					}
+ 					if (!u->order_queue.empty()) {
+ 						auto* o = &u->order_queue.front();
+@@ -5950,7 +6041,7 @@
+ 					if (n == u) continue;
+ 					if (!u_grounded_building(n)) continue;
+ 					if (u_no_collide(n)) continue;
+-					kill_unit(u);
++					kill_unit(u, !game_st.retail_parity224);
+ 					return;
+ 				}
+ 			}
+@@ -6210,6 +6301,8 @@
+ 					display_last_error_for_player(u->owner);
+ 				}
+ 				order_done(u);
++			} else if (game_st.retail_parity224 && has_order_ai223(u) && unit_is_at_move_target(u)) {
++				order_done(u);
+ 			}
+ 		}
+ 	}
+@@ -6298,7 +6391,7 @@
+ 			}
+ 		}
+ 		if (u->order_state == 6) {
+-			if (u->order_signal & 1) kill_unit(u);
++			if (u->order_signal & 1) kill_unit(u, !game_st.retail_parity224);
+ 		}
+ 	}
+ 
+@@ -6509,7 +6602,12 @@
+ 	void set_doodad_state(unit_t* u,bool enabled,bool immediate=false) {
+ 		if(!u->sprite)return;
+         if(game_st.retail_parity223 && !enabled && (u->lockdown_timer || u->stasis_timer || u->maelstrom_timer))return;
+-		if(unit_is_door(u)) {
++		if (game_st.retail_parity224 && !enabled && u_iscript_nobrk(u)) {
++            // The disable order waits until the current indivisible animation ends.
++            if (u->order_type->id != Orders::DisableDoodad) set_unit_order(u,get_order_type(Orders::DisableDoodad));
++            return;
++        }
++        if(unit_is_door(u)) {
+             auto order=enabled?Orders::CloseDoor:Orders::OpenDoor;
+             if (!immediate && (u->order_type->id==order
+                 || (u->order_type->id==Orders::Nothing && u_disabled(u)==!enabled))) return;
+@@ -6527,6 +6625,9 @@
+ 		} else {
+             if (!immediate && u_disabled(u)==!enabled) return;
+             u_set_status_flag(u,unit_t::status_flag_disabled,!enabled);
++            if (game_st.retail_parity224 && !enabled &&
++                (unit_is(u,UnitTypes::Special_Floor_Gun_Trap) || unit_is(u,UnitTypes::Special_Floor_Missile_Trap)))
++                u->sprite->elevation_level=1;
+             if(game_st.retail_parity223 && !enabled) {
+                 u_set_status_flag(u,unit_t::status_flag_cloaked);
+                 u_set_status_flag(u,unit_t::status_flag_requires_detector);
+@@ -6557,6 +6658,14 @@
+ 		set_unit_order(u,get_order_type(Orders::RevealTrap),target);
+ 	}
+ 	void order_TrapAnimation(unit_t* u,bool reveal) {
++        if (game_st.retail_parity224 && !reveal && !u->order_state && !unit_is_disabled(u)) {
++            if (auto* target = find_acquire_random_target(u)) {
++                u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
++                set_unit_order(u,u->unit_type->attack_unit,target);
++                queue_order_back(u,get_order_type(Orders::HideTrap),{});
++                return;
++            }
++        }
+ 		if(!u->order_state){u->order_signal&=~1;run_doodad_animation(u,reveal?iscript_anims::SpecialState1:iscript_anims::SpecialState2);u->order_state=1;}
+ 		else if(u->order_signal&1){
+ 			u->order_signal&=~1;
+@@ -6565,7 +6674,8 @@
+                 auto* target=u->order_target.unit;
+                 set_unit_order(u,get_order_type(Orders::TowerAttack),target);
+                 u_set_status_flag(u,unit_t::status_flag_ready_to_attack);
+-            } else set_unit_order(u,get_order_type(Orders::HiddenGun));
++            } else if (game_st.retail_parity224 && !u->order_queue.empty()) activate_next_order(u);
++            else set_unit_order(u,get_order_type(Orders::HiddenGun));
+ 		}
+ 	}
+ 	void order_TowerGuard(unit_t* u) {
+@@ -6930,7 +7040,7 @@
+ 
+ 	void order_NukeLaunch(unit_t* u) {
+ 		if (!u->connected_unit && u->order_state < 5) {
+-			kill_unit(u);
++			kill_unit(u, !game_st.retail_parity224);
+ 			return;
+ 		}
+ 		if (u->order_state == 0) {
+@@ -6981,7 +7091,7 @@
+ 			if (u->order_signal & 1) {
+ 				u->order_signal &= ~1;
+ 				u->user_action_flags |= 4;
+-				kill_unit(u);
++				kill_unit(u, !game_st.retail_parity224);
+ 			}
+ 		}
+ 	}
+@@ -7023,7 +7133,7 @@
+ 		}
+ 		if (unit_is_at_move_target(u) || (u->move_target.unit && u->move_target.pos != u->move_target.unit->sprite->position && !tile_has_creep(u->move_target.pos))) {
+ 			if ((!hatchery || u->move_target.unit != hatchery) && !tile_has_creep(u->sprite->position)) {
+-				kill_unit(u);
++				kill_unit(u, !game_st.retail_parity224);
+ 				return;
+ 			}
+ 			int rv = lcg_rand(20);
+@@ -7248,12 +7358,11 @@
+ 			u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 			order_done(u);
+ 		};
+-		if (!can_place_building(u, u->owner, build_type, u->sprite->position, true, true)) {
+-			// todo: callback for sound
++		if (!site_still_open224(u, build_type, u->sprite->position, true)) {
+ 			done();
+ 			return;
+ 		}
+-		if (!has_available_supply_for(u->owner, build_type, true) || !has_available_resources_for(u->owner, build_type, true)) {
++		if (!can_afford_site224(u, build_type)) {
+ 			done();
+ 			return;
+ 		}
+@@ -7266,7 +7375,7 @@
+ 			unit_t* build_unit = build_refinery(u, build_type);
+ 			if (build_unit) {
+ 				u->user_action_flags |= 4;
+-				kill_unit(u);
++				kill_unit(u, !game_st.retail_parity224);
+ 				zerg_building_start_construction(build_unit);
+ 				create_image(get_image_type(ImageTypes::IMAGEID_Vespene_Geyser2), build_unit->sprite, {}, image_order_below);
+ 			} else {
+@@ -7303,8 +7412,8 @@
+ 		} else if (u->order_state == 4) {
+ 			if (u->remaining_build_time == 0) ++u->order_state;
+ 		} else if (u->order_state == 5) {
+-			// todo: callback for sound
+ 			sprite_run_anim(u->sprite, iscript_anims::AlmostBuilt);
++            if (game_st.retail_parity224) on_construction_notice224(u,u,build_type);
+ 			++u->order_state;
+ 		} else if (u->order_state == 6) {
+ 			if (u->order_signal & 4) {
+@@ -7734,8 +7843,8 @@
+ 					u->order_state = 2;
+ 				} else {
+ 					auto can_build = [&]() {
+-						if (!player_has_supply_and_resources_for(u->owner, build_type, true)) return false;
+-						if (!can_place_building(u, u->owner, build_type, u->order_target.pos, true, false)) return false;
++						if (!can_afford_site224(u, build_type)) return false;
++						if (!site_still_open224(u, build_type, u->order_target.pos, false)) return false;
+ 						return true;
+ 					};
+ 					if (can_build()) {
+@@ -8089,7 +8198,7 @@
+ 
+ 		if (u->order_state == 0) {
+ 			if (!parent) {
+-				kill_unit(u);
++				kill_unit(u, !game_st.retail_parity224);
+ 				return;
+ 			}
+ 			play_sound(616, u);
+@@ -8129,7 +8238,7 @@
+ 		if (!unit_is_fighter(u)) error("order_InterceptorReturn: unit is not a fighter");
+ 		unit_t* parent = u->fighter.parent;
+ 		if (!parent) {
+-			kill_unit(u);
++			kill_unit(u, !game_st.retail_parity224);
+ 			return;
+ 		}
+ 		if (u->order_state == 0) {
+@@ -9091,7 +9200,7 @@
+ 		}
+ 		resume_building_unit(addon, false);
+ 		if (u_completed(addon)) {
+-			// callback for sound
++            if (game_st.retail_parity224) on_construction_notice224(u,addon,addon->unit_type);
+ 			connect_addon(u, addon);
+ 			u->building.addon_build_type = nullptr;
+ 			set_secondary_order(u, get_order_type(Orders::Nothing));
+@@ -13523,10 +13632,13 @@
+ 			error("hidden EnterTransport");
+ 			break;
+ 		case Orders::ComputerAI:
+-			error("hidden ComputerAI");
++            if (game_st.retail_parity224) {
++                if (u_in_bunker(u)) order_hidden_BunkerGuard(u);
++            } else error("hidden ComputerAI");
+ 			break;
+ 		case Orders::RescuePassive:
+-			error("hidden RescuePassive");
++            if (game_st.retail_parity224) order_RescuePassive(u);
++            else error("hidden RescuePassive");
+ 			break;
+ 		default:
+ 			break;
+@@ -14621,7 +14733,8 @@
+ 	}
+ 
+ 	virtual void on_scenario_attack(unit_t*, unit_t*) {}
+-    virtual bool scenario_ai_guard_home112(unit_t*,xy&) { return false; }
++    virtual bool scenario_ai_guard_home112(const unit_t*,xy&) const { return false; }
++    virtual void set_guard_home224(unit_t*, xy) {}
+     virtual bool scenario_ai_harass_target112(unit_t*,xy&) { return false; }
+     virtual bool scenario_ai_patrol112(unit_t*) { return false; }
+     // Retail478DE0 stops AtkMoveEP on entry to the destination region;
+@@ -14677,6 +14790,7 @@
+             }
+         }
+         if(unit_is_at_move_target(u)){
++            if (game_st.retail_parity224 && has_order_ai223(u) && home != u->position) set_guard_home224(u, u->position);
+             stop_unit(u);
+             set_unit_order(u,get_order_type(has_order_ai223(u) ? Orders::Guard : Orders::PlayerGuard));
+             return;
+@@ -14689,6 +14803,18 @@
+ 	// flags: AI targeting and scripted Kill/Remove actions retain their meaning.
+ 	virtual bool cheat_damage_immune(const unit_t*) const { return false; }
+ 
++	bool start_personal_cloak(unit_t* u) {
++		const tech_type_t* tech = nullptr;
++		if (unit_is_ghost(u) || unit_is(u, UnitTypes::Hero_Infested_Kerrigan)) tech = get_tech_type(TechTypes::Personnel_Cloaking);
++		else if (unit_is_wraith(u)) tech = get_tech_type(TechTypes::Cloaking_Field);
++		if (!tech || !unit_can_use_tech(u, tech) || unit_cloak_active151(u) || u_requires_detector(u)) return false;
++		const auto cost = fp8::integer(tech->energy_cost);
++		if (u->energy < cost) return false;
++		u->energy -= cost;
++		set_secondary_order(u, get_order_type(Orders::Cloak));
++		return true;
++	}
++
+ 	void on_unit_damage(unit_t* u, unit_t* source_unit, bool reveal_source) {
+ 		if (!source_unit || source_unit->owner == u->owner) return;
+ 		u->last_attacking_player = source_unit->owner;
+@@ -14707,10 +14833,16 @@
+ 				on_hit_aoe_change_target(n, source_unit);
+ 			}
+ 		}
++		if (game_st.retail_parity224 && retail_computer_orders223() && u->owner < 8 &&
++			st.players[u->owner].controller == player_t::controller_computer_game) {
++			if (unit_is(u, UnitTypes::Zerg_Lurker) && !u_burrowed(u) && u->order_type->id != Orders::Burrowing)
++				set_unit_order(u, get_order_type(Orders::Burrowing));
++			else start_personal_cloak(u);
++		}
+ 		on_scenario_attack(u, source_unit);
+ 	}
+ 
+-    virtual void on_broodling_created223(unit_t*) {}
++    virtual void assign_created_military(unit_t*) {}
+     virtual void on_combat_passenger_death223(unit_t*) {}
+ 
+     void credit_unit_kill(const unit_t* source, const unit_t* victim, bool weapon_kill = true) {
+@@ -15060,7 +15192,7 @@
+ 					finish_building_unit(broodling);
+ 					complete_unit(broodling);
+ 					set_remove_timer(broodling);
+-                    if (game_st.retail_parity223) on_broodling_created223(broodling);
++                    if (game_st.retail_parity223) assign_created_military(broodling);
+ 				} else display_last_error_for_player(source_unit->owner);
+ 			};
+ 			xy pos = target->sprite->position - xy(2, 2);
+@@ -15133,7 +15265,7 @@
+ 			if (u_invincible(target)) continue;
+ 			if (u_burrowed(target)) continue;
+ 			plague_unit(target);
+-			if (source_unit && target->hp > 1_fp8) on_combat_damage(target, source_unit->owner);
++			if (!game_st.retail_parity224 && source_unit && target->hp > 1_fp8) on_combat_damage(target, source_unit->owner);
+ 			if (source_unit) on_unit_damage(target, source_unit, true);
+ 		}
+ 	}
+@@ -15661,7 +15793,7 @@
+ 			if (b->bullet_owner_unit) {
+ 				u_set_status_flag(b->bullet_owner_unit, unit_t::status_flag_lifetime_expired);
+ 				b->bullet_owner_unit->user_action_flags |= 4;
+-				kill_unit(b->bullet_owner_unit);
++				kill_unit(b->bullet_owner_unit, !game_st.retail_parity224);
+ 			}
+ 			break;
+ 		case weapon_type_t::bullet_type_attack_target_pos:
+@@ -17352,7 +17484,7 @@
+ 		if (!unit_is_carrier(u)) return;
+ 		for (auto i = u->carrier.inside_units.begin(); i != u->carrier.inside_units.end();) {
+ 			unit_t* n = &*i++;
+-			kill_unit(n);
++			kill_unit(n, !game_st.retail_parity224);
+ 		}
+ 		for (auto i = u->carrier.outside_units.begin(); i != u->carrier.outside_units.end();) {
+ 			unit_t* n = &*i++;
+@@ -17371,7 +17503,7 @@
+ 		} else if (unit_is_reaver(u)) {
+ 			for (auto i = u->reaver.inside_units.begin(); i != u->reaver.inside_units.end();) {
+ 				unit_t* n = &*i++;
+-				kill_unit(n);
++				kill_unit(n, !game_st.retail_parity224);
+ 			}
+ 			for (auto i = u->reaver.outside_units.begin(); i != u->reaver.outside_units.end();) {
+ 				unit_t* n = &*i++;
+@@ -17423,7 +17555,7 @@
+ 				break;
+ 			case UnitTypes::Terran_Nuclear_Silo:
+ 				if (u->building.silo.nuke) {
+-					kill_unit(u->building.silo.nuke);
++					kill_unit(u->building.silo.nuke, !game_st.retail_parity224);
+ 					u->building.silo.nuke = nullptr;
+ 				}
+ 				break;
+@@ -17433,7 +17565,9 @@
+                         if (unit_is(silo,UnitTypes::Terran_Nuclear_Silo) && silo->building.silo.nuke==u) silo->building.silo={};
+                 }
+ 				if (u->connected_unit && unit_is(u->connected_unit, UnitTypes::Terran_Nuclear_Silo)) {
+-					u->connected_unit->building.silo = {};
++                    // A script can replace a training missile while its build is still cancellable.
++                    auto& silo = u->connected_unit->building.silo;
++                    if (!game_st.retail_parity224 || silo.nuke == u) silo = {};
+ 					u->connected_unit = nullptr;
+ 				}
+ 				break;
+@@ -17453,7 +17587,7 @@
+ 					unit_t* exit = u->building.nydus.exit;
+ 					u->building.nydus.exit = nullptr;
+ 					exit->building.nydus.exit = nullptr;
+-					kill_unit(exit);
++					kill_unit(exit, !game_st.retail_parity224);
+ 				}
+ 				break;
+ 			default:
+@@ -20657,6 +20791,7 @@
+ 			return nullptr;
+ 		}
+ 		complete_unit(u);
++        if (game_st.retail_parity224) on_trigger_create224(u);
+ 
+ 		if (spreads_creep) add_creep_provider(u);
+ 		if (ut_addon(u)) set_unit_owner(u, 11, false);
+@@ -20754,14 +20889,14 @@
+ 		return true;
+ 	}
+ 
+-	bool trigger_unit_pred(int owner, const unit_t* u, int player, int uid) const {
+-		if (unit_provides_space(u)) {
++	bool trigger_unit_pred(int owner, const unit_t* u, int player, int uid, bool match_carrier_owner = false) const {
++		if (unit_provides_space(u) && (!match_carrier_owner || trigger_players_pred(owner,player,u->owner))) {
+ 			for (unit_t* n : loaded_units(u)) {
+-				if (trigger_unit_pred(owner, n, player, uid)) return true;
++				if (trigger_unit_pred(owner, n, player, uid, match_carrier_owner)) return true;
+ 			}
+ 		}
+ 		if (ut_worker(u) && u->worker.powerup) {
+-			if (trigger_unit_pred(owner, u->worker.powerup, player, uid)) return true;
++			if (trigger_unit_pred(owner, u->worker.powerup, player, uid, match_carrier_owner)) return true;
+ 		}
+ 
+         return trigger_unit_self_pred(owner, u, player, uid);
+@@ -20975,53 +21110,36 @@
+ 				}
+ 			}
+ 			return true;
+-		case 25: // remove unit at location
+-			//for (int p : trigger_players(owner, a.group_n)) {
+-			if (true) {
+-				int uid = a.extra_n;
+-				int removed = 0;
+-				std::function<void(unit_t*, bool)> proc = [&](unit_t* u, bool additional) {
+-					if (!additional && !unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) return;
+-
+-					if (unit_provides_space(u)) {
+-						for (unit_t* n : loaded_units(u)) {
+-							proc(n, true);
+-						}
+-					}
+-					if (ut_worker(u) && u->worker.powerup) {
+-						proc(u->worker.powerup, true);
+-					}
+-
+-					if (ut_turret(u)) return;
+-					if (unit_dying(u)) return;
+-
+-					if (u->map_owner || !trigger_players_pred(owner, a.group_n, u->owner)) return;
+-					bool ok = false;
+-					if (uid == 229) ok = true;
+-					else if (uid == 230) {
+-						if (u->unit_type->group_flags & GroupFlags::Men) ok = true;
+-					} else if (uid == 231) {
+-						if (u->unit_type->group_flags & GroupFlags::Building) ok = true;
+-					} else if (uid == 232) {
+-						if (u->unit_type->group_flags & GroupFlags::Factory) ok = true;
+-					} else {
+-						if (unit_is(u, (UnitTypes)uid)) ok = true;
+-					}
+-					if (!ok) return;
+-                    if (!additional) ++removed;
+-					hide_unit(u);
+-					trigger_kill_unit(u);
+-
+-				};
+-				// End the spatial query before hide/remove mutates its index.
+-				a_vector<unit_t*> targets;
+-				for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) targets.push_back(u);
+-                for (unit_t* u : targets) {
++        case 25: { // Remove Unit At Location
++            if (a.location < 1 || size_t(a.location) > st.locations.size()) return true;
++            const auto& loc = st.locations[a.location - 1];
++            a_vector<unit_t*> targets;
++            for (auto* u : find_units(loc.area)) targets.push_back(u);
++            auto remove_for = [&](int player) {
++                int removed = 0;
++                std::function<void(unit_t*,bool)> remove = [&](unit_t* u, bool cargo) {
++                    if (!cargo && !unit_is_at_elevation_flags(u,loc.elevation_flags)) return;
++                    if (unit_provides_space(u)) {
++                        a_vector<unit_t*> passengers;
++                        for (auto* n : loaded_units(u)) passengers.push_back(n);
++                        for (auto* n : passengers) remove(n,true);
++                    }
++                    if (ut_worker(u) && u->worker.powerup) remove(u->worker.powerup,true);
++                    if (ut_turret(u) || !trigger_unit_self_pred(owner,u,player,a.extra_n)) return;
++                    if (!cargo) ++removed;
++                    hide_unit(u);
++                    trigger_kill_unit(u);
++                };
++                for (auto* u : targets) {
+                     if (a.num_n && removed >= a.num_n) break;
+-                    proc(u, false);
++                    remove(u,false);
+                 }
+-			}
+-			return true;
++            };
++            if (game_st.retail_parity224) {
++                for (int player : trigger_players(owner,a.group_n)) remove_for(player);
++            } else remove_for(a.group_n);
++            return true;
++        }
+ 		case 26: { // resources are unsigned dwords even though state stores their bits in int
+             auto modify = [&](int& value) {
+                 uint32_t result = uint32_t(value), amount = uint32_t(a.group2_n);
+@@ -21125,6 +21243,8 @@
+ 					if (!unit_can_receive_order(u, order, u->owner)) continue;
+ 					set_unit_order(u, order, target_pos);
+ 				}
++                if (game_st.retail_parity224 && (a.num_n == 0 || a.num_n == 2))
++                    set_guard_home224(u,target_pos);
+ 			}
+ 			return true;
+ 		case 52: { // modify resource sources, with the encoded unit-count limit
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -38,7 +38,6 @@
+ 	pcx_image dark_pcx;
+ 	pcx_image shift_pcx103;
+ 	std::array<pcx_image, 7> light_pcx;
+-	a_vector<uint8_t> nexus_blue_fire;
+ 	grp_t creep_grp;
+ 	int resource_minimap_color;
+ 	int minimap_border_color;
+@@ -313,17 +312,6 @@
+ 		img.light_pcx[i] = load_pcx_file(format("Tileset/%s/%s.pcx", tileset_name, light_names[i]));
+ 	}
+ 
+-	// pneGlow.grp uses value 40 for the unlit area around the Nexus crystals.
+-	// The final blue-fire row still tints terrain on some tilesets.
+-	const auto& blue_fire = img.light_pcx[2];
+-	img.nexus_blue_fire.clear();
+-	if (blue_fire.width == 256 && blue_fire.height == 40) {
+-		img.nexus_blue_fire = blue_fire.data;
+-		for (size_t color = 0; color != 256; ++color) {
+-			img.nexus_blue_fire[39 * 256 + color] = uint8_t(color);
+-		}
+-	}
+-
+ 	if (img.wpe.size() != 256 * 4) error("wpe size invalid (%d)", img.wpe.size());
+ 
+ 	auto get_nearest_color = [&](int r, int g, int b) {
+@@ -654,7 +642,7 @@
+ 				best_unit_size = u->unit_type->placement_size.x * u->unit_type->placement_size.y;
+ 				continue;
+ 			}
+-			if (sprite_depth_order(u->sprite) >= sprite_depth_order(best_unit->sprite)) {
++			if (sprite_pick_order224(u->sprite) >= sprite_pick_order224(best_unit->sprite)) {
+ 				if (unit_has_clickable_image_data_at(u, pos) || (u->subunit && unit_has_clickable_image_data_at(u->subunit, pos))) {
+ 					best_unit = u;
+ 					best_unit_size = u->sprite->width * u->sprite->height;
+@@ -672,6 +660,10 @@
+ 		return best_unit;
+ 	}
+ 
++    auto sprite_pick_order224(const sprite_t* sprite) const -> std::pair<uint32_t,size_t> {
++        return {sprite_depth_order(sprite), decltype(st.sprites_container)::offset_for(sprite->index)};
++    }
++
+ 	uint32_t sprite_depth_order(const sprite_t* sprite) const {
+ 		uint32_t score = 0;
+ 		score |= sprite->elevation_level;
+@@ -1247,7 +1239,8 @@
+ 	// persistent things you've explored are frozen (unit_frozen_by_fog), not hidden;
+ 	// everything else in fog vanishes. Governs rendering, selection, and sound.
+     bool unit_can_be_box_selected121(const unit_t* u) const {
+-        return u->sprite && !unit_hidden_by_fog(u) && ui_util_functions::unit_can_be_selected(u);
++        return u->sprite && !unit_hidden_by_fog(u) && !unit_frozen_by_fog(u)
++            && ui_util_functions::unit_can_be_selected(u);
+     }
+ 	bool unit_can_be_selected(const unit_t* u) const override {
+         // Point/radius selection must not reach through the local HUD. A box
+@@ -1306,7 +1299,10 @@
+         if (!source_unit && position != global_sound_position() &&
+             (position.x < 0 || position.y < 0 ||
+              position.x >= int(game_st.map_width) || position.y >= int(game_st.map_height))) return false;
+-        if (fog_player < 0) return true;
++        if (fog_player < 0) {
++            return !source_unit || !listening_to_replay223() || !game_st.retail_parity224 ||
++                (source_unit->sprite && (source_unit->sprite->visibility_flags & 0xff));
++        }
+         if (source_unit) {
+             if (source_unit->owner == fog_player && !listening_to_replay223()) return true;
+             return (source_unit->sprite->visibility_flags & (1 << fog_player)) != 0;
+@@ -1851,16 +1847,8 @@
+ 			return;
+ 		}
+ 
+-		auto blend_table = [&](size_t index) -> const a_vector<uint8_t>& {
+-			constexpr auto nexus = ImageTypes::IMAGEID_Nexus_Overlay;
+-			if (index == 2 && image->image_type->id == nexus &&
+-				image->grp == global_st.image_grp[size_t(nexus)] && !tileset_img.nexus_blue_fire.empty()) {
+-				return tileset_img.nexus_blue_fire;
+-			}
+-			return tileset_img.light_pcx.at(index).data;
+-		};
+ 		auto draw_alpha = [&](size_t index, auto remap_f) {
+-			const auto& data = blend_table(index);
++			const auto& data = tileset_img.light_pcx.at(index).data;
+ 			const uint8_t* ptr = data.data();
+ 			size_t size = data.size() / 256;
+ 			auto glow = [ptr, size, remap_f](uint8_t new_value, uint8_t old_value) {
+@@ -1896,7 +1884,7 @@
+             else if(mod==9){for(unsigned i=0;i<256;++i)o.remap[i]=i;
+                 unsigned remap=image->remap_palette104;if(remap>7)error("Unsupported image remap selector %u",remap);
+                 if (remap) {
+-                    const auto& data = blend_table(remap - 1);
++                    const auto& data = tileset_img.light_pcx.at(remap - 1).data;
+                     o.effect = 2;
+                     o.table = data.data();
+                     o.table_size = data.size();
+@@ -2070,7 +2058,8 @@
+ 
+ 	virtual bool all_private_status223() const { return fog_player < 0; }
+ 	virtual int selection_viewer() const { return fog_player; }
+-	virtual const unit_t* selection_flash_unit(const sprite_t* sprite) const { return nullptr; }
++	virtual const unit_t* selection_flash_unit(const sprite_t*, const unit_t* selected = nullptr) const { return selected; }
++    virtual bool meter_visible224(const unit_t* u) const { return u->owner == selection_viewer() || all_private_status223(); }
+ 	virtual int selection_color_offset(const unit_t* u) const {
+         return selection_owner_offset(u->owner, ut_resource(u));
+     }
+@@ -2162,13 +2151,11 @@
+ 		int offsety = sprite->sprite_type->selection_circle_vpos + selection_circle_frame.size.y / 2 + 8;
+ 
+ 		bool has_shield = u->unit_type->has_shield;
+-		bool has_energy = (u->owner == selection_viewer() || all_private_status223())
+-			&& (ut_has_energy(u) || u_hallucination(u) || unit_is(u, UnitTypes::Zerg_Broodling));
++		bool has_energy = ut_has_energy(u) || u_hallucination(u) || unit_is(u, UnitTypes::Zerg_Broodling);
+ 
+ 		int width = sprite->sprite_type->health_bar_size;
+ 		width -= (width - 1) % 3;
+ 		if (width < 19) width = 19;
+-		int orig_width = width;
+ 		int height = 5;
+ 		if (has_shield) height += 2;
+ 		if (has_energy) height += 6;
+@@ -2181,7 +2168,11 @@
+ 		int screen_x = map_pos.x - screen_pos.x;
+ 		int screen_y = map_pos.y - screen_pos.y;
+ 
+-		if (screen_x >= (int)screen_width || screen_y >= (int)screen_height) return;
++		int bottom = int(screen_height);
++#ifdef STARDROID_HD2_RUNTIME
++        if (hd2_visible_height > 0) bottom = std::min(bottom,hd2_visible_height);
++#endif
++        if (screen_x >= (int)screen_width || screen_y >= bottom) return;
+ 		if (screen_x + width <= 0 || screen_y + height <= 0) return;
+ 
+ 		auto filled_width = [&](int percent, int nominal) {
+@@ -2223,104 +2214,49 @@
+ 		const int* colors_0 = has_shield ? with_shield_colors_0 : no_shield_colors_0;
+ 		const int* colors_bg = has_shield ? with_shield_colors_bg : no_shield_colors_bg;
+ 
+-		int offset_x = 0;
+-		int offset_y = 0;
+-		if (screen_x < 0) {
+-			offset_x = -screen_x;
+-			dw = std::max(dw + screen_x, 0);
+-			shield_dw = std::max(shield_dw + screen_x, 0);
+-			energy_dw = std::max(energy_dw + screen_x, 0);
+-			width = std::max(width + screen_x, 0);
+-			screen_x = 0;
+-		}
+-		if (screen_y < 0) {
+-			offset_y = -screen_y;
+-			height += screen_y;
+-			screen_y = 0;
+-		}
+-
+-		uint8_t* dst = data + screen_y * data_pitch + screen_x;
+-
+-		width = std::min(width, (int)screen_width - screen_x);
+-		height = std::min(height, (int)screen_height - screen_y);
+-
+-		if (dw > width) dw = width;
+-		if (shield_dw > width) shield_dw = width;
+-		if (energy_dw > width) energy_dw = width;
+-
+-		int hp_height = std::min(std::max((has_shield ? 7 : 5) - offset_y, 0), height);
+-
+-		for (int i = offset_y; i < offset_y + hp_height; ++i) {
+-			int ci = hp_percent >= 66 ? colors_66[i] : hp_percent >= 33 ? colors_33[i] : colors_0[i];
+-			int c = img.hp_bar_colors.at(ci);
+-
+-			if (dw > 0) fill_indexed(dst, c, dw);
+-			if (width - dw > 0) {
+-				c = img.hp_bar_colors.at(colors_bg[i]);
+-				fill_indexed(dst + dw, c, width - dw);
+-			}
+-			dst += data_pitch;
+-		}
+-
+-		if (has_shield) {
+-			const int shield_colors[] = {18, 10, 11, 18};
+-			const int shield_colors_bg[] = {18, 16, 17, 18};
+-
+-			dst = data + screen_y * data_pitch + screen_x;
+-
+-			for (int i = offset_y; i < std::min(4, height); ++i) {
+-				int c = img.hp_bar_colors.at(shield_colors[i]);
+-
+-				if (shield_dw > 0) fill_indexed(dst, c, shield_dw);
+-				if (width - shield_dw > 0) {
+-					c = img.hp_bar_colors.at(shield_colors_bg[i]);
+-					fill_indexed(dst + shield_dw, c, width - shield_dw);
+-				}
+-				dst += data_pitch;
+-			}
+-		}
+-
+-		int energy_offset = std::max((has_shield ? 8 : 6) - offset_y, 0);
+-		int energy_begin = std::max(offset_y - (has_shield ? 8 : 6), 0);
+-		int energy_end = std::min(5, offset_y + height - (has_shield ? 8 : 6));
+-
+-		if (has_energy ) {
+-			dst = data + (screen_y + energy_offset) * data_pitch + screen_x;
+-			const int energy_colors[] = {18, 12, 13, 14, 18};
+-			for (int i = energy_begin; i < energy_end; ++i) {
+-				int c = img.hp_bar_colors.at(energy_colors[i]);
+-
+-				if (energy_dw > 0) fill_indexed(dst, c, energy_dw);
+-				if (width - energy_dw > 0) {
+-					c = img.hp_bar_colors.at(no_shield_colors_bg[i]);
+-					fill_indexed(dst + energy_dw, c, width - energy_dw);
+-				}
+-				dst += data_pitch;
+-			}
+-		}
+-
+-		dst = data + screen_y * data_pitch + screen_x;
+-		if (offset_x % 3) dst += 3 - offset_x % 3;
+-
+-		int c = img.hp_bar_colors.at(18);
+-		for (int x = 0; x < orig_width; x += 3) {
+-			if (x < offset_x || x >= offset_x + width) continue;
+-			for (int y = 0; y != hp_height; ++y) {
+-				put_indexed(dst, c);
+-				dst += data_pitch;
+-			}
+-			if (has_energy && energy_end > energy_begin) {
+-				if (energy_offset) dst += data_pitch;
+-				for (int i = energy_begin; i != energy_end; ++i) {
+-					put_indexed(dst, c);
+-					dst += data_pitch;
+-				}
+-				if (energy_offset) dst -= data_pitch;
+-				dst -= (energy_end - energy_begin) * data_pitch;
+-			}
+-			dst -= hp_height * data_pitch;
+-			dst += 3;
+-		}
++        const int left = std::max(0, -screen_x);
++        const int right = std::min(width, int(screen_width) - screen_x);
++        const int hull_height = has_shield ? 7 : 5;
++        const int* hull = hp_percent >= 66 ? colors_66 : hp_percent >= 33 ? colors_33 : colors_0;
++        const auto border = img.hp_bar_colors.at(18);
++        auto row = [&](int y, int from, int to, uint8_t color) {
++            from = std::max(left, from);
++            to = std::min(right, to);
++            if (from < to) fill_indexed(data + y * data_pitch + (screen_x + from), color, to - from);
++        };
++        auto meter = [&](int top, int rows, int filled, const int* colors, const int* empty) {
++            for (int y = 0; y < rows; ++y) {
++                row(top+y, left, filled, img.hp_bar_colors.at(colors[y]));
++                row(top+y, filled, right, img.hp_bar_colors.at(empty[y]));
++                for (int x = ((left+2)/3)*3; x < right; x += 3) row(top+y,x,x+1,border);
++            }
++        };
++        // The PC clips the combined sprite first. Each meter then starts
++        // at the clipped destination and requires its complete row count.
++        const int top = std::max(0,screen_y);
++        const int visible_rows = std::min(screen_y+height,bottom)-top;
++        if (visible_rows >= hull_height) {
++            meter(top,hull_height,dw,hull,colors_bg);
++            if (has_shield) {
++                constexpr int shield[] = {18,10,11,18}, empty[] = {18,16,17,18};
++                // 1.16.1's shield blitter advances its left origin by 2, 1, 2.
++                // A clipped left origin instead gets the ordinary vertical bars.
++                constexpr int edge[] = {0,2,3,5};
++                for (int y = 0; y < 4; ++y) {
++                    int begin = left ? left : edge[y];
++                    row(top+y,begin,shield_dw,img.hp_bar_colors.at(shield[y]));
++                    row(top+y,std::max(begin,shield_dw),right,img.hp_bar_colors.at(empty[y]));
++                    int first = ((left+2)/3)*3 + 3;
++                    for (int x = first; x < right; x += 3) row(top+y,x,x+1,border);
++                    if (!left) row(top+y,begin,begin+2,border);
++                }
++            }
++        }
++        int energy_top = top + hull_height + 1;
++        if (has_energy && meter_visible224(u) && visible_rows >= hull_height+6) {
++            constexpr int energy[] = {18,12,13,14,18};
++            meter(energy_top,5,energy_dw,energy,no_shield_colors_bg);
++        }
+ 
+ 	}
+ 
+@@ -2336,7 +2272,7 @@
+ 		}
+ 		const unit_t* draw_selection_u = current_selection_sprites_set.at(sprite->index);
+ 		const unit_t* draw_health_bars_u = draw_selection_u;
+-		if (const auto* flashing = selection_flash_unit(sprite)) draw_selection_u = flashing;
++		draw_selection_u = selection_flash_unit(sprite, draw_selection_u);
+ 		for (auto* image : ptr(reverse(sprite->images))) {
+ 			if (i_flag(image, image_t::flag_hidden)) continue;
+ 			if (draw_selection_u && image->modifier != 10) {
+@@ -2398,9 +2334,11 @@
+         snap.valid = true;
+         snap.images.clear();
+         for (const image_t* image : ptr(reverse(sprite->images))) {
+-            if (i_flag(image, image_t::flag_hidden)) continue;
++            // Retail reconstructs frozen images from their type and frame, excluding the meter and selection ring.
++            if (image->modifier == 11 || image->modifier == 13) continue;
+             snap.images.push_back(*image);
+             auto& cached = snap.images.back();
++            cached.flags &= ~image_t::flag_hidden;
+             if (cached.modifier == 12 && cached.image_type->modifier != 12) {
+                 cached.modifier = cached.image_type->modifier;
+                 cached.modifier_data1 = cached.modifier_data2 = 0;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -212,6 +212,7 @@
+     void on_cinematic_skip111(int owner) override {
+         scenario_stop_center_view111(owner);
+         const int viewer=scenario_presentation_viewer();
++        if (owner==viewer) transmission_focus_until224={};
+         if(owner==viewer)events += "216\t0\t0\t0\t0\n";
+     }
+     int scenario_elapsed_seconds() const override { return (st.current_frame - scenario_paused_frames) / 16; }
+@@ -463,12 +464,18 @@
+         const auto& loc = st.locations[a.location - 1];
+         const xy pos = (loc.area.from + loc.area.to) / 2;
+         const auto* type = get_unit_type(UnitTypes(a.extra_n));
+-        for (int p : trigger_players(owner, a.group_n)) {
+-            if (p >= 8) continue;
+-            if (unit_is_mineral_field(type) || unit_is(type, UnitTypes::Resource_Vespene_Geyser)) p = 11;
+-            // Original campaign records also encode a single creation as zero.
+-            for (int i = 0; i < std::max(1, a.num_n); ++i)
+-                if (auto* u = trigger_create_unit(type, pos, p)) apply_scenario_unit_properties(u, a.group2_n);
++        const int count = std::max(1, a.num_n); // Zero also encodes one creation.
++        auto create = [&](int player) {
++            if (player >= 8) return;
++            if (unit_is_mineral_field(type) || unit_is(type, UnitTypes::Resource_Vespene_Geyser)) player = 11;
++            if (auto* u = trigger_create_unit(type, pos, player)) apply_scenario_unit_properties(u, a.group2_n);
++        };
++        if (game_st.retail_parity224) {
++            for (int i = 0; i < count; ++i)
++                for (int player : trigger_players(owner, a.group_n)) create(player);
++        } else {
++            for (int player : trigger_players(owner, a.group_n))
++                for (int i = 0; i < count; ++i) create(player);
+         }
+     }
+ 	int sound_duration(int index) {
+@@ -626,9 +633,10 @@
+                 int count = 0;
+                 std::function<void(unit_t*, bool)> apply = [&](unit_t* u, bool additional) {
+                     if (unit_dying(u) || ut_turret(u)) return;
+-                    if (a.type == 43 && (u_hallucination(u) || u->owner != p)) return;
++                    if (a.type == 43 && (u->owner != p || (!game_st.retail_parity224 && u_hallucination(u)))) return;
+                     a_vector<unit_t*> children;
+-                    if (unit_provides_space(u)) for (auto* child : loaded_units(u)) children.push_back(child);
++                    if (unit_provides_space(u) && (a.type != 43 || !u_hallucination(u)))
++                        for (auto* child : loaded_units(u)) children.push_back(child);
+                     if (a.type == 23 && ut_worker(u) && u->worker.powerup) children.push_back(u->worker.powerup);
+                     for (auto* child : children) apply(child, true);
+                     if (!trigger_unit_self_pred(owner, u, p, a.extra_n)) return;
+@@ -662,13 +670,20 @@
+                 if(destination>st.locations.size())return 0;
+             }
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[source-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[source-1].elevation_flags))targets.push_back(u);
++            for (auto* u : find_units(st.locations[source-1].area)) {
++                if (unit_dying(u) || ut_turret(u) || !unit_is_at_elevation_flags(u,st.locations[source-1].elevation_flags)) continue;
++                const bool matches = a.type == 42 && game_st.retail_parity224
++                    ? trigger_unit_pred(owner,u,a.group_n,a.extra_n,true) : trigger_unit_self_pred(owner,u,a.group_n,a.extra_n);
++                if (matches) targets.push_back(u);
++            }
+             if(a.type==42){
+                 // Retail selects a single matching doodad, including when the
+                 // location contains multiple doors or traps of the same type.
+                 if(!targets.empty()) {
+                     auto* u=targets.front();
+-                    set_doodad_state(u,a.num_n==4||(a.num_n==6&&u_disabled(u)));
++                    if (game_st.retail_parity224 && a.num_n != 0 && a.num_n != 4 && a.num_n != 5 && a.num_n != 6) return 0;
++                    const bool toggle = a.num_n == 6 || (game_st.retail_parity224 && a.num_n == 0);
++                    set_doodad_state(u,a.num_n==4 || (toggle && (game_st.retail_parity224 ? unit_is_disabled(u) : u_disabled(u))));
+                 }
+                 return 0;
+             }
+@@ -678,16 +693,34 @@
+                     unit_is(u, UnitTypes::Resource_Vespene_Geyser) || unit_is(u, UnitTypes::Terran_Nuclear_Missile) ||
+                     unit_is(u, UnitTypes::Spell_Dark_Swarm) || (int(u->unit_type->id)>=203 && int(u->unit_type->id)<=213) ||
+                     (ut_building(u) && (u->order_type->id==Orders::BuildingLand || u->order_type->id==Orders::BuildingLiftoff)))) continue;
+-                // Grounded structures use the trigger's center directly. T4
+-                // intentionally packs its silos with overlapping collision boxes.
+-                auto place=u_grounded_building(u)
+-                    ? std::make_pair(true,restrict_move_target_to_valid_bounds(u,dest))
+-                    : find_unit_placement(u,dest,true,false);
+-                if(!place.first)continue;
+-                // Campaigns also move structures (including T4's six silos).
+-                // Keep their orders/production and refresh both old and new footprints.
++                const bool grounded = u_grounded_building(u);
++                // The spatial callback spends the quota even when the move cannot be completed.
++                if (game_st.retail_parity224) ++moved;
++                if (game_st.retail_parity224 && grounded && !u_completed(u)) continue;
++                auto place = grounded ? std::make_pair(true,restrict_move_target_to_valid_bounds(u,dest))
++                                      : find_unit_placement(u,dest,true,false);
++                if (!place.first) continue;
++                if (game_st.retail_parity224 && grounded) {
++                    const xy half = u->unit_type->placement_size / 2;
++                    xy corner = place.second - half;
++                    auto snap = [](int coordinate, int extent) {
++                        return (uint32_t(coordinate) < uint32_t(extent) ? coordinate : extent-1) & ~31;
++                    };
++                    place.second = xy(snap(corner.x,game_st.map_tile_width*32),snap(corner.y,game_st.map_tile_height*32)) + half;
++                    if (!can_place_building(u,u->owner,u->unit_type,place.second,true,true,true)) continue;
++                    if (unit_race(u) == race_t::terran) {
++                        if (u->building.addon) building_abandon_addon(u);
++                        if (ut_addon(u)) {
++                            for (auto* parent : ptr(st.player_units[u->owner])) {
++                                if (u_grounded_building(parent) && parent->building.addon == u) {
++                                    building_abandon_addon(parent);
++                                    break;
++                                }
++                            }
++                        }
++                    }
++                }
+                 const xy old_pos=u->sprite->position;
+-                const bool grounded=u_grounded_building(u);
+                 unit_finder_remove(u);
+                 if(grounded)set_unit_tiles_unoccupied(u,old_pos);
+                 if(u_flying(u))decrement_repulse_field(u);
+@@ -701,8 +734,13 @@
+                     if(unit_is(u,UnitTypes::Protoss_Pylon)&&u->building.pylon.psi_field_sprite)
+                         move_sprite(u->building.pylon.psi_field_sprite,u->sprite->position);
+                 }
+-                if(!ut_building(u)&&!unit_is_egg(u))set_unit_order(u,u->unit_type->return_to_idle);
+-                ++moved;
++                if (game_st.retail_parity224) {
++                    if (grounded && unit_race(u) == race_t::terran && ut_flying_building(u)) find_and_connect_addon(u);
++                    if (!grounded) order_done(u);
++                } else {
++                    if(!ut_building(u)&&!unit_is_egg(u))set_unit_order(u,u->unit_type->return_to_idle);
++                    ++moved;
++                }
+             }return 0;
+         }
+         if(a.type==54||a.type==55){timer_paused=a.type==54;return 0;}
+@@ -787,11 +825,18 @@
+                     if(game_st.retail_parity223 && !given)--count;
+                 }
+                 else if(a.type==49){
+-                    set_unit_hp(u,std::max(fp8::from_raw(1),u->unit_type->hitpoints*pct/100));
++                    auto hp = game_st.retail_parity224
++                        ? fp8::from_raw((uint32_t(u->unit_type->hitpoints.raw_value) * uint32_t(a.group2_n))/100u)
++                        : u->unit_type->hitpoints*pct/100;
++                    set_unit_hp(u,std::max(fp8::from_raw(1),hp));
+                     if (game_st.retail_parity223 && (u_hallucination(u)||unit_is(u,UnitTypes::Zerg_Broodling))) set_remove_timer(u);
+                 }
+                 else if(a.type==50)set_property_energy223(u,game_st.retail_parity223 ? uint32_t(a.group2_n) : uint32_t(pct));
+-                else if(u->unit_type->has_shield)set_unit_shield_points(u,fp8::integer(u->unit_type->shield_points*pct/100));
++                else if(u->unit_type->has_shield) {
++                    const uint32_t maximum = u->unit_type->shield_points;
++                    const uint32_t percent = game_st.retail_parity224 ? uint32_t(a.group2_n) : uint32_t(pct);
++                    set_unit_shield_points(u,fp8::integer(std::min(maximum,maximum*percent/100u)));
++                }
+             }return 0;
+         }
+ 
+@@ -857,6 +902,12 @@
+             objectives=scenario_objectives[owner];
+             campaign_speech_muted=scenario_speech_muted[owner];
+         }
++        // Transmission and Talking Portrait arm the same stock UI timer. Its
++        // wall-clock deadline also protects focus when a map specifies no speaker.
++        if (game_st.retail_parity224 && (a.type==7 || a.type==29)) {
++            transmission_focus_until224=std::chrono::steady_clock::now()+
++                std::chrono::milliseconds(uint32_t(a.type==7 ? duration : a.time_n));
++        }
+         if (game_st.retail_parity222 && a.type == 7 && a.location > 0 && size_t(a.location) <= st.locations.size()) {
+             // The editor specifies a unit type and location. The PC searches
+             // across all players, so an enemy speaker can be highlighted too.
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -69,6 +69,11 @@
+     bool melee_ai=false; // Derived from game setup; survives restore on this instance.
+     bool original_ai112() const { return !melee_ai || melee_ai_level==3; }
+     bool retail_ai223() const { return game_st.retail_parity223 && original_ai112(); }
++    bool retail_ai224() const { return game_st.retail_parity224 && original_ai112(); }
++    enum readiness_flag224 { secure224=1, upgrades224=2, accepted224=4 };
++    std::array<uint8_t,8> readiness224{};
++    std::array<bool,256> watched_areas224{};
++    std::array<a_vector<unit_id>,8> detached_town_units224;
+     bool retail_computer_orders223() const override { return retail_ai223(); }
+     bool custom_melee_ai112() const { return melee_ai && melee_ai_level<3; }
+     virtual bool ai_campaign_session137() const { return false; }
+@@ -210,12 +215,13 @@
+         // a neighbouring town. Geometry alone repeatedly refilled expansions
+         // whose new workers walked toward an older mineral line.
+         for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u) && (!retail_ai223()||u_completed(u))) {
++            if(ai_town_detached224(u))continue;
+             auto id=get_unit_id(u);bool assigned=false;
+             for(size_t i=0;i<=extra_towns[owner].size();++i){const auto& w=ai_town(owner,int(i)).workers;if(std::find(w.begin(),w.end(),id)!=w.end()){assigned=true;break;}}
+             if(!assigned)ai_town(owner,ai_unit_town(owner,u)).workers.push_back(id);
+         }
+     }
+-    bool ai_local(int owner,unit_t* u) { return custom_melee_ai112()||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0); }
++    bool ai_local(int owner,unit_t* u) { return !ai_town_detached224(u) && (custom_melee_ai112()||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0)); }
+     unit_t* ai_resource_target160(unit_t* worker) {
+         if(!ut_worker(worker))return nullptr;
+         auto order=worker->order_type->id;auto* commanded=worker->order_target.unit;
+@@ -937,7 +943,78 @@
+             ai_trace=format("P%d wave %d: %d units at frame %d", owner+1, a.attacks, sent, st.current_frame);
+         }
+     }
++    bool ai_town_detached224(const unit_t* u) const {
++        if(!retail_ai224() || u->owner>=8)return false;
++        const auto& units=detached_town_units224[u->owner];
++        return std::find(units.begin(),units.end(),get_unit_id(u))!=units.end();
++    }
++    void ai_detach_unit224(int owner,unit_t* unit,bool keep_detached) {
++        const auto id=get_unit_id(unit);
++        unit->military_home_region223=-1;
++        auto remove=[&](auto& list){list.erase(std::remove(list.begin(),list.end(),id),list.end());};
++        for(size_t i=0;i<=extra_towns[owner].size();++i){
++            auto& a=ai_town(owner,int(i));
++            remove(a.workers);remove(a.structures223);remove(a.attackers);
++        }
++        for(auto& group:assaults158[owner])remove(group.units);
++        for(auto& guard:resource_guards97[owner])if(guard.unit==id)guard.unit={};
++        for(auto& region:defence_regions97[owner])remove(region.defenders);
++        ai_release_lift95(owner,unit);
++        if(keep_detached && (ut_worker(unit)||is_town_structure223(unit)) && !ai_town_detached224(unit))
++            detached_town_units224[owner].push_back(id);
++    }
++    unit_t* ai_suicide_target224(unit_t* unit,bool armed) {
++        // The PC starts at the current hostile target in its owner's linked list.
++        // Otherwise it picks a random starting list, cycling to the next if needed.
++        std::array<unit_t*,8> heads{};
++        size_t count=0;
++        auto* previous=unit->order_target.unit;
++        if(previous && previous->sprite && !unit_dying(previous) && unit_target_is_enemy(unit,previous))heads[count++]=previous;
++        else for(int p=0;p<8;++p) {
++            auto& list=st.player_units[p];
++            if(!list.empty() && list.front().sprite && unit_target_is_enemy(unit,&list.front()))heads[count++]=&list.front();
++        }
++        if(!count)return nullptr;
++        const size_t start=lcg_rand(54)%count;
++        for(size_t n=0;n<count;++n) {
++            auto* head=heads[(start+n)%count];
++            bool scan=false;
++            unit_t* best=nullptr;
++            uint32_t distance=~uint32_t(0);
++            for(auto* candidate:ptr(st.player_units[head->owner])){
++                if(candidate==head)scan=true;
++                if(!scan || !candidate->sprite || unit_dying(candidate) ||
++                    (armed && !unit_can_attack_target(unit,candidate)))continue;
++                auto delta=candidate->sprite->position-unit->sprite->position;
++                const uint32_t d=uint32_t(delta.x*delta.x+delta.y*delta.y);
++                if(d<distance){distance=d;best=candidate;}
++            }
++            if(best)return best;
++        }
++        return nullptr;
++    }
+     void ai_random_suicide(int owner) {
++        if(retail_ai224()) {
++            for(auto* u:ptr(st.player_units[owner])) {
++                if(!u->sprite || unit_dying(u) || ut_turret(u) || us_hidden(u) || unit_is(u,UnitTypes::Terran_Nuclear_Missile)
++                    || unit_is(u,UnitTypes::Zerg_Larva) || unit_is_disabled(u) || (!u_can_move(u)&&!u_burrowed(u)&&!unit_is(u,UnitTypes::Terran_Siege_Tank_Siege_Mode)))continue;
++                const bool armed=unit_can_attack(u);
++                auto* target=ai_suicide_target224(u,armed);
++                if(!target)continue;
++                if(!armed)set_unit_order(u,get_order_type(Orders::Move),target->sprite->position);
++                else {
++                    if(unit_is(target,UnitTypes::Protoss_Interceptor) && target->fighter.parent)target=target->fighter.parent;
++                    if(unit_is(u,UnitTypes::Terran_Siege_Tank_Siege_Mode) && !unit_target_in_weapon_movement_range(u,target)
++                        && !find_acquire_target(u)) {
++                        set_unit_order(u,get_order_type(Orders::Unsieging));
++                        set_queued_order(u,false,get_unit_type(UnitTypes::Terran_Siege_Tank_Tank_Mode)->attack_unit,{target->position,target});
++                    } else set_unit_order(u,u->unit_type->attack_unit,target);
++                }
++                ai_detach_unit224(owner,u,true);
++                ++towns[owner].orders;
++            }
++            return;
++        }
+         // send_suicide(1), used by SuiR in Dunes of Shakuras, is a per-unit
+         // nearest-enemy order. It is not a strategic wave aimed at a base.
+         // Do not use the town's attackers set: a later SuiR must also be able
+@@ -1037,6 +1114,8 @@
+                 const town& existing=ai_town(owner,int(i));
+                 if (ut_worker(u)) {
+                     assigned=std::find(existing.workers.begin(),existing.workers.end(),id)!=existing.workers.end();
++                } else if(retail_ai224()) {
++                    assigned=std::find(existing.structures223.begin(),existing.structures223.end(),id)!=existing.structures223.end();
+                 } else assigned=existing.active && existing.center==u->position;
+                 if (assigned) break;
+             }
+@@ -1226,7 +1305,14 @@
+                 if(count<n){t.pc=at;t.wake=ai_clock+(retail_ai223()?31:8);return;}break;
+             }
+             case 11:
+-                if(melee_ai&&melee_ai_level==3){
++                if(retail_ai224()){
++                    auto& plan=region_policy112s[t.owner];
++                    if(melee_ai && plan.attack_phase==2)ai_retire_assault158(t.owner);
++                    ai_end_attack112(t.owner,false);
++                    plan.target_region=plan.staging_region=-1;
++                    plan.started=plan.last_progress=0;
++                    for(auto& region:regions112[t.owner])if(region.state==8)region.state=0;
++                } else if(melee_ai&&melee_ai_level==3){
+                     if(region_policy112s[t.owner].attack_phase==2)ai_retire_assault158(t.owner);
+                     ai_end_attack112(t.owner,region_policy112s[t.owner].attack_phase==1);
+                 }
+@@ -1240,6 +1326,15 @@
+                 {bool ready=true;for(int i=0;i<228;++i)if(a.wave[i] && ai_count(t.owner,i,true,true)<a.wave[i]+a.defence[i])ready=false;
+                 if(!ready){t.pc=at;t.wake=ai_clock+8;return;}}break;
+             case 14:
++                if(retail_ai224()) {
++                    const auto& plan=region_policy112s[t.owner];
++                    if(readiness224[t.owner]&accepted224)break;
++                    if(plan.target_region>=0) {
++                        if(ai_drop_region_state223(t.owner,plan.target_region)!=8)break;
++                    } else if(ai_attack112(t.owner) ||
++                        (melee_ai && std::none_of(wave.begin(),wave.end(),[](int n){return n>0;})))break;
++                    t.pc=at;t.wake=ai_clock+31;return;
++                }
+                 if(melee_ai&&melee_ai_level==3){
+                     // Stock scripts flush an empty first party before adding
+                     // their opening wave. That is not an indefinite wait.
+@@ -1256,11 +1351,12 @@
+                     ai_attack(t.owner);
+                 }
+                 break;
+-            case 15: if(!ai_secure112(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}break;
++            case 15: if(retail_ai224()?!(readiness224[t.owner]&secure224):!ai_secure112(t.owner)){
++                t.pc=at;t.wake=ai_clock+(retail_ai224()?31:30);return;}break;
+             case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
+                 {int n=ai_read(t,1),type=ai_read(t,2);if(!t.done)ai_defence_add96(t.owner,unsigned(op-19),n,type);}break;
+             case 27: case 28: case 29: case 30: ai_defence_clear96(t.owner,unsigned(op-27));break;
+-            case 31: {int mode=ai_read(t,1);if(retail_ai223())wave.fill(0);if(mode==1)ai_random_suicide(t.owner);else{a.center=t.pos;ai_attack(t.owner,true);}break;}
++            case 31: {int mode=ai_read(t,1);if(retail_ai223())wave.fill(0);if(mode==1)ai_random_suicide(t.owner);else{if(!retail_ai224())a.center=t.pos;ai_attack(t.owner,true);}break;}
+             case 34: region_policy112s[t.owner].default_min=uint8_t(ai_read(t,1));break;
+             case 35: request_policies112[t.owner].default_build=false;break;
+             case 54: request_policies112[t.owner].default_build=true;break;
+@@ -1290,8 +1386,12 @@
+             case 37:
+                 st.players[t.owner].controller=player_t::controller_rescue_passive;
+                 a.active=false;
+-                for(auto* u:ptr(st.player_units[t.owner]))if(u_completed(u)&&!unit_dying(u)&&!ut_turret(u)&&!u_loaded(u))
++                for(auto* u:ptr(st.player_units[t.owner])){
++                    if(!u->sprite || unit_dying(u))continue;
++                    if(retail_ai224())ai_detach_unit224(t.owner,u,false);
++                    else if(!u_completed(u)||ut_turret(u)||u_loaded(u))continue;
+                     set_unit_order(u,get_order_type(Orders::RescuePassive));
++                }
+                 if (retail_ai223()) {
+                     for(int other=0;other<12;++other)st.alliances[t.owner][other]=st.alliances[other][t.owner]=1;
+                 } else t.done=true;
+@@ -1334,7 +1434,7 @@
+             }
+             case 49: {int minutes=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&uint32_t(scenario_elapsed_seconds())>=unsigned(minutes)*60u)t.pc=dest;break;}
+             case 50: case 51: request_policies112[t.owner].farms_timing=op==51;a.supply=true;break;
+-            case 56: a.campaign=true;region_policy112s[t.owner].difficulty=1;break;
++            case 56: a.campaign=true;if(!retail_ai224())region_policy112s[t.owner].difficulty=1;break;
+             case 57: {int terran=ai_read(t,2),zerg=ai_read(t,2),protoss=ai_read(t,2);if(t.done)break;
+                 int race=ai_enemy_race97(t.owner,a.center);
+                 if(race<0)ai_fail(t,"invalid race_jump town",op);
+@@ -1364,7 +1464,7 @@
+                 }break;
+             }
+             case 71:
+-                if(!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}
++                if(retail_ai224()?!(readiness224[t.owner]&upgrades224):!ai_upgrades_started111(t.owner)){t.pc=at;t.wake=ai_clock+(st.updated_rules197?31:30);return;}
+                 break;
+             case 73: {int category=ai_read(t,1),dest=ai_read(t,2);if(!t.done&&ai_rush112(t.owner,t.pos,category))t.pc=dest;break;}
+             case 79: region_policy112s[t.owner].repeat_attacks=uint8_t(ai_read(t,1));break;
+@@ -1406,7 +1506,7 @@
+             case 77: region_policy112s[t.owner].target_expansion=true;break;
+             case 43: // transports_off: relinquish reservations, never cancel unit orders.
+                 transports_off95[t.owner]=true;
+-                for(size_t i=0;i<=extra_towns[t.owner].size();++i)ai_town(t.owner,int(i)).lifts.clear();
++                if(!retail_ai224())for(size_t i=0;i<=extra_towns[t.owner].size();++i)ai_town(t.owner,int(i)).lifts.clear();
+                 break;
+             case 44: transports_off95[t.owner]=false;break; // check_transports
+             case 85: ai_enter_transports95(t.owner,retail_ai223()?t.script_area197:square_at(t.pos,320));break;
+@@ -1432,7 +1532,7 @@
+             case 74: ai_read(t,2);break;
+             case 75: {int n=ai_read(t,1),type=ai_read(t,2);if(type<228)towns[t.owner].limits[type]=n;break;}
+             case 91:
+-                if (st.updated_rules197 && !t.has_town197) {
++                if (!retail_ai224() && st.updated_rules197 && !t.has_town197) {
+                     t.pc=at; ai_fail(t,"implode requires a town",op);
+                 } else ai_implode112(t.owner);
+                 break;
+@@ -1493,7 +1593,7 @@
+                         apply_map_unit_flags(u,1,1);
+                 }break;}
+             case 107:
+-                for(auto* u:ptr(st.player_units[t.owner]))if(unit_is(u,UnitTypes::Terran_Nuclear_Silo)&&!unit_dying(u)&&!u->building.silo.nuke){
++                for(auto* u:ptr(st.player_units[t.owner]))if(unit_is(u,UnitTypes::Terran_Nuclear_Silo)&&!unit_dying(u)&&(retail_ai224()?!u->building.silo.ready:!u->building.silo.nuke)){
+                     auto* missile_type=get_unit_type(UnitTypes::Terran_Nuclear_Missile);
+                     auto* n=game_st.retail_parity221?create_completed_unit(missile_type,u->position,t.owner):trigger_create_unit(missile_type,u->position,t.owner);
+                     if(n){hide_unit(n);n->connected_unit=u;u->building.silo.nuke=n;u->building.silo.ready=true;}break;
+@@ -1530,7 +1630,7 @@
+             case 111: {
+                 const int area=ai_read(t,1),block=ai_read(t,2);
+                 if(t.done)break;
+-                if(ai_campaign_session137())ai_watch_resource_area208(t,area,block);
++                if(retail_ai224() || ai_campaign_session137())ai_watch_resource_area208(t,area,block);
+                 else if(area<8&&st.alliances[t.owner][area])t.pc=block;
+                 break;
+             }
+@@ -1664,7 +1764,7 @@
+         return out;
+     }
+     bool ai_busy_worker(unit_t* u) {
+-        return u_loaded(u)||ai_lifting(u->owner,u)||unit_dying(u)||!ut_worker(u)||!u_completed(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)
++        return ai_town_detached224(u)||u_loaded(u)||ai_lifting(u->owner,u)||unit_dying(u)||!ut_worker(u)||!u_completed(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)
+             ||!u->build_queue.empty()||u->current_build_unit||u->order_type->id==Orders::ConstructingBuilding
+             ||u->order_type->id==Orders::Repair||u->order_type->id==Orders::MoveToRepair;
+     }
+@@ -1782,15 +1882,17 @@
+     void ai_watch_resource_area208(thread& parent,int area,int block) {
+         // allies_watch is a nonblocking expansion request. Its byte operand
+         // indexes the map's resource areas, including those beyond player 8.
+-        const auto& areas=game_st.resource_area_positions208;
++        const auto& areas=retail_ai224() && game_st.resource_area_positions208.empty()
++            ?game_st.skirmish_resource_centers223:game_st.resource_area_positions208;
+         if(area<=0||size_t(area)>areas.size())return;
++        if(retail_ai224() && watched_areas224[area])return;
+         const xy center=areas[area-1];
+         const int owner=parent.owner;
+         const race_t race=st.players[owner].race;
+         const auto depot=race==race_t::zerg?UnitTypes::Zerg_Hatchery:
+                          race==race_t::protoss?UnitTypes::Protoss_Nexus:UnitTypes::Terran_Command_Center;
+         const auto* type=get_unit_type(depot);
+-        if(!town_slot_available223(owner) || !script_slot_available223())return;
++        if(!retail_ai224() && (!town_slot_available223(owner) || !script_slot_available223()))return;
+         // A grounded building occupies the first area within the original
+         // twelve-tile ground-distance limit. Resource fields themselves do
+         // not occupy their area. A pending child reserves it before arrival.
+@@ -1804,6 +1906,24 @@
+                 &&!unit_is_mineral_field(u)&&!unit_is(u,UnitTypes::Resource_Vespene_Geyser)&&claims(u->position))return;
+             if(p<8)for(const town& existing:extra_towns[p])if(existing.pending&&claims(existing.center))return;
+         }
++        if(retail_ai224()) {
++            // Retail reserves the resource area before attempting to allocate its child.
++            watched_areas224[area]=true;
++            if(!script_slot_available223())return;
++            if(!ai_campaign_session137()) {
++                thread child=parent;
++                child.pos=center;child.script_area197={center-xy{1,1},center+xy{1,1}};
++                child.town_index=0;child.has_town197=false;child.pc=block;child.wake=ai_clock+1;
++                child.calls.clear();child.kill_state111=0;spawned.push_back(std::move(child));
++                auto& region=ai_region112(owner,int(get_region_at(center)->index));
++                if(!region.state) {
++                    region.state=4;region.flags|=1|captured224;
++                    if(ai_campaign_flag223(owner))region.flags|=valued_area222;
++                }
++                return;
++            }
++            if(!town_slot_available223(owner))return;
++        }
+         // A resource-area coordinate may fall on a mineral patch, water or a
+         // cliff. Find an actual depot footprint serving this area before asking
+         // a worker to scout it. The subsequent build still pays the normal cost.
+@@ -2687,7 +2807,7 @@
+             for(auto* near:find_units(square_at(u->position,192)))if(ai_spell_enemy(u,near)){enemy=near;break;}
+             if(!enemy)continue;
+             action_functions af(st,ai_actions);af.action_select(owner,u);
+-            if (!u->stim_timer && (unit_is_marine(u) || unit_is_firebat(u))) {
++            if (!(game_st.retail_parity224 && original_ai112()) && !u->stim_timer && (unit_is_marine(u) || unit_is_firebat(u))) {
+                 bool should_stim = u->hp > fp8::integer(30);
+                 if (game_st.updated_rules195 && !custom_melee_ai112()) {
+                     auto* target = u->order_target.unit;
+@@ -3450,6 +3570,23 @@
+         if(ai_clock%24==0)for(int p=0;p<8;++p)if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
+         if(retail_ai223() && ai_clock>=next_town_update223) {
+             town_update_owner223=(town_update_owner223+1)%8;
++            if(retail_ai224()) {
++                const int p=town_update_owner223;
++                auto& detached=detached_town_units224[p];
++                detached.erase(std::remove_if(detached.begin(),detached.end(),[&](unit_id id){
++                    auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=p;
++                }),detached.end());
++                if(st.players[p].controller==player_t::controller_computer_game && has_computer_town222(p)) {
++                    // The PC manager starts secure, then records outstanding defence demand.
++                    // Running a wait does not run the region or production manager early.
++                    const auto& defence=defence_regions97[p];
++                    const bool secure=std::none_of(defence.begin(),defence.end(),[](const defence_region97& r){
++                        return !r.requests.empty();
++                    });
++                    readiness224[p]=(secure?secure224:0) |
++                        (!ai_campaign_flag223(p) || ai_upgrades_started111(p)?upgrades224:0);
++                }
++            }
+             auto clear=[&](town& a){
+                 if(!a.active)return;
+                 if(!a.resource_area223 && !a.structures223.empty())
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -48,11 +48,11 @@
+         if(it==list.end()||it->region!=index){region_state112 r;r.region=index;it=list.insert(it,r);}
+         return *it;
+     }
+-    void on_broodling_created223(unit_t* unit) override {
++    void assign_created_military(unit_t* unit) override {
+         if (unit->owner >= 8 || st.players[unit->owner].controller != player_t::controller_computer_game) return;
+         const int index = int(get_region_at(unit->position)->index);
+         auto& region = ai_region112(unit->owner, index);
+-        if (!region.state) region.state = 1;
++        if (!region.state && unit_is(unit, UnitTypes::Zerg_Broodling)) region.state = 1;
+         unit->military_home_region223 = index;
+     }
+     bool ai_hostile112(int owner,const unit_t* u) const {
+@@ -62,7 +62,7 @@
+     }
+     // Native saved region flags. A marked empty outpost is defended once;
+     // a town with a surviving building retains its defensive status.
+-    static constexpr uint16_t valued_area222=64, engaged_area222=128, guard_region223=256, guard_depot223=512;
++    static constexpr uint16_t valued_area222=64, engaged_area222=128, guard_region223=256, guard_depot223=512, captured224=1024;
+     bool ai_valued_region222(int owner,int index) const {
+         if (!game_st.retail_parity222) return false;
+         const auto& regions=regions112[owner];
+@@ -79,7 +79,7 @@
+         // Territory is recomputed; construction requests and scout visitation
+         // survive recomputation and are serialized independently.
+         for(auto& r:regions112[owner]) {
+-            r.flags&=uint16_t(~1u);
++            if(!(retail_ai224() && (r.flags&captured224)))r.flags&=uint16_t(~1u);
+             r.state=4;
+             auto* detector=get_unit(r.detector);
+             if(!detector||unit_dying(detector)||detector->owner!=owner||detector->order_type->id!=Orders::AIPatrol)r.detector={};
+@@ -117,6 +117,20 @@
+     int ai_region_size112(xy pos,int limit) const {
+         if(!is_in_map_bounds(pos)||limit<=0)return 0;
+         auto* first=get_region_at(pos);
++        if(retail_ai224()) {
++            std::array<const regions_t::region*,625> queue{};
++            size_t read=0,write=1;queue[0]=first;
++            int total=0;
++            while(read!=write) {
++                auto* r=queue[read];read=(read+1)%queue.size();
++                total+=int(r->tile_count);
++                if(total>=limit)return limit;
++                for(auto* neighbor:r->walkable_neighbors) {
++                    queue[write]=neighbor;write=(write+1)%queue.size();
++                }
++            }
++            return total;
++        }
+         a_vector<const regions_t::region*> queue{first};a_vector<uint8_t> seen(game_st.regions.regions.size(),0);
+         seen[first->index]=1;int total=0;
+         for(size_t i=0;i<queue.size();++i) {
+@@ -190,6 +204,7 @@
+         p.attack_phase=quick?2:1;p.attack_town=active_town_owner==owner?active_town_index:0;
+         p.target=target;p.staging=staging;p.target_unit=get_unit_id(enemy);
+         p.target_region=int(get_region_at(target)->index);p.staging_region=int(get_region_at(staging)->index);
++        if(retail_ai224())readiness224[owner]|=accepted224;
+         p.started=p.last_progress=ai_clock;if(!(melee_ai&&melee_ai_level==3)||quick)++a.attacks;
+         ai_trace=format("P%d original wave %d: %d units at frame %d",owner+1,a.attacks,sent,st.current_frame);
+         return true;
+@@ -338,10 +353,45 @@
+         } else for(auto& n:ai_town(owner).wave)n=std::min(200,n*multiplier);
+     }
+     void ai_capture_regions112(int owner) {
++        if(retail_ai224()){
++            const auto& map=game_st.regions.regions;
++            const bool campaign=ai_campaign_flag223(owner);
++            // The second pass skips large source regions. Destinations still include all sizes.
++            for(int pass=0;pass!=2;++pass) {
++                a_vector<uint8_t> frontier(map.size(),0);
++                for(auto& region:regions112[owner]) {
++                    if(region.region<=0)continue;
++                    const auto& src=map[region.region];
++                    if(pass && src.tile_count>10)continue;
++                    region.flags&=~(1|captured224);
++                    if(campaign)region.flags&=~(valued_area222|engaged_area222);
++                    if(region.state<=3)continue;
++                    for(auto* n:src.walkable_neighbors)frontier[n->index]=1;
++                }
++                for(size_t i=1;i<frontier.size();++i)if(frontier[i]) {
++                    auto& dst=ai_region112(owner,int(i));
++                    if(dst.state==0) {
++                        dst.state=4;dst.flags|=1|captured224;
++                        if(campaign)dst.flags|=valued_area222;
++                    }
++                }
++            }
++            return;
++        }
+         for(auto& r:regions112[owner])r.flags&=uint16_t(~32u);
+         ai_refresh_regions112(owner);
+     }
+     void ai_implode112(int owner) {
++        if(retail_ai224()) {
++            for(size_t i=1;i<game_st.regions.regions.size();++i) {
++                if(ai_drop_region_state223(owner,int(i))>3)continue;
++                int count=0;
++                for(auto* n:game_st.regions.regions[i].walkable_neighbors)
++                    if(ai_drop_region_state223(owner,int(n->index))<=3 && ++count>1)break;
++                if(count<=1)ai_region112(owner,int(i)).state=4;
++            }
++            return;
++        }
+         ai_refresh_regions112(owner);
+         for(auto& r:regions112[owner])if(r.state<=3) {
+             int adjacent=0;for(auto* n:game_st.regions.regions[r.region].walkable_neighbors)
+@@ -349,7 +399,15 @@
+             if(adjacent<=1){r.state=4;r.flags|=32;}
+         }
+     }
+-    bool scenario_ai_guard_home112(unit_t* u,xy& home) override {
++    void set_guard_home224(unit_t* u, xy home) override {
++        if (u->owner >= 8) return;
++        const auto id = get_unit_id(u);
++        for (auto& guard : resource_guards97[u->owner]) if (guard.unit == id) {
++            guard.home = home;
++            return;
++        }
++    }
++    bool scenario_ai_guard_home112(const unit_t* u,xy& home) const override {
+         if(u->owner>=8)return false;
+         auto id=get_unit_id(u);
+         for(const auto& guard:resource_guards97[u->owner])if(guard.unit==id){home=guard.home;return true;}
+@@ -402,7 +460,8 @@
+         if(best>=0){auto& r=ai_region112(owner,best);r.flags|=4;r.last_scouted=ai_clock;set_unit_move_target(u,ai_region_center112(best));}
+         return true;
+     }
+-    void ai_validate_regions112() const {
++    void ai_validate_regions112() const { ai_validate_regions112(game_st.retail_parity224); }
++    void ai_validate_regions112(bool captured_regions_allowed) const {
+         const size_t limit=game_st.regions.regions.size();
+         for(int owner=0;owner<8;++owner) {
+             const auto& p=region_policy112s[owner];
+@@ -415,7 +474,7 @@
+             if(regions112[owner].size()>limit)throw std::runtime_error("Invalid saved AI region count");
+             int previous=-1;a_vector<unit_id> detectors;
+             for(const auto& r:regions112[owner]) {
+-                if(r.region<=previous||size_t(r.region)>=limit||r.state>9||(r.flags&~uint16_t(55|valued_area222|engaged_area222|guard_region223|guard_depot223))||((r.flags&engaged_area222)&&!(r.flags&valued_area222))||r.last_scouted<0)throw std::runtime_error("Invalid saved AI region");
++                if(r.region<=previous||size_t(r.region)>=limit||r.state>9||(r.flags&~uint16_t(55|valued_area222|engaged_area222|guard_region223|guard_depot223|(captured_regions_allowed?captured224:0)))||((r.flags&engaged_area222)&&!(r.flags&valued_area222))||r.last_scouted<0)throw std::runtime_error("Invalid saved AI region");
+                 previous=r.region;if(r.detector.raw_value)detectors.push_back(r.detector);
+             }
+             std::sort(detectors.begin(),detectors.end(),[](unit_id a,unit_id b){return a.raw_value<b.raw_value;});
+--- a/web/campaign_requests112.h
++++ b/web/campaign_requests112.h
+@@ -320,10 +320,15 @@
+     }
+     void ai_request_static_defences112(int owner,bool bunker) {
+         ai_refresh_regions112(owner);
++        std::set<int> occupied;
++        if(bunker && retail_ai224())for(auto* asset:ptr(st.player_units[owner]))
++            if(asset->sprite && !unit_dying(asset) && !us_hidden(asset) && (ut_worker(asset)||ut_building(asset)))
++                occupied.insert(int(get_region_at(asset->position)->index));
+         int count=0;const int type=bunker?125:124,flag=bunker?2:16,limit=bunker?3:6;
+         for(auto& r:regions112[owner]) {
+             if(!(r.flags&1)||!game_st.regions.regions[size_t(r.region)].walkable()
+                 ||ai_region_has_building112(owner,r.region,type))continue;
++            if(bunker && retail_ai224() && !occupied.count(r.region))continue;
+             r.flags|=flag;if(++count==limit)break;
+         }
+     }
+--- a/web/campaign_towns223.h
++++ b/web/campaign_towns223.h
+@@ -4,6 +4,7 @@
+     return (ut_building(u) && type!=188) || type==35 || type==36 || type==42;
+ }
+ void ai_attach_town_unit223(int owner,town& destination,unit_t* unit) {
++    if(ai_town_detached224(unit))return;
+     const bool worker=ut_worker(unit);
+     if(!worker&&!is_town_structure223(unit))return;
+     const auto id=get_unit_id(unit);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -177,11 +177,11 @@
+     void select(const uint32_t* ids,size_t n) {begin(200);u8(int(n));for(size_t i=0;i<n;++i)u32(ids[i]);end();}
+ 
+ 	void build(Orders o, UnitTypes t, int tx, int ty) { begin(12); u8((int)o); u16(tx); u16(ty); u16((int)t); end(); }
+-	void default_order(xy pos, uint32_t target, bool q) {
+-        bool classic=target==0;begin(classic?20:203);u16(pos.x);u16(pos.y);if(classic)u16(0);else u32(target); u16((int)UnitTypes::None); u8(q ? 1 : 0); end();
++	void default_order(xy pos, uint32_t target, bool q, UnitTypes remembered = UnitTypes::None) {
++        bool classic=target==0;begin(classic?20:203);u16(pos.x);u16(pos.y);if(classic)u16(0);else u32(target); u16((int)remembered); u8(q ? 1 : 0); end();
+ 	}
+-	void order(Orders o, xy pos, uint32_t target, bool q) {
+-        bool classic=target==0;begin(classic?21:204);u16(pos.x);u16(pos.y);if(classic)u16(0);else u32(target); u16((int)UnitTypes::None); u8((int)o); u8(q ? 1 : 0); end();
++	void order(Orders o, xy pos, uint32_t target, bool q, UnitTypes remembered = UnitTypes::None) {
++        bool classic=target==0;begin(classic?21:204);u16(pos.x);u16(pos.y);if(classic)u16(0);else u32(target); u16((int)remembered); u8((int)o); u8(q ? 1 : 0); end();
+ 	}
+ 	void bare(int op) { begin(op); end(); }                         // 49 cancel research, 51 cancel upgrade, 54 stim
+ 	void queued(int op, bool q) { begin(op); u8(q ? 1 : 0); end(); } // 26 stop, 43 hold, 38 siege, 37 unsiege
+@@ -421,11 +421,42 @@
+     int production_portrait() const {
+         return std::chrono::steady_clock::now()<notice_portrait_until223?ready_portrait_type:-1;
+     }
++    std::chrono::steady_clock::time_point transmission_focus_until224{};
++    bool transmission_focus224() const {
++        return std::chrono::steady_clock::now() < transmission_focus_until224;
++    }
++    void unit_notice224(const unit_t* speaker, int sound) {
++        if (transmission_focus224()) return;
++        notice_portrait223(speaker, sound);
++        have_last_event = true;
++        last_event_pos = speaker->sprite->position;
++        add_minimap_sweep223(last_event_pos, 0);
++        const auto id=get_unit_id(speaker).raw_value;
++        minimap_blinks223.erase(id);
++        notice_dot_until224[id] = st.current_frame + 8;
++    }
++    void on_trigger_create224(unit_t* unit) override {
++        if (unit->owner == my_player)
++            announced[get_unit_id(unit).raw_value] = completion_type_key(unit->unit_type->id);
++    }
++    void on_construction_notice224(unit_t* builder, unit_t* building, const unit_type_t* result) override {
++        if (builder->owner != my_player || spectator || listening_to_replay223()) return;
++        announced[get_unit_id(building).raw_value] = completion_type_key(result->id);
++        const auto race=unit_race(builder);
++        const int sound = race!=race_t::terran ? 135 : unit_is(builder,UnitTypes::Terran_SCV) ? 136 : 126;
++        ++ready_notifications;
++        last_ready_sound = sound;
++        last_ready_type = int(result->id);
++        if ((sound_flags223 & 1) && (race==race_t::terran || race==race_t::zerg))
++            play_sound_impl151(sound,builder->sprite->position,builder,false,-1,nullptr,true,99);
++        unit_notice224(builder,sound);
++    }
+     void unit_ready223(unit_t* unit,int sound) {
+         if (listening_to_replay223() || unit_speech_muted())return;
+         if ((sound_flags223 & 1) && sound>=0)
+             play_sound_impl151(sound,unit->sprite->position,unit,false,-1,nullptr,true,99);
+-        if (!ut_building(unit)) notice_portrait223(unit,sound);
++        if (game_st.retail_parity224) unit_notice224(unit,sound);
++        else if (!ut_building(unit)) notice_portrait223(unit,sound);
+     }
+ 	bool events_seeded = false;                   // first poll seeds silently (no startup spam)
+ 	// System message log (eliminations, later chat), shown as fading lines top-left.
+@@ -720,11 +751,11 @@
+ 	bw_cmd cmds{outgoing};
+ 
+ 	void cmd_build(Orders o, const unit_type_t* t, int tx, int ty) { cmds.build(o, t->id, tx, ty); }
+-	void cmd_default_order(xy pos, unit_t* target, bool q) {
+-		cmds.default_order(pos, get_unit_id(target).raw_value, q);
++	void cmd_default_order(xy pos, unit_t* target, bool q, UnitTypes remembered = UnitTypes::None) {
++		cmds.default_order(pos, get_unit_id(target).raw_value, q, remembered);
+ 	}
+-	void cmd_order(Orders o, xy pos, unit_t* target, bool q) {
+-		cmds.order(o, pos, get_unit_id(target).raw_value, q);
++	void cmd_order(Orders o, xy pos, unit_t* target, bool q, UnitTypes remembered = UnitTypes::None) {
++		cmds.order(o, pos, get_unit_id(target).raw_value, q, remembered);
+ 	}
+ 	void cmd_liftoff(xy pos) { cmds.liftoff(pos); }
+ 	void cmd_bare(int opcode) { cmds.bare(opcode); }
+@@ -806,7 +837,7 @@
+     }
+ 
+     void on_addon_order_accepted(unit_t* builder, const unit_type_t* addon) override {
+-        if (!builder || builder->owner != my_player || spectator || unit_speech_muted()
++        if (!builder || builder->owner != my_player || spectator || listening_to_replay223() || (!game_st.retail_parity224 && unit_speech_muted())
+             || st.players[builder->owner].controller != player_t::controller_occupied) return;
+         // Use the same original race construction cue as worker placement.
+         play_sound(4 + int(unit_race(addon)), global_sound_position(), nullptr, false);
+@@ -835,10 +866,10 @@
+ 
+     // An order ends the same-unit selection sequence, even when its voice is suppressed.
+     void play_order_ack(unit_t* u) {
+-        if (unit_speech_muted() || !(sound_flags223 & 2)) return;
++        if (unit_speech_muted() || (!game_st.retail_parity224 && !(sound_flags223 & 2))) return;
+         ack_unit = {};
+         ack_count = 0;
+-        if (!u || u->owner != my_player || unit_is_disabled(u)) return;
++        if (!(sound_flags223 & 2) || !u || u->owner != my_player || unit_is_disabled(u)) return;
+         play_unit_ack(u, u->unit_type->first_yes_sound, u->unit_type->last_yes_sound);
+     }
+ 
+@@ -935,7 +966,11 @@
+                 || unit_is_mineral_field(selected) || unit_is(selected, UnitTypes::Resource_Vespene_Geyser))) u=selected;
+         }
+ 		if (!u || !(get_unit_id(u)==selection_speaker223))selection_talking_until223={};
+-        if (!u) { ack_unit = {}; ack_count = 0; refresh_card(); return; }
++        if (!u) {
++            if (!game_st.retail_parity224 || !unit_speech_muted()) { ack_unit={}; ack_count=0; }
++            refresh_card();
++            return;
++        }
+ 		// Like the original: selecting a building with a rally waypoint pops the ground
+ 		// marker there, so you can see where its units will gather. (Same real-rally test
+ 		// as draw_order_lines: a set point that isn't just the building itself.)
+@@ -943,7 +978,8 @@
+             const xy r = u->building.rally.pos;
+             if (r != xy() && r != u->sprite->position && !flash_remembered_at223(r)) show_marker(r);
+ 		}
+-        bool same = current_selection.size() == 1 && get_unit_id(u) == ack_unit;
++        if (game_st.retail_parity224 && unit_speech_muted()) { refresh_card(); return; }
++        bool same = (game_st.retail_parity224 || current_selection.size() == 1) && get_unit_id(u) == ack_unit;
+         if (!same) { ack_unit = get_unit_id(u); ack_count = 0; }
+         const auto now = std::chrono::steady_clock::now();
+         // Retail's ten-tick selection debounce. Suppressed/inaudible clicks
+@@ -962,8 +998,12 @@
+             }
+         }
+         if (ut_building(u)) ack_count = 0;
+-        if (!(sound_flags223 & (ut_building(u) ? 4 : 2))) { refresh_card(); return; }
+-        last_selection_ack = now;last_selection_tick223=event_tick;
++        const bool responses = sound_flags223 & (ut_building(u) ? 4 : 2);
++        if (responses || game_st.retail_parity224) {
++            last_selection_ack = now;
++            last_selection_tick223 = event_tick;
++        }
++        if (!responses) { refresh_card(); return; }
+         bool played;
+         const int status_sound = selection_status_sound(u);
+         // Once the final annoyed line has played, the next ordinary response
+@@ -2262,7 +2302,7 @@
+ 		// Refineries report gas here; Assimilator shields belong in the life readout.
+ 		if (sel->unit_type->has_shield && (!ut_resource(sel)||full_panel96))
+ 			stat2 = format("Shields %d/%d", sel->shield_points.integer_part(), sel->unit_type->shield_points);
+-		else if (ut_resource(sel)&&!full_panel96)
++		else if (ut_resource(sel) && !full_panel96 && (!unit_is_refinery(sel) || spectator || sel->owner == my_player))
+ 			stat2 = format("%s %d", unit_is_mineral_field(sel) ? "Minerals" : "Gas", sel->building.resource.resource_count);
+ 		// Energy for casters and energy buildings (Comsat, Nuclear Silo…); shown alongside
+ 		// shields for the Protoss casters that have both.
+@@ -2378,18 +2418,28 @@
+ 		// Keep refinery life/armor (and Assimilator shields) available to the
+ 		// native HUD; only raw minerals/geysers omit the building details.
+ 		if (!u || panel96==3 || (!panel96&&((ut_resource(u)&&!unit_is_refinery(u))||ut_powerup(u)||unit_is_special_beacon(u)||unit_is_critter(u)))) return "";
+-		int ri = (int)unit_race(u), supplied = u_completed(u) ? u->unit_type->supply_provided.raw_value / 2 : 0;
+-        // Neutral doodads have no race supply array.
+-        if (ri < 0 || ri >= 3) ri = 0;
+-		bool cargo = false;
+-		if (unit_provides_space(u)) for (auto* passenger : loaded_units(u)) { (void)passenger; cargo = true; break; }
+-		details_text = format("%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",u->kill_count,
+-			u->unit_type->has_shield ? u->shield_points.integer_part() : -1,
+-			u->unit_type->shield_points,
+-            (spectator || u->owner == my_player) ? unit_status_energy(u) : -1,unit_status_max_energy(u),panel96?int(panel96==2):(ut_building(u)?1:0),
+-			unit_can_detect(u) && !u_hallucination(u) ? 1 : 0, supplied,
+-			st.supply_used[u->owner][ri].raw_value / 2,
+-			std::min<int>(max_supply95(u->owner,ri).raw_value / 2,available_supply(u->owner,ri).raw_value / 2),ri,cargo ? 1 : 0);
++        const bool private_stats = spectator || playback100.active || u->owner == my_player;
++        const bool building_panel = panel96 ? panel96 == 2 : ut_building(u);
++        const bool hidden_hallucination = u_hallucination(u) && private_stats;
++        const int race = int(unit_race(u));
++        const int ri = race >= 0 && race < 3 ? race : 0;
++        const int supplied = private_stats && race == ri && u_completed(u)
++            ? hud_supply224(u->unit_type->supply_provided) : 0;
++        bool cargo = false;
++        if (private_stats && unit_provides_space(u))
++            for (auto* passenger : loaded_units(u)) { (void)passenger; cargo = true; break; }
++        const bool kills = !building_panel && !unit_is(u, UnitTypes::Zerg_Scourge)
++            && !unit_is(u, UnitTypes::Zerg_Infested_Terran)
++            && (!hidden_hallucination || playback100.active)
++            && (u->kill_count || unit_can_attack(u));
++        details_text = format("%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
++            u->kill_count, u->unit_type->has_shield ? u->shield_points.integer_part() : -1,
++            u->unit_type->shield_points, private_stats ? unit_status_energy(u) : -1, unit_status_max_energy(u),
++            int(building_panel), int(unit_can_detect(u) && !u_hallucination(u)), supplied,
++            supplied ? hud_supply224(st.supply_used[u->owner][ri]) : 0,
++            supplied ? hud_available_supply224(u->owner, ri) : 0, ri, int(cargo),
++            supplied ? hud_supply224(max_supply95(u->owner, ri)) : 0, int(kills));
++        if ((building_panel && !private_stats) || hidden_hallucination) return details_text.c_str();
+ 		auto weapon = [&](const weapon_type_t* w, int hits) {
+ 			if (!w) return;
+ 			int level = player_upgrade_level(u->owner,w->damage_upgrade);
+@@ -2421,6 +2471,14 @@
+ 			details_text += format("\nammo\t%d\t%d\t%d\t%d\t1\t0",int(fighter->id),
+ 			    int(reaver ? unit_scarab_count(u) : unit_interceptor_count(u)),w ? w->damage_amount : 0,w ? level*w->damage_bonus : 0);
+ 		}
++        if (unit_is_vulture(u)
++            && unit_can_use_tech(u, get_tech_type(TechTypes::Spider_Mines), u->owner)) {
++            details_text += format("\ncount\t%d\t%d\t0\t0\t1\t0", int(UnitTypes::Terran_Vulture_Spider_Mine),
++                int(unit_spider_mine_count(u)));
++        }
++        if (unit_is(u, UnitTypes::Terran_Nuclear_Silo))
++            details_text += format("\ncount\t%d\t%d\t0\t0\t1\t0", int(UnitTypes::Terran_Nuclear_Missile),
++                int(u->building.silo.nuke != nullptr));
+ 		return details_text.c_str();
+ 	}
+ 
+@@ -2499,24 +2557,41 @@
+ 	}
+ 
+     // Keep the four legacy fields, then append each race's independent supply.
++    static int hud_supply224(fp1 amount) {
++        const int64_t raw = amount.raw_value;
++        return int(raw / 2 + (raw > 0 && (raw & 1)));
++    }
++    int hud_available_supply224(int owner, int race) const {
++        return hud_supply224(std::min(max_supply95(owner, race), available_supply(owner, race)));
++    }
+     const char* resources() {
+-        int p=my_player,ri=int(my_race);
+-        if(observer159){p=observer_owner159();ri=int(st.players[p].race);}
+-        else if (spectator) if (auto* u=primary_selected();u&&u->owner<8) {p=u->owner;ri=int(unit_race(u));}
+-        if(ri<0||ri>2)ri=int(my_race);
+-        resources_text=format("%d\t%d\t%d\t%d",int(st.current_minerals[p]),int(st.current_gas[p]),
+-            st.supply_used[p][ri].raw_value/2,std::min<int>(max_supply95(p,ri).raw_value/2,available_supply(p,ri).raw_value/2));
+-        int active=1<<ri;
+-        for(auto* u:ptr(st.player_units[p]))if(!unit_dying(u)&&!ut_turret(u)) {
+-            int race=int(unit_race(u));if(race>=0&&race<3)active|=1<<race;
+-        }
+-        resources_text+=format("\t%d",active);
+-        for(int race=0;race<3;++race)resources_text+=format("\t%d\t%d",st.supply_used[p][race].raw_value/2,
+-            std::min<int>(max_supply95(p,race).raw_value/2,available_supply(p,race).raw_value/2));
++        int owner = my_player;
++        if (playback100.active) {
++            auto* selected = current_selection.empty() ? nullptr : get_unit(current_selection.front());
++            if (!selected || selected->owner == 11) return "";
++            owner = selected->owner;
++        } else if (observer159) owner = observer_owner159();
++        else if (spectator) {
++            if (auto* selected = primary_selected(); selected && selected->owner < 8) owner = selected->owner;
++        }
++        int ri = int(st.players[owner].race);
++        if (ri < 0 || ri >= 3) ri = unsigned(my_race) < 3 ? int(my_race) : 0;
++        resources_text = format("%u\t%u\t%d\t%d", unsigned(st.current_minerals[owner]), unsigned(st.current_gas[owner]),
++            hud_supply224(st.supply_used[owner][ri]), hud_available_supply224(owner, ri));
++        int mask = 0;
++        for (int race = 0; race < 3; ++race)
++            if (available_supply(owner, race) != fp1::zero()) mask |= 1 << race;
++        resources_text += format("\t%d", mask);
++        for (int race = 0; race < 3; ++race) resources_text += format("\t%d\t%d",
++            hud_supply224(st.supply_used[owner][race]), hud_available_supply224(owner, race));
++        resources_text += format("\t%d", owner);
+         return resources_text.c_str();
+     }
+     const char* cargo_status() {
+-        cargo_text.clear();auto* u=primary_selected();if(!u||!unit_provides_space(u)||eud96_unit_panel96(u)==3)return cargo_text.c_str();
++        cargo_text.clear();
++        auto* u = playback100.active && current_selection.size() == 1
++            ? get_unit(current_selection.front()) : primary_selected();
++        if (!u || !unit_provides_space(u) || eud96_unit_panel96(u)==3) return cargo_text.c_str();
+         for(auto* passenger:loaded_units(u)) {
+             int space=passenger->unit_type->space_required;
+             int frame=u_hallucination(passenger)?31:ut_hero(passenger)?19:u->parasite_flags?25:13;
+@@ -2831,7 +2906,8 @@
+         int sound=(upgrade?131:123)+r;
+         ++technology_notifications;
+         if (sound>=0) play_sound(sound,global_sound_position(),nullptr,false);
+-        notice_portrait223(u,sound);
++        if (game_st.retail_parity224) unit_notice224(u,sound);
++        else notice_portrait223(u,sound);
+     }
+     void poll_advisor() {
+         // A save from before build 223 may still contain queued announcements.
+@@ -2885,9 +2961,11 @@
+ 		}
+ 	}
+ 	// Blink a unit's minimap dot, as the original does for completions and hits.
+-    a_unordered_map<uint32_t,int> minimap_blinks223;
++    a_unordered_map<uint32_t,int> minimap_blinks223, notice_dot_until224;
+     void blink_attacked_unit223(unit_t* unit) {
+-        minimap_blinks223[get_unit_id(unit).raw_value]=st.current_frame+20;
++        const auto id=get_unit_id(unit).raw_value;
++        notice_dot_until224.erase(id);
++        minimap_blinks223[id]=st.current_frame+20;
+     }
+     bool add_minimap_sweep223(xy pos,int kind) {
+         if(alerts.size()>=16)return false;
+@@ -3114,6 +3192,7 @@
+ 	}
+ 
+ 	bool all_private_status223() const override { return spectator || playback100.active; }
++    bool meter_visible224(const unit_t* u) const override { return playback100.active ? u->owner == my_player : ui_functions::meter_visible224(u); }
+ 	int selection_viewer() const override { return spectator ? fog_player : my_player; }
+ 	struct rescue_flash { unit_id id; int start; bool transmission = false; int duration = 45; };
+ 	a_unordered_map<size_t,rescue_flash> rescue_flashes;
+@@ -3129,7 +3208,7 @@
+         auto it = fog_flashes223.find(fog_key223(seen));
+         return it != fog_flashes223.end() && blink223(st.current_frame-it->second,31);
+     }
+-    bool flash_remembered_at223(xy pos) {
++    bool flash_remembered_at223(xy pos, UnitTypes* type = nullptr) {
+         const fog_appearance* hit = nullptr;
+         auto test = [&](const fog_snapshot_t& snap) {
+             if (!snap.valid || !snap.observed.unit_type || snap.observed.viewer != fog_player) return;
+@@ -3148,6 +3227,7 @@
+             for (const auto& item : detached_fog223) test(item.second);
+         }
+         if (!hit) return false;
++        if (type) *type = hit->unit_type->id;
+         fog_flashes223[fog_key223(*hit)] = st.current_frame;
+         return true;
+     }
+@@ -3158,12 +3238,14 @@
+ 		announced[get_unit_id(u).raw_value] = completion_type_key(u->unit_type->id);
+ 		last_life[get_unit_id(u).raw_value] = u->hp.ceil().integer_part() + u->shield_points.integer_part();
+ 	}
+-	const unit_t* selection_flash_unit(const sprite_t* sprite) const override {
++	const unit_t* selection_flash_unit(const sprite_t* sprite, const unit_t* selected = nullptr) const override {
+ 		auto it=rescue_flashes.find(sprite->index);
+-		if(it==rescue_flashes.end())return nullptr;
+-		const auto* u = get_unit(it->second.id);
+-        return u && u->sprite == sprite && flash_visible223(u)
+-            && blink223(st.current_frame-it->second.start,it->second.duration) ? u : nullptr;
++		if (it == rescue_flashes.end()) return selected;
++        const auto& flash = it->second;
++        const auto* u = get_unit(flash.id);
++        const int elapsed = st.current_frame - flash.start;
++        if (!u || u->sprite != sprite || !flash_visible223(u) || elapsed < 0 || elapsed >= flash.duration) return selected;
++        return blink223(elapsed,flash.duration) ? u : nullptr;
+     }
+     int rescue_notifications = 0, last_rescue_sound = -1;
+ 	void on_units_rescued(int old_owner,int new_owner,race_t race) override {
+@@ -3216,9 +3298,11 @@
+             if (elapsed < 0 || elapsed >= 31) it = fog_flashes223.erase(it);
+             else ++it;
+         }
+-        for(auto it=minimap_blinks223.begin();it!=minimap_blinks223.end();) {
+-            if(it->second<=st.current_frame || !get_unit(unit_id(it->first)))it=minimap_blinks223.erase(it);
+-            else ++it;
++        for(auto* dots:{&minimap_blinks223,&notice_dot_until224}){
++            for(auto it=dots->begin();it!=dots->end();) {
++                if(it->second<=st.current_frame || !get_unit(unit_id(it->first)))it=dots->erase(it);
++                else ++it;
++            }
+         }
+         ++event_tick;
+ 		if (alert_cooldown > 0) --alert_cooldown;
+@@ -3239,12 +3323,14 @@
+ 				auto previous = announced.find(id);
+ 				bool fresh = previous == announced.end() || completion_type_key(UnitTypes(previous->second)) != completion_type_key(u->unit_type->id);
+ 				announced[id] = completion_type_key(u->unit_type->id);
+-				if (fresh && !seeding && announces_ready(u)) {
++				const bool explicit_construction = game_st.retail_parity224 && ut_building(u) &&
++                    (unit_race(u)==race_t::terran || unit_race(u)==race_t::zerg);
++                if (fresh && !seeding && !explicit_construction && announces_ready(u)) {
+ 					last_ready_type = int(u->unit_type->id); last_ready_sound = ready_sound_for(u);
+ 					++ready_notifications;
+ 					// Production completion is a global acknowledgement, including offscreen units.
+                     unit_ready223(u,last_ready_sound);
+-					ping_minimap(u, 0);
++					if (!game_st.retail_parity224) ping_minimap(u, 0);
+ 				}
+ 			}
+ 			int life = u->hp.ceil().integer_part() + u->shield_points.integer_part();
+@@ -3512,9 +3598,39 @@
+ 		return true;
+ 	}
+ 
+-	void issue_target(xy pos) {
+-		unit_t* target = select_get_unit_at(pos);
+-        if(pending_targ==T_LOAD)if(auto* transport=primary_selected()) {
++    void issue_default224(xy pos, bool from_minimap) {
++        if (spectator || playback100.active) return;
++        auto* primary = primary_selected();
++        if (!primary || primary->owner != my_player) return;
++        auto* target = from_minimap ? nullptr : select_get_unit_at(pos);
++        if (target == primary && current_selection.size() == 1 && !(u_grounded_building(primary) && unit_is_factory(primary))) return;
++        bool eligible = false, can_target_ground = false;
++        for (auto id : current_selection) {
++            auto* u = get_unit(id);
++            if (!u || u->owner != my_player || unit_dying(u) || u_loaded(u)) continue;
++            auto action = default_action(u);
++            can_target_ground |= action >= 1 && action <= 6 && action != 3;
++            // Retail scans ground targeting separately from command eligibility.
++            if (!action || unit_is_disabled(u) || (u_burrowed(u) && !unit_is(u,UnitTypes::Zerg_Lurker))) continue;
++            auto order = u->order_type->id;
++            if ((order == Orders::ConstructingBuilding && unit_is(u,UnitTypes::Terran_SCV)) ||
++                (order == Orders::NukeTrack && unit_is_ghost(u)) ||
++                (order == Orders::CompletingArchonSummon && unit_is(u,UnitTypes::Protoss_Archon))) continue;
++            eligible = true;
++        }
++        if (!eligible || (!target && !can_target_ground)) return;
++        UnitTypes remembered = UnitTypes::None;
++        if (target) flash_target(target);
++        else if (from_minimap || !flash_remembered_at223(pos,&remembered)) show_marker(pos);
++        sync_selection();
++        cmd_default_order(pos,target,key_shift(),remembered);
++        play_order_ack(primary);
++    }
++
++	void issue_target(xy pos, bool from_minimap = false) {
++        unit_t* target = from_minimap ? nullptr : select_get_unit_at(pos);
++        UnitTypes remembered = UnitTypes::None;
++        if(!from_minimap && pending_targ==T_LOAD)if(auto* transport=primary_selected()) {
+             // Aircraft can visually cover the passenger being picked. A Load
+             // cursor targets eligible ground units underneath that aircraft.
+             auto eligible=[&](unit_t* u){return u!=transport&&u->owner==my_player&&!ut_building(u)&&!u_flying(u)
+@@ -3533,22 +3649,22 @@
+ 		// A unit target gets only the target flash; the ground circle is for ground orders
+ 		// (matches the right-click path — both at once looked wrong on attack clicks).
+ 		if (target && pending_targ != T_PATROL) flash_target(target);
+-		else if (!flash_remembered_at223(pos)) show_marker(pos);
++		else if (from_minimap || !flash_remembered_at223(pos,&remembered)) show_marker(pos);
+ 		sync_selection();
+ 		bool q = key_shift();
+ 		switch (pending_targ) {
+ 		// A unit target force-attacks it (AttackDefault → the unit's attack_unit); a-move to
+ 		// ground uses AttackMove directly. AttackDefault + no target resolves to the unit's
+ 		// attack_move, which is Guard for workers (they'd stand still) — AttackMove moves them.
+-		case T_ATTACK: cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):pending_tower_attack97?(target?Orders::TowerAttack:Orders::TowerGuard):(target?Orders::AttackDefault:Orders::AttackMove), pos, target, q); break;
++		case T_ATTACK: cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):pending_tower_attack97?(target?Orders::TowerAttack:Orders::TowerGuard):(target?Orders::AttackDefault:Orders::AttackMove), pos, target, q, remembered); break;
+ 		// Move onto a unit follows it (any unit — chasing an enemy without attacking
+ 		// is the classic use), as in the original.
+-		case T_MOVE:   cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):target ? Orders::Follow : Orders::Move, pos, target, q); break;
++		case T_MOVE:   cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):target ? Orders::Follow : Orders::Move, pos, target, q, remembered); break;
+ 		case T_PATROL: cmd_order(Orders::Patrol, pos, nullptr, q); break;
+-		case T_GATHER: cmd_default_order(pos, target, q); break;
+-		case T_REPAIR: cmd_order(Orders::Repair, pos, target, q); break;
+-		case T_RALLY:  cmd_order(target ? Orders::RallyPointUnit : Orders::RallyPointTile, pos, target, false); break;
+-		case T_SPELL:  cmd_order(pending_spell_order, pos, pending_spell_unit ? target : nullptr, (game_st.match_options113&8u)&&q); break;
++		case T_GATHER: cmd_default_order(pos, target, q, remembered); break;
++		case T_REPAIR: cmd_order(Orders::Repair, pos, target, q, remembered); break;
++		case T_RALLY:  cmd_order(target ? Orders::RallyPointUnit : Orders::RallyPointTile, pos, target, false, remembered); break;
++		case T_SPELL:  cmd_order(pending_spell_order, pos, pending_spell_unit ? target : nullptr, (game_st.match_options113&8u)&&q, pending_spell_unit ? remembered : UnitTypes::None); break;
+         case T_UNLOAD: cmd_order(Orders::MoveUnload,pos,nullptr,q); break;
+         case T_LOAD:
+             if (auto* transport=primary_selected(); transport && target && target!=transport
+@@ -3661,11 +3777,17 @@
+     int landing_error_sound(bool interrupted) const {
+         return find_sound(interrupted ? "TAdErr03" : "TAdErr04");
+     }
++    void placement_notice224(const unit_t* unit,int sound) {
++        if (game_st.retail_parity224 && unit) {
++            if (sound >= 0) play_sound_impl151(sound,unit->sprite->position,unit,false,-1,nullptr,true,99);
++            unit_notice224(unit,sound);
++        } else if (sound >= 0) play_sound(sound,global_sound_position(),nullptr,false);
++    }
+     void on_landing_interrupted(unit_t* u) override {
+-        if (u->owner!=my_player || spectator) return;
++        if (u->owner!=my_player || spectator || (game_st.retail_parity224 && listening_to_replay223())) return;
+         error_text=stat_name(862);++error_seq;
+         int sound=landing_error_sound(true);
+-        if (sound>=0) play_sound(sound,global_sound_position(),nullptr,false);
++        placement_notice224(u,sound);
+     }
+     int placement_error_sound(int index) {
+         int race=int(primary_selected()?unit_race(primary_selected()):my_race);
+@@ -3681,13 +3803,13 @@
+         } else {
+             error_text = stat_name(message - 1);
+             ++error_seq;
+-            play_sound(0xa2 + int(unit_race(worker)), global_sound_position(), nullptr, false);
++            placement_notice224(worker,0xa2 + int(unit_race(worker)));
+         }
+     }
+     void raise_placement_error(int index) {
+         error_text=stat_name(index);++error_seq;
+         int sound=placement_error_sound(index);
+-        if (sound>=0) play_sound(sound,global_sound_position(),nullptr,false);
++        placement_notice224(primary_selected(),sound);
+     }
+ 
+ 	// Precompute the two tint tables (built once): each maps a source palette
+@@ -4209,7 +4331,7 @@
+ 	static const int PING_HALF = 8;      // the landed box is a fixed 17 px square
+ 	void draw_minimap_pixels(uint8_t* data, size_t data_pitch, rect area, bool viewport = true) override {
+ 		ui_functions::draw_minimap_pixels(data, data_pitch, area, viewport);
+-		if (alerts.empty() && minimap_blinks223.empty())return;
++		if (alerts.empty() && minimap_blinks223.empty() && notice_dot_until224.empty())return;
+ 		size_t mw = area.to.x - area.from.x, mh = area.to.y - area.from.y;
+ 		size_t tw = game_st.map_tile_width, th = game_st.map_tile_height;
+ 		if (!mw || !mh || area.from == area.to) return;
+@@ -4225,19 +4347,23 @@
+ 			if (r.from.x >= r.to.x || r.from.y >= r.to.y) return;
+ 			fill_rectangle(data, data_pitch, r, c);
+ 		};
+-		auto draw_unit_blink = [&](unit_t* unit, int elapsed) {
++		auto draw_unit_blink = [&](unit_t* unit, int elapsed, bool completion=false) {
+             if (!unit || !unit->sprite || !unit_visble_on_minimap(unit) || unit_hidden_by_fog(unit)) return;
+             xy size = unit->unit_type->placement_size / 32;
+             if (ut_building(unit)) size = {std::min(size.x, 4), std::min(size.y, 4)};
+             const int width = std::max(1, std::max(2, size.x) * int(mw) / int(tw));
+             const int height = std::max(1, std::max(2, size.y) * int(mh) / int(th));
+-            const xy from = mini(unit->sprite->position - unit->unit_type->placement_size / 2);
+-            unsigned row = unsigned(st.players[unit->owner].color);
++            const xy tile = (unit->sprite->position - unit->unit_type->placement_size / 2) / 32;
++            const xy from = mini(tile*32);
++            unsigned row = completion ? 17 : unsigned(st.players[unit->owner].color);
+             if (row >= 19) row = 0;
+             fill({from,from+xy(width,height)},img.blink_colors[8*row+(elapsed/8)%8]);
+         };
+         for(const auto& blink:minimap_blinks223)
+             draw_unit_blink(get_unit(unit_id(blink.first)),std::max(0,20+st.current_frame-blink.second));
++        // The original alternates the normal minimap dot with color row 17.
++        if ((st.current_frame & 1)==0) for(const auto& blink:notice_dot_until224)
++            draw_unit_blink(get_unit(unit_id(blink.first)),8*std::clamp(8+st.current_frame-blink.second,0,7),true);
+         for(const auto& a:alerts) {
+             int t=ALERT_TTL-a.ttl;
+             if(a.unit.raw_value)draw_unit_blink(get_unit(a.unit),t);
+@@ -4380,6 +4506,7 @@
+ 	// Local UI only: draw the original four-piece Psi sprite below units, without
+ 	// changing simulation visibility or leaking an enemy Pylon through fog.
+ 	void draw_psi_fields(uint8_t* data, size_t pitch) override {
++        if (playback100.active) return;
+ 		bool placing = pending_build && unit_race(pending_build) == race_t::protoss;
+         bool selected = std::any_of(current_selection.begin(), current_selection.end(), [&](auto id) {
+             auto* u = get_unit(id);
+@@ -4799,8 +4926,9 @@
+ 			if (pending_build) { place_pending(e.mouse_x, e.mouse_y); refresh_card(); return true; }
+ 			if (targeting) {
+ 				xy p;
+-				if (!minimap_point(e.mouse_x, e.mouse_y, p)) p = screen_to_map(e.mouse_x, e.mouse_y);
+-				issue_target(p); targeting = false; return true;
++				bool mini = minimap_point(e.mouse_x,e.mouse_y,p);
++                if (!mini) p = screen_to_map(e.mouse_x,e.mouse_y);
++                issue_target(p, mini); targeting = false; return true;
+ 			}
+ 			return false;   // base handles drag-selection / minimap camera moves
+ 		}
+@@ -4811,21 +4939,9 @@
+ 			}
+ 			if (current_selection.empty()) return false;   // let base pan
+ 			xy map_pos;
+-			unit_t* target = nullptr;
+-			if (minimap_point(e.mouse_x, e.mouse_y, map_pos)) {
+-				// From the minimap: a position order (no unit sits under a minimap pixel).
+-			} else {
+-				map_pos = screen_to_map(e.mouse_x, e.mouse_y);
+-				target = select_get_unit_at(map_pos);
+-				if (target && unit_hidden_by_fog(target)) target = nullptr;   // right-click through fog = move
+-			}
+-			// On a unit, only the target flash blinks; the ground marker is for moves.
+-			if (target) flash_target(target);
+-			else if (!flash_remembered_at223(map_pos)) show_marker(map_pos);
+-			sync_selection();
+-			cmd_default_order(map_pos, target, key_shift());
+-			if (unit_t* u = primary_selected())
+-				play_order_ack(u);
++            bool mini = minimap_point(e.mouse_x,e.mouse_y,map_pos);
++            if (!mini) map_pos = screen_to_map(e.mouse_x,e.mouse_y);
++            issue_default224(map_pos,mini);
+ 			return true;
+ 		}
+ 		if (e.type == ev::type_key_down && (e.scancode == 41 || e.sym == 27)) {   // Escape

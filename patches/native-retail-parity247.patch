@@ -1,0 +1,409 @@
+--- a/actions.h
++++ b/actions.h
+@@ -24,7 +24,18 @@
+     return true;
+ }
+ 
++// PC selection history is separate from the ten writable control groups.
++// Use generation-bearing IDs so a destroyed unit cannot select its replacement.
++struct selection_history247 {
++	struct record {
++		static_vector<unit_id,12> units{};
++		uint16_t turn = 0;
++	};
++	std::array<std::array<record,8>,8> players{};
++};
++
+ struct action_state {
++	selection_history247 history247;
+ 	action_state() = default;
+ 	action_state(const action_state&) = delete;
+ 	action_state(action_state&&) = default;
+@@ -52,6 +63,7 @@
+ 		}
+ 	}
+ 	r.control_groups = action_st.control_groups;
++	r.history247 = action_st.history247;
+ 	return r;
+ }
+ 
+@@ -304,6 +316,28 @@
+ 		return retval;
+ 	}
+ 
++	bool pc_history_enabled247() const {
++		return game_st.tournament247;
++	}
++
++	void remember_selection247(int owner, bool recalled = false) {
++		if (!pc_history_enabled247()) return;
++		auto& selected = action_st.selection.at(owner);
++		if (!recalled && selected.size() < 2) return;
++		auto& records = action_st.history247.players.at(owner);
++		auto* oldest = &records.back();
++		// A tie is resolved in descending record order. Turn stamps wrap
++		// at 16 bits in the desktop command handler.
++		for (size_t i = records.size()-1; i != 0; --i)
++			if (records[i-1].turn < oldest->turn) oldest = &records[i-1];
++		oldest->units.clear();
++		for (auto* u : selected) {
++			if (u->owner != owner) break;
++			oldest->units.push_back(get_unit_id(u));
++		}
++		oldest->turn = uint16_t(st.current_frame + 1);
++	}
++
+ 	template<typename units_T>
+ 	bool action_select(int owner, units_T&& units) {
+ 		auto& selection = action_st.selection.at(owner);
+@@ -322,6 +356,7 @@
+ 				}
+ 			}
+ 		}
++		remember_selection247(owner);
+ 		return retval;
+ 	}
+ 
+@@ -347,6 +382,7 @@
+ 				}
+ 			}
+ 		}
++		remember_selection247(owner);
+ 		return retval;
+ 	}
+ 
+@@ -357,9 +393,10 @@
+ 	template<typename units_T>
+ 	bool action_deselect(int owner, units_T&& units) {
+ 		auto& selection = action_st.selection.at(owner);
+-		bool retval = false;
++		bool retval = false, resolved = false;
+ 		for (unit_t* u : units) {
+ 			if (u) {
++				resolved = true;
+ 				auto i = std::find(selection.begin(), selection.end(), u);
+ 				if (i != selection.end()) {
+ 					selection.erase(i);
+@@ -367,6 +404,7 @@
+ 				}
+ 			}
+ 		}
++		if (resolved) remember_selection247(owner);
+ 		return retval;
+ 	}
+ 
+@@ -691,6 +729,13 @@
+ 		// it must also interrupt the walk to the site. Otherwise PlaceBuilding
+ 		// eventually dereferences an empty queue and terminates the simulation.
+ 		if (ut_worker(u) && !ut_building(u)) {
++			// A PC CancelTrain command is distinct from cancelling the
++			// building or ordering the worker to stop.
++			if (game_st.tournament247 && slot==0 &&
++				(u->order_type->id==Orders::PlaceBuilding || u->order_type->id==Orders::PlaceProtossBuilding)) {
++				cancel_build_queue(u, slot);
++				return true;
++			}
+ 			if (u_order_not_interruptible(u) || u_iscript_nobrk(u)) return false;
+ 			cancel_build_queue(u);
+ 			while (!u->order_queue.empty()) remove_queued_order(u, &u->order_queue.front());
+@@ -724,10 +769,19 @@
+ 	}
+ 
+ 	bool action_control_group(int owner, size_t group_n, int subaction) {
+-		if (group_n >= 10) return false;
++		if (group_n >= 10) {
++			if (subaction != 1 || group_n >= 18 || !pc_history_enabled247()) return false;
++			auto& record = action_st.history247.players.at(owner).at(group_n-10);
++			if (!control_group_prefix109(record.units)) return false;
++			record.turn = uint16_t(st.current_frame + 1);
++			return collect_control_group109(owner,record.units,action_st.selection.at(owner));
++		}
+ 		bool retval = false;
+ 		if (subaction == 1) {
+-			retval=collect_control_group109(owner,action_st.control_groups.at(owner).at(group_n),action_st.selection.at(owner));
++			auto& group = action_st.control_groups.at(owner).at(group_n);
++			if (!control_group_prefix109(group)) return false;
++			retval=collect_control_group109(owner,group,action_st.selection.at(owner));
++			remember_selection247(owner, true);
+ 		} else if (subaction == 0 || subaction == 2) {
+ 			auto& group = action_st.control_groups.at(owner).at(group_n);
+ 			if (subaction == 0) {
+@@ -1237,7 +1291,6 @@
+ 	bool read_action_control_group(int owner, reader_T&& r) {
+ 		int subaction = r.template get<uint8_t>();
+ 		size_t group_n = r.template get<uint8_t>();
+-		if (group_n > 10) return false;
+ 		return action_control_group(owner, group_n, subaction);
+ 	}
+ 
+@@ -1472,7 +1525,12 @@
+         if (!tag || tag == 65535u) return nullptr;
+         const unsigned bits = replay_unit_tags159 == 1 ? 11 : 13;
+         const unsigned field = tag & ((1u << bits) - 1);
+-        if (!field || field > (replay_unit_tags159 == 1 ? 1700u : 3400u)) error("Invalid modern replay unit tag");
++        if (!field || field > (replay_unit_tags159 == 1 ? 1700u : 3400u)) {
++            // The validated modern PC stream can contain stale, unresolvable
++            // handles. Never translate these into a container index.
++            if (replay_unit_tags159 == 2 && game_st.tournament247) return nullptr;
++            error("Invalid modern replay unit tag");
++        }
+         // Preserve StarDroid's stable legacy indices while following SC:R's
+         // physical allocation order: slot zero, then slots 3399 down to one.
+         const unsigned index = replay_unit_tags159 == 1 ? field - 1 : field == 1 ? 0 : field >= 1702 ? field - 1701 : field + 1698;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -227,6 +227,7 @@
+ 	bool retail_parity244 = true;
+ 	bool retail_parity245 = true;
+     bool retail_parity246 = true;
++    bool retail_parity247 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -235,6 +236,8 @@
+     bool remastered_replay159 = false;
+     bool remastered_scv159 = false;
+     bool retail_morph_motion203 = false;
++    unit_type_t canceled_site247{};
++    bool tournament247 = false; // Build 13515 PC recordings only.
+     bool pc_commands246 = false; // PC recording or live PC LAN, neither supports game saves.
+     bool team_game = false;
+     // Immutable custom/multiplayer setup. Campaigns retain zero/classic rules.
+@@ -3724,7 +3727,11 @@
+ 		int old_owner = u->owner;
+ 		bool any_upgrades_granted = false;
+ 		auto grant_tech = [&](TechTypes id) {
+-			if (!player_has_researched(new_owner, id) && (!game_st.retail_parity221 || player_has_researched(old_owner, id))) {
++			// In the 13515 playback profile a captured Drone conveys Burrowing.
++            // Keep 1.16.1 dependent on the prior owner's actual research.
++            const bool drone_grant = game_st.tournament247 && id == TechTypes::Burrowing
++                && unit_is(u, UnitTypes::Zerg_Drone);
++            if (!player_has_researched(new_owner, id) && (!game_st.retail_parity221 || drone_grant || player_has_researched(old_owner, id))) {
+ 				st.tech_researched[new_owner][id] = true;
+ 			}
+ 		};
+@@ -5239,7 +5246,7 @@
+ 
+ 	void order_PlaceBuilding(unit_t* u) {
+ 		// A canceled/stale placement is recoverable; never abort the whole game.
+-		if (u->build_queue.empty()) {
++		if (u->build_queue.empty() && !game_st.tournament247) {
+ 			set_unit_order(u, get_order_type(Orders::Stop), {});
+ 			return;
+ 		}
+@@ -5252,10 +5259,13 @@
+ 			u->order_state = 1;
+ 		} else if (u->order_state == 1) {
+ 			if (unit_is_at_move_target(u)) {
+-				const unit_type_t* unit_type = u->build_queue.front();
++				const unit_type_t* unit_type = u->build_queue.empty() ?
++                    &game_st.canceled_site247 : u->build_queue.front();
+ 				auto can_build = [&]() {
+ 					if (u_immovable(u)) return false;
+ 					if (xy_length(to_xy_fp8(u->order_target.pos) - u->exact_position).integer_part() > 128) return false;
++					if (unit_type == &game_st.canceled_site247)
++                        return is_in_map_bounds(unit_type, u->order_target.pos);
+ 					if (!can_afford_site224(u, unit_type)) return false;
+ 					if (!site_still_open224(u, unit_type, u->order_target.pos, false)) return false;
+ 					return true;
+@@ -6978,6 +6988,10 @@
+             && u->order_type->id == Orders::ZergBirth;
+     }
+ 
++    bool stock_rules247() const {
++        return game_st.retail_parity247 && stock_rules246();
++    }
++
+     bool stock_rules246() const {
+         return game_st.retail_parity246 && stock_rules245();
+     }
+@@ -7386,8 +7400,12 @@
+ 				u->order_target.unit = u;
+ 				sprite_run_anim(u->sprite, iscript_anims::SpecialState1);
+ 				u->order_state = 6;
+-			}
+-		} else if (u->order_state == 6) {
++				// Modern replays consume a synchronous action-done signal
++				// on arrival. Classic checks it on the following order tick.
++				if (!game_st.tournament247) return;
++			}
++		}
++		if (u->order_state == 6) {
+ 			if (u->order_signal & 1) {
+ 				u->order_signal &= ~1;
+ 				u->user_action_flags |= 4;
+@@ -8135,8 +8153,9 @@
+ 			set_next_target_waypoint(u, u->order_target.pos);
+ 			u->order_state = 1;
+ 		} else if (u->order_state == 1 || u->order_state == 2) {
+-			if (u->build_queue.empty()) error("order_PlaceProtossBuilding: empty build queue");
+-			const unit_type_t* build_type = u->build_queue.front();
++			if (u->build_queue.empty() && !game_st.tournament247) error("order_PlaceProtossBuilding: empty build queue");
++			const unit_type_t* build_type = u->build_queue.empty() ?
++                &game_st.canceled_site247 : u->build_queue.front();
+ 			if (u->order_state == 2 && u_movement_flag(u, 2)) return;
+ 			int d = 70;
+ 			if (unit_is(build_type, UnitTypes::Protoss_Assimilator)) d += 18;
+@@ -8147,6 +8166,8 @@
+ 					u->order_state = 2;
+ 				} else {
+ 					auto can_build = [&]() {
++						if (build_type == &game_st.canceled_site247)
++                            return is_in_map_bounds(build_type, u->order_target.pos);
+ 						if (!can_afford_site224(u, build_type)) return false;
+ 						if (!site_still_open224(u, build_type, u->order_target.pos, false)) return false;
+ 						return true;
+@@ -8408,7 +8429,9 @@
+ 
+ 				xy target_pos = target->sprite->position;
+ 				move_unit(target, u->sprite->position);
+-				auto r = find_unit_placement(target, u->sprite->position, false);
++				// Recall moves the actor before searching. The PC search sees
++                // the actor's new bounds until the later detach operation.
++                auto r = find_unit_placement(target, u->sprite->position, false, true, stock_rules247());
+ 				if (!r.first) {
+ 					move_unit(target, target_pos);
+ 					continue;
+@@ -8990,6 +9013,8 @@
+ 			break;
+ 		case Orders::SelfDestructing:
+ 			order_SelfDestructing(u);
++            // The 13515 Scarab retains the newly issued Die countdown.
++            if (game_st.tournament247 && unit_is(u, UnitTypes::Protoss_Scarab)) return;
+ 			break;
+ 		case Orders::Critter:
+ 			order_Critter(u);
+@@ -13890,7 +13915,7 @@
+ 
+ 		st.prev_bullet_source_unit = nullptr;
+ 		u_set_movement_flag(u, 8);
+-		cooldown = get_modified_weapon_cooldown(u, weapon) + (lcg_rand(12) & 3) - 1;
++		cooldown = get_modified_weapon_cooldown(u, weapon) + (lcg_rand(stock_rules247() ? 13 : 12) & 3) - 1;
+ 		u->ground_weapon_cooldown = cooldown;
+ 		u->air_weapon_cooldown = cooldown;
+ 		sprite_run_anim(u->sprite, anim);
+@@ -15026,6 +15051,13 @@
+ 		if (from == to) return true;
+ 		if (owner >= 8) return true;
+ 		if (from->group_index != to->group_index) return false;
++		// The immediate-neighbor test includes the non-walkable suffix.
++		// Two regions can touch across a seam yet share a component via
++		// another route. Region zero is excluded from the suffix.
++		if (stock_rules247() && to != &game_st.regions.regions.front()) {
++			for (auto* neighbor : from->non_walkable_neighbors)
++				if (neighbor == to) return true;
++		}
+ 		for (auto* r : to->walkable_neighbors) {
+ 			if (r == from) return true;
+ 			if (r->group_index == from->group_index) return true;
+@@ -15254,8 +15286,13 @@
+             // enters Die through its order, without the lifetime-expired flag.
+             const bool mine = stock_rules246() && unit_is(u, UnitTypes::Terran_Vulture_Spider_Mine)
+                            && (u->order_signal & 1);
++            // The Drone and the new Extractor occupy separate slots. A
++            // projectile already aimed at the Drone can still hit it here.
++            const bool extractor = stock_rules247() && unit_is(u, UnitTypes::Zerg_Drone)
++                                && (u->user_action_flags & 4) && !u->build_queue.empty()
++                                && unit_is(u->build_queue.front(), UnitTypes::Zerg_Extractor);
+             const bool pending = stock_rules245() && unit_dying(u) && !unit_dead(u)
+-                              && (mine || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
++                              && (mine || extractor || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
+             cancel_damaged_building223(u, source_unit);
+             if ((unit_dying(u) && !pending) || u->unit_type != before || u->hp == 0_fp8) return;
+         }
+@@ -15568,9 +15605,10 @@
+ 			auto spawn = [&](xy& pos) {
+                 if (game_st.retail_parity223) {
+                     if (!unit_type_can_fit_at(broodling_type, pos)) {
+-                        // The placement search is relative to the caster. Its result must also fit the ground unit.
++                        // The 13515 command uses the caster's successful fallback
++                        // directly. Classic keeps the ground fit check.
+                         auto result = find_unit_placement(source_unit, pos, {pos-xy(32,32), pos+xy(32,32)}, false);
+-                        if (!result.first || !unit_type_can_fit_at(broodling_type, result.second)) return;
++                        if (!result.first || (!game_st.tournament247 && !unit_type_can_fit_at(broodling_type, result.second))) return;
+                         pos = result.second;
+                     }
+                 } else if (!unit_type_can_fit_at(broodling_type, target->sprite->position)) {
+@@ -16976,10 +17014,16 @@
+         // PC 4D84D3 replaces walking even for a zero attack entry. A
+         // still-running walk script would issue another MOVE after stopping.
+         if (!animation_pc) {
++            // An unfinished tower can enter attack and then return to
++            // idle while the warp anchor is still its main image. Both
++            // missing entries restart the fallback, cancelling pending turns.
++            const bool empty_return247 = stock_rules247() &&
++                image->image_type->id == ImageTypes::IMAGEID_Warp_Anchor &&
++                (new_anim == GndAttkToIdle || new_anim == AirAttkToIdle);
+             if (!stock_rules245() || !global_st.empty_attack245 || !iscript_unit ||
+                 !iscript_unit->sprite || image != iscript_unit->sprite->main_image ||
+                 iscript_unit->flingy_movement_type != 2 ||
+-                (new_anim != GndAttkInit && new_anim != AirAttkInit &&
++                (!empty_return247 && new_anim != GndAttkInit && new_anim != AirAttkInit &&
+                  new_anim != GndAttkRpt && new_anim != AirAttkRpt)) return true;
+             animation_pc = global_st.empty_attack245;
+         }
+@@ -17911,6 +17955,10 @@
+ 			u->hp_construction_rate = (u->unit_type->hitpoints - u->unit_type->hitpoints / 10 + fp8::from_raw(u->unit_type->build_time) - 1_fp8) / u->unit_type->build_time;
+ 			if (u->hp_construction_rate == 0_fp8) u->hp_construction_rate = 1_fp8;
+ 		}
++		if (u->unit_type == &game_st.canceled_site247) {
++            // The construction increment on the PC is a 16-bit field.
++            u->hp_construction_rate = fp8::from_raw(uint16_t(u->hp_construction_rate.raw_value));
++        }
+ 		if (u->unit_type->has_shield && u_grounded_building(u)) {
+ 			fp8 max_shields = fp8::integer(u->unit_type->shield_points);
+ 			u->shield_points = max_shields / 10;
+@@ -18225,6 +18273,10 @@
+ 		u->user_action_flags = 0;
+ 		u->pathing_flags = 0;
+ 		u->previous_hp = 1;
++        // Classic 1.16.1 keeps CUnit+0x130 across reallocation. New
++        // Remastered recordings restart the 14-position air salvo here.
++        // This is an allocation, never a morph or a change of target.
++        if (game_st.tournament247) u->next_hit_near_target_position_index = 0;
+         // Retail allocation keeps the old strength words until completion
+         // and the four flight-repulsion bytes at CUnit +0x14c. Reusing a
+         // flight direction skips one random draw when the unit appears.
+@@ -18466,7 +18518,7 @@
+ 
+ 	}
+ 
+-	std::pair<bool, xy> find_unit_placement(const unit_t* u, xy pos, rect bounds, bool terrain_displaces_unit, bool require_reachable = true) const {
++	std::pair<bool, xy> find_unit_placement(const unit_t* u, xy pos, rect bounds, bool terrain_displaces_unit, bool require_reachable = true, bool recalling = false) const {
+ 		if (bounds.from.x < 0) bounds.from.x = 0;
+ 		if (bounds.from.y < 0) bounds.from.y = 0;
+ 		if (bounds.to.x >= (int)game_st.map_width) bounds.to.x = (int)game_st.map_width - 1;
+@@ -18474,7 +18526,7 @@
+ 		auto blocking_unit_pred = [&](const unit_t* target) {
+ 			if (unit_dead(target)) return false;
+ 			// Beacon footprints do not obstruct units standing on mission pads.
+-			if (target == u || unit_is_special_beacon(target)) return false;
++			if ((target == u && !recalling) || unit_is_special_beacon(target)) return false;
+ 			if (u_no_collide(u) || u_no_collide(target)) return false;
+ 			if (ut_powerup(u)) {
+ 				return u_grounded_building(target) || ut_powerup(target);
+@@ -18666,8 +18718,8 @@
+ 		return {false, {}};
+ 	}
+ 
+-	std::pair<bool, xy> find_unit_placement(const unit_t* u, xy pos, bool terrain_displaces_unit, bool require_reachable = true) const {
+-		return find_unit_placement(u, pos, {pos - xy(128, 128), pos + xy(127, 127)}, terrain_displaces_unit, require_reachable);
++	std::pair<bool, xy> find_unit_placement(const unit_t* u, xy pos, bool terrain_displaces_unit, bool require_reachable = true, bool recalling = false) const {
++		return find_unit_placement(u, pos, {pos - xy(128, 128), pos + xy(127, 127)}, terrain_displaces_unit, require_reachable, recalling);
+ 	}
+ 
+ 	void move_unit(unit_t* u, xy pos) {
+@@ -20559,9 +20611,10 @@
+ 			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
+ 			return true;
+ 		case TechTypes::Feedback:
+-			// Feedback is innate. Its unused DAT research cost must not expose
+-			// a research button at the Templar Archives.
+-			return false;
++			// The newer PC dispatcher accepts this otherwise hidden
++			// research command. Keep it off the normal command card.
++			return game_st.tournament247 && unit_is(u, UnitTypes::Protoss_Templar_Archives)
++				&& !unit_is_constructing(u) && !unit_is_researching(u) && !unit_is_upgrading(u);
+ 		case TechTypes::Maelstrom:
+ 			if (!unit_is(u, UnitTypes::Protoss_Templar_Archives)) return false;
+ 			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;

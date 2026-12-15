@@ -1,0 +1,103 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1415,7 +1415,7 @@
+         const auto pack = std::atomic_load(&hd2::active_pack);
+         // Decode material layers only when this draw will use live lighting.
+         const bool want_material = !shadow && hd2::current_lighting && hd2::current_lighting->enabled;
+-        const auto sprite = pack ? pack->get(id, image->frame_index, want_material) : nullptr;
++        const auto sprite = pack ? pack->get_for_render159(id, image->frame_index, want_material) : nullptr;
+         if (!sprite || sprite->poses.empty()) return false;
+         const auto& pose = sprite->poses[0];
+         // A legal empty HD frame intentionally draws nothing.
+@@ -1767,7 +1767,7 @@
+             namespace hd2 = stardroid::remastered::live;
+             const auto pack=std::atomic_load(&hd2::active_pack);
+             const unsigned id=unsigned(image_type->id);
+-            const auto art=pack && grp==global_st.image_grp[id] ? pack->get(id, 0, false) : nullptr;
++            const auto art=pack && grp==global_st.image_grp[id] ? pack->get_for_render159(id, 0, false) : nullptr;
+             if(art && !art->poses.empty()) {
+                 const auto center=sprite->position+xy(0,sprite->sprite_type->selection_circle_vpos)-screen_pos;
+                 const auto* rgb=tileset_img.wpe.data()+size_t(offset<0?color:img.selection_colors[offset+4])*4;
+@@ -2192,6 +2192,39 @@
+         });
+     }
+ #ifdef STARDROID_HD2_RUNTIME
++    void prefetch_hd2_sprites159() {
++        namespace hd2=stardroid::remastered::live;
++        if(!hd2::async_render159.load(std::memory_order_relaxed)||!hd2_palette.ready||game_st.eud_enabled95||use_new_images)return;
++        const auto pack=std::atomic_load(&hd2::active_pack);if(!pack)return;
++        const bool material=hd2_details.active()&&hd2::enhanced_effects.load(std::memory_order_relaxed);
++        // Current visible frames get queue priority before likely next frames.
++        // This also warms the initial viewport immediately after map loading.
++        // Predictions only decode assets; they never execute iscript or alter
++        // simulation state. A jump can still miss and uses its exact SD frame.
++        for(int prediction=0;prediction!=2;++prediction)for(const auto& v:sorted_sprites){
++            const auto* sprite=v.second;const size_t index=sprite->index;
++            if(trap_cover_index122[index]||fog_hidden_sprite[index]||fog_frozen_sprite[index])continue;
++            if(fog_player>=0&&(!sprite_position_explored(sprite)||
++               (!live_unit_sprite115[index]&&!(sprite->visibility_flags&(1u<<fog_player)))))continue;
++            for(const auto* image:ptr(sprite->images)){
++                if(i_flag(image,image_t::flag_hidden)||image->iscript_state.raw_mode98||image->modifier==11||image->modifier==15||image->modifier>17)continue;
++                const unsigned id=unsigned(image->image_type->id);
++                if(id>=hd2::body_count||image->grp!=global_st.image_grp[id])continue;
++                const auto& expected=hd2::bodies[id];
++                if(image->grp->width!=expected.grp_width||image->grp->height!=expected.grp_height||image->grp->frames.size()!=expected.frames)continue;
++                const auto center=get_image_center_map_position(image)-screen_pos;
++                const int margin=int(std::max(expected.grp_width,expected.grp_height))*2+64;
++                if(center.x < -margin||center.y < -margin||center.x>int(screen_width)+margin||center.y>int(screen_height)+margin)continue;
++                const bool lit=material&&image->modifier!=10;
++                if(!prediction)pack->prefetch159(id,image->frame_index,lit,true);
++                else {
++                    const size_t step=i_flag(image,image_t::flag_has_directional_frames)?17:1;
++                    pack->prefetch159(id,image->frame_index+step,lit,false);
++                    if(step==17&&image->frame_index_offset<16)pack->prefetch159(id,image->frame_index+1,lit,false);
++                }
++            }
++        }
++    }
+     void prepare_hd2_lighting127() {
+         namespace hd2=stardroid::remastered::live;
+         const auto pack=std::atomic_load(&hd2::active_pack);
+@@ -3066,12 +3099,28 @@
+ 		memset(data, 0, indexed_surface->pitch * indexed_surface->h);
+         prepare_visible_sprites127();
+ #ifdef STARDROID_HD2_RUNTIME
++        prefetch_hd2_sprites159();
+         prepare_hd2_lighting127();
+         hd2::LightingScope lighting(observe && hd2::enhanced_effects.load()?&hd2_lighting:nullptr);
+ #endif
+-        draw_tiles(data,indexed_surface->pitch);
+-        draw_sprites(data,indexed_surface->pitch,true);
+-		if (fog_player >= 0 || (game_st.eud_enabled95 && uint8_t(st.eud95.game_brightness97)!=31)) draw_fog(data, indexed_surface->pitch);
++        {
++#ifdef STARDROID_HD2_RUNTIME
++            native_diagnostics159::Scope timing(native_diagnostics159::Stage::Terrain,st.current_frame);
++#endif
++            draw_tiles(data,indexed_surface->pitch);
++        }
++        {
++#ifdef STARDROID_HD2_RUNTIME
++            native_diagnostics159::Scope timing(native_diagnostics159::Stage::Sprites,st.current_frame);
++#endif
++            draw_sprites(data,indexed_surface->pitch,true);
++        }
++		if (fog_player >= 0 || (game_st.eud_enabled95 && uint8_t(st.eud95.game_brightness97)!=31)) {
++#ifdef STARDROID_HD2_RUNTIME
++            native_diagnostics159::Scope timing(native_diagnostics159::Stage::Fog,st.current_frame);
++#endif
++            draw_fog(data, indexed_surface->pitch);
++        }
+ 
+ 		draw_callback(data, indexed_surface->pitch);
+ 
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -4177,7 +4177,7 @@
+             if (pack && source && slot < hd2::body_count
+                 && source->width == hd2::bodies[slot].grp_width && source->height == hd2::bodies[slot].grp_height
+                 && source->frames.size() == hd2::bodies[slot].frames) {
+-                const auto frame = pack->get(id, 0, false);
++                const auto frame = pack->get_for_render159(id, 0, false);
+                 if (frame && !frame->poses.empty()) {
+                     const auto& pose = frame->poses[0];
+                     const uint8_t tint[3] = {uint8_t(ok ? 40 : 240), uint8_t(ok ? 240 : 40), 40};

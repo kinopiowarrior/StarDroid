@@ -1,0 +1,65 @@
+{
+  "displayValue": "1.16.1-compatible",
+  "claim": "Known patch archive data compatible with the independently identified Brood War 1.16.1 original data; not the installed Windows executable patch version or a guarantee that other imported archives form a matched set.",
+  "supplied": {
+    "size": 984479,
+    "sha256": "0cdf6b90bb4aecdbada88fed031933c7650ef54493d0a4b9fa25bf0ccdde5dcc"
+  },
+  "reference": {
+    "size": 1133908,
+    "sha256": "7cd5f830ee0d97d2039885b71ad6bf84b10faba0a53cb8c6b7d565591f4615dc",
+    "url": "https://github.com/chenyur/patch_rt.SC2/blob/master/original/patch_rt.mpq",
+    "gitBlob": "97a4f8cdd55302663c4954bbf8c7323ce0768a65"
+  },
+  "provenance": {
+    "kind": "Primary author repository, independently supplied archive; not an official Blizzard signature",
+    "readmeUrl": "https://github.com/chenyur/patch_rt.SC2/blob/master/README.md",
+    "readmeGitBlob": "ea64b4bf3856e60e0055918b4903de021f0317cb",
+    "readmeSha256": "4d983109dede47359e4ac11b28955bbc0ab267c30c7e9e5999dcf85a64853134",
+    "quote": "Original patch_rt.mpq from Broodwar 1.16.1",
+    "retrievedUtc": "2026-11-02",
+    "scope": "The original/ archive, not the modified repository-root patch_rt.mpq. Supplied archive independently cross-checked by decoding the eight listed gameplay/text members. Different archive layout/listfile; no claim of all-member equivalence."
+  },
+  "decodedMembers": [
+    {
+      "name": "arr/units.dat",
+      "size": 19876,
+      "sha256": "da2ee6f116b77329048ec6be9e02721a527fde23d4b05b1b1336e634490abcba"
+    },
+    {
+      "name": "arr/weapons.dat",
+      "size": 5460,
+      "sha256": "80de165015519f9bed46ea8858195c2d2d0120b65b9e55e1c0a50b19135f4b62"
+    },
+    {
+      "name": "arr/flingy.dat",
+      "size": 3135,
+      "sha256": "89013fa6d81edad96b68efcfc0bb5342f1c7fa2ef7a0880a71b0169eab13d1ad"
+    },
+    {
+      "name": "arr/techdata.dat",
+      "size": 836,
+      "sha256": "98f9805ebc8efc707492b7406871298d39d6e94931458aca1f82feaf18a271af"
+    },
+    {
+      "name": "arr/upgrades.dat",
+      "size": 1281,
+      "sha256": "787ff7dff69c0a0bb417ce1aabdcc11fa8b0959f77372b635c4882bdc3adb59b"
+    },
+    {
+      "name": "scripts/aiscript.bin",
+      "size": 62050,
+      "sha256": "635433e546998e05529a9d6acc806c06b528c7ce5075a206f6f2c8de44ffed6e"
+    },
+    {
+      "name": "scripts/iscript.bin",
+      "size": 40482,
+      "sha256": "cd35e04eaa8ea95cbbccc980bfaf4cae236f4b18b620dfb4a765822ec32c1cd0"
+    },
+    {
+      "name": "rez/stat_txt.tbl",
+      "size": 40398,
+      "sha256": "f82db085affc284013732914cca9490bdb3938ee05efc120d95ba39af335f4c9"
+    }
+  ]
+}

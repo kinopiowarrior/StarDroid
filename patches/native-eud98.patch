@@ -1,0 +1,1068 @@
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -6061,9 +6061,7 @@
+         auto flingy_context=make_thingy_setter(iscript_flingy,u);
+         for (auto it=u->sprite->images.begin();it!=u->sprite->images.end();) {
+             auto* image=&*it++;
+-            auto* script=image->iscript_state.current_script;
+-            if (!script || size_t(animation)>=script->animation_pc.size()
+-                || !script->animation_pc[animation]) continue;
++            if (!iscript_animation_pc98(image->iscript_state,animation)) continue;
+             // The original doodad call forces Enable/Disable even on stationary
+             // images whose ordinary animation flag is clear.
+             image->flags|=image_t::flag_has_iscript_animations;
+@@ -13825,12 +13823,15 @@
+ 		}
+ 	}
+ 
++#include "iscript_runtime98.h"
++
+ 	void iscript_set_script(image_t* image, int script_id) {
+ 		auto i = global_st.iscript.scripts.find(script_id);
+-		if (i == global_st.iscript.scripts.end()) {
+-			error("script %d does not exist", script_id);
+-		}
+-		image->iscript_state.current_script = &i->second;
++		auto& state=image->iscript_state;
++		if(iscript_modified98())iscript_prepare_raw98(state);
++		if(i==global_st.iscript.scripts.end()&&!state.raw_mode98)error("script %d does not exist",script_id);
++		state.current_script=i==global_st.iscript.scripts.end()?nullptr:&i->second;
++		state.raw_header98=state.raw_mode98?iscript_find_header98(script_id):i->second.raw_header98;
+ 	}
+ 
+ 	bool is_spell(const weapon_type_t* weapon_type) {
+@@ -15065,6 +15066,9 @@
+ 			return true;
+ 		}
+ 
++        if(iscript_depth98>=64)iscript_fault98("iscript image creation recursion limit");
++        struct execution_guard98 { unsigned& depth; explicit execution_guard98(unsigned& value):depth(value){++depth;} ~execution_guard98(){--depth;} } depth_guard98(iscript_depth98);
++
+ 		auto play_frame = [&](size_t frame_index) {
+ 			if (image->frame_index_base == frame_index) return;
+ 			image->frame_index_base = frame_index;
+@@ -15125,11 +15129,22 @@
+ 			if (weapon->bullet_count == 2) fire_weapon(iscript_unit, weapon, forward_offset);
+ 		};
+ 
++		if(iscript_modified98())iscript_prepare_raw98(state);
++		const bool raw98=state.raw_mode98;
+ 		const int* program_data = global_st.iscript.program_data.data();
+-		const int* p = program_data + state.program_counter;
++		if(!raw98&&state.program_counter>=global_st.iscript.program_data.size())iscript_fault98("iscript compiled cursor bounds");
++		const int* p = raw98?nullptr:program_data+state.program_counter;
++		size_t raw_next98=state.program_counter;
++		std::array<int,257> raw_operands98{};
++		auto next_pc98=[&](){return raw98?raw_next98:size_t(p-program_data);};
++		auto jump98=[&](size_t target){
++			if(raw98){if(target<=iscript_raw_tag98||target>=iscript_raw_tag98+std::min(iscript_pc_limit98,iscript_available98(st.eud95.iscript_pointer98)))iscript_fault98("iscript branch bounds");raw_next98=target;}
++			else{if(!target||target>=global_st.iscript.program_data.size())iscript_fault98("iscript compiled branch bounds");p=program_data+target;}
++		};
+ 
+ 		auto playsndrand = [&]() {
+ 			int n = *p++;
++			if(n<=0)iscript_fault98("iscript empty sound list");
+ 			if (!noop) {
+ 				int index = lcg_rand(4) % n;
+ 				if (!iscript_silent) play_sound(p[index], image->sprite->position);
+@@ -15137,11 +15152,14 @@
+ 			p += n;
+ 		};
+ 
+-		while (true) {
++		for(unsigned instructions98=0;;++instructions98) {
++			if(instructions98>=65536)iscript_fault98("iscript instruction budget exhausted without waiting");
+ 			using namespace iscript_opcodes;
+-			size_t pc = p - program_data;
++			size_t pc = raw98?raw_next98:size_t(p-program_data);
+ 			if (pc == 0) error("iscript: program counter is null (image %d, animation %d, unit %d)", int(image->image_type->id), state.animation, iscript_unit ? int(iscript_unit->unit_type->id) : -1);
+-			int opc = *p++ - 0x808091;
++			int opc;
++			if(raw98){opc=iscript_decode98(pc,raw_operands98,raw_next98);p=raw_operands98.data();}
++			else{if(pc>=global_st.iscript.program_data.size())iscript_fault98("iscript compiled fetch bounds");opc=*p++-0x808091;}
+ 			int a, b, c;
+ 			switch (opc) {
+ 			case opc_playfram:
+@@ -15180,17 +15198,20 @@
+ 				break;
+ 			case opc_wait:
+ 				state.wait = *p++ - 1;
+-				state.program_counter = p - program_data;
++				if(raw98)state.wait=uint8_t(state.wait);
++				state.program_counter = next_pc98();
+ 				return true;
+ 			case opc_waitrand:
+ 				a = *p++;
+ 				b = *p++;
+ 				if (noop) break;
++				if(b<a)iscript_fault98("iscript reversed wait range");
+ 				state.wait = a + ((lcg_rand(3) & 0xff) % (b - a + 1)) - 1;
+-				state.program_counter = p - program_data;
++				if(raw98)state.wait=uint8_t(state.wait);
++				state.program_counter = next_pc98();
+ 				return true;
+ 			case opc_goto:
+-				p = program_data + *p;
++				jump98(size_t(*p));
+ 				break;
+ 			case opc_imgol:
+ 			case opc_imgul:
+@@ -15297,6 +15318,7 @@
+ 				a = *p++;
+ 				b = *p++;
+ 				if (noop) break;
++				if(b<a)iscript_fault98("iscript reversed sound range");
+ 				c = a + lcg_rand(5) % (b - a + 1);
+ 				if (!iscript_silent) play_sound(c, image->sprite->position);
+ 				break;
+@@ -15325,7 +15347,7 @@
+ 				a = *p++;
+ 				b = *p++;
+ 				if ((lcg_rand(7) & 0xff) <= a) {
+-					p = program_data + b;
++					jump98(size_t(b));
+ 				}
+ 				break;
+ 
+@@ -15434,7 +15456,7 @@
+ 					break;
+ 				}
+ 				state.wait = 10;
+-				state.program_counter = p - 1 - program_data;
++				state.program_counter = pc;
+ 				return true;
+ 			case opc_attkshiftproj:
+ 				a = *p++;
+@@ -15468,11 +15490,11 @@
+ 
+ 			case opc_call:
+ 				a = *p++;
+-				state.return_address = p - program_data;
+-				p = program_data + a;
++				state.return_address = next_pc98();
++				jump98(size_t(a));
+ 				break;
+ 			case opc_return:
+-				p = program_data + state.return_address;
++				jump98(size_t(state.return_address));
+ 				break;
+ 
+ 			case opc_creategasoverlays:
+@@ -15487,7 +15509,7 @@
+ 			case opc_pwrupcondjmp:
+ 				a = *p++;
+ 				if (image->sprite && image->sprite->main_image != image) {
+-					p = program_data + a;
++					jump98(size_t(a));
+ 				}
+ 				break;
+ 			case opc_trgtrangecondjmp:
+@@ -15497,7 +15519,7 @@
+ 				if (iscript_unit && iscript_unit->order_target.unit) {
+ 					xy pos = get_bullet_appear_at_target_pos(iscript_unit, iscript_unit->order_target.unit);
+ 					if (xy_length(to_xy_fp8(pos) - iscript_unit->exact_position).integer_part() <= a) {
+-						p = program_data + b;
++						jump98(size_t(b));
+ 					}
+ 				}
+ 				break;
+@@ -15508,7 +15530,7 @@
+ 				if (noop) break;
+ 				if (iscript_unit && iscript_unit->order_target.unit) {
+ 					if (fp8::extend(direction_t::from_raw(a) - xy_direction(iscript_unit->order_target.unit->sprite->position - iscript_unit->sprite->position)).abs() < fp8::from_raw(b)) {
+-						p = program_data + c;
++						jump98(size_t(c));
+ 					}
+ 				}
+ 				break;
+@@ -15518,7 +15540,7 @@
+ 				c = *p++;
+ 				if (noop) break;
+ 				if (iscript_unit && fp8::extend(iscript_unit->heading - direction_t::from_raw(a)).abs() < fp8::from_raw(b)) {
+-					p = program_data + c;
++					jump98(size_t(c));
+ 				}
+ 				break;
+ 			case opc_imgulnextid:
+@@ -15532,7 +15554,7 @@
+ 				a = *p++;
+ 				if (noop) break;
+ 				if (iscript_unit && u_flying(iscript_unit)) {
+-					p = program_data + a;
++					jump98(size_t(a));
+ 				}
+ 				break;
+ 			case opc_warpoverlay:
+@@ -15574,15 +15596,12 @@
+ 		if (new_anim == AirAttkRpt && old_anim != AirAttkRpt) {
+ 			if (old_anim != AirAttkInit) new_anim = AirAttkInit;
+ 		}
+-		auto* script = image->iscript_state.current_script;
+-		if (!script) error("attempt to start animation without a script");
+-		auto& anims_pc = script->animation_pc;
+-		// Optional animation entries are zero in original iscript data. Keep the
+-        // current animation when absent, as retail's SetIscriptAnimation does.
+-        // UMS maps can use a unit sprite without a building's Built sequence.
+-        if ((size_t)new_anim >= anims_pc.size() || !anims_pc[new_anim]) return true;
++		const size_t animation_pc=iscript_animation_pc98(image->iscript_state,new_anim);
++		// Optional entries retain the currently running animation.
++		if(!animation_pc)return true;
++		if(animation_pc&iscript_raw_tag98)iscript_prepare_raw98(image->iscript_state);
+ 		image->iscript_state.animation = new_anim;
+-		image->iscript_state.program_counter = anims_pc[new_anim];
++		image->iscript_state.program_counter = animation_pc;
+ 		image->iscript_state.return_address = 0;
+ 		image->iscript_state.wait = 0;
+ 		return iscript_execute(image, image->iscript_state);
+@@ -15673,6 +15692,8 @@
+ 		image->offset = offset;
+ 		image->modifier_data1 = 0;
+ 		image->modifier_data2 = 0;
++		image->iscript_state.raw_header98 = 0;
++		image->iscript_state.raw_mode98 = false;
+ 		image->iscript_state.current_script = nullptr;
+ 		image->iscript_state.program_counter = 0;
+ 		image->iscript_state.return_address = 0;
+@@ -15865,15 +15886,14 @@
+ 		if (u->flingy_movement_type == 2) {
+ 			image_t* image = u->sprite->main_image;
+ 			if (!image) error("null image");
+-			auto* script = image->iscript_state.current_script;
+-			auto& anims_pc = script->animation_pc;
+ 			int anim = iscript_anims::Walking;
+-			if ((size_t)anim < anims_pc.size() && anims_pc[anim] != 0) {
++			const size_t animation_pc=iscript_animation_pc98(image->iscript_state,anim);
++			if (animation_pc) {
+ 				auto ius = make_thingy_setter(iscript_unit, u);
+-				iscript_state_t st;
+-				st.current_script = script;
++				iscript_state_t st=image->iscript_state;
++				if(animation_pc&iscript_raw_tag98)iscript_prepare_raw98(st);
+ 				st.animation = anim;
+-				st.program_counter = anims_pc[anim];
++				st.program_counter = animation_pc;
+ 				st.return_address = 0;
+ 				st.wait = 0;
+ 				fp8 total_distance_moved {};
+@@ -23082,81 +23102,12 @@
+ 	auto load_iscript_bin = [&]() {
+ 
+ 		using namespace iscript_opcodes;
+-		std::array<const char*, 69> ins_data;
+-
+-		ins_data[opc_playfram] = "2";
+-		ins_data[opc_playframtile] = "2";
+-		ins_data[opc_sethorpos] = "s1";
+-		ins_data[opc_setvertpos] = "s1";
+-		ins_data[opc_setpos] = "s1s1";
+-		ins_data[opc_wait] = "1";
+-		ins_data[opc_waitrand] = "11";
+-		ins_data[opc_goto] = "j";
+-		// Overlay coordinates are signed bytes (e.g. Psi field left quadrants).
+-		ins_data[opc_imgol] = "2s1s1";
+-		ins_data[opc_imgul] = "2s1s1";
+-		ins_data[opc_imgolorig] = "2";
+-		ins_data[opc_switchul] = "2";
+-		ins_data[opc___0c] = "";
+-		ins_data[opc_imgoluselo] = "211";
+-		ins_data[opc_imguluselo] = "211";
+-		ins_data[opc_sprol] = "2s1s1";
+-		ins_data[opc_highsprol] = "211";
+-		ins_data[opc_lowsprul] = "211";
+-		ins_data[opc_uflunstable] = "2";
+-		ins_data[opc_spruluselo] = "211";
+-		ins_data[opc_sprul] = "211";
+-		ins_data[opc_sproluselo] = "21";
+-		ins_data[opc_end] = "e";
+-		ins_data[opc_setflipstate] = "1";
+-		ins_data[opc_playsnd] = "2";
+-		ins_data[opc_playsndrand] = "v";
+-		ins_data[opc_playsndbtwn] = "22";
+-		ins_data[opc_domissiledmg] = "";
+-		ins_data[opc_attackmelee] = "v";
+-		ins_data[opc_followmaingraphic] = "";
+-		ins_data[opc_randcondjmp] = "1b";
+-		ins_data[opc_turnccwise] = "1";
+-		ins_data[opc_turncwise] = "1";
+-		ins_data[opc_turn1cwise] = "";
+-		ins_data[opc_turnrand] = "1";
+-		ins_data[opc_setspawnframe] = "1";
+-		ins_data[opc_sigorder] = "1";
+-		ins_data[opc_attackwith] = "1";
+-		ins_data[opc_attack] = "";
+-		ins_data[opc_castspell] = "";
+-		ins_data[opc_useweapon] = "1";
+-		ins_data[opc_move] = "1";
+-		ins_data[opc_gotorepeatattk] = "";
+-		ins_data[opc_engframe] = "1";
+-		ins_data[opc_engset] = "1";
+-		ins_data[opc___2d] = "";
+-		ins_data[opc_nobrkcodestart] = "";
+-		ins_data[opc_nobrkcodeend] = "";
+-		ins_data[opc_ignorerest] = "";
+-		ins_data[opc_attkshiftproj] = "1";
+-		ins_data[opc_tmprmgraphicstart] = "";
+-		ins_data[opc_tmprmgraphicend] = "";
+-		ins_data[opc_setfldirect] = "1";
+-		ins_data[opc_call] = "b";
+-		ins_data[opc_return] = "";
+-		ins_data[opc_setflspeed] = "2";
+-		ins_data[opc_creategasoverlays] = "1";
+-		ins_data[opc_pwrupcondjmp] = "b";
+-		ins_data[opc_trgtrangecondjmp] = "2b";
+-		ins_data[opc_trgtarccondjmp] = "22b";
+-		ins_data[opc_curdirectcondjmp] = "22b";
+-		ins_data[opc_imgulnextid] = "11";
+-		ins_data[opc___3e] = "";
+-		ins_data[opc_liftoffcondjmp] = "b";
+-		ins_data[opc_warpoverlay] = "2";
+-		ins_data[opc_orderdone] = "1";
+-		ins_data[opc_grdsprol] = "211";
+-		ins_data[opc___43] = "";
+-		ins_data[opc_dogrddamage] = "";
++		const auto& ins_data=iscript_t::formats98();
+ 
+ 		a_unordered_map<int, a_vector<size_t>> animation_pc;
+ 		a_vector<int> program_data;
++		a_unordered_map<size_t,uint32_t> raw_pc98;
++		a_unordered_map<int,uint32_t> raw_headers98;
+ 
+ 		program_data.push_back(0); // invalid/null pc
+ 
+@@ -23164,6 +23115,7 @@
+ 
+ 		a_vector<uint8_t> data;
+ 		load_data_file(data, "scripts/iscript.bin");
++		st.iscript.raw_data98 = data;
+ 		data_reader_le base_r(data.data(), data.data() + data.size());
+ 		auto r = base_r;
+ 		size_t id_list_offset = r.get<uint32_t>();
+@@ -23172,6 +23124,7 @@
+ 			int id = r.get<int16_t>();
+ 			if (id == -1) break;
+ 			size_t script_address = r.get<uint16_t>();
++			raw_headers98[id]=uint32_t(script_address);
+ 			auto script_r = base_r;
+ 			script_r.skip(script_address);
+ 			auto signature = script_r.get<std::array<char, 4>>();
+@@ -23195,6 +23148,7 @@
+ 					while (!done) {
+ 						size_t pc = program_data.size();
+ 						size_t cur_address = r.ptr - base_r.ptr;
++						raw_pc98.emplace(pc,uint32_t(cur_address));
+ 						if ((size_t)(int)pc != pc || (size_t)(int)cur_address != cur_address) error("iscript too big");
+ 						if (cur_address != initial_address) {
+ 							auto in = decode_map.emplace(cur_address, pc);
+@@ -23270,10 +23224,13 @@
+ 		}
+ 
+ 		st.iscript.program_data = std::move(program_data);
++		st.iscript.raw_pc98.assign(st.iscript.program_data.size(),0);
++		for(const auto& entry:raw_pc98)if(entry.first<st.iscript.raw_pc98.size())st.iscript.raw_pc98[entry.first]=entry.second;
+ 		st.iscript.scripts.clear();
+ 		for (auto& v : animation_pc) {
+ 			auto& s = st.iscript.scripts[v.first];
+ 			s.id = v.first;
++			s.raw_header98 = raw_headers98.at(v.first);
+ 			s.animation_pc = std::move(v.second);
+ 		}
+ 	};
+diff --git a/data_types.h b/data_types.h
+--- a/data_types.h
++++ b/data_types.h
+@@ -477,8 +477,92 @@
+ }
+ 
+ struct iscript_t {
++	static const std::array<const char*,69>& formats98() {
++		static const auto formats=[] {
++			using namespace iscript_opcodes;
++			std::array<const char*, 69> ins_data;
++
++			ins_data[opc_playfram] = "2";
++			ins_data[opc_playframtile] = "2";
++			ins_data[opc_sethorpos] = "s1";
++			ins_data[opc_setvertpos] = "s1";
++			ins_data[opc_setpos] = "s1s1";
++			ins_data[opc_wait] = "1";
++			ins_data[opc_waitrand] = "11";
++			ins_data[opc_goto] = "j";
++			// Overlay coordinates are signed bytes (e.g. Psi field left quadrants).
++			ins_data[opc_imgol] = "2s1s1";
++			ins_data[opc_imgul] = "2s1s1";
++			ins_data[opc_imgolorig] = "2";
++			ins_data[opc_switchul] = "2";
++			ins_data[opc___0c] = "";
++			ins_data[opc_imgoluselo] = "211";
++			ins_data[opc_imguluselo] = "211";
++			ins_data[opc_sprol] = "2s1s1";
++			ins_data[opc_highsprol] = "211";
++			ins_data[opc_lowsprul] = "211";
++			ins_data[opc_uflunstable] = "2";
++			ins_data[opc_spruluselo] = "211";
++			ins_data[opc_sprul] = "211";
++			ins_data[opc_sproluselo] = "21";
++			ins_data[opc_end] = "e";
++			ins_data[opc_setflipstate] = "1";
++			ins_data[opc_playsnd] = "2";
++			ins_data[opc_playsndrand] = "v";
++			ins_data[opc_playsndbtwn] = "22";
++			ins_data[opc_domissiledmg] = "";
++			ins_data[opc_attackmelee] = "v";
++			ins_data[opc_followmaingraphic] = "";
++			ins_data[opc_randcondjmp] = "1b";
++			ins_data[opc_turnccwise] = "1";
++			ins_data[opc_turncwise] = "1";
++			ins_data[opc_turn1cwise] = "";
++			ins_data[opc_turnrand] = "1";
++			ins_data[opc_setspawnframe] = "1";
++			ins_data[opc_sigorder] = "1";
++			ins_data[opc_attackwith] = "1";
++			ins_data[opc_attack] = "";
++			ins_data[opc_castspell] = "";
++			ins_data[opc_useweapon] = "1";
++			ins_data[opc_move] = "1";
++			ins_data[opc_gotorepeatattk] = "";
++			ins_data[opc_engframe] = "1";
++			ins_data[opc_engset] = "1";
++			ins_data[opc___2d] = "";
++			ins_data[opc_nobrkcodestart] = "";
++			ins_data[opc_nobrkcodeend] = "";
++			ins_data[opc_ignorerest] = "";
++			ins_data[opc_attkshiftproj] = "1";
++			ins_data[opc_tmprmgraphicstart] = "";
++			ins_data[opc_tmprmgraphicend] = "";
++			ins_data[opc_setfldirect] = "1";
++			ins_data[opc_call] = "b";
++			ins_data[opc_return] = "";
++			ins_data[opc_setflspeed] = "2";
++			ins_data[opc_creategasoverlays] = "1";
++			ins_data[opc_pwrupcondjmp] = "b";
++			ins_data[opc_trgtrangecondjmp] = "2b";
++			ins_data[opc_trgtarccondjmp] = "22b";
++			ins_data[opc_curdirectcondjmp] = "22b";
++			ins_data[opc_imgulnextid] = "11";
++			ins_data[opc___3e] = "";
++			ins_data[opc_liftoffcondjmp] = "b";
++			ins_data[opc_warpoverlay] = "2";
++			ins_data[opc_orderdone] = "1";
++			ins_data[opc_grdsprol] = "211";
++			ins_data[opc___43] = "";
++			ins_data[opc_dogrddamage] = "";
++			return ins_data;
++		}();
++		return formats;
++	}
++	// Exact imported asset bytes are separately EUD-readable; the native
++	// interpreter below keeps its decoded instruction representation.
++	a_vector<uint8_t> raw_data98;
++	a_vector<uint32_t> raw_pc98; // Original byte offset for each legacy decoded PC.
+ 	struct script {
+ 		int id;
++		uint32_t raw_header98=0;
+ 		a_vector<size_t> animation_pc;
+ 	};
+ 	a_unordered_map<int, script> scripts;
+diff --git a/eud_state95.h b/eud_state95.h
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -42,6 +42,8 @@
+     std::unordered_map<uint32_t,uint32_t> stat_text_words96;
+     std::array<uint32_t,2> ai_script_pointers96{{0x74000000u,0x74100000u}};
+     std::unordered_map<uint32_t,uint32_t> ai_script_words96;
++    uint32_t iscript_pointer98=0x75000000u, iscript_extent98=0;
++    std::unordered_map<uint32_t,uint32_t> iscript_words98;
+     std::array<std::array<uint8_t,25>,12> player_names96{};
+     // The legacy64-entry location block is scratch in both classic and expansion games.
+     std::array<uint8_t,1280> legacy_locations96{};
+diff --git a/game_types.h b/game_types.h
+--- a/game_types.h
++++ b/game_types.h
+@@ -421,6 +421,8 @@
+ 
+ 
+ struct iscript_state_t {
++	uint32_t raw_header98=0;
++	bool raw_mode98=false;
+ 	const iscript_t::script* current_script;
+ 	size_t program_counter;
+ 	size_t return_address;
+diff --git a/iscript_runtime98.h b/iscript_runtime98.h
+--- /dev/null
++++ b/iscript_runtime98.h
+@@ -0,0 +1,128 @@
++// Included inside state_functions. Per-world retail iscript bytes and cursors;
++// the imported asset and legacy compiled program remain immutable.
++static constexpr uint32_t iscript_base98=0x75000000u;
++static constexpr uint32_t iscript_limit98=0x100000u;
++static constexpr size_t iscript_raw_tag98=0x40000000u;
++static constexpr size_t iscript_pc_limit98=0x10000u;
++unsigned iscript_depth98=0; // Execution-stack guard, never part of world state.
++[[noreturn]] void iscript_fault98(const char* why) const { throw std::runtime_error(why); }
++bool iscript_modified98() const {
++    const auto& e=st.eud95;
++    return game_st.eud_enabled95&&(!e.iscript_words98.empty()||e.iscript_extent98||e.iscript_pointer98!=iscript_base98);
++}
++uint32_t iscript_original_word98(uint32_t offset) const {
++    const auto& bytes=global_st.iscript.raw_data98;uint32_t word=0;
++    for(unsigned i=0;i<4;++i)if(uint64_t(offset)+i<bytes.size())word|=uint32_t(bytes[offset+i])<<(8*i);
++    return word;
++}
++size_t iscript_available98(uint32_t pointer) const {
++    const auto& e=st.eud95;
++    const size_t extent=std::max(global_st.iscript.raw_data98.size(),size_t(e.iscript_extent98));
++    if(extent>iscript_limit98)iscript_fault98("iscript allocation exceeds its limit");
++    if(pointer>=iscript_base98&&uint64_t(pointer)-iscript_base98<extent)return extent-(pointer-iscript_base98);
++    auto available=[&](const std::vector<uint8_t>& bytes,uint32_t base)->size_t {
++        if(pointer<base||uint64_t(pointer)-base>=bytes.size())return 0;
++        size_t count=std::min(size_t(iscript_limit98),bytes.size()-(pointer-base));
++        for(unsigned i=0;i<e.pools.size();++i){const auto& pool=e.pools[i];if(!pool.count)continue;
++            const uint64_t end=uint64_t(pool.base)+uint64_t(pool.count)*eud95_pool_layout95(i).stride;
++            if(pointer>=pool.base&&pointer<end)return 0;
++            if(pointer<pool.base)count=std::min(count,size_t(pool.base-pointer));
++        }
++        return count;
++    };
++    size_t count=available(e.strings,0x191943c8u);return count?count:available(e.triggers,0x10000000u);
++}
++uint8_t iscript_byte98(size_t offset) const {
++    const auto& e=st.eud95;const uint32_t pointer=e.iscript_pointer98;
++    if(offset>=iscript_available98(pointer))iscript_fault98("iscript bytecode bounds");
++    const uint32_t address=pointer+uint32_t(offset);
++    if(address>=iscript_base98&&address<iscript_base98+iscript_limit98){
++        auto it=e.iscript_words98.find(address&~3u);
++        const uint32_t word=it==e.iscript_words98.end()?iscript_original_word98((address-iscript_base98)&~3u):it->second;
++        return uint8_t(word>>(8*(address&3u)));
++    }
++    if(address>=0x191943c8u&&uint64_t(address)-0x191943c8u<e.strings.size())return e.strings[address-0x191943c8u];
++    if(address>=0x10000000u&&uint64_t(address)-0x10000000u<e.triggers.size())return e.triggers[address-0x10000000u];
++    iscript_fault98("iscript source pointer");
++}
++uint32_t iscript_number98(size_t offset,unsigned bytes) const {
++    uint32_t value=0;for(unsigned i=0;i<bytes;++i)value|=uint32_t(iscript_byte98(offset+i))<<(8*i);return value;
++}
++uint32_t iscript_find_header98(int id) const {
++    size_t at=iscript_number98(0,4),available=iscript_available98(st.eud95.iscript_pointer98);
++    for(size_t n=0;n<32768&&at+2<=available;++n,at+=4){
++        uint32_t found=iscript_number98(at,2);if(found==65535)break;
++        uint32_t header=iscript_number98(at+2,2);
++        if(found==uint32_t(id))return header;
++    }
++    iscript_fault98("iscript ID absent from current index");
++}
++size_t iscript_to_raw_pc98(size_t pc) const {
++    if(!pc)return 0;
++    if(pc>=global_st.iscript.raw_pc98.size()||!global_st.iscript.raw_pc98[pc])iscript_fault98("iscript compiled cursor has no byte origin");
++    return iscript_raw_tag98|global_st.iscript.raw_pc98[pc];
++}
++void iscript_prepare_raw98(iscript_state_t& script) const {
++    if(script.raw_mode98)return;
++    if(!script.raw_header98&&script.current_script)script.raw_header98=script.current_script->raw_header98;
++    script.program_counter=iscript_to_raw_pc98(script.program_counter);
++    script.return_address=iscript_to_raw_pc98(script.return_address);
++    script.raw_mode98=true;
++}
++size_t iscript_animation_pc98(const iscript_state_t& script,int animation) const {
++    if(animation<0)return 0;
++    if(!script.raw_mode98&&!iscript_modified98()){
++        if(!script.current_script)return 0;
++        const auto& entries=script.current_script->animation_pc;
++        return size_t(animation)<entries.size()?entries[animation]:0;
++    }
++    // Retail dispatch reads exactly the selected WORD. SCPE and header type
++    // are authoring metadata, not run-time guards (1.16.1: 004D84C5..004D84DD).
++    const uint32_t header=script.raw_mode98?script.raw_header98:(script.current_script?script.current_script->raw_header98:script.raw_header98);
++    if(size_t(animation)>=256)iscript_fault98("iscript animation index");
++    uint32_t pc=iscript_number98(size_t(header)+8+size_t(animation)*2,2);
++    return pc?(iscript_raw_tag98|pc):0;
++}
++int iscript_decode98(size_t pc,std::array<int,257>& operands,size_t& next) const {
++    if(!(pc&iscript_raw_tag98)||pc>=iscript_raw_tag98+iscript_pc_limit98)iscript_fault98("iscript raw cursor tag");
++    size_t at=pc-iscript_raw_tag98;
++    if(!at)iscript_fault98("iscript null instruction");
++    int opcode=iscript_byte98(at++);const auto& formats=iscript_t::formats98();
++    if(size_t(opcode)>=formats.size())iscript_fault98("iscript unknown opcode");
++    size_t out=0;
++    auto get=[&](unsigned n){if(at+n>iscript_pc_limit98)iscript_fault98("iscript operand crosses 16-bit code range");uint32_t value=iscript_number98(at,n);at+=n;return value;};
++    for(const char* format=formats[opcode];*format;++format){
++        if(*format=='s'){++format;unsigned n=unsigned(*format-'0');uint32_t value=get(n);operands[out++]=n==1?int(int8_t(value)):int(int16_t(value));}
++        else if(*format=='1'||*format=='2')operands[out++]=int(get(unsigned(*format-'0')));
++        else if(*format=='j'||*format=='b')operands[out++]=int(iscript_raw_tag98|get(2));
++        else if(*format=='v'){unsigned n=get(1);operands[out++]=int(n);for(unsigned i=0;i<n;++i)operands[out++]=int(get(2));}
++    }
++    next=iscript_raw_tag98|at;return opcode;
++}
++void iscript_validate_state98() const {
++    const auto& e=st.eud95;
++    auto need=[&](bool okay,const char* why){if(!okay)iscript_fault98(why);};
++    need(e.iscript_extent98<=iscript_limit98&&!(e.iscript_extent98&3u)&&e.iscript_words98.size()<=iscript_limit98/4,"Invalid saved iscript allocation");
++    const size_t extent=std::max((global_st.iscript.raw_data98.size()+3)&~size_t(3),size_t(e.iscript_extent98));
++    for(const auto& word:e.iscript_words98)need(!(word.first&3u)&&word.first>=iscript_base98&&uint64_t(word.first)-iscript_base98<extent,"Invalid saved iscript overlay address");
++    if(!game_st.eud_enabled95||!e.initialized)need(e.iscript_pointer98==iscript_base98&&!e.iscript_extent98&&e.iscript_words98.empty(),"Unexpected saved iscript mutation");
++    need(iscript_available98(e.iscript_pointer98)>=4,"Invalid saved iscript pointer");
++    std::vector<uint8_t> free(st.images_container.size,0);
++    for(const auto& image:st.images_container.free_list){size_t offset=decltype(st.images_container)::offset_for(image.index);if(offset<free.size())free[offset]=1;}
++    for(size_t offset=0;offset<free.size();++offset){
++        const size_t index=decltype(st.images_container)::index_for(offset);
++        if(free[offset]||eud95_pool_retired95(e.pools[2],index))continue;
++        const auto* image=st.images_container.try_get(index);const auto& script=image->iscript_state;
++        need(script.wait>=-1&&script.wait<=255&&script.animation>=0&&script.animation<256,"Invalid saved iscript timing");
++        if(script.raw_mode98){
++            need(script.wait>=0,"Invalid saved raw iscript countdown");
++            need(game_st.eud_enabled95&&script.raw_header98<iscript_pc_limit98&&size_t(script.raw_header98)+8<=iscript_available98(e.iscript_pointer98),"Invalid saved raw iscript header");
++            auto valid=[&](size_t pc){return !pc||(pc>iscript_raw_tag98&&pc<iscript_raw_tag98+std::min(iscript_pc_limit98,iscript_available98(e.iscript_pointer98)));};
++            need(valid(script.program_counter)&&valid(script.return_address),"Invalid saved raw iscript cursor");
++        }else{
++            auto valid=[&](size_t pc){return !pc||(pc<global_st.iscript.raw_pc98.size()&&global_st.iscript.raw_pc98[pc]);};
++            need(valid(script.program_counter)&&valid(script.return_address),"Invalid saved compiled iscript cursor");
++            need(!script.current_script||script.raw_header98==script.current_script->raw_header98,"Invalid saved original iscript header");
++        }
++    }
++}
+diff --git a/replay_saver.h b/replay_saver.h
+--- a/replay_saver.h
++++ b/replay_saver.h
+@@ -520,6 +520,8 @@
+ 	
+ 	uint32_t random_seed = 42;
+ 	a_string player_name;
++	// Immutable, shared GameData host identity. Distinct from the local recorder.
++	std::array<uint8_t,25> host_name98{};
+ 	
+ 	size_t map_tile_width = 0;
+ 	size_t map_tile_height = 0;
+@@ -593,7 +595,7 @@
+ 		giw.put<uint16_t>(replay_saver_st.tileset); // tileset
+ 		giw.put<uint8_t>(1); // replay saved
+ 		giw.put<uint8_t>(0); // computer player count?
+-		put_string(replay_saver_st.game_name, 25);
++		giw.put_bytes(replay_saver_st.host_name98.data(),replay_saver_st.host_name98.size());
+ 		put_string(replay_saver_st.map_name, 32);
+ 		giw.put<uint16_t>(replay_saver_st.game_type); // game type ?
+ 		giw.put<uint16_t>(0); // game sub type ?
+diff --git a/web/eud_buttons95.h b/web/eud_buttons95.h
+--- a/web/eud_buttons95.h
++++ b/web/eud_buttons95.h
+@@ -18,7 +18,7 @@
+     if(id>=250)return false;
+     for(unsigned f=0;f<12;f+=4){uint32_t a=eud95_buttons_base+id*12+f;
+         if(eud96_button_word96(e,a)!=eud96_original_button_word96(a))return true;}
+-    const uint32_t at=eud95_buttons_base+id*12,count=eud96_button_word96(e,at),pointer=eud96_button_word96(e,at+4);
++    const uint32_t at=eud95_buttons_base+id*12,count=uint16_t(eud96_button_word96(e,at)),pointer=eud96_button_word96(e,at+4);
+     for(const auto& word:e.button_words)
+         if(word.first>=pointer&&uint64_t(word.first)<uint64_t(pointer)+uint64_t(count)*20
+             &&word.second!=eud96_original_button_word96(word.first))return true;
+@@ -52,8 +52,11 @@
+     auto w=[](const uint8_t* v){return uint16_t(v[0]|uint16_t(v[1])<<8);};
+     return {w(p),w(p+2),eud95_le(p+4),eud95_le(p+8),w(p+12),w(p+14),w(p+16),w(p+18)};
+ }
+-static bool eud95_button_callbacks95(const eud95_button& b){
++static bool eud98_button_requirement98(const eud95_button& b){
+     switch(b.requirement){
++    case 0x428340:case 0x428360:case 0x428500:case 0x4286a0:case 0x4286e0:case 0x429740:case 0x429720:break;
++    case 0x428960:if(b.req_arg>=228)return false;break;
++    case 0x429370:case 0x4293e0:if(b.req_arg>=44)return false;break;
+     case 0x4282d0:case 0x428f30:case 0x429520:case 0x428530:break;
+     case 0x4283c0:case 0x428780:case 0x428730:case 0x428480:case 0x4284b0:
+     case 0x428670:case 0x428640:case 0x428610:case 0x428310:case 0x428a10:break;
+@@ -69,7 +72,12 @@
+     case 0x429170:case 0x4291c0:if(b.req_arg>=44)return false;break;
+     default:return false;
+     }
++    return true;
++}
++static bool eud98_button_action98(const eud95_button& b){
+     switch(b.action){
++    case 0x424320:case 0x424260:case 0x4233d0:case 0x4233b0:case 0x424200:case 0x4241a0:return true;
++    case 0x423c40:return b.act_arg<228;
+     case 0x424440:case 0x4233f0:case 0x424380:case 0x424140:case 0x423370:
+     case 0x4244a0:case 0x4234d0:case 0x423b70:case 0x423760:
+     case 0x4232b0:case 0x423290:return true;
+@@ -90,28 +98,36 @@
+     default:return false;
+     }
+ }
++static bool eud95_button_callbacks95(const eud95_button& b){return eud98_button_requirement98(b)&&eud98_button_action98(b);}
+ void eud95_validate_buttons95(const eud_state95& e) const {
+     if(e.button_words.size()>eud97_button_word_limit97)throw std::runtime_error("EUD button data exceeds its original bounded range.");
+     for(const auto& pair:e.button_words){
+         if(!eud97_button_word_address97(pair.first))throw std::runtime_error("Invalid EUD button data address.");
+-        if(!eud95_button_address95(pair.first))continue;
+-        uint32_t field=(pair.first-eud95_buttons_base)%12;
+-        if(field==0&&pair.second>64)throw std::runtime_error("EUD button set exceeds 64 conditional entries.");
+-        if(field==8&&pair.second!=0xffff&&pair.second!=eud96_original_button_word96(pair.first))throw std::runtime_error("EUD connected button sets are unsupported.");
+-    }
+-    for(unsigned i=0;i<250;++i){
+-        if(!eud96_changed_buttonset96(e,i))continue;
+-        uint32_t at=eud95_buttons_base+i*12,n=eud96_button_word96(e,at),p=eud96_button_word96(e,at+4);
+-        if(n==0)continue;
+-        if(!p||(p&3u))throw std::runtime_error("EUD custom button set has no valid data pointer.");
+-        const auto* data=eud95_button_blob95(e,p,n*20u);
+-        if(!data)throw std::runtime_error("EUD custom buttons point outside supported button data.");
+-        for(unsigned j=0;j<n;++j){auto b=eud95_decode_button95(data+j*20);
+-            if((b.position!=0xffffu&&(b.position<1||b.position>9))||b.icon>=390)throw std::runtime_error("EUD custom button slot or icon is invalid.");
+-            if(!eud95_button_callbacks95(b)){char message[192];std::snprintf(message,sizeof(message),"EUD button set %u entry %u has unsupported requirement 0x%08X (argument %u) or action 0x%08X (argument %u).",i,j,b.requirement,b.req_arg,b.action,b.act_arg);throw std::runtime_error(message);}
+-        }
+     }
++    // Original BUTTON/BUTTONSET memory is mutable raw storage. Aliased,
++    // incomplete or inactive definitions must survive trigger passes and
++    // save/rewind unchanged. Decode only when a selected card consumes them.
++}
++struct eud98_button_span98 {uint32_t pointer;unsigned count;};
++eud98_button_span98 eud98_button_span_for98(const eud_state95& e,unsigned id) const {
++    if(id>=250)throw std::runtime_error("EUD selected button set is outside its original table.");
++    const uint32_t at=eud95_buttons_base+id*12;
++    const uint32_t n=uint16_t(eud96_button_word96(e,at)),p=eud96_button_word96(e,at+4);
++    if(n>64)throw std::runtime_error("EUD selected button set exceeds 64 conditional entries.");
++    // No pointer is consumed by a zero-length card.
++    if(n&&!p)throw std::runtime_error("EUD selected button set has no valid data pointer.");
++    return {p,unsigned(n)};
++}
++void eud98_button_fault98(unsigned id,unsigned index,const char* stage,uint32_t identity,unsigned arg) const {
++    char message[192];std::snprintf(message,sizeof(message),"EUD button set %u entry %u has unsupported %s 0x%08X (argument %u).",id,index,stage,identity,arg);
++    throw std::runtime_error(message);
++}
++void validate_eud_command98(const cmd_t& c) override {
++    if(c.eud_slot95<0)return;
++    const eud95_button b{0,0,0,c.eud_action98,0,c.eud_action_arg98,0,0};
++    if(!eud98_button_action98(b))eud98_button_fault98(c.eud_set98,c.eud_entry98,"action",b.action,b.act_arg);
+ }
++
+ bool eud95_read_button_word95(uint32_t a,uint32_t& value) const {
+     if(!eud97_button_word_address97(a))return false;
+     value=eud96_button_word96(st.eud95,a);return true;
+@@ -121,7 +137,7 @@
+     auto& words=st.eud95.button_words;uint32_t original=eud96_original_button_word96(a);
+     uint32_t next=(eud96_button_word96(st.eud95,a)&~mask)|(value&mask);
+     if(next==original)words.erase(a);else words[a]=next;
+-    return true; // Pointer/count pairs are checked together after the trigger pass.
++    return true; // Raw fields are decoded only by their actual consumer.
+ }
+ // Original first-button addresses are layout identities, never host pointers.
+ // Numeric facts from stardraft-editor/stardraft src/data/dat_extras.inc.
+@@ -160,7 +176,10 @@
+ }
+ unsigned eud95_connected_button95(unsigned id) const {
+     auto found=st.eud95.button_words.find(eud95_buttons_base+id*12+8);
+-    if(found!=st.eud95.button_words.end())return found->second;
++    if(found!=st.eud95.button_words.end()){
++        if(found->second!=0xffffu&&found->second>=250)eud95_fault("connected button set",eud95_buttons_base+id*12+8);
++        return found->second;
++    }
+     // The only original connectedUnit pairs (GPTP updateButtonSetEx).
+     return id==16?1u:id==19?2u:0xffffu;
+ }
+@@ -218,6 +237,19 @@
+         return !present&&u&&predicate(u);
+     };
+     switch(b.requirement){
++    case 0x428340:{uint32_t value=0;const auto address=eud95_unit_pointer(u)+0xd0u;
++        if(!eud95_read_unit_dword(address,value))eud95_fault("button Nydus exit field",address);
++        return value?-1:1;}
++    case 0x428360:return any_selected([&](auto* selected){return u_burrowed(selected)!=u_burrowed(u);})?-1:1;
++    case 0x428500:return unit_is(u,UnitTypes::Zerg_Hatchery)||unit_is(u,UnitTypes::Zerg_Lair)||unit_is(u,UnitTypes::Zerg_Hive)?1:-1;
++    case 0x429740:
++        if(!unit_is(u,UnitTypes::Zerg_Hatchery)&&!unit_is(u,UnitTypes::Zerg_Lair)&&!unit_is(u,UnitTypes::Zerg_Hive))return -1;
++        return u_grounded_building(u)&&unit_is_factory(u)?1:-1;
++    case 0x4286a0:return any_selected([&](auto* selected){return unit_is_reaver(selected)&&unit_scarab_count(selected);})?1:0;
++    case 0x4286e0:return any_selected([&](auto* selected){return unit_is_carrier(selected)&&uint8_t(unit_interceptor_count(selected));})?1:0;
++    case 0x428960:return current_selection.size()==1?eud97_button_build_state97(u,b.req_arg,my_player):-1;
++    case 0x429720:{const auto* tech=get_tech_type(TechTypes::Lurker_Aspect);
++        return unit_can_use_tech(u,tech)?1:unit_tech_available(u,tech,true)?0:-1;}
+     case 0x4282d0:return 1;
+     case 0x4283c0:return any_selected([&](auto* selected){return u_burrowed(selected);})?-1:1;
+     case 0x428670:case 0x428640:case 0x428610:case 0x4285e0:
+@@ -370,11 +402,23 @@
+         return unit_can_use_tech(u,get_tech_type(TechTypes(b.req_arg)))?1:0;
+     case 0x429520:return u_grounded_building(u)&&unit_is_factory(u)?1:-1;
+     case 0x428530:return !u->build_queue.empty()?1:-1;
++    case 0x429370:case 0x4293e0:{
++        const auto* tech=get_tech_type(TechTypes(b.req_arg));
++        int result=-1;
++        any_selected([&](auto* selected){
++            if(!unit_can_use_tech(selected,tech)){result=b.requirement==0x4293e0&&unit_tech_available(selected,tech,true)?0:-1;return true;}
++            const bool free=(unsigned(selected->status_flags)&0x800u)&&!u_burrowed(selected);
++            if(b.requirement==0x4293e0){if(!free&&!u_requires_detector(selected)){result=1;return true;}}
++            else if(free||!u_requires_detector(selected)){result=-1;return true;}
++            else result=1;
++            return false;
++        });return result;
++    }
+     case 0x4292c0:case 0x429210:
+         if(!unit_tech_available(u,get_tech_type(TechTypes(b.req_arg)),true))return -1;
+         if((b.requirement==0x429210)!=u_cloaked(u))return -1;
+         return unit_can_use_tech(u,get_tech_type(TechTypes(b.req_arg)))?1:0;
+-    default:return -1; // Whole-table validation rejects this before rendering.
++    default:throw std::runtime_error("EUD reached an unsupported button requirement.");
+     }
+ }
+ bool custom_card95(unit_t* u) override {
+@@ -389,18 +433,35 @@
+         return false;
+     }
+     eud95_validate_buttons95(st.eud95);eud95_button_labels.clear();
+-    auto count=eud96_button_word96(st.eud95,at);if(!count)return true;
+-    auto* bytes=eud95_button_blob95(st.eud95,eud96_button_word96(st.eud95,at+4),count*20u);
+-    bool used[9]{};
+-    for(unsigned i=0;i<count;++i){auto b=eud95_decode_button95(bytes+i*20);
+-        if(!eud95_button_callbacks95(b))throw std::runtime_error("EUD requested an unsupported stock-menu callback.");
++    const auto span=eud98_button_span_for98(st.eud95,id);if(!span.count)return true;
++    // Retail4591D0 walks nine dialogs with a separate row cursor. Hidden
++    // requirements consume rows; a visible row waits until its position is
++    // reached, then consumes the current dialog even for duplicate positions.
++    // A row beyond dialog9 prevents all following rows from being reached.
++    unsigned slot=1;
++    for(unsigned i=0;i<span.count&&slot<=9;++i){
++        const uint64_t address=uint64_t(span.pointer)+uint64_t(i)*20u;
++        const auto* bytes=address<=UINT32_MAX?eud95_button_blob95(st.eud95,uint32_t(address),20):nullptr;
++        if(!bytes)throw std::runtime_error("EUD reached button data outside supported storage.");
++        auto b=eud95_decode_button95(bytes);
++        // Retail45925C zero-extends only the low argument byte into CX.
++        b.req_arg=uint8_t(b.req_arg);
++        if(!eud98_button_requirement98(b))eud98_button_fault98(id,i,"requirement",b.requirement,b.req_arg);
+         int enabled=eud95_button_condition95(b,u);
+-        // Retail 0x45929A leaves each remaining dialog hidden while its index is
+-        // below the current visible BUTTON's position; a hidden row advances.
+-        if(b.position==0xffffu){if(enabled>=0)break;else continue;}
+-        if(enabled<0||used[b.position-1])continue;used[b.position-1]=true;
+-        cmd_t c{'\0',"",C_STOP,UnitTypes::None,enabled!=0};const char* fallback="Command";
+-        switch(b.action){
++        if(enabled<0)continue;
++        slot=std::max(slot,unsigned(b.position));if(slot>9)break;
++        if(b.icon>=390)throw std::runtime_error("EUD visible button icon is outside the command atlas.");
++        cmd_t c{'\0',"",C_EUD_UNKNOWN98,UnitTypes::None,enabled!=0};const char* fallback="Command";
++        c.eud_action98=b.action;c.eud_action_arg98=b.act_arg;c.eud_set98=id;c.eud_entry98=i;
++        if(eud98_button_action98(b))switch(b.action){
++
++        case 0x424260:c.act=C_MOVE;c.eud_target_unit98=int(Orders::Follow);c.eud_target_ground98=int(Orders::ReaverCarrierMove);fallback="Move";c.key='m';break;
++        case 0x424200:c.act=C_ATTACK;c.eud_target_unit98=int(Orders::CarrierAttack);c.eud_target_ground98=int(Orders::AttackMove);fallback="Attack";c.key='a';break;
++        case 0x4241a0:c.act=C_ATTACK;c.eud_target_unit98=int(Orders::ReaverAttack);c.eud_target_ground98=int(Orders::AttackMove);fallback="Attack";c.key='a';break;
++        case 0x424320:c.act=C_ATTACK;c.eud_target_unit98=int(Orders::AttackDefault);c.eud_target_ground98=int(Orders::AttackDefault);fallback="Attack";c.key='a';break;
++        case 0x4233d0:c.act=C_STOP;c.eud_stop_packet98=27;fallback="Stop";c.key='s';break;
++        case 0x4233b0:c.act=C_STOP;c.eud_stop_packet98=28;fallback="Stop";c.key='s';break;
++        case 0x423c40:c.act=C_NYDUS;c.ut=UnitTypes(b.act_arg);fallback="Build Nydus Exit";c.key='n';break;
+         case 0x424440:c.act=C_MOVE;fallback="Move";c.key='m';break;
+         case 0x4233f0:c.act=C_STOP;fallback="Stop";c.key='s';break;
+         case 0x424380:c.act=C_ATTACK;fallback="Attack";c.key='a';break;
+@@ -459,7 +520,7 @@
+         auto end=label.find_first_of("\r\n\t");if(end!=a_string::npos)label.resize(end);
+         if(label.empty()||label=="?")label=fallback;
+         eud95_button_labels.push_back(std::move(label));c.label=eud95_button_labels.back().c_str();
+-        c.eud_slot95=b.position-1;c.eud_icon95=b.icon;card.push_back(c);
++        c.eud_slot95=slot++-1;c.eud_icon95=b.icon;card.push_back(c);
+     }
+     return true;
+ }
+diff --git a/web/eud_iscript98.h b/web/eud_iscript98.h
+--- /dev/null
++++ b/web/eud_iscript98.h
+@@ -0,0 +1,25 @@
++// Included inside play_ui. Shared mutable retail iscript allocation. Reads do
++// not expose native pointers; execution consumes the same per-world bytes.
++static constexpr uint32_t eud98_iscript_base98=iscript_base98;
++static constexpr size_t eud98_iscript_limit98=iscript_limit98;
++bool eud98_readonly_iscript98(uint32_t address,uint32_t& value) const {
++    if(address&3u)return false;
++    if(address==0x6d1200u){value=st.eud95.iscript_pointer98;return true;}
++    if(address<iscript_base98||address>=iscript_base98+iscript_limit98)return false;
++    const size_t extent=std::max((global_st.iscript.raw_data98.size()+3)&~size_t(3),size_t(st.eud95.iscript_extent98));
++    if(address-iscript_base98>=extent)return false;
++    auto it=st.eud95.iscript_words98.find(address);
++    value=it==st.eud95.iscript_words98.end()?iscript_original_word98(address-iscript_base98):it->second;
++    return true;
++}
++bool eud98_write_iscript98(uint32_t address,uint32_t value,uint32_t mask) {
++    auto& e=st.eud95;
++    if(address==0x6d1200u){e.iscript_pointer98=(e.iscript_pointer98&~mask)|(value&mask);return true;}
++    if(address<iscript_base98||address>=iscript_base98+iscript_limit98)return false;
++    const uint32_t original=iscript_original_word98(address-iscript_base98);
++    auto it=e.iscript_words98.find(address);const uint32_t old=it==e.iscript_words98.end()?original:it->second;
++    const uint32_t next=(old&~mask)|(value&mask);
++    if(next==original)e.iscript_words98.erase(address);else e.iscript_words98[address]=next;
++    if(mask&&address-iscript_base98+4>((global_st.iscript.raw_data98.size()+3)&~size_t(3)))e.iscript_extent98=std::max(e.iscript_extent98,address-iscript_base98+4);
++    return true;
++}
+diff --git a/web/eud_restore95.h b/web/eud_restore95.h
+--- a/web/eud_restore95.h
++++ b/web/eud_restore95.h
+@@ -55,6 +55,7 @@
+ void eud95_validate_restore() const {
+     auto need=[](bool okay,const char* why){if(!okay)throw std::runtime_error(why);};
+     const auto& e=st.eud95;
++    iscript_validate_state98();
+     eud97_validate_portrait_init97();
+     need(!e.legacy_tech_flags97||(game_st.eud_enabled95&&global_st.techdata_dat.size()==44u*19u),"Invalid saved legacy technology flag baseline");
+     for(const auto& row:e.player_names96)need(!row.back(),"Invalid saved EUD player name terminator");
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -85,6 +85,7 @@
+ #include "eud_portrait97.h"
+ #include "eud_session97.h"
+ bool eud95_readonly_dword(uint32_t address,uint32_t& value) const {
++    if(eud98_readonly_iscript98(address,value))return true;
+     if(eud97_readonly_session97(address,value))return true;
+     if(eud96_readonly_stock_buttons96(address,value))return true;
+     if(eud96_readonly_player96(address,value))return true;
+@@ -166,6 +167,7 @@
+     if(address&3)eud95_fault("unaligned memory write",address);
+     auto& e=st.eud95;++e.writes;
+     auto merge=[&](uint32_t old){return (old&~mask)|(value&mask);};
++    if(eud98_write_iscript98(address,value,mask))return;
+     if(eud96_write_text(address,value,mask))return;
+     if(eud96_write_ai96(address,value,mask))return;
+     if(eud96_write_legacy96(address,value,mask))return;
+diff --git a/web/eud_session97.h b/web/eud_session97.h
+--- a/web/eud_session97.h
++++ b/web/eud_session97.h
+@@ -8,6 +8,17 @@
+             value|=uint32_t(uint8_t(rep.game_name[offset+i]))<<(8*i);
+         return true;
+     }
++    if(address>=0x6d0f78u&&address<=0x6d0f90u) {
++        // Packed GameData host_name[25], followed immediately by map_name[32].
++        // Include the real adjacent bytes in the final aligned DWORD; never
++        // substitute the room title or the local replay recorder name.
++        const size_t offset=address-0x6d0f78u;value=0;
++        for(unsigned i=0;i<4;++i){const size_t at=offset+i;
++            const uint8_t byte=at<25?rep.host_name98[at]:at-25<rep.map_name.size()?uint8_t(rep.map_name[at-25]):0;
++            value|=uint32_t(byte)<<(8*i);
++        }
++        return true;
++    }
+     if(address>=0x51ce70u&&address<0x51ce8cu) {
+         // Retail stores frames per provider turn for all seven speed levels.
+         // This port's lockstep batch size is fixed independently of pacing.
+diff --git a/web/sandbox.h b/web/sandbox.h
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -291,6 +291,7 @@
+ 	enum targ_t { T_ATTACK, T_MOVE, T_PATROL, T_GATHER, T_REPAIR, T_RALLY, T_SPELL, T_LOAD, T_UNLOAD };
+ 	targ_t pending_targ = T_ATTACK;
+     bool pending_tower_attack97=false;
++    int pending_eud_target_unit98=-1,pending_eud_target_ground98=-1;
+ 	Orders pending_spell_order{};   // the spell to cast once its target is clicked
+ 	bool pending_spell_unit = false;   // does that spell target a unit (vs the ground)?
+ 
+@@ -306,12 +307,15 @@
+ 	               C_FIGHTER,                 // Carrier interceptor / Reaver scarab
+ 	               C_ARCHON, C_DARCHON,       // High / Dark Templar merges
+ 	               C_SPELL,                   // a targeted spellcaster ability
+-	               C_CANCEL, C_LOAD, C_NYDUS_VIEW, C_RECHARGE, C_EUD_MENU95, C_EUD_UI97 };     // append: saved command IDs stay stable
++	               C_CANCEL, C_LOAD, C_NYDUS_VIEW, C_RECHARGE, C_EUD_MENU95, C_EUD_UI97, C_EUD_UNKNOWN98 };     // append: saved command IDs stay stable
+ 	struct cmd_t { char key; const char* label; cmd_act act; UnitTypes ut; bool enabled = false;
+ 	               TechTypes tech = TechTypes::None; UpgradeTypes upg = UpgradeTypes::None;
+ 	               uint32_t unit = 0;          // target unit id (C_UNLOAD)
+ 	               UnitTypes req = UnitTypes::None;
+-                   int eud_slot95 = -1, eud_icon95 = -1, eud_build_order96 = -1, eud_cancel_slot96 = -1; bool eud_tower_attack97=false; };   // authored EUD layout; ordinary cards use defaults
++                   int eud_slot95 = -1, eud_icon95 = -1, eud_build_order96 = -1, eud_cancel_slot96 = -1; bool eud_tower_attack97=false;
++                   uint32_t eud_action98=0;uint16_t eud_action_arg98=0,eud_set98=0,eud_entry98=0;
++                   int eud_target_unit98=-1,eud_target_ground98=-1,eud_stop_packet98=-1; };   // authored EUD layout; ordinary cards use defaults
++    virtual void validate_eud_command98(const cmd_t&) {}
+     // Stable local identity for a displayed command. Affordability and enabled
+     // state are intentionally excluded: the live engine checks those at dispatch.
+     int command_token(const cmd_t& c) {
+@@ -323,6 +327,7 @@
+         if(c.eud_build_order96>=0)add(uint32_t(c.eud_build_order96));
+         if(c.eud_cancel_slot96>=0)add(uint32_t(c.eud_cancel_slot96));
+         if(c.eud_tower_attack97)add(0x4242c0u);
++        if(c.eud_action98){add(c.eud_action98);add(c.eud_action_arg98);}
+         const auto* selected = primary_selected();
+         add(selected ? uint32_t(selected->unit_type->id) : uint32_t(UnitTypes::None));
+         return int(hash & 0x7fffffffu) | 1;
+@@ -2536,7 +2541,7 @@
+ 
+ 	void start_target(targ_t t) { clear_pending(); targeting = true; pending_targ = t; }
+ 
+-	void clear_pending() { pending_tower_attack97=false; pending_build = nullptr; pending_build_order96 = -1; pending_land = false; pending_nydus = false; pending_addon = nullptr; }
++	void clear_pending() { pending_tower_attack97=false; pending_eud_target_unit98=pending_eud_target_ground98=-1; pending_build = nullptr; pending_build_order96 = -1; pending_land = false; pending_nydus = false; pending_addon = nullptr; }
+ 
+ 	// Helpers for the flying-building commands, which act on the selected building itself.
+ 	xy u_pos_of_selected() { unit_t* u = primary_selected(); return u ? u->sprite->position : xy(); }
+@@ -2550,6 +2555,7 @@
+             cmd_t c = card[index];
+             if (command_index >= 0 ? index != command_index : c.key != key) continue;
+ 			if (!c.enabled) return true;
++            validate_eud_command98(c);
+             if (c.act == C_RECHARGE && primary_selected() && primary_selected()->energy < 1_fp8) {
+                 raise_error(E_ENERGY); return true;
+             }
+@@ -2568,12 +2574,12 @@
+ 			default: break;
+ 			}
+ 			switch (c.act) {
+-			case C_MOVE:      start_target(T_MOVE); break;
+-			case C_ATTACK:    start_target(T_ATTACK); pending_tower_attack97=c.eud_tower_attack97; break;
++			case C_MOVE:      start_target(T_MOVE);pending_eud_target_unit98=c.eud_target_unit98;pending_eud_target_ground98=c.eud_target_ground98;break;
++			case C_ATTACK:    start_target(T_ATTACK); pending_tower_attack97=c.eud_tower_attack97;pending_eud_target_unit98=c.eud_target_unit98;pending_eud_target_ground98=c.eud_target_ground98;break;
+ 			case C_PATROL:    start_target(T_PATROL); break;
+ 			case C_GATHER:    start_target(T_GATHER); break;
+ 			case C_REPAIR:    start_target(T_REPAIR); break;
+-			case C_STOP:      sync_selection(); cmd_queued(26, key_shift()); break;
++			case C_STOP:      sync_selection();if(c.eud_stop_packet98>=0)cmd_bare(uint8_t(c.eud_stop_packet98));else cmd_queued(26, key_shift());break;
+ 			case C_HOLD:      sync_selection(); cmd_queued(43, key_shift()); break;
+ 			case C_EUD_MENU95: menu = c.unit==228?0:1000+int(c.unit);refresh_card();break;
+             case C_EUD_UI97:
+@@ -2623,7 +2629,7 @@
+ 			case C_LIFT:      sync_selection(); cmd_liftoff(u_pos_of_selected()); break;
+ 			case C_LAND:      clear_pending(); targeting = false; pending_build = get_unit_type(c.ut != UnitTypes::None ? c.ut : landing_type());
+ 			                  pending_land = true; menu = 0; refresh_card(); break;
+-			case C_NYDUS:     pending_build = get_unit_type(UnitTypes::Zerg_Nydus_Canal);
++			case C_NYDUS:     clear_pending();targeting=false;pending_build = get_unit_type(c.ut!=UnitTypes::None?c.ut:UnitTypes::Zerg_Nydus_Canal);
+ 			                  pending_nydus = true; menu = 0; refresh_card(); break;
+ 			case C_UNLOAD:    sync_selection(); cmds.unload(c.unit); break;
+ 			case C_UNLOADALL:
+@@ -2706,10 +2712,10 @@
+ 		// A unit target force-attacks it (AttackDefault → the unit's attack_unit); a-move to
+ 		// ground uses AttackMove directly. AttackDefault + no target resolves to the unit's
+ 		// attack_move, which is Guard for workers (they'd stand still) — AttackMove moves them.
+-		case T_ATTACK: cmd_order(pending_tower_attack97?(target?Orders::TowerAttack:Orders::TowerGuard):(target?Orders::AttackDefault:Orders::AttackMove), pos, target, q); break;
++		case T_ATTACK: cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):pending_tower_attack97?(target?Orders::TowerAttack:Orders::TowerGuard):(target?Orders::AttackDefault:Orders::AttackMove), pos, target, q); break;
+ 		// Move onto a unit follows it (any unit — chasing an enemy without attacking
+ 		// is the classic use), as in the original.
+-		case T_MOVE:   cmd_order(target ? Orders::Follow : Orders::Move, pos, target, q); break;
++		case T_MOVE:   cmd_order(pending_eud_target_unit98>=0?Orders(target?pending_eud_target_unit98:pending_eud_target_ground98):target ? Orders::Follow : Orders::Move, pos, target, q); break;
+ 		case T_PATROL: cmd_order(Orders::Patrol, pos, nullptr, q); break;
+ 		case T_GATHER: cmd_default_order(pos, target, q); break;
+ 		case T_REPAIR: cmd_order(Orders::Repair, pos, target, q); break;
+@@ -2888,6 +2894,7 @@
+ 	}
+ 
+ #include "eud_graphics96.h"
++#include "eud_iscript98.h"
+ 
+ 	// Original wireframe GRPs encode shield, mechanical-part and Zerg heatmap bands.
+ 	// twire.pcx remaps these bands into the active tileset palette. Damage thresholds
+@@ -3669,7 +3676,7 @@
+ 				return true;
+ 			}
+ 			// Nothing pending: Escape is the Cancel hotkey (construction, morph, addon, nuke).
+-			run_command('\x1b');
++			refresh_card();run_command('\x1b');
+ 			return true;
+ 		}
+ 		if (e.type == ev::type_key_down && e.sym >= '0' && e.sym <= '9') {
+@@ -3680,7 +3687,7 @@
+ 		if (e.type == ev::type_key_down && e.sym > 0) {
+ 			// Unavailable command hotkeys must not fall through to the base
+ 			// renderer's debug pause/speed/replay shortcuts on native builds.
+-			run_command((char)e.sym);
++			refresh_card();run_command((char)e.sym);
+ 			return true;
+ 		}
+ 		return false;
+diff --git a/web/wasm_main.cpp b/web/wasm_main.cpp
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -297,6 +297,10 @@
+ 			st.eud95.player_names96[i].fill(0);
+ 			std::copy(r.player_names[i].begin(), r.player_names[i].end(), st.eud95.player_names96[i].begin());
+ 		}
++		// Legacy entry points have no lobby: the lowest occupied human is their
++		// documented host. configured_init supplies the actual lobby host instead.
++		int host = my_slot;for(int i=0;i<8;++i)if(st.players[i].controller==player_t::controller_occupied){host=i;break;}
++		r.host_name98.fill(0);std::copy_n(r.player_names[host].begin(),std::min(size_t(24),r.player_names[host].size()),r.host_name98.begin());
+ 		g_ui->rep_on = !campaign && g_ui->rep_map.size() != 0;
+ 	}
+ 

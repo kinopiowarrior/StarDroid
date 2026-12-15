@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "scope": "Production CHK metadata/import and bundle copying, Java desktop harness; no Android device",
+  "heapLimitMiB": 128,
+  "results": {
+    "UmsMapInfo89Test": "PASS 56 checks; 0 real UMS maps; CHK bounds, sparse slots, force/race metadata, UTF-8/legacy/STRx, custom settings, standard/EUD triggers, bundled archive preservation.",
+    "BundledUmsMaps89Test": "PASS 30 bundled UMS checks: all attributed community maps and original feature labs, pinned size/hash, complete MPQ preservation, labels, deduplication and malformed manifests.",
+    "Maps78Test": "PASS 5111 checks: 2501 distinct maps, bounded streaming, sorted collection, reimport deduplication, progress, partial rejection, ZIP traversal, 10000-map/64-MiB limits and cleanup"
+  },
+  "externalMapCorpus": [],
+  "sourceSha256": {
+    "app/src/main/java/org/openbw/androidtest/NativeMapInfo.java": "91c09ccf6ae8d5690e8c8ba9b4da88188a4009805d191eba69fb6bfe3b5d8313",
+    "app/src/main/java/org/openbw/androidtest/NativeMapCheck.java": "776783563fc483beee6eafc6e233eb7eb486872c793bf4388cb90d8986cf6550",
+    "app/src/main/java/org/openbw/androidtest/NativeMaps.java": "43bc9ad2d85dc0f92e1024fe4c632a493c6737e99e59bc054960d2ec3d680de3",
+    "app/src/main/java/org/openbw/androidtest/BundledUmsMaps.java": "53f6876cef06f481434b22bab2a6cfc45b626775255b2ce3ffdfb3a1c4ea156e",
+    "tests/UmsMapInfo89Test.java": "72079d14b57d4ea6d974e09fa0e914dca550ef8c668746a070ff3dc13e108d00",
+    "tests/BundledUmsMaps89Test.java": "858b1a3f62ebd99d3106dd6e87feefb2b9b78b808ee12f1011d68724cb2a7785",
+    "tests/Maps78Test.java": "0a26ce1d6d3aa66395d157a990b2e1dbedcf781fd597bf8f3e7891c318a588fc",
+    "tests/run_ums_map89.py": "8765503fd15265b0267cb3d8c8f6fbe6d7220ac983e2846948b2c3e5df2f7053",
+    "app/src/main/assets/ums/manifest.json": "fc07ef4fc317140da6c0cad9ef3159b9a2a45a55d203806a1bdf246aa740e3f7"
+  }
+}

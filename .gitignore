@@ -5,6 +5,7 @@ build-native/*
 !build-native/json-20240303.jar
 !build-native/nearby-weave.chk
 native-engine/
+native-libs/
 dist/
 local.properties
 *.log
@@ -24,3 +25,9 @@ signing/
 *.MPQ
 Install.exe
 install.exe
+
+# Generate the import test payloads locally.
+tests/fixtures/content128/*
+!tests/fixtures/content128/README.md
+!tests/fixtures/content128/cases.json
+!tests/fixtures/content128/provenance.json

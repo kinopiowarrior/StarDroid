@@ -1,0 +1,33 @@
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -3,21 +3,23 @@
+ // Classic CenterView uses a 640 x 400 map viewport and eight-pixel origins.
+ // The displayed Android viewport may be wider or zoomed. Its bookkeeping is
+ // local presentation state, never synchronized or serialized simulation state.
+-// Trigger owner, CurrentPlayer and physical client are distinct. A solo match
+-// has one client even when computer-owned triggers inspect its local memory.
+-// Network games keep the existing per-trigger-owner projection. This cached
+-// solo identity comes only from the initial roster, never the current viewer
+-// or a live controller that can change after defeat. Restore invalidates it.
++// Trigger owner, CurrentPlayer and physical client are distinct. One initial
++// human means one client in either solo or network mode, including when computer
++// triggers inspect local memory. Multiple-human network games retain the existing
++// per-trigger-owner projection. The cached identity comes only from the initial
++// roster, never the viewer or live controllers after defeat. Restore resets it.
+ mutable int eud105_single_client105=-2;
+ void eud105_reset_client_context105(){eud105_single_client105=-2;}
+ int eud105_local_owner105() const {
+-    if(network_scenario)return st.eud95.owner;
+     if(eud105_single_client105==-2){
+         int only=-1;unsigned count=0;
+         for(unsigned p=0;p<8;++p)if(rep.players[p].controller==player_t::controller_occupied){only=int(p);++count;}
+         eud105_single_client105=count==1?only:-1;
+     }
+-    if(eud105_single_client105<0)eud95_fault("single-client initial roster",0x57f1b0u);
++    if(eud105_single_client105<0){
++        if(network_scenario)return st.eud95.owner;
++        eud95_fault("single-client initial roster",0x57f1b0u);
++    }
+     return eud105_single_client105;
+ }
+ bool eud95_camera_baseline_valid=false;

@@ -1,0 +1,1652 @@
+[
+  {
+    "filename": "God Tower Defense.scx",
+    "sourceRepository": "zidrave/starcraft.maps",
+    "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+    "repositoryPath": "God Tower Defense.scx",
+    "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/God%20Tower%20Defense.scx",
+    "gitBlobSha": "41487aef1fad3c500e28b43c48939ebfb502ecfa",
+    "size": 1981609,
+    "sha256": "bc410351725a8dee05b69effcccb023e2735a04bde0bb11b56179db8ece8a5b6",
+    "acquiredUtc": "2026-10-30T08:34:36.701441+00:00",
+    "bundled": false,
+    "featureSummary": {
+      "title": "GodTowerDefense4 VZ001",
+      "triggerCount": 735,
+      "customUnitNameCount": 140,
+      "visionOffActions": 0
+    },
+    "sections": {
+      "VER ": 2,
+      "VCOD": 1040,
+      "OWNR": 12,
+      "ERA ": 2,
+      "DIM ": 4,
+      "SIDE": 12,
+      "MTXM": 32768,
+      "PUNI": 5700,
+      "UNIT": 4176,
+      "THG2": 1120,
+      "MASK": 16384,
+      "MRGN": 5100,
+      "SPRP": 4,
+      "FORC": 20,
+      "COLR": 8,
+      "PUPx": 2318,
+      "PTEx": 1672,
+      "UNIx": 4168,
+      "UPGx": 794,
+      "TECx": 396,
+      "TRIG": 1764000,
+      "MBRF": 0,
+      "UPRP": 1280,
+      "STRx": 13251704
+    },
+    "eudReadsInTRIG": 43,
+    "eudWritesInTRIG": 280,
+    "version": 206,
+    "displayName": "God Tower Defense 4 VZ001",
+    "packPath": "Maps/God Tower Defense 4 VZ001.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "authoredModeNotes": "",
+    "authorCredit": "Lv5",
+    "originalMapTitle": "GodTowerDefense4 VZ001",
+    "originalMapDescription": "Created By Lv5\r\nhttp://cafe.naver.com/createdbylv5",
+    "descriptionSourceChkSha256": "7b8a2f5b3e387f0a603325e8d512f29379867a7535f642d431300d6447a10a53",
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "filename": "Tank Defense Kai SE EUD v5.2.scx",
+    "sourceRepository": "zidrave/starcraft.maps",
+    "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+    "repositoryPath": "Tank Defense Kai SE EUD v5.2.scx",
+    "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/Tank%20Defense%20Kai%20SE%20EUD%20v5.2.scx",
+    "gitBlobSha": "c945ca9bdd6ae5dc096fe0c638ab749154e751fe",
+    "size": 3696840,
+    "sha256": "db0c18e29ef3c28b8c8745f4acb2ad54008c84801a54c295c744f2b22789f526",
+    "acquiredUtc": "2026-10-30T08:34:36.807303+00:00",
+    "bundled": false,
+    "featureSummary": {
+      "title": "Tank Defense Kai SE v5.2",
+      "triggerCount": 304,
+      "customUnitNameCount": 67,
+      "visionOffActions": 0
+    },
+    "sections": {
+      "VER ": 2,
+      "VCOD": 1040,
+      "OWNR": 12,
+      "SIDE": 12,
+      "COLR": 8,
+      "ERA ": 2,
+      "DIM ": 4,
+      "MTXM": 32768,
+      "UNIT": 6660,
+      "PUNI": 5700,
+      "UNIx": 4168,
+      "PUPx": 2318,
+      "UPGx": 794,
+      "THG2": 2530,
+      "MASK": 0,
+      "MRGN": 5100,
+      "STRx": 1390952,
+      "SPRP": 4,
+      "FORC": 20,
+      "PTEx": 1672,
+      "TECx": 396,
+      "MBRF": 12000,
+      "TRIG": 729600,
+      "UPRP": 1280
+    },
+    "eudReadsInTRIG": 1,
+    "eudWritesInTRIG": 99,
+    "version": 206,
+    "displayName": "Tank Defense Kai SE EUD 5.2",
+    "packPath": "Maps/Tank Defense Kai SE EUD 5.2.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "authorCredit": "Kainero (EUD Space Edition)",
+    "originalMapTitle": "Tank Defense Kai SE v5.2",
+    "originalMapDescription": "- Don't let any enemies through!\r\n- 30 Levels + Bosses every 10 lvls!\r\n- Difficulty selection.\r\n- Banning system & level skippers.\r\n\r\n[EUD] Space Edition by: Kainero\r\nVersion: 5.2 - with \" HQ Themes \"\r\n10/07/2021",
+    "descriptionSourceChkSha256": "2f4bf581b720444720776492eb5d364645c34031b7d794b99eb3ea5bb95eac84",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "filename": "炮塔防御1.9.scx",
+    "sourceRepository": "zidrave/starcraft.maps",
+    "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+    "repositoryPath": "炮塔防御1.9.scx",
+    "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/%E7%82%AE%E5%A1%94%E9%98%B2%E5%BE%A11.9.scx",
+    "gitBlobSha": "8099e678a6d6d3d253d0c81b10f406548f7b496a",
+    "size": 342368,
+    "sha256": "0bffdb15adb314514ec5a0fb64c79aa96dcc161bf2bb8f0aece7be03c2dc5028",
+    "acquiredUtc": "2026-10-30T08:34:41.987237+00:00",
+    "bundled": false,
+    "featureSummary": {
+      "title": "炮塔防御",
+      "triggerCount": 419,
+      "customUnitNameCount": 16,
+      "visionOffActions": 0
+    },
+    "sections": {
+      "VER ": 2,
+      "VCOD": 1040,
+      "OWNR": 12,
+      "SIDE": 12,
+      "COLR": 8,
+      "ERA ": 2,
+      "DIM ": 4,
+      "MTXM": 8192,
+      "UNIT": 1548,
+      "PUNI": 5700,
+      "UNIx": 4168,
+      "PUPx": 2318,
+      "UPGx": 794,
+      "THG2": 0,
+      "MASK": 4096,
+      "MRGN": 5100,
+      "SPRP": 4,
+      "FORC": 20,
+      "PTEx": 1672,
+      "TECx": 396,
+      "MBRF": 2400,
+      "TRIG": 1005600,
+      "UPRP": 1280,
+      "STRx": 10182032
+    },
+    "eudReadsInTRIG": 60,
+    "eudWritesInTRIG": 2121,
+    "version": 206,
+    "displayName": "Turret Defense 1.9",
+    "packPath": "Maps/Turret Defense 1.9.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "炮塔防御",
+    "originalMapDescription": "",
+    "descriptionSourceChkSha256": "e0ebcb73feb5992d32c37fb3755733a8ac0a6923add43303b412d251507443b8",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "filename": "갓타워디펜스5V0.10.scx",
+    "sourceRepository": "zidrave/starcraft.maps",
+    "repositoryTreeSha": "7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4",
+    "repositoryPath": "갓타워디펜스5V0.10.scx",
+    "sourceUrl": "https://raw.githubusercontent.com/zidrave/starcraft.maps/7a3bb0d60e0ade6a3e161e5ff0544b7e7375afa4/%EA%B0%93%ED%83%80%EC%9B%8C%EB%94%94%ED%8E%9C%EC%8A%A45V0.10.scx",
+    "gitBlobSha": "46fe1b798a0b483569ee6a110300e0173c90f065",
+    "size": 2920556,
+    "sha256": "dff74734db1debdfb55e4212b3b22c5f193ced495ae7cf1965908c7d0d15ea78",
+    "acquiredUtc": "2026-10-30T08:34:42.090377+00:00",
+    "bundled": false,
+    "featureSummary": {
+      "title": "°« Å¸¿ö µðÆæ½º5 V0.10",
+      "triggerCount": 827,
+      "customUnitNameCount": 140,
+      "visionOffActions": 0
+    },
+    "sections": {
+      "VER ": 2,
+      "VCOD": 1040,
+      "OWNR": 12,
+      "ERA ": 2,
+      "DIM ": 4,
+      "SIDE": 12,
+      "MTXM": 32768,
+      "PUNI": 5700,
+      "UNIT": 4464,
+      "THG2": 1150,
+      "MASK": 16384,
+      "MRGN": 5100,
+      "SPRP": 4,
+      "FORC": 20,
+      "COLR": 8,
+      "PUPx": 2318,
+      "PTEx": 1672,
+      "UNIx": 4168,
+      "UPGx": 794,
+      "TECx": 396,
+      "TRIG": 1984800,
+      "MBRF": 0,
+      "UPRP": 1280,
+      "STRx": 13937108
+    },
+    "eudReadsInTRIG": 35,
+    "eudWritesInTRIG": 403,
+    "version": 206,
+    "displayName": "God Tower Defense 5 V0.10",
+    "packPath": "Maps/God Tower Defense 5 V0.10.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "authoredModeNotes": "",
+    "authorCredit": "Lv5",
+    "originalMapTitle": "갓 타워 디펜스5 V0.10",
+    "originalMapDescription": "Created By Lv5\r\n네이버 카페 갓 타워 디펜스",
+    "descriptionSourceChkSha256": "dd68ff22f2bbf3bb287032dc103f91f8b3bc9e719f6f0285f0769cd8d971c945",
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "id": "G4Dqc2dr",
+    "filename": "G4Dqc2dr-EUD릴레이케리건키우기5.9.scx",
+    "sourceUrl": "https://scmscx.com/map/G4Dqc2dr",
+    "downloadUrl": "https://scmscx.com/api/maps/13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+    "title": "EUD\u0003릴레이로 케리건키우기\u00065.9V",
+    "sourceDescription": "턴마다 돌아가며 본진운영하고, EUD케리건 강화하면서 본진돕기",
+    "size": 1412772,
+    "sha256": "13480c334896eeaab3851274915ea00460f58d9a618fa77272d1297b3ac3234b",
+    "expectedChkSha256": "070d062a5c360769efa0d9d08fd7d87ba734980dcd2a69a7bd51c4e5fa538bf0",
+    "expectedChkSize": 10866969,
+    "sourceMetadataSha256": "5b76f169742726758f0bcd0f82bce68ca0180620adaa99eb66d49fa6c860bebc",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 24,
+      "get_death_euds": 109,
+      "height": 128,
+      "locations": 32,
+      "set_death_euds": 2535,
+      "sprites": 72,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 1194,
+      "unique_terrain_tiles": 1712,
+      "units": 586,
+      "ver": 205,
+      "width": 128
+    },
+    "restoredPriorCorpus": true,
+    "acquiredUtc": "2026-10-30T08:38:24.612229+00:00",
+    "bundled": false,
+    "displayName": "EUD Relay Kerrigan 5.9",
+    "packPath": "Maps/EUD Relay Kerrigan 5.9.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "EUD릴레이로 케리건키우기5.9V",
+    "originalMapDescription": "턴마다 돌아가며 본진운영하고, EUD케리건 강화하면서 본진돕기",
+    "descriptionSourceChkSha256": "070d062a5c360769efa0d9d08fd7d87ba734980dcd2a69a7bd51c4e5fa538bf0",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "r3h3hgy5",
+    "filename": "r3h3hgy5-WW2 War in the East 2.15.scx",
+    "sourceUrl": "https://scmscx.com/map/r3h3hgy5",
+    "downloadUrl": "https://scmscx.com/api/maps/5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+    "title": "\u0007WW\u0006II : \u0004\"War in the East\"",
+    "sourceDescription": "Creator :  Rui[sww]\r\nTranslator :  Isoroku\r\nSpecial Thanks to Rutracker.org",
+    "size": 287156,
+    "sha256": "5d9b88704466e1bb0a47f776f87f5213d367823956ab52d2dac9a3c0f2567a4f",
+    "expectedChkSha256": "a0d6e4fef032a8fd1ba0a6b31c58adc6f65187d702cfc88a291fda5e50b1cd27",
+    "expectedChkSize": 5386323,
+    "sourceMetadataSha256": "49044328d0918e726ce20e81021c1389463d82214a54c8dbb0c875020963c4cb",
+    "sourceReportedProperties": {
+      "briefing_triggers": 3,
+      "doodads": 60,
+      "eups": 0,
+      "get_death_euds": 14,
+      "height": 256,
+      "locations": 231,
+      "set_death_euds": 0,
+      "sprites": 60,
+      "tileset": 6,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 1942,
+      "unique_terrain_tiles": 140,
+      "units": 1162,
+      "ver": 205,
+      "width": 256
+    },
+    "restoredPriorCorpus": true,
+    "acquiredUtc": "2026-10-30T08:38:24.405265+00:00",
+    "bundled": false,
+    "displayName": "WW2 War in the East 2.15",
+    "packPath": "Maps/WW2 War in the East 2.15.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "authorCredit": "Rui[sww]; translation: Isoroku",
+    "originalMapTitle": "WWII : \"War in the East\"",
+    "originalMapDescription": "Creator :  Rui[sww]\r\nTranslator :  Isoroku\r\nSpecial Thanks to Rutracker.org",
+    "descriptionSourceChkSha256": "a0d6e4fef032a8fd1ba0a6b31c58adc6f65187d702cfc88a291fda5e50b1cd27",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "xk9hpy5k",
+    "filename": "xk9hpy5k-[미궁]_이브이와_함께_춤을F.v.scx",
+    "sourceUrl": "https://scmscx.com/map/xk9hpy5k",
+    "downloadUrl": "https://scmscx.com/api/maps/2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+    "title": "[미궁]이브이와 함께 춤을",
+    "sourceDescription": "오류 제보나 힌트는 귓 qwiezv이나 카톡오픈채팅 <이브이와함께춤을> 로 연락주세요 !",
+    "size": 3730415,
+    "sha256": "2820764216c977be3d0d3c737da3d0ada93365ea2bb61883b7d885e604c30730",
+    "expectedChkSha256": "9e97cee1a5f56bad98288af48fe71e1960e5696d542e7155a496aeb891172e38",
+    "expectedChkSize": 4886016,
+    "sourceMetadataSha256": "5e73f55378d0966392f7832921956d77c9482f45deffb32767cd45748f62a0d4",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 60,
+      "height": 192,
+      "locations": 32,
+      "set_death_euds": 2019,
+      "sprites": 0,
+      "tileset": 6,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 232,
+      "unique_terrain_tiles": 34,
+      "units": 171,
+      "ver": 206,
+      "width": 192
+    },
+    "restoredPriorCorpus": true,
+    "acquiredUtc": "2026-10-30T08:38:13.797544+00:00",
+    "bundled": false,
+    "displayName": "Dance with Eevee",
+    "packPath": "Maps/Dance with Eevee.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "[미궁]이브이와 함께 춤을",
+    "originalMapDescription": "오류 제보나 힌트는 귓 qwiezv이나 카톡오픈채팅 <이브이와함께춤을> 로 연락주세요 !",
+    "descriptionSourceChkSha256": "9e97cee1a5f56bad98288af48fe71e1960e5696d542e7155a496aeb891172e38",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "dDzjhH8B",
+    "filename": "dDzjhH8B-긔엽긔 라바 피해.scx",
+    "sourceUrl": "https://scmscx.com/map/dDzjhH8B",
+    "downloadUrl": "https://scmscx.com/api/maps/44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+    "title": "귀요미 라바 피하기",
+    "sourceDescription": null,
+    "size": 176275,
+    "sha256": "44946e16d571e8a6922e3bdbe20e8f9f171a35a2bdb0ed7d2020565398e33167",
+    "expectedChkSha256": "24356c528b68dcf2693b664836ceea699848c47c283838583500e935a4daef24",
+    "expectedChkSize": 161481,
+    "sourceMetadataSha256": "bc9ab1112e15de4116de9bc3c50e498f330d3883786a16bae185639cb0c291fc",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 10,
+      "height": 64,
+      "locations": 10,
+      "set_death_euds": 0,
+      "sprites": 0,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 35,
+      "unique_terrain_tiles": 14,
+      "units": 115,
+      "ver": 205,
+      "width": 64
+    },
+    "restoredPriorCorpus": true,
+    "acquiredUtc": "2026-10-30T08:38:29.616714+00:00",
+    "bundled": false,
+    "displayName": "Cute Larva Dodge",
+    "packPath": "Maps/Cute Larva Dodge.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "Keep the map-authored human controller in slot 1; play the civilian in slot 2.",
+    "originalMapTitle": "귀요미 라바 피하기",
+    "originalMapDescription": "",
+    "descriptionSourceChkSha256": "24356c528b68dcf2693b664836ceea699848c47c283838583500e935a4daef24",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "97RxyDYs",
+    "filename": "97RxyDYs-[미궁]알수없는 그 사람 v1.4.scx",
+    "sourceUrl": "https://scmscx.com/map/97RxyDYs",
+    "downloadUrl": "https://scmscx.com/api/maps/6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+    "title": "[미궁]알수없는 그 사람",
+    "sourceDescription": "쌀자반의 첫 작입니다",
+    "size": 1563825,
+    "sha256": "6b360631a890d7db14f25cfb28723fb1379559fecb63eebde13f27a02d9500fa",
+    "expectedChkSha256": "4ca8d6014e435b1e47656ce82647f0104184e99d2ac9b945e1126873b75aa336",
+    "expectedChkSize": 372004,
+    "sourceMetadataSha256": "eb45f05a3a63aa2c7faeb7a30281c0d2fb9c9a8ba31643ae098a490a2b3f4f1a",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 1,
+      "get_death_euds": 20,
+      "height": 192,
+      "locations": 113,
+      "set_death_euds": 0,
+      "sprites": 0,
+      "tileset": 51368,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 47,
+      "unique_terrain_tiles": 34,
+      "units": 168,
+      "ver": 205,
+      "width": 192
+    },
+    "restoredPriorCorpus": true,
+    "acquiredUtc": "2026-10-30T08:38:35.286562+00:00",
+    "bundled": false,
+    "displayName": "Unknown Person Maze 1.4",
+    "packPath": "Maps/Unknown Person Maze 1.4.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "Keep the map-authored human controller in slot 1; play the civilian in slot 2.",
+    "authorCredit": "쌀자반 (from authored description)",
+    "originalMapTitle": "[미궁]알수없는 그 사람",
+    "originalMapDescription": "쌀자반의 첫 작입니다",
+    "descriptionSourceChkSha256": "4ca8d6014e435b1e47656ce82647f0104184e99d2ac9b945e1126873b75aa336",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "pjprRs9y",
+    "filename": "pjprRs9y-Zerg Special Force Unlimited.scx",
+    "sourceUrl": "https://scmscx.com/map/pjprRs9y",
+    "downloadUrl": "https://scmscx.com/api/maps/2290f9ba7d74123ecc46dfcd74aeaa8ac03886ac0461fd81a88a63aa5f8dc0c5",
+    "title": "EUD \u0006Zerg Special Force：\u0007Unlimited",
+    "sourceDescription": "저그 키우기：언리미티드\r\n\r\n제작자：고냉이(http://nachthexen.blog.me)\r\n",
+    "size": 479056,
+    "sha256": "2290f9ba7d74123ecc46dfcd74aeaa8ac03886ac0461fd81a88a63aa5f8dc0c5",
+    "expectedChkSha256": "8029ea49d7f781fc5dc50e44e312f2a06181e8f4f8077d1527ff2875558d7038",
+    "expectedChkSize": 3814912,
+    "sourceMetadataSha256": "6bc10c7d99d93226b7d411d8313c7d2d49a598e878119e962141d25762c1232b",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 10,
+      "height": 192,
+      "locations": 191,
+      "set_death_euds": 145,
+      "sprites": 53,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 547,
+      "unique_terrain_tiles": 2276,
+      "units": 1214,
+      "ver": 206,
+      "width": 192
+    },
+    "restoredPriorCorpus": false,
+    "acquiredUtc": "2026-10-30T08:38:29.646984+00:00",
+    "bundled": false,
+    "displayName": "Zerg Special Force Unlimited",
+    "packPath": "Maps/Zerg Special Force Unlimited.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "authorCredit": "고냉이",
+    "originalMapTitle": "EUD Zerg Special Force：Unlimited",
+    "originalMapDescription": "저그 키우기：언리미티드\r\n\r\n제작자：고냉이(http://nachthexen.blog.me)\r\n",
+    "descriptionSourceChkSha256": "8029ea49d7f781fc5dc50e44e312f2a06181e8f4f8077d1527ff2875558d7038",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "gbgt7z7p",
+    "filename": "gbgt7z7p-Personal Wall Defense VT5.scx",
+    "sourceUrl": "https://scmscx.com/map/gbgt7z7p",
+    "downloadUrl": "https://scmscx.com/api/maps/2af4b3c15876f8d532d4fb21619588f39c7644bff0c33e033eef0ac67935eba8",
+    "title": "\u0004EUD \u0003개인 벽 디펜스 V.T5",
+    "sourceDescription": "210912_TEST5",
+    "size": 415056,
+    "sha256": "2af4b3c15876f8d532d4fb21619588f39c7644bff0c33e033eef0ac67935eba8",
+    "expectedChkSha256": "7fe452b62ad3363352fddf563e35e908db6ca700606a1847011e24b02c7575e0",
+    "expectedChkSize": 3489248,
+    "sourceMetadataSha256": "44c6e51d9beed2920e2835df5c11d7a8f23d692ce2cde7b57b92fede09272426",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 2,
+      "height": 32,
+      "locations": 83,
+      "set_death_euds": 39,
+      "sprites": 0,
+      "tileset": 7,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 80,
+      "unique_terrain_tiles": 17,
+      "units": 45,
+      "ver": 206,
+      "width": 128
+    },
+    "restoredPriorCorpus": false,
+    "acquiredUtc": "2026-10-30T08:38:34.386752+00:00",
+    "bundled": false,
+    "displayName": "Personal Wall Defense VT5",
+    "packPath": "Maps/Personal Wall Defense VT5.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "authoredModeNotes": "",
+    "originalMapTitle": "EUD 개인 벽 디펜스 V.T5",
+    "originalMapDescription": "210912_TEST5",
+    "descriptionSourceChkSha256": "7fe452b62ad3363352fddf563e35e908db6ca700606a1847011e24b02c7575e0",
+    "baselineProfiles": {
+      "classic": false,
+      "modern": true
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ]
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "id": "cVp94t9G",
+    "filename": "cVp94t9G-EUD Survive 1.2.scx",
+    "sourceUrl": "https://scmscx.com/map/cVp94t9G",
+    "downloadUrl": "https://scmscx.com/api/maps/482ae9d47a3e9edc102be650026688a2c3ef26369ad93ae1ceee3a76e4a779eb",
+    "title": "\u0003[EUD] \u0004무\u0006작정 \u0007살\u0006아남기",
+    "sourceDescription": "제작 : Sniper_show\r\n\r\n승리조건 : 저그 게이트 파괴 or 60분 버티기\r\n패배조건 : 장교 전멸",
+    "size": 1021140,
+    "sha256": "482ae9d47a3e9edc102be650026688a2c3ef26369ad93ae1ceee3a76e4a779eb",
+    "expectedChkSha256": "e5d7c3cfc43a70f0fdd8fd24b4b686b4a99222895cb7bb8f8b0dc1beb89d9b70",
+    "expectedChkSize": 1929670,
+    "sourceMetadataSha256": "65f8e2ebdc227225c459246a9384299357a9cbe01655e0b1abb93ead0d2b3d2d",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 38,
+      "eups": 1,
+      "get_death_euds": 183,
+      "height": 192,
+      "locations": 105,
+      "set_death_euds": 1298,
+      "sprites": 129,
+      "tileset": 51372,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 713,
+      "unique_terrain_tiles": 1638,
+      "units": 691,
+      "ver": 205,
+      "width": 128
+    },
+    "restoredPriorCorpus": false,
+    "acquiredUtc": "2026-10-30T08:38:40.078444+00:00",
+    "bundled": false,
+    "displayName": "EUD Survive 1.2",
+    "packPath": "Maps/EUD Survive 1.2.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "Requires multiplayer; original map explicitly rejects single-player.",
+    "authorCredit": "Sniper_show",
+    "originalMapTitle": "[EUD] 무작정 살아남기",
+    "originalMapDescription": "제작 : Sniper_show\r\n\r\n승리조건 : 저그 게이트 파괴 or 60분 버티기\r\n패배조건 : 장교 전멸",
+    "descriptionSourceChkSha256": "e5d7c3cfc43a70f0fdd8fd24b4b686b4a99222895cb7bb8f8b0dc1beb89d9b70",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "fBBb7Vk4",
+    "filename": "fBBb7Vk4-HeroCraft 2.0.scx",
+    "sourceUrl": "https://scmscx.com/map/fBBb7Vk4",
+    "downloadUrl": "https://scmscx.com/api/maps/8226d71401e18e059d5b42c6277dd1193eb75873bbac82b14e8d4bb9b890c748",
+    "title": "[EUD]\u0002H\u0003ero\u0002C\u0003raft \u00052.0ver",
+    "sourceDescription": "스타2 협동전 / 모든유닛 특수영웅화 / 종족 강화\r\nhttps://cafe.naver.com/edac\r\nCreated by nakabong (nakaboy) [KOREA]",
+    "size": 2021035,
+    "sha256": "8226d71401e18e059d5b42c6277dd1193eb75873bbac82b14e8d4bb9b890c748",
+    "expectedChkSha256": "3395131b3ac7af443a0cad66605876cdd3f901019ef2da91d259ef5556af7809",
+    "expectedChkSize": 3861288,
+    "sourceMetadataSha256": "ab05b47917be15617699399c85b0168d388324bc183c7d86d228a7c66eb3c9b0",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 60,
+      "height": 128,
+      "locations": 32,
+      "set_death_euds": 2019,
+      "sprites": 82,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 733,
+      "unique_terrain_tiles": 2430,
+      "units": 219,
+      "ver": 206,
+      "width": 128
+    },
+    "restoredPriorCorpus": false,
+    "acquiredUtc": "2026-10-30T08:38:44.959140+00:00",
+    "bundled": false,
+    "displayName": "HeroCraft 2.0",
+    "packPath": "Maps/HeroCraft 2.0.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "authorCredit": "nakabong (nakaboy)",
+    "originalMapTitle": "[EUD]HeroCraft 2.0ver",
+    "originalMapDescription": "스타2 협동전 / 모든유닛 특수영웅화 / 종족 강화\r\nhttps://cafe.naver.com/edac\r\nCreated by nakabong (nakaboy) [KOREA]",
+    "descriptionSourceChkSha256": "3395131b3ac7af443a0cad66605876cdd3f901019ef2da91d259ef5556af7809",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "63gTbhtT",
+    "filename": "63gTbhtT-Korean Zombie Invasion 2.2.scx",
+    "sourceUrl": "https://scmscx.com/map/63gTbhtT",
+    "downloadUrl": "https://scmscx.com/api/maps/f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+    "title": "\u0007한국 \u0004좀비 \u0006침공 \u0001Eud",
+    "sourceDescription": "한국에 의문의 바이러스가 생겼습니다.\r\n갑작스런 좀비의 등장!\r\n군대를 편성하여 좀비를 막으세요.\r\n제작자 :: Disabled",
+    "size": 1855838,
+    "sha256": "f549de7a48ddcfb36bcca21698aa948d5760268fb4cdbbbf18921f66a068a62e",
+    "expectedChkSha256": "8705d59404df461e27afba2be13691e470567c5af659fcab6ad414f2da28f70a",
+    "expectedChkSize": 1594830,
+    "sourceMetadataSha256": "0c465bdeaf1d3579c4ae8d18ef3dcca876608327fa856b11373adf4156b26ffa",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 4,
+      "eups": 2,
+      "get_death_euds": 91,
+      "height": 256,
+      "locations": 134,
+      "set_death_euds": 10433,
+      "sprites": 1,
+      "tileset": 47308,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 575,
+      "unique_terrain_tiles": 2149,
+      "units": 839,
+      "ver": 205,
+      "width": 256
+    },
+    "restoredPriorCorpus": false,
+    "acquiredUtc": "2026-10-30T08:38:45.660719+00:00",
+    "bundled": false,
+    "displayName": "Korean Zombie Invasion 2.2",
+    "packPath": "Maps/Korean Zombie Invasion 2.2.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "gameplay profile failed",
+    "baselineProfilePassed": false,
+    "authoredModeNotes": "",
+    "authorCredit": "Disabled",
+    "originalMapTitle": "한국 좀비 침공 Eud",
+    "originalMapDescription": "한국에 의문의 바이러스가 생겼습니다.\r\n갑작스런 좀비의 등장!\r\n군대를 편성하여 좀비를 막으세요.\r\n제작자 :: Disabled",
+    "descriptionSourceChkSha256": "8705d59404df461e27afba2be13691e470567c5af659fcab6ad414f2da28f70a",
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "archive": "scbw_potatos-defense-eud_26379_v1_6.zip",
+    "archiveSha256": "196e7eb10eb44fba91536ee58b86075f2374b4054ff0387d19fc8dbad61505cf",
+    "filename": "Potatos Defense EUD.scx",
+    "size": 255974,
+    "sha256": "be1f7051c7f62b09700208e2370a652f71cae2af81a41026aac70911633f07fc",
+    "source": "Original caller-provided test96 archive",
+    "displayName": "Potatos Defense EUD",
+    "packPath": "Maps/Potatos Defense EUD.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "authorCredit": "Timoxa1347 (Europe); Timoxa1348 (U.S. West)",
+    "originalMapTitle": "POTATOS DEFENSE EUD",
+    "originalMapDescription": "By\r\n\r\nEUROPE: Timoxa1347\r\n\r\nU.S. WEST: Timoxa1348\r\n\r\nKiss me",
+    "descriptionSourceChkSha256": "c59dfa726d97e4bd307af6f7778bce48aef6b7b5f923192e69fe992557606e5b",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": true,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Data Rescue(PVE).scx",
+    "size": 281215,
+    "sha256": "191c7c137c3c034a7b77477c756750977df0e01aaaa58d428a8e67bae3b08476",
+    "source": "Original caller-provided test96 archive",
+    "displayName": "Data Rescue PVE",
+    "packPath": "Maps/Data Rescue PVE.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "Data Rescue",
+    "originalMapDescription": "Hostile forces have encircled a vital Data Center on Mar Sara. Commanders must activate the transmission uplink to secure critical intel or eliminate all enemies to regain control.\r\n",
+    "descriptionSourceChkSha256": "5cffab729defaa3b1d3b32da63841645d6adda2cff9494ef67839d97d6dd795d",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": true
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ]
+    },
+    "suppliedByUser": true,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Operation Blackout(PVE).scx",
+    "size": 256031,
+    "sha256": "0baccc41e022035253d216f258c5f3b6be275902d81288e2bceb34bea20a2665",
+    "source": "Original caller-provided test96 archive",
+    "displayName": "Operation Blackout PVE",
+    "packPath": "Maps/Operation Blackout PVE.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "Operation Blackout",
+    "originalMapDescription": "A hostile Terran faction has established a base on the ruins of an old Dominion mining facility in the wastelands.\r\nThey are using it as a testing ground for nuclear strikes. Your mission: eliminate their nuclear silos and stop the threat.\r\n\r\n\r\n",
+    "descriptionSourceChkSha256": "e5d93ee0bba1f8b7c13267eeb7cc58d6532c4512e0c7b656562245247a027148",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": true,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Training(PVE).scx",
+    "size": 200416,
+    "sha256": "d76a6d693cba47f1d1dd40c9941018f8513a0f71db0ed61460a386a0d97ba4bf",
+    "source": "Original caller-provided test96 archive",
+    "displayName": "Training PVE",
+    "packPath": "Maps/Training PVE.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "Zona Training Polygon",
+    "originalMapDescription": "Destroy all enemy buildings.",
+    "descriptionSourceChkSha256": "5790f5b32ed7963f05eed73a389968c43a24200115f3e4e313ed4f888695dea4",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": true,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "archive": "scbw_starcraft-co-op-pack_34529_v1_0.zip",
+    "archiveSha256": "d83473197e137a67c3b2f41f8d36179f4a6e2bb1e53f5541bfce0ac9fa60f7e5",
+    "filename": "Wild Jungler(PVE).scx",
+    "size": 261535,
+    "sha256": "5abaf63be6d668501c4fdadd930fb06498919be48833090cd321f05d4c9e19df",
+    "source": "Original caller-provided test96 archive",
+    "displayName": "Wild Jungler PVE",
+    "packPath": "Maps/Wild Jungler PVE.scx",
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "authoredModeNotes": "",
+    "originalMapTitle": "Wild Jungles",
+    "originalMapDescription": "Recover stolen crystals from two hostile tribes before the ancient Xel'Naga temple collapses. Face fierce resistance from ground and air forces in the wild jungles.",
+    "descriptionSourceChkSha256": "c400cbfeacd7d11fbed7e6e24a15fe1b4b730d05c63d67dc3b5dcbdd75a85a6d",
+    "baselineProfiles": {
+      "classic": true,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": []
+    },
+    "suppliedByUser": true,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "rB64dT6R",
+    "filename": "rB64dT6R-EUD Keys Movement 003.scx",
+    "displayName": "EUD Keys Movement 003",
+    "packPath": "Maps/EUD Keys Movement 003.scx",
+    "sourceUrl": "https://scmscx.com/map/rB64dT6R",
+    "downloadUrl": "https://scmscx.com/api/maps/682f358f8b1426780d02f60b86bf741a783d4242844ad3d0d2e400cdd5c94813",
+    "title": "EUD Keys - Movement 003",
+    "sourceDescription": "Movement Experiment By ws-Tank_7\r\nEUD Keys By Morph(U)",
+    "size": 26746,
+    "sha256": "682f358f8b1426780d02f60b86bf741a783d4242844ad3d0d2e400cdd5c94813",
+    "expectedChkSha256": "807ff344e3d4991bb1a631578e1317110cf96ff775078fa23667911d12ab1088",
+    "expectedChkSize": 429813,
+    "sourceMetadataSha256": "6ae81af3f530221b7c9e65453ec8909dfc0caa09ba5a25dbc1ea2ba3ea245dda",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 88,
+      "height": 128,
+      "locations": 13,
+      "set_death_euds": 0,
+      "sprites": 0,
+      "tileset": 3,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 101,
+      "unique_terrain_tiles": 20,
+      "units": 23,
+      "ver": 205,
+      "width": 128
+    },
+    "acquiredUtc": "2026-10-30T16:32:48.188436+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "runtime blocked",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "authoredModeNotes": "The original briefing documents W/A/S/D movement and Enter to pause controls for chat. The scheduled harness requires both D-right and W-up movement, not just a successful load.",
+    "originalMapTitle": "EUD Keys - Movement 003",
+    "originalMapDescription": "Movement Experiment By ws-Tank_7\r\nEUD Keys By Morph(U)",
+    "authorCredit": "ws-Tank_7 (movement); Morph(U) (EUD keys)",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    },
+    "requestedSimulationFrames": 1600,
+    "test104InputNotes": "Preserves D120-152 and W320-352, then A520-552/S720-752; checks original civilian target and displacement in all four directions, observed press/release, save at800 and continuation1280. Viewpoint tests retain1200frames and checkpoint400."
+  },
+  {
+    "id": "Hsrtb36z",
+    "filename": "Hsrtb36z-Futbol EUD 1.16.1.scx",
+    "displayName": "Futbol EUD 1.16.1",
+    "packPath": "Maps/Futbol EUD 1.16.1.scx",
+    "sourceUrl": "https://scmscx.com/map/Hsrtb36z",
+    "downloadUrl": "https://scmscx.com/api/maps/9ee94460581523669910ef26df28354eae8a5ea128a14c9257cba061bcd0a59c",
+    "title": "\u0003Fútbol EUD \u00051.16.1",
+    "sourceDescription": "Play a 3v3 soccer game by burrowing your zergling!\r\nCreated by: devilesk\r\nUses EUD Conditions\r\nOnly works with patch 1.16.1",
+    "size": 39885,
+    "sha256": "9ee94460581523669910ef26df28354eae8a5ea128a14c9257cba061bcd0a59c",
+    "expectedChkSha256": "aa4c75c838b01b1b5a6c6ce7da3a35b56f0a032c7f58029069980204968e3d3b",
+    "expectedChkSize": 1185189,
+    "sourceMetadataSha256": "6d25096c2b58a82bfc97718755f8fdbc980480a181f93e661c2c7314eec20aff",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 72,
+      "height": 64,
+      "locations": 134,
+      "set_death_euds": 0,
+      "sprites": 0,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 458,
+      "unique_terrain_tiles": 54,
+      "units": 181,
+      "ver": 205,
+      "width": 64
+    },
+    "acquiredUtc": "2026-10-30T16:32:48.181347+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "runtime blocked",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "authoredModeNotes": "Original3v3 soccer map for patch1.16.1. The description instructs players to burrow their Zergling; the bounded profile verifies movement, saves and replay, not a complete match or every kick.",
+    "originalMapTitle": "Fútbol EUD 1.16.1",
+    "originalMapDescription": "Play a 3v3 soccer game by burrowing your zergling!\r\nCreated by: devilesk\r\nUses EUD Conditions\r\nOnly works with patch 1.16.1",
+    "authorCredit": "devilesk",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      }
+    }
+  },
+  {
+    "id": "fVTxxdf2",
+    "filename": "fVTxxdf2-EUD Sniper Sanctuary II.scx",
+    "displayName": "EUD Sniper Sanctuary II",
+    "packPath": "Maps/EUD Sniper Sanctuary II.scx",
+    "sourceUrl": "https://scmscx.com/map/fVTxxdf2",
+    "downloadUrl": "https://scmscx.com/api/maps/30307b4a60ca7854ee73e030af689f5b612455ad422d6917061d49ee21a1816f",
+    "title": "\u0007[EUD] \u0006Sniper Sanctuary \u0007ll",
+    "sourceDescription": "\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002\b\u0002<0",
+    "size": 1023939,
+    "sha256": "30307b4a60ca7854ee73e030af689f5b612455ad422d6917061d49ee21a1816f",
+    "expectedChkSha256": "2dd48950c4922e286d8b512211eaa84fe082554cf60e3c8b9071744ab7ba7658",
+    "expectedChkSize": 1425840,
+    "sourceMetadataSha256": "47fe4787647768252683d3f5f4dec712a64ff31b78cbfb975434516d413bfccc",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 67,
+      "height": 192,
+      "locations": 32,
+      "set_death_euds": 2091,
+      "sprites": 0,
+      "tileset": 4,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 324,
+      "unique_terrain_tiles": 876,
+      "units": 1565,
+      "ver": 205,
+      "width": 64
+    },
+    "acquiredUtc": "2026-10-30T16:32:49.655740+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "runtime blocked",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "authoredModeNotes": "",
+    "originalMapTitle": "[EUD] Sniper Sanctuary ll",
+    "originalMapDescription": "<0",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "id": "H2Gp9yz6",
+    "filename": "H2Gp9yz6-EUD Single Dark Defense.scx",
+    "displayName": "EUD Single Dark Defense",
+    "packPath": "Maps/EUD Single Dark Defense.scx",
+    "sourceUrl": "https://scmscx.com/map/H2Gp9yz6",
+    "downloadUrl": "https://scmscx.com/api/maps/0d9161c4ff25fd6a6e85fc4455518af43ff9be72be4b82b8853eb8dcecf5d60d",
+    "title": "\u0004EUD \u0006S\u0002ingle \u0006D\bark\u0006 D\u0005efense",
+    "sourceDescription": "EUD Single Dark Defense 3.2v\r\nMap by DarkGalaxy (Fish)",
+    "size": 120607,
+    "sha256": "0d9161c4ff25fd6a6e85fc4455518af43ff9be72be4b82b8853eb8dcecf5d60d",
+    "expectedChkSha256": "3fa0f8a93e47daef0199b788f4675f6166a3749d59e9cb7b31230fcc0a8c2bf5",
+    "expectedChkSize": 1906218,
+    "sourceMetadataSha256": "0b1b07b50db23ab52a1abd695a9d3f9d6c3498536350410c4f97402af8114eb0",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 7,
+      "eups": 1,
+      "get_death_euds": 1,
+      "height": 128,
+      "locations": 159,
+      "set_death_euds": 465,
+      "sprites": 1,
+      "tileset": 57687,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 727,
+      "unique_terrain_tiles": 11,
+      "units": 794,
+      "ver": 205,
+      "width": 128
+    },
+    "acquiredUtc": "2026-10-30T16:33:08.735545+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "baselineProfiles": {
+      "classic": true,
+      "modern": true
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ]
+    },
+    "authoredModeNotes": "",
+    "originalMapTitle": "EUD Single Dark Defense",
+    "originalMapDescription": "EUD Single Dark Defense 3.2v\r\nMap by DarkGalaxy (Fish)",
+    "authorCredit": "DarkGalaxy (Fish)",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "id": "yzq5jHGx",
+    "filename": "yzq5jHGx-EUD Bounce Ball II 0.8.scx",
+    "displayName": "EUD Bounce Ball II 0.8",
+    "packPath": "Maps/EUD Bounce Ball II 0.8.scx",
+    "sourceUrl": "https://scmscx.com/map/yzq5jHGx",
+    "downloadUrl": "https://scmscx.com/api/maps/24daadfbf7c6f0464d3fda59f5af40ced250451dedefba8494ce4123a89fc7f2",
+    "title": "\u0006E\u0004U\u0003D\u0007공\u0006튀기기2\u00050.8\u0007",
+    "sourceDescription": "공튀기기가 하고싶어 리마스터에서 돌아가게 약간 손봤습니다.\r\n오류 유무를 확인한뒤 추후에 파이널버전도 건들어보겠습니다.",
+    "size": 442164,
+    "sha256": "24daadfbf7c6f0464d3fda59f5af40ced250451dedefba8494ce4123a89fc7f2",
+    "expectedChkSha256": "be03ac49722f41e23be5e3ab5ed5ae475186ae7223b638440686a28d553dc71f",
+    "expectedChkSize": 7314177,
+    "sourceMetadataSha256": "9043a34b41aebc8403b41ecbe72f51a2221802d52fdc7276d8cb0481700918eb",
+    "sourceReportedProperties": {
+      "briefing_triggers": 1,
+      "doodads": 0,
+      "eups": 1,
+      "get_death_euds": 4005,
+      "height": 256,
+      "locations": 96,
+      "set_death_euds": 8401,
+      "sprites": 5,
+      "tileset": 37215,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 2991,
+      "unique_terrain_tiles": 41,
+      "units": 722,
+      "ver": 205,
+      "width": 96
+    },
+    "acquiredUtc": "2026-10-30T16:33:08.920942+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "authoredModeNotes": "",
+    "originalMapTitle": "EUD공튀기기20.8",
+    "originalMapDescription": "공튀기기가 하고싶어 리마스터에서 돌아가게 약간 손봤습니다.\r\n오류 유무를 확인한뒤 추후에 파이널버전도 건들어보겠습니다.",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "id": "ztB9HHDf",
+    "filename": "ztB9HHDf-336 Bound 1.01.scx",
+    "displayName": "336 Bound 1.01",
+    "packPath": "Maps/336 Bound 1.01.scx",
+    "sourceUrl": "https://scmscx.com/map/ztB9HHDf",
+    "downloadUrl": "https://scmscx.com/api/maps/b071f97ea820f762724c8b657a698c12e3c6f2a024fdbbdf0ecf4fee6a8112b0",
+    "title": "336 bound",
+    "sourceDescription": "336 wait 12 Turn",
+    "size": 925442,
+    "sha256": "b071f97ea820f762724c8b657a698c12e3c6f2a024fdbbdf0ecf4fee6a8112b0",
+    "expectedChkSha256": "0c32453bb8ffc0ed36ce98769fc6df0dd4d953aa4574fa1dfb985d6256106441",
+    "expectedChkSize": 2214736,
+    "sourceMetadataSha256": "54c544620519ee864701cbf8d0aefacf7a9dea5d387c82b741020b1c60321091",
+    "sourceReportedProperties": {
+      "briefing_triggers": 0,
+      "doodads": 0,
+      "eups": 0,
+      "get_death_euds": 0,
+      "height": 64,
+      "locations": 255,
+      "set_death_euds": 39,
+      "sprites": 0,
+      "tileset": 1,
+      "trigger_list_reads": 0,
+      "trigger_list_writes": 0,
+      "triggers": 86,
+      "unique_terrain_tiles": 34,
+      "units": 30,
+      "ver": 206,
+      "width": 64
+    },
+    "acquiredUtc": "2026-10-30T16:33:09.089752+00:00",
+    "bundled": false,
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "baselineProfiles": {
+      "classic": true,
+      "modern": true
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ]
+    },
+    "authoredModeNotes": "",
+    "originalMapTitle": "336 bound",
+    "originalMapDescription": "336 wait 12 Turn",
+    "suppliedByUser": false,
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "filename": "빙글 터렛 디펜스 1.5.5 (Binggeul Turret Defense 1.5.5).scx",
+    "displayName": "Binggeul Turret Defense 1.5.5",
+    "packPath": "Maps/Binggeul Turret Defense 1.5.5.scx",
+    "size": 4070580,
+    "sha256": "3682387c0f4ba765c8569ce0b732c687bba7ebc7eb74cff27ec963fa1e13fe57",
+    "suppliedByUser": true,
+    "suppliedFile": "빙글 터렛 디펜스 1.5.5 (Binggeul Turret Defense 1.5.5).scx",
+    "sourceKind": "direct caller upload",
+    "acquiredUtc": "2026-10-30T18:28:50.473760+00:00",
+    "bundled": false,
+    "separateDownload": true,
+    "baselineBuild": 103,
+    "baselineStatus": "bounded gameplay profile passed",
+    "baselineProfilePassed": true,
+    "baselineProfiles": {
+      "classic": true,
+      "modern": true
+    },
+    "baselinePassingModes": {
+      "classic": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ],
+      "modern": [
+        "smoke",
+        "solo",
+        "viewpoints"
+      ]
+    },
+    "originalMapTitle": "빙글 터렛디펜스1.5.5",
+    "originalMapDescription": "EUD빙글빙글 터렛디펜스1.5.5\r\n\r\nModded by : S_D_K\r\n\r\nhttps://blog.naver.com/tlsghk1198",
+    "authorCredit": "S_D_K",
+    "forceNames": [
+      "빙글빙글 터렛 디펜스",
+      "수정일 : 2026 - 05 - 29",
+      "버전 : 1. 5. 5",
+      "Force 4"
+    ],
+    "descriptionSourceChkSha256": "61239793d694c894b597e0a56ff10f1999091583918dff561cd6293ba26a08d0",
+    "expectedChkSha256": "61239793d694c894b597e0a56ff10f1999091583918dff561cd6293ba26a08d0",
+    "expectedChkSize": 36387792,
+    "authoredModeNotes": "Original player slots and authored triggers are preserved. Passing coverage requires actual gameplay input, native save continuation and exact replay; a generic movement failure alone does not prove authored controls are broken.",
+    "requestedSimulationFrames": 6000,
+    "sourceUploadSha256": "3682387c0f4ba765c8569ce0b732c687bba7ebc7eb74cff27ec963fa1e13fe57",
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "filename": "EUD 랜능컴 Universe v2.053.scx",
+    "displayName": "Random Ability Computer Universe v2.053",
+    "packPath": "Maps/Random Ability Computer Universe v2.053.scx",
+    "size": 1518663,
+    "sha256": "3b5e485887cc09cac145046eba4159c3999e2c05f57d642b543d0baa5e2f6644",
+    "suppliedByUser": true,
+    "suppliedFile": "EUD 랜능컴 Universe v2.053.scx",
+    "sourceKind": "direct caller upload",
+    "acquiredUtc": "2026-10-30T18:28:50.473780+00:00",
+    "bundled": false,
+    "separateDownload": true,
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "originalMapTitle": "EUD 랜능컴 Universe  v2.053",
+    "originalMapDescription": "Created By tlqnfjd123(Asia)\r\n\r\nVersion II: 2026-05-30 [Ability 추가]\r\n\r\nxelloswar@naver.com\r\nBlog - http://blog.naver.com/xelloswar",
+    "authorCredit": "tlqnfjd123 (Asia)",
+    "forceNames": [
+      "Player [Ability 2.053]",
+      "Computer [Ver II]",
+      "Observer [By tlqnfjd123]",
+      "Force 4"
+    ],
+    "descriptionSourceChkSha256": "bcc3cbf48e83ca3d9a96dc80394e01f57bea445d38bab45d22c7e84c31628e1f",
+    "expectedChkSha256": "bcc3cbf48e83ca3d9a96dc80394e01f57bea445d38bab45d22c7e84c31628e1f",
+    "expectedChkSize": 23862816,
+    "authoredModeNotes": "Original player slots and authored triggers are preserved. Passing coverage requires actual gameplay input, native save continuation and exact replay; a generic movement failure alone does not prove authored controls are broken.",
+    "requestedSimulationFrames": 6000,
+    "sourceUploadSha256": "3b5e485887cc09cac145046eba4159c3999e2c05f57d642b543d0baa5e2f6644",
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  },
+  {
+    "filename": "랜덤 영웅 디펜스 (Random Hero Defense).scx",
+    "displayName": "Random Hero Defense",
+    "packPath": "Maps/Random Hero Defense.scx",
+    "size": 12255195,
+    "sha256": "c7dbde74e5e1f812a5357da9d254cbc67f745771571d83123cea2d3724f8a136",
+    "suppliedByUser": true,
+    "suppliedFile": "랜덤 영웅 디펜스 (Random Hero Defense).scx",
+    "sourceKind": "direct caller upload",
+    "acquiredUtc": "2026-10-30T18:28:50.473786+00:00",
+    "bundled": false,
+    "separateDownload": true,
+    "baselineBuild": 103,
+    "baselineStatus": "blocked during startup",
+    "baselineProfilePassed": false,
+    "baselineProfiles": {
+      "classic": false,
+      "modern": false
+    },
+    "baselinePassingModes": {
+      "classic": [],
+      "modern": []
+    },
+    "originalMapTitle": "␿랜덤 영웅 디펜스",
+    "originalMapDescription": "- Created by Sody\r\n- jjy0819jj@naver.com\r\n- Powered by EDAC\r\n\r\n당신의 한계는 어디까지인가요?",
+    "authorCredit": "Sody; authored description credits EDAC",
+    "forceNames": [
+      "Player",
+      "자체 배속 불가",
+      "Force 3",
+      "Force 4"
+    ],
+    "descriptionSourceChkSha256": "d8c04848901bde9b13a3541e4ca7ddfc7566a3abf76eaf6b82e70b63aef3e549",
+    "expectedChkSha256": "d8c04848901bde9b13a3541e4ca7ddfc7566a3abf76eaf6b82e70b63aef3e549",
+    "expectedChkSize": 31092464,
+    "authoredModeNotes": "Original player slots and authored triggers are preserved. Passing coverage requires actual gameplay input, native save continuation and exact replay; a generic movement failure alone does not prove authored controls are broken.",
+    "requestedSimulationFrames": 6000,
+    "sourceUploadSha256": "c7dbde74e5e1f812a5357da9d254cbc67f745771571d83123cea2d3724f8a136",
+    "baselineEvidence": {
+      "classic": {
+        "path": "validation/eud-corpus103.json",
+        "sha256": "6d004396c7be85d2b74c230e64a90a80fdf75cd0480974f8755e54be7470c450"
+      },
+      "modern": {
+        "path": "validation/eud-corpus-modern103.json",
+        "sha256": "6ed9eb85ca02352e8255f771bec52a89471960be24fab342b6d61c3eed3732ec"
+      }
+    }
+  }
+]

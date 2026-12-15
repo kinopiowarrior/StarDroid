@@ -1,0 +1,17 @@
+BUILD-1.9.25.txt
+docs/CHANGES-1.9.25.md
+scripts/package_normal1925.py
+scripts/seal_normal1925.py
+scripts/sign_normal1925.py
+scripts/source-additions1925.txt
+tests/LanguageStartup206Test.java
+tests/LaunchTiming206Test.java
+tests/StartupMovie206Test.java
+tests/make_startup_hd_fixture206.py
+tests/run_archive_startup206.py
+tests/run_launch_timing206.py
+tests/run_startup_movie206.py
+validation/language-startup206.json
+validation/launch-device206.json
+validation/normal1925-android-package.json
+validation/normal1925-signed-package.json

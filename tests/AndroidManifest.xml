@@ -14,4 +14,7 @@
  <instrumentation android:name="org.openbw.androidtest.NativeControlsInstrumentation" android:targetPackage="org.openbw.androidtest"/>
  <instrumentation android:name="org.openbw.androidtest.NativeBriefingInstrumentation" android:targetPackage="org.openbw.androidtest"/>
  <instrumentation android:name="org.openbw.androidtest.NativeRevision41Instrumentation" android:targetPackage="org.openbw.androidtest"/>
+ <instrumentation android:name="org.openbw.androidtest.NativeReplayObserver198Instrumentation" android:targetPackage="org.openbw.androidtest"/>
+ <instrumentation android:name="org.openbw.androidtest.NativePcLan200Instrumentation" android:targetPackage="org.openbw.androidtest"/>
+ <instrumentation android:name="org.openbw.androidtest.NativePcLan201Instrumentation" android:targetPackage="org.openbw.androidtest"/>
 </manifest>

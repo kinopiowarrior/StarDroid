@@ -1,0 +1,19 @@
+--- a/native/save_state.h
++++ b/native/save_state.h
+@@ -590,6 +590,7 @@
+     check(!campaign||campaign->eud95_read_shadow.empty(),"Cannot save an incomplete EUD memory read");
+     check(!campaign||!campaign->eud101_archive_transaction.dirty,"Cannot save an incomplete EUD archive update");
+     check(!campaign||std::none_of(campaign->eud95_camera_dirty.begin(),campaign->eud95_camera_dirty.end(),[](bool dirty){return dirty;}),"Cannot save an incomplete EUD camera update");
++    check(!campaign||std::none_of(campaign->eud_camera_active105.begin(),campaign->eud_camera_active105.end(),[](bool active){return active;}),"Cannot save an incomplete EUD current-origin transaction");
+     std::vector<uint8_t> b;Codec c(false,b,ui.st);header(c,ui,campaign);c.io(host);c.world();c.presentation(ui,campaign);uint64_t checksum=hash(b);c.io(checksum);return b;
+ }
+ inline void verify(const std::vector<uint8_t>& bytes) {
+@@ -662,7 +663,7 @@
+     if(campaign&&ui.game_st.eud_enabled95)campaign->eud95_capture_dat_base();
+     // No live state is touched until the entire snapshot has decoded successfully.
+     ui.st=std::move(*next);auto& n=*presentation;
+-    if(campaign){campaign->eud95_read_shadow.clear();campaign->eud101_archive_transaction.reset();campaign->eud101_reset_palette_transaction101();campaign->eud95_camera_dirty.fill(false);campaign->eud96_graphics_dirty96=false;
++    if(campaign){campaign->eud95_read_shadow.clear();campaign->eud101_archive_transaction.reset();campaign->eud101_reset_palette_transaction101();campaign->eud95_camera_dirty.fill(false);campaign->eud_camera_active105.fill(false);campaign->eud_camera_dirty105.fill(false);campaign->eud96_graphics_dirty96=false;
+         for(auto& cache:campaign->eud96_graphics_cache96)cache.clear(); // Restored pixels may keep identical frame headers.
+         campaign->eud97_terrain_pending97=false;ui.invalidate_terrain_images97();
+         if(ui.game_st.eud_enabled95){

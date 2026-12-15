@@ -1,0 +1,112 @@
+ static NativeHud.Hit wire(int id,float x,float y) {
+   NativeHud.Hit hit=new NativeHud.Hit();hit.selectUnit=id;hit.rect.set(x,y,x+32,y+32);
+   return hit;
+ }
+
+ static NativeHud.Hit command(int slot,int row,int token,String label) {
+   NativeHud.Hit hit=new NativeHud.Hit();hit.slot=slot;
+   hit.fields=new String[19];Arrays.fill(hit.fields,"-1");
+   hit.fields[0]="x";hit.fields[1]=label;hit.fields[2]="1";
+   hit.fields[16]=""+row;hit.fields[17]=""+token;return hit;
+ }
+
+ static void overlayCases() {
+   Gamepad143Test h=new Gamepad143Test();
+   int a=KeyEvent.KEYCODE_BUTTON_A, right=KeyEvent.KEYCODE_DPAD_RIGHT;
+   int down=KeyEvent.KEYCODE_DPAD_DOWN, x=KeyEvent.KEYCODE_BUTTON_X;
+   int y=KeyEvent.KEYCODE_BUTTON_Y, cancel=KeyEvent.KEYCODE_BUTTON_SELECT;
+   h.gamepad.expandingSelection=true;
+   clean(h);key(h,a,true,20000);
+   check(h.padOverlay.growing && NativeBridge.count(33)==0,"Growing box sent an early native press");
+   SystemClock.now=20600;h.advanceGamepad(16);
+   check(h.padOverlay.box.left==256 && h.padOverlay.box.right==384,"Incorrect zoom-one growth");
+   key(h,a,false,21200);
+   check(NativeBridge.hasMove(220,100)&&NativeBridge.hasMove(420,300),"Full box native corners");
+   check(NativeBridge.matches(33,1,1,1)==1&&NativeBridge.matches(33,0,1,1)==1,"Box didn't commit exactly one drag");
+   clean(h);tap(h,a,21500);tap(h,a,21650);count(2,"Quick clicks stopped working with growing box enabled");
+   clean(h);h.zoom=2;h.padX=10;h.padY=7;key(h,a,true,22000);key(h,a,false,23100);
+   check(NativeBridge.hasMove(0,0)&&NativeBridge.hasMove(105,103),"Growing box edge/zoom mismatch");
+   clean(h);h.zoom=1;key(h,a,true,23500);h.modal="options";key(h,a,false,25000);
+   check(!h.padOverlay.growing&&NativeBridge.count(33)==0,"Opening settings committed a box");
+   clean(h);NativeBridge.cursor=2;key(h,a,true,25000);
+   check(!h.padOverlay.growing&&NativeBridge.matches(33,1,1,1)==1,"Building placement was delayed");
+   key(h,a,false,25100);
+
+   clean(h);h.gamepad.dpadSelection=true;
+   h.hud.hits.add(wire(31,30,360));h.hud.hits.add(wire(62,72,360));
+   h.hud.hits.add(wire(93,30,398));h.hud.hits.add(wire(124,72,398));
+   NativeBridge.wires="31\tA\n62\tB\n93\tC\n124\tD\n";
+   key(h,right,true,26000);h.padHatX=1;h.advanceGamepad(40);
+   check(h.padOverlay.focusedUnit()==31 && h.cameraX==0,"Key and HAT moved twice or panned camera");
+   h.padHatX=0;key(h,right,false,26100);tap(h,right,26200);tap(h,down,26300);
+   check(h.padOverlay.focusedUnit()==124,"2-D wireframe navigation followed the wrong member");
+   Canvas canvas=new Canvas();h.padOverlay.drawFocus(canvas,h.hud);
+   check(canvas.edge==0xff43ff5d&&canvas.rect.left==72&&canvas.rect.top==398,"Wireframe outline mismatch");
+   tap(h,a,26400);
+   check(NativeBridge.matches(14,124,0,0)==1&&NativeBridge.count(33)==0,"D-pad confirmation also clicked the battlefield");
+   tap(h,right,26500);NativeBridge.wires="62\tB\n";tap(h,a,26600);
+   check(NativeBridge.count(14)==1,"A stale HUD wire selected a missing unit");
+   NativeBridge.wires="31\tA\n62\tB\n";tap(h,right,26700);tap(h,cancel,26780);
+   check(h.modal.isEmpty()&&h.padOverlay.focusedUnit()<0,"Cancel opened the game menu while browsing");
+   h.hud.hits.clear();tap(h,right,26790);tap(h,a,26800);
+   check(NativeBridge.matches(14,31,0,0)==1&&NativeBridge.count(33)==0,"Same-frame group recall selected the battlefield");
+   NativeBridge.wires="31\tA\n";h.hud.hits.add(wire(31,30,360));key(h,right,true,26850);h.advanceGamepad(40);
+   check(h.cameraX>0,"D-pad camera pan was lost with one selected unit");key(h,right,false,26900);
+
+   clean(h);h.gamepad.bindings[2]=GamepadControls.CENTER_LOCK;
+   h.padX=50;h.padY=60;tap(h,x,27000);h.padPointerX=1;h.padCameraY=1;h.advanceGamepad(100);
+   check(h.padX==320&&h.padY==240&&h.cameraY>0,"Center lock suppressed the camera or let the pointer drift");
+   h.modal="menu";h.advanceGamepad(100);check(h.padX>320,"Center lock trapped the cursor in a menu");
+   h.modal="";h.advanceGamepad(16);check(h.padX==320,"Center lock failed to resume");
+   tap(h,x,27200);h.advanceGamepad(60);check(h.padX>320,"Center lock failed to unlock");
+
+   clean(h);h.gamepad.bindings[3]=GamepadControls.COMMAND_WHEEL;
+   h.hud.hits.clear();NativeHud.Hit build=command(6,2,728,"Build");
+   NativeHud.Hit move=command(0,0,993,"Move");
+   h.hud.hits.add(build);h.hud.hits.add(move);h.hud.fresh=build;
+   NativeBridge.card="Terran SCV\t100";
+   tap(h,y,27500);check(h.padOverlay.wheel,"Wheel didn't open");
+   h.padCameraY=1;double before=h.cameraY;h.advanceGamepad(80);
+   check(h.cameraY==before,"Camera moved under the open wheel");
+   h.padOverlay.drawWheel(canvas,h.hud,3,476,640,480,0,1);
+   check(h.padOverlay.highlighted()==build&&canvas.edge==0xff43ff5d,"Camera stick highlighted wrong wheel command");
+   check(h.hud.minLeft>=0&&h.hud.maxBottom<=480,"Wheel artwork clipped");
+   NativeBridge.nextCard="Build\t";tap(h,a,27600);
+   check(NativeBridge.matches(35,2,728,0)==1&&h.padOverlay.wheel,"Worker build page closed or used a hotkey");
+   h.hud.hits.clear();NativeHud.Hit depot=command(1,0,522,"Supply Depot");h.hud.hits.add(depot);h.hud.fresh=depot;
+   h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,1);
+   check(h.padOverlay.highlighted()==null,"Next page inherited a stick direction");
+   h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,0);
+   h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,-1);
+   NativeBridge.nextCard="Terran SCV\t";NativeBridge.afterCursor=2;h.padCameraY=-1;tap(h,a,27700);
+   check(NativeBridge.matches(35,0,522,0)==1&&!h.padOverlay.wheel,"Placement failed to return control to the map");
+   check(NativeBridge.count(33)==0,"Wheel confirmation leaked a battlefield click");
+
+   h.padCameraY=0;tap(h,a,27800);
+   check(h.placement&&h.placed==0&&NativeBridge.count(33)==0,"First tap skipped placement confirmation");
+   tap(h,a,27900);check(h.placed==1,"Stationary cursor could not confirm placement");
+   h.controls.confirmBuild=false;h.placement=false;tap(h,a,28000);
+   check(h.placed==2,"Disabling building confirmation still required a second press");
+   clean(h);h.padWheelPlacement=false;tap(h,y,28100);h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,-1);
+   h.hud.fresh=command(1,0,999,"Different action");tap(h,a,28180);
+   check(NativeBridge.count(35)==0,"A stale wheel icon executed a replacement command");
+   NativeBridge.card="Build\t";tap(h,cancel,28280);
+   check(NativeBridge.matches(2,27,41,0)==1,"Cancelling the wheel left a nested build page active");check(!h.padOverlay.wheel&&h.modal.isEmpty(),"Wheel cancel opened the pause menu");
+   h.hud.hits.clear();tap(h,y,28380);
+   check(!h.padOverlay.wheel,"Wheel opened with zero buttons");
+   for(int slot=0;slot<9;slot++)h.hud.hits.add(command(slot,slot,100+slot,"Command"));
+   tap(h,y,28500);
+   for(int slot=0;slot<9;slot++){
+     double angle=slot*Math.PI*2/9;
+     h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,(float)Math.sin(angle),(float)-Math.cos(angle));
+     check(h.padOverlay.highlighted().slot==slot,"Unreachable wheel slot "+slot);
+   }
+   h.hud.fresh=h.hud.hits.get(2);h.padCameraX=1;h.padCameraY=0;NativeBridge.afterCursor=0;
+   tap(h,a,28600);check(NativeBridge.matches(35,2,102,0)==1,"Confirm ignored a new same-frame stick direction");
+   tap(h,y,28700);h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,0);
+   h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,-1);
+   h.hud.hits.set(0,command(0,0,999,"Changed command"));
+   h.padOverlay.drawWheel(canvas,h.hud,320,240,640,480,0,-1);
+   check(h.padOverlay.highlighted()==null,"Changed card inherited an old command highlight");
+   NativeBridge.unit=77;h.advanceGamepad(16);check(!h.padOverlay.wheel,"Wheel stayed on changed selection");
+ }

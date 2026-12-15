@@ -1,0 +1,209 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -234,6 +234,7 @@
+     bool retail_parity251 = true;
+     bool retail_parity253 = true;
+     bool retail_parity254 = true;
++    bool retail_parity255 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1800,7 +1801,10 @@
+ 	}
+ 
+ 	virtual bool campaign_orders254() const { return false; }
++    virtual bool campaign_normal255() const { return false; }
+     virtual void campaign_ammo254(unit_t*) {}
++    virtual bool campaign_worker255(unit_t*) { return false; }
++    virtual bool campaign_mine255(unit_t*) { return false; }
+ 	virtual bool retail_computer_orders223() const { return game_st.retail_parity223; }
+ 
+ 	bool has_order_ai223(const unit_t* u) const {
+@@ -4900,7 +4904,12 @@
+ 		xy home;
+ 		auto next = Orders::PlayerGuard;
+ 		if (retail_computer_orders223() && st.players[u->owner].controller == player_t::controller_computer_game && !ut_turret(u)) {
+-			next = has_order_ai223(u) && scenario_ai_guard_home112(u, home) ? Orders::GuardPost : Orders::ComputerAI;
++			// The two setup updates run before the campaign records are bound.
++            // A map guard already has a post on the first order cycle.
++            const bool initialPost = campaign_normal255() && !st.current_frame &&
++                !ut_building(u) && !ut_worker(u) && !(u->unit_type->ai_internal & 2);
++            next = has_order_ai223(u) && (initialPost || scenario_ai_guard_home112(u, home))
++                ? Orders::GuardPost : Orders::ComputerAI;
+ 		}
+ 		u->order_type = get_order_type(next);
+ 	}
+@@ -9102,7 +9111,7 @@
+ 		}
+ 		u->order_process_timer = 8;
+ 		// Computer hangars check production on the unit's own order cycle.
+-        if ((unit_is_carrier(u) || unit_is_reaver(u)) && campaign_orders254()) campaign_ammo254(u);
++        if ((unit_is_carrier(u) || unit_is_reaver(u)) && campaign_orders254() && !campaign_normal255()) campaign_ammo254(u);
+         // Cargo pickup shares ordinary order cadence even when map ownership
+ 		// assigns a Neutral/guard idle order. Retail PowerupIdle has no extra delay.
+ 		if (campaign_carryable_powerup(u) && u_completed(u) && !unit_dying(u)) {
+@@ -9440,9 +9449,34 @@
+ 				}
+ 				break;
+ 			}
++            if (campaign_normal255() && has_order_ai223(u) && (unit_is_carrier(u)||unit_is_reaver(u))) {
++                if (!u->main_order_timer) {
++                    u->main_order_timer=15;
++                    campaign_ammo254(u);
++                    set_unit_order(u,u->unit_type->return_to_idle);
++                }
++                break;
++            }
+             if (campaign_orders254() && has_order_ai223(u) && !ut_building(u) && !ut_worker(u)) {
+                 xy home;
+                 if (scenario_ai_guard_home112(u,home)) {
++                    if (campaign_normal255() && !u_loaded(u) &&
++                        (!u_burrowed(u)||unit_is(u,UnitTypes::Zerg_Lurker))) {
++                        // ComputerAI returns through the DAT idle order. Guard
++                        // rolls a new timer on the next frame, even underground.
++                        if (u->main_order_timer) break;
++                        u->main_order_timer=15;
++                        const bool idle=u->order_queue.empty()&&!u_iscript_nobrk(u)&&unit_is_at_move_target(u);
++                        if (idle && !u_burrowed(u) && ut_can_burrow(u) &&
++                            unit_can_use_tech(u,get_tech_type(TechTypes::Burrowing))) {
++                            set_unit_order(u,get_order_type(Orders::Burrowing));
++                        } else if (idle && unit_is(u,UnitTypes::Terran_Siege_Tank_Tank_Mode) &&
++                            u->position==home && unit_can_use_tech(u,get_tech_type(TechTypes::Tank_Siege_Mode))) {
++                            set_unit_order(u,get_order_type(Orders::Sieging));
++                        } else if (!unit_is(u,UnitTypes::Terran_Vulture) || !campaign_mine255(u))
++                            set_unit_order(u,u->unit_type->return_to_idle);
++                        break;
++                    }
+                     // Lurkers hide when they reach a post, even if the
+                     // ambush has not turned hostile yet. A trigger Move
+                     // assigns a new home and runs to completion first.
+@@ -9466,6 +9500,24 @@
+                 order_PlayerGuard(u);
+                 break;
+             }
++            // An unassigned computer worker has no post. It continues
++            // the idle loop until the town assigns a job.
++            if (campaign_normal255() && ut_worker(u) && u->owner<8 &&
++                st.players[u->owner].controller==player_t::controller_computer_game) {
++                if (!u->main_order_timer) {
++                    u->main_order_timer=15;
++                    if (!campaign_worker255(u)) set_unit_order(u,u->unit_type->return_to_idle);
++                }
++                break;
++            }
++            if (campaign_normal255() && unit_is(u,UnitTypes::Terran_Civilian) &&
++                u->owner<8 && st.players[u->owner].controller==player_t::controller_computer_game) {
++                if (!u->main_order_timer) {
++                    u->main_order_timer=15;
++                    set_unit_order(u,u->unit_type->return_to_idle);
++                }
++                break;
++            }
+             // The stock DAT sends computer-owned silos through ComputerAI.
+             // They still need the same missile-link/readiness bookkeeping as
+             // human silos while their secondary Train order runs.
+@@ -9786,7 +9838,7 @@
+ 					finish_production251(u);
+ 					u->current_build_unit = nullptr;
+ 					u->secondary_order_state = 0;
+-                    if (campaign_orders254()) campaign_ammo254(u);
++                    if (campaign_orders254() && !campaign_normal255()) campaign_ammo254(u);
+ 				}
+ 			}
+ 		} else if (u->secondary_order_state == 3) {
+@@ -22589,6 +22641,7 @@
+     bool campaign_orders254() const override {
+         return setup_info.campaign_resource_areas208 && game_st.retail_parity254;
+     }
++    bool campaign_normal255() const override { return campaign_orders254() && game_st.retail_parity255; }
+ 
+ 	game_state& game_st = *st.game;
+ 
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -78,6 +78,9 @@
+     std::array<bool,256> watched_areas224{};
+     std::array<a_vector<unit_id>,8> detached_town_units224;
+     bool campaign_orders254() const override { return game_st.retail_parity254 && campaign_attacks253(); }
++    bool campaign_normal255() const override {
++        return game_st.retail_parity255 && campaign_orders254() && !hard_campaign_ai217;
++    }
+     bool retail_computer_orders223() const override { return retail_ai223(); }
+     bool custom_melee_ai112() const { return melee_ai && melee_ai_level<3; }
+     virtual bool ai_campaign_session137() const { return false; }
+@@ -2416,6 +2419,7 @@
+             if(af.action_build(owner,get_order_type(kit_for(st.players[owner].race).build_order),type,{size_t(tile.x),size_t(tile.y)}))++towns[owner].built;
+         }
+     }
++    #include "../../native/campaign_normal255.h"
+     void ai_mine(int owner) {
+         if(custom_melee_ai112()){ai_mine_melee(owner);return;}
+         auto& a=ai_town(owner); action_functions af(st,ai_actions);
+@@ -3218,7 +3222,7 @@
+             ai_recruit_expansion_builder208(owner,a);
+         ai_old_peons(owner);
+         if(index==0)ai_clear_expansion_path(owner);
+-        ai_mine(owner);
++        if(!campaign_normal255())ai_mine(owner);
+         ai_resume_attackers115(owner,a);
+         bool reserveExpansion=false;
+         ai_hero_requests(owner,req);ai_spell_research(owner);
+@@ -3358,7 +3362,10 @@
+         auto spendable=[&](int minerals,int gas=0){return st.current_minerals[owner]-minerals>=expansionBudget+constructionBudget.first+heroBudget.first+transportBudget.first
+             &&(gas==0||st.current_gas[owner]-gas>=constructionBudget.second+heroBudget.second+transportBudget.second);};
+         unit_t* heroProducer=ai_reserved_hero_producer(owner);
+-        if(original_ai112()){if(index==0)ai_spend_requests112(owner,req,true);return;}
++        if(original_ai112()){
++            if(index==0 && (!campaign_normal255() || ai_clock>=10*16))ai_spend_requests112(owner,req,true);
++            return;
++        }
+         bool reserveUpgrade=false;
+         if(custom_melee_ai112() && ai_clock%960<360)for(auto r:a.upgrades) {
+             auto type=UpgradeTypes(r.type);if(player_upgrade_level(owner,type)>=r.amount||!spendable(upgrade_mineral_cost(owner,get_upgrade_type(type)),upgrade_gas_cost(owner,get_upgrade_type(type))))continue;
+@@ -3708,11 +3715,24 @@
+         // Explicit map scripts may assign attacks to a human controller too.
+         if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
+             {if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);ai_assault_tick158(p);}
+-        if(ai_clock%24==0)for(int p=0;p<8;++p)if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
++        if(ai_clock%24==0)for(int p=0;p<8;++p)if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){
++            const bool settled=!campaign_normal255() || ai_clock>=10*16;
++            ai_panic_tick97(p);
++            if(!campaign_normal255())ai_guard_tick97(p);
++            ai_defend(p);
++            ai_manage(p);
++            for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);
++            if(settled)ai_garrison(p);
++            ai_transport_return_tick117(p);
++        }
+         if(retail_ai223() && ai_clock>=next_town_update223) {
+             town_update_owner223=(town_update_owner223+1)%8;
+             if(retail_ai224()) {
+                 const int p=town_update_owner223;
++                // Service the guard list once per owner turn. Other game
++                // modes keep their own fixed-rate manager.
++                if(campaign_normal255() && campaign_owner254(p) && ai_clock>=10*16)
++                    ai_guard_tick97(p);
+                 auto& detached=detached_town_units224[p];
+                 detached.erase(std::remove_if(detached.begin(),detached.end(),[&](unit_id id){
+                     auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=p;
+--- a/web/campaign_resources97.h
++++ b/web/campaign_resources97.h
+@@ -256,7 +256,7 @@
+             }
+             if(best){guard.unit=get_unit_id(best);if(campaign)guard.wake=ai_clock;ai_guard_home97(owner,guard,best);++it;continue;}
+             guard.wake=ai_clock+24;
+-            if(produced>=2 || (campaign&& !towns[owner].active && extra_towns[owner].empty())){++it;continue;}
++            if(produced>=(campaign_normal255()?63:2) || (campaign&& !towns[owner].active && extra_towns[owner].empty())){++it;continue;}
+             int town_index=0;distance=0x7fffffff;
+             for(size_t i=0;i<=extra_towns[owner].size();++i){auto& town=ai_town(owner,int(i));
+                 if(!town.active)continue;int d=xy_length(town.center-guard.home);if(d<distance){distance=d;town_index=int(i);}}
+--- a/web/campaign_skirmish158.h
++++ b/web/campaign_skirmish158.h
+@@ -1,5 +1,7 @@
+ // Independent launched armies for Original skirmish. All state is saved/hashed.
+     void ai_order_assault158(unit_t* u,const order_type_t* order,xy target) {
++        if(campaign_normal255() && order->id==Orders::AtkMoveEP && campaign_owner254(u->owner))
++            target=campaign_defence_point255(u,target);
+         if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
+         else if(unit_is_sieged_tank(u)) {
+             action_functions af(st,ai_actions);af.action_select(u->owner,u);

@@ -1,0 +1,86 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -3842,6 +3842,15 @@
+ 		} else return nullptr;
+ 	}
+ 
++	// A stale connection (for example a stopped SCV now following the building)
++	// must not reserve construction. Only a live builder executing this job does.
++	bool has_active_builder113(const unit_t* building) const {
++		const unit_t* builder = building->connected_unit;
++		return builder && !unit_dying(builder)
++			&& builder->order_type->id == Orders::ConstructingBuilding
++			&& builder->order_target.unit == building;
++	}
++
+ 	const order_type_t* get_default_order(size_t action, const unit_t* u, xy pos, const unit_t* target, const unit_type_t* target_unit_type) const {
+ 		const order_type_t* order;
+ 		switch (action) {
+@@ -3890,7 +3899,7 @@
+ 			if (u_grounded_building(target) && !u_completed(target)) {
+ 				if (target->owner == u->owner && unit_race(target) == race_t::terran) {
+ 					if (!ut_addon(target)) {
+-						if (!target->connected_unit || target->connected_unit->order_target.unit != target) {
++						if (!has_active_builder113(target)) {
+ 							return get_order_type(Orders::ConstructingBuilding);
+ 						}
+ 					}
+@@ -4930,7 +4939,7 @@
+ 				u->order_state = 2;
+ 			}
+ 			if (unit_is_at_move_target(u)) {
+-				if (u_immovable(u) || (target->connected_unit && target->connected_unit != u && target->connected_unit->order_target.unit == target)) {
++				if (u_immovable(u) || (target->connected_unit != u && has_active_builder113(target))) {
+ 					order_done(u);
+ 				} else {
+ 					target->connected_unit = u;
+@@ -14062,6 +14071,14 @@
+ 	}
+ 
+ 	void unburrow_unit(unit_t* u) {
++		// Lurkers retain their burrowed flag until the animation signals completion.
++		// Reissuing this order must neither restart that animation nor enqueue a
++		// second transition behind an uninterruptible attack/burrow animation.
++		if (u->order_type->id == Orders::Unburrowing) return;
++		if (unit_is(u, UnitTypes::Zerg_Lurker) && !u_burrowed(u)
++			&& u->order_type->id != Orders::Burrowing) return;
++		for (const order_t* order : ptr(u->order_queue))
++			if (order->order_type->id == Orders::Unburrowing) return;
+ 		if (u->order_type->id != Orders::Burrowing && u->order_type->id != Orders::Burrowed && !unit_is(u, UnitTypes::Zerg_Lurker)) return;
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) u_set_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 		set_unit_order(u, get_order_type(Orders::Unburrowing));
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2627,6 +2627,20 @@
+ 		check_last_standing();
+ 		poll_eliminations();
+ 	}
++
++    // Share the simulation's contextual decision; do not maintain a separate
++    // touch-only list of repairable units or construction prerequisites.
++    bool touch_worker_context113(unit_t* target) {
++        if (!target) return false;
++        for (auto id : current_selection) if (auto* worker = get_unit(id)) {
++            if (worker == target || worker->owner != my_player) continue;
++            const auto* order = get_default_order(default_action(worker), worker,
++                target->sprite->position, target, nullptr);
++            if (order && (order->id == Orders::ConstructingBuilding || order->id == Orders::Repair)
++                && unit_can_receive_order(worker, order, my_player)) return true;
++        }
++        return false;
++    }
+ 
+     unit_t* touch_selection_near(int x,int y,int radius,bool force_select) {
+         if (paused || campaign_control_lock || pending_build || targeting) return nullptr;
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -589,6 +589,9 @@
+     bool mobile = false;
+     for (const auto& c : g_ui->card) if (c.act == play_ui::C_MOVE) mobile = true;
+     if (target && !mobile) return 0;
++    // Owned buildings/units normally select on tap. An available SCV instead
++    // resumes their construction or repairs them through the ordinary stream.
++    if (target && g_ui->touch_worker_context113(target)) return 1;
+     if (target && target->owner == g_ui->my_player) {
+         for(auto id:g_ui->current_selection)if(auto* passenger=g_ui->get_unit(id))
+             if(passenger!=target && passenger->owner==g_ui->my_player && !g_ui->ut_building(passenger)

@@ -1,0 +1,50 @@
+native-engine/bwgame.h	hash-container	1	a_unordered_map<const path_t*, path_t*> path_remap;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<const thingy_t*, thingy_t*> thingy_remap;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<int, a_vector<size_t>> animation_pc;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<int,uint32_t> raw_headers98;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<size_t, size_t> decode_map;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<size_t, size_t> loaded;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<size_t,uint32_t> raw_pc98;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<tag_t, a_vector<data_reader_le>, tag_t> chunks;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<tag_t, std::function<void(data_reader_le)>, tag_t> tag_funcs;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<uint32_t, uint32_t> initial_related_ids;
+native-engine/bwgame.h	hash-container	1	a_unordered_map<uint32_t, unit_t*> initial_units;
+native-engine/bwgame.h	hash-traversal	1	for (auto& v : animation_pc) {
+native-engine/bwgame.h	hash-traversal	1	for(const auto& entry:raw_pc98)if(entry.first<st.iscript.raw_pc98.size())st.iscript.raw_pc98[entry.first]=entry.second;
+native-engine/eud_image105.h	hash-container	1	std::unordered_set<const sprite_t*> free_sprites;
+native-engine/eud_pools95.h	hash-container	1	std::unordered_set<uint32_t> visited;
+native-engine/eud_repulse102.h	hash-traversal	1	for(const auto& word:st.eud95.repulse_unused_words102)
+native-engine/eud_requirements95.h	hash-traversal	1	for(auto entry:e.requirement_words){auto mask=eud95_requirement_known_mask95(entry.first);
+native-engine/eud_state95.h	hash-container	1	#include <unordered_map>
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> ai_script_words96;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> dat_overrides, scratch, button_words, requirement_words;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> graphics_words96;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> iscript_words98;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> minimap_words101;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> presentation_words102;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> repulse_unused_words102;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> stat_text_words96;
+native-engine/eud_state95.h	hash-container	1	std::unordered_map<uint32_t,uint32_t> terrain_words97;
+native-engine/iscript_runtime98.h	hash-traversal	1	for(const auto& word:e.iscript_words98)need(!(word.first&3u)&&word.first>=iscript_base98&&uint64_t(word.first)-iscript_base98<extent, );
+native-engine/web/campaign_ai.h	hash-container	1	a_unordered_map<unit_t*,int> assigned160;
+native-engine/web/campaign_ai.h	hash-container	1	a_unordered_map<unit_t*,int> assigned;
+native-engine/web/campaign_ai.h	hash-container	2	a_unordered_map<unsigned,int> reserved;
+native-engine/web/campaign_ai.h	hash-container	1	a_vector<unit_t*> resources,distant; a_unordered_map<unit_t*,int> assigned;
+native-engine/web/campaign_ai.h	hash-traversal	1	if(std::adjacent_find(ids.begin(),ids.end())!=ids.end())throw std::runtime_error( );
+native-engine/web/campaign_ai.h	hash-traversal	1	std::sort(ids.begin(),ids.end());
+native/match_options113.h	hash-traversal	1	auto found=std::find_if(assigned.begin(),assigned.end(),[&](const auto& value){return value.first==best;});
+native/match_options113.h	hash-traversal	1	unsigned count=0;for(auto& entry:assigned)if(entry.first==mineral){count=entry.second;break;}
+native/multiplayer.h	hash-container	1	auto memory=[&](const std::unordered_map<uint32_t,uint32_t>& values) {
+native/multiplayer.h	hash-traversal	1	mix(0x464c494e47593100ull);for(auto value:words)mix(value);
+native/save_state.h	hash-container	1	#include <unordered_map>
+native/save_state.h	hash-container	1	#include <unordered_set>
+native/save_state.h	hash-container	1	if(reading) {v.clear();std::unordered_set<T*> seen;for(size_t i=0;i<n;i++){T* p=nullptr;io(p);check(p&&seen.insert(p).second, );v.push_back(*p);}}
+native/save_state.h	hash-container	1	io(p.free_list);std::unordered_set<const T*> free;for(auto& x:p.free_list)free.insert(&x);
+native/save_state.h	hash-container	1	std::unordered_set<const T*> seen;
+native/save_state.h	hash-container	1	std::unordered_set<const unit_t*> free_units;
+native/save_state.h	hash-container	1	std::vector<const T*> items{nullptr};std::unordered_map<const T*,uint64_t> ids;
+native/save_state.h	hash-container	1	template<class K,class H,class E,class A> void io(std::unordered_set<K,H,E,A>& v) {size_t n=count(v.size());if(reading){v.clear();for(size_t i=0;i<n;i++){K k{};io(k);check(v.insert(k).second);}}else {std::vector<K> keys(v.begin(),v.end());std::sort(keys.begin(),keys.end());for(auto k:keys)io(k);}}
+native/save_state.h	hash-container	1	template<class K,class V,class H,class E,class A> void io(std::unordered_map<K,V,H,E,A>& v) {size_t n=count(v.size());if(reading){v.clear();for(size_t i=0;i<n;i++){K k{};V x{};fields(k,x);check(v.emplace(k,std::move(x)).second);}}else {std::vector<K> keys;for(auto& x:v)keys.push_back(x.first);std::sort(keys.begin(),keys.end());for(auto k:keys){io(k);io(v.at(k));}}}
+native/save_state.h	hash-container	1	void memory_words(std::unordered_map<uint32_t,uint32_t>& v,size_t limit) {
+native/save_state.h	hash-traversal	1	if(reading&&version<10)for(const auto& word:v.button_words)
+native/save_state.h	hash-traversal	1	if(reading&&version<12)for(const auto& word:v.scratch)

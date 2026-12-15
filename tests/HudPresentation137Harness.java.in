@@ -1,0 +1,163 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Production HUD, imported retail art, independent geometry and raster checks. */
+public class RemasteredUiHarness {
+  static int checks, renders, layouts, cursorCases, menus;
+  static NativeArt wireArt;
+  static int wireRace;
+  static void check(boolean value,String reason){checks++;if(!value)throw new AssertionError(reason);}
+  static void near(float a,float b,String reason){check(Math.abs(a-b)<.02f,reason+": "+a+" != "+b);}
+  static void png(Bitmap image,java.nio.file.Path file)throws Exception{ImageIO.write(image.image,"png",file.toFile());renders++;}
+  static void wire(Bitmap bitmap,int slot){
+    byte[] data=wireArt.read("unit/wirefram/"+(bitmap.getWidth()==64?"wirefram":"grpwire")+".grp");int id=wireType137>=0?wireType137:new int[]{37,0,65}[wireRace],at=6+id*8,ox=data[at]&255,oy=data[at+1]&255,w=data[at+2]&255,h=data[at+3]&255,base=NativeArt.u32(data,at+4),side=bitmap.getWidth();int[]pix=new int[side*side];
+    int[]shades={0xff30ff40,0xffffb020,0xffff3020};for(int y=0;y<h;y++){int p=base+NativeArt.u16(data,base+y*2),x=0;while(x<w){int control=data[p++]&255,n=(control&128)!=0?control&127:(control&64)!=0?control&63:control;if((control&128)!=0){x+=n;continue;}int repeat=(control&64)!=0?data[p++]&255:-1;for(int i=0;i<n;i++,x++){int index=repeat<0?data[p++]&255:repeat;if(ox+x<side&&oy+y<side)pix[(oy+y)*side+ox+x]=shades[(slot+index/4)%shades.length];}}}bitmap.setPixels(pix,0,side,0,0,side,side);
+  }
+  static void group(int count){StringBuilder b=new StringBuilder();for(int i=0;i<count;i++){if(i>0)b.append('\n');b.append(100+i).append("\t0\t0\t0\t").append(0).append("\t").append(wireType137>=0?wireType137:new int[]{37,0,65}[wireRace]).append("\t13");}NativeBridge.texts.put(3,b.toString());NativeBridge.values.put(6,count==1?64:32);}
+  static void commands137(){String title=NativeBridge.texts.get(0);if(title.contains("\n"))return;StringBuilder card=new StringBuilder(title);int[] icons={228,229,230,5,0,38,65,85,66};for(int i=0;i<9;i++){String[] f=new String[19];Arrays.fill(f,"");f[0]="QWEASDZXC".substring(i,i+1);f[1]="Order "+i;f[2]="1";f[3]=Integer.toString(icons[i]);f[9]="0";f[10]=f[3];f[18]=Integer.toString(i);card.append("\n").append(String.join("\t",f));}NativeBridge.texts.put(0,card.toString());}
+  static Bitmap draw(NativeHud hud,int width,int count,boolean large){hud.largeGroupIcons=large;group(count);commands137();Bitmap b=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);hud.draw(new Canvas(b),null,width,1,1000);return b;}
+  static int occupied(Bitmap b,int left,int right,int top,int bottom){int n=0;for(int y=top;y<bottom;y++)for(int x=left;x<right;x++)if((b.getPixel(x,y)&0xffffff)!=0)n++;return n;}
+  static void layout(NativeHud h,int width,int count,boolean compact){
+    ArrayList<RectF> boxes=new ArrayList<>();for(NativeHud.Hit hit:h.hits)if(hit.selectUnit>=100&&hit.selectUnit<112){boxes.add(hit.rect);NativeHud.Hit picked=h.hit((hit.rect.left+hit.rect.right)/2,(hit.rect.top+hit.rect.bottom)/2);check(picked!=null&&picked.selectUnit==hit.selectUnit,"Visible wireframe hit identity");}
+    check(boxes.size()==count,"All selected units present");
+    float shift=(width-640)/2f;for(int i=0;i<boxes.size();i++){RectF r=boxes.get(i);if(compact){check(r.left>=138+shift&&r.right<=408+shift,"Wireframe overlaps authored metal wings");}else check(r.left>=138&&r.right<=410+width-640,"Wireframe outside information panel");check(r.top>=380&&r.bottom<=480,"Wireframe outside HUD height");if(h.largeGroupIcons&&count>1&&i>0){near(boxes.get(i-1).top,r.top,"Large group remains a single row");check(r.left>=boxes.get(i-1).right,"Large group targets overlap");}}
+    if(compact&&count==1)near(boxes.get(0).left,168+shift,"Single wireframe center-panel registration");layouts++;
+  }
+  static void cursor(NativeHud h,boolean hd,java.nio.file.Path out)throws Exception{
+    java.lang.reflect.Field images=NativeHud.class.getDeclaredField("selectionCursors136");images.setAccessible(true);
+    for(boolean armed:new boolean[]{false,true})for(int size:new int[]{44,66,100}){
+      RectF box=new RectF(10,10,10+size,10+size),r=NativeHud.selectionCursorRect136(box);near((r.left+r.right)/2,10+size/2f,"Cursor horizontal center");near((r.top+r.bottom)/2,10+size/2f,"Cursor vertical center");check(r.left>box.left+3&&r.right<box.right-3&&r.top>box.top+3&&r.bottom<box.bottom-3,"Cursor touches frame");
+      Bitmap a=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);NativeArt.PIXELS.setFilterBitmap(true);h.selectionButton(new Canvas(a),box,armed);
+      if(!hd){Bitmap sprite=((Bitmap[])images.get(h))[armed?1:0];Set<Integer> colors=new HashSet<>();for(int y=0;y<sprite.getHeight();y++)for(int x=0;x<sprite.getWidth();x++){int v=sprite.getPixel(x,y);check((v>>>24)==0||(v>>>24)==255,"Classic cursor has antialiased edge pixels");if((v>>>24)!=0)colors.add(v);}check(colors.size()==2,"Classic cursor must retain fill and outline only");Bitmap b=Bitmap.createBitmap(size+20,size+20,Bitmap.Config.ARGB_8888);NativeArt.PIXELS.setFilterBitmap(false);h.selectionButton(new Canvas(b),box,armed);for(int y=(int)Math.ceil(r.top)+1;y<r.bottom-1;y++)for(int x=(int)Math.ceil(r.left)+1;x<r.right-1;x++){int av=a.getPixel(x,y),bv=b.getPixel(x,y);if(colors.contains(av)||colors.contains(bv))check(av==bv,"Classic cursor depends on graphics smoothing toggle");}}
+      if(size==100)png(a,out.resolve((hd?"hd":"classic")+"-selection-cursor-"+armed+".png"));cursorCases++;
+    }
+  }
+  static void menu(NativeHud h,boolean hd,int race,java.nio.file.Path out)throws Exception{
+    NativeArt.PIXELS.setFilterBitmap(true);Bitmap b=Bitmap.createBitmap(1280,960,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(2,2);
+    RemasteredArt.draw(c,h.panel(360,250,false,true),140,100,NativeArt.PIXELS);h.menuLarge.draw(c,"Game Options",155,115,330,1,2,0);
+    String[] labels={"Resume Game","Video Options","Controls guides","Quit Mission"};for(int i=0;i<labels.length;i++){RemasteredArt.draw(c,h.panel(300,32,true,true),170,150+i*44,NativeArt.PIXELS);h.menuSmall.draw(c,labels[i],178,159+i*44,284,1,3,0);}
+    for(NativeArt.Font font:new NativeArt.Font[]{h.menuSmall,h.menuTiny,h.menuLarge}){Bitmap glyph=font.glyph('O',2),replacement=RemasteredArt.replacement(glyph);check(hd?replacement!=null&&replacement.getHeight()>glyph.getHeight():replacement==null,"Menu font must use real HD outline glyph only in HD mode");}
+    Bitmap panel=h.panel(300,32,true,true);check(hd?RemasteredArt.replacement(panel)!=null:RemasteredArt.replacement(panel)==null,"Menu panel raster matches graphics mode");png(b,out.resolve((hd?"hd":"classic")+"-ingame-menu-race"+race+".png"));menus++;
+  }
+  static void statuses(NativeHud h,boolean hd,int race,java.nio.file.Path out)throws Exception{
+    for(String status:new String[]{"Private","Lieutenant","\u0007Parasite Detected"}){
+      Bitmap a=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888),b=Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888);
+      h.drawUnitStatus(new Canvas(a),status,false,240);h.drawUnitStatus(new Canvas(b),status,true,240);
+      int visible=0,green=0;for(int y=0;y<480;y++)for(int x=0;x<640;x++){int p=a.getPixel(x,y);check(p==b.getPixel(x,y),"Detector must not displace rank/status line");if((p>>>24)!=0){visible++;check(x>=240&&x<392&&y>=402&&y<417,"Unit status escapes status row");if(((p>>8)&255)>((p>>16)&255)*1.3&&((p>>8)&255)>(p&255)*1.3)green++;}}
+      check(visible>10,"Missing rank/status glyphs");if(status.charAt(0)==7)check(green>visible/2,"Parasite detected text is not green");
+      png(Bitmap.createBitmap(a,238,398,158,23),out.resolve((hd?"hd":"classic")+"-status-race"+race+"-"+(status.charAt(0)==7?"parasite":status.toLowerCase())+".png"));
+    }
+    String importedDetector=h.names[830];
+    try {
+      // Native status uses imported game text, independently of app UI language.
+      for(String detector:new String[]{importedDetector,"\u0003D\u00e9tecteur"}){
+        h.names[830]=detector;String label=NativeArt.clean(detector);
+        Canvas c=new Canvas(Bitmap.createBitmap(640,480,Bitmap.Config.ARGB_8888));
+        for(String status:new String[]{"\u0007"+label,"","\u0007Parasite Detected"}){
+          int before=h.hits.size();h.drawUnitStatus(c,status,true,240);
+          check(h.hits.size()==before+1,"Missing status tooltip target");
+          String expected=status.contains("Parasite")?"Parasite Detected\n"+label:label;
+          check(h.hits.get(h.hits.size()-1).help.equals(expected),"Detector tooltip must contain the imported caption once");
+        }
+      }
+    } finally {h.names[830]=importedDetector;}
+  }
+  /* PRODUCTION_PLACEMENT_BUTTONS */
+  static class PlacementSurface {
+    final NativeHud hud; int logicalWidth=853,placeX=250,placeY=220; float zoom=1;
+    boolean placement=true,interruptedPlacement136=true,leak;
+    RectF placementButtonRow;
+    static class Controls { boolean placementButtonsFollow; }
+    final Controls controls=new Controls();
+    static class Button { final RectF rect; final Runnable action; boolean placementButton; Button(RectF r,Runnable a){rect=r;action=a;} }
+    final ArrayList<Button> buttons=new ArrayList<>();
+    PlacementSurface(NativeHud h){hud=h;}
+    void add(RectF r,Runnable a,boolean enabled){buttons.add(new Button(r,a));}
+    void button(Canvas c,String label,float x,float y,float w,float h,Runnable action,boolean enabled){
+      RemasteredArt.draw(c,hud.panel(Math.round(w),Math.round(h),true,enabled),x,y,NativeArt.PIXELS);
+      hud.menuLarge.draw(c,label,x+3,y+(h-hud.menuLarge.height)/2,(int)w-6,1,3,0);add(new RectF(x,y,x+w,y+h),action,enabled);
+      if(leak){Paint p=new Paint();p.setColor(0xffff00ff);c.drawRect(x-40,y,x+w+40,y+h,p);}
+    }
+    /* PRODUCTION_PLACEMENT_SURFACE */
+  }
+  static void placement(NativeHud h,boolean hd,java.nio.file.Path out)throws Exception {
+    for(boolean follow:new boolean[]{false,true})for(boolean leak:new boolean[]{false,true}){
+      PlacementSurface s=new PlacementSurface(h);s.controls.placementButtonsFollow=follow;s.leak=leak;
+      Bitmap b=Bitmap.createBitmap(853,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint under=new Paint();under.setColor(0xff00e0ff);c.drawRect(0,0,853,480,under);s.drawPlacementButtons(c);
+      RectF r=s.placementButtonRow;check(s.buttons.size()==3,"Placement row has an unexpected extra button");for(PlacementSurface.Button button:s.buttons)check(button.placementButton,"Placement hit target loses protected state");
+      for(int y=(int)Math.ceil(r.top);y<r.bottom;y++)for(int x=(int)Math.ceil(r.left+PlacementButtons.BUTTON);x<Math.floor(r.left+PlacementButtons.BUTTON+PlacementButtons.GAP);x++)check(b.getPixel(x,y)==0xff040e26,"Stray graphic remains between Build and Cancel "+follow+" "+leak+" "+x+","+y+" "+Integer.toHexString(b.getPixel(x,y)));
+      check(b.getPixel((int)r.left-1,(int)r.top+5)==0xff00e0ff&&b.getPixel((int)r.right+1,(int)r.top+5)==0xff00e0ff,"Placement button art escapes clipping");
+      if(!leak)png(Bitmap.createBitmap(b,(int)r.left-8,(int)r.top-8,(int)r.width()+16,(int)r.height()+16),out.resolve((hd?"hd":"classic")+"-placement-row-follow"+follow+".png"));
+      s.buttons.get(2).action.run();check(!s.placement&&!s.interruptedPlacement136,"Explicit cancel must clear retained preview");
+    }
+  }
+  static int wireType137=-1;
+  static void reset137(int race,int type){
+    wireRace=race;wireType137=type;NativeBridge.values.put(1,type);NativeBridge.values.put(3,0);NativeBridge.values.put(5,race);NativeBridge.values.put(2,type);Arrays.fill(NativeBridge.queue137,-1);
+    NativeBridge.texts.put(0,new String[]{"Zerg Hydralisk","Terran Marine","Protoss Dragoon"}[race]+"\t100/100");NativeBridge.texts.put(2,"");NativeBridge.texts.put(4,"");NativeBridge.texts.put(14,"");
+  }
+  static void production137(NativeHud h,int width,int race,boolean large,int kind,int queue,java.nio.file.Path out)throws Exception{
+    int type=new int[]{131,113,160}[race];reset137(race,type);NativeBridge.values.put(3,kind);NativeBridge.values.put(2,new int[]{38,5,65}[race]);
+    for(int i=0;i<queue;i++)NativeBridge.queue137[i]=new int[]{38,5,65}[race];
+    NativeBridge.texts.put(0,new String[]{"Zerg Hatchery","Terran Factory","Protoss Gateway"}[race]+"\t1250/1250");NativeBridge.texts.put(2,"55");
+    Bitmap b=draw(h,width,1,large);RectF safe=h.informationBounds137();
+    for(NativeHud.Hit hit:h.hits)if(hit.cancel>=0){check(hit.rect.left>=safe.left&&hit.rect.right<=safe.right,"Production queue escapes information opening: "+race+" "+width);check(hit.rect.top>=safe.top&&hit.rect.bottom<=safe.bottom,"Production queue clips top/bottom");}
+    if((width==640||width==1040)&&kind==1&&queue==5)png(b,out.resolve((RemasteredArt.enabled()?"hd":"classic")+"-production-race"+race+"-width"+width+"-large"+large+".png"));
+  }
+  static void memory137(NativeHud h,boolean hd)throws Exception {
+    java.lang.reflect.Field field=NativeHud.class.getDeclaredField("consoleBitmap137");field.setAccessible(true);
+    reset137(h.race,new int[]{38,0,66}[h.race]);draw(h,853,1,false);Bitmap shared=RemasteredArt.replacement(h.console.image),old=(Bitmap)field.get(h);
+    if(!hd){check(old==null,"Classic allocates an HD console");return;}
+    check(old!=null&&old!=shared&&old.recycleCount137==0,"Console ownership invalid");
+    draw(h,1040,1,false);check(old.recycleCount137==1,"Resize retains owned console");old=(Bitmap)field.get(h);
+    draw(h,1040,8,true);check(old.recycleCount137==1,"Layout switch retains owned console");old=(Bitmap)field.get(h);
+    draw(h,1040,8,true);check(field.get(h)==old&&old.recycleCount137==0,"Steady HUD reallocates console");
+    h.close();check(old.recycleCount137==1&&field.get(h)==null,"Close retains owned console");check(shared.recycleCount137==0,"HUD recycles shared base console");
+  }
+  static void physical137(NativeHud h,int race,java.nio.file.Path out)throws Exception {
+    int width=1040; reset137(race,new int[]{131,113,160}[race]);
+    NativeBridge.values.put(3,1);NativeBridge.values.put(2,new int[]{38,5,65}[race]);Arrays.fill(NativeBridge.queue137,new int[]{38,5,65}[race]);
+    NativeBridge.texts.put(0,new String[]{"Zerg Hatchery","Terran Factory","Protoss Gateway"}[race]+"\t1250/1250");NativeBridge.texts.put(2,"55");group(1);commands137();
+    for(boolean large:new boolean[]{false,true})for(boolean smooth:new boolean[]{false,true}) {
+      h.largeGroupIcons=large;NativeArt.PIXELS.setFilterBitmap(smooth);
+      Bitmap b=Bitmap.createBitmap(1536,709,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(1536f/width,709f/480);h.draw(c,null,width,1,1000);
+      png(b,out.resolve("hd-physical-production-race"+race+"-large"+large+"-smooth"+smooth+".png"));
+    }
+    reset137(race,new int[]{38,0,66}[race]);commands137();
+    for(int count:new int[]{8,12})for(boolean large:new boolean[]{false,true}){h.largeGroupIcons=large;group(count);Bitmap b=Bitmap.createBitmap(1536,709,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(1536f/width,709f/480);h.draw(c,null,width,1,1000);png(b,out.resolve("hd-physical-groups-race"+race+"-count"+count+"-large"+large+".png"));}
+    Bitmap[] words=new Bitmap[2];int n=0;
+    for(boolean smooth:new boolean[]{false,true}) {NativeArt.PIXELS.setFilterBitmap(smooth);Bitmap b=Bitmap.createBitmap(500,80,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.scale(1.7f,1.7f);h.small.draw(c,"Protoss Dragoon • Крылья • 星际争霸",4,4,0,0,2,0);words[n++]=b;}
+    int edge=0;for(int y=0;y<80;y++)for(int x=0;x<500;x++){int a=words[0].getPixel(x,y);check(a==words[1].getPixel(x,y),"HD text changes sampling with world smoothing preference");if((a>>>24)>0&&(a>>>24)<255)edge++;}
+    check(edge>100,"HD text has no smooth edge coverage");png(words[0],out.resolve("hd-physical-text-race"+race+".png"));
+  }
+  static void details137(NativeHud h,int race,java.nio.file.Path out)throws Exception {
+    for(int state=0;state<3;state++)for(boolean large:new boolean[]{false,true}){
+      reset137(race,state==2?11:new int[]{38,0,66}[race]);
+      if(state==0)NativeBridge.texts.put(4,"12\t80\t80\t100\t200\t0\t0\t0\t0\t0\t0\t0\narmor\t0\t3\t1\t3\t1\t1\nshield\t1\t3\t0\t3\t1\t1\nweapon\t2\t3\t20\t6\t1\t1\nammo\t85\t8\t6\t0\t1\t1");
+      if(state==1)NativeBridge.texts.put(4,"0\t-1\t-1\t-1\t-1\t1\t0\t16\t24\t42\t"+race+"\t0");
+      if(state==2)NativeBridge.texts.put(14,"100\t0\t40\t40\t1\t13\t8\n101\t0\t40\t40\t1\t13\t8\n102\t5\t150\t150\t4\t13\t8\n103\t0\t40\t40\t1\t13\t8\n104\t0\t40\t40\t1\t13\t8");
+      Bitmap b=draw(h,1040,1,large);RectF safe=h.informationBounds137();
+      for(NativeHud.Hit hit:h.hits)if(hit.unload>=0){check(hit.rect.left>=safe.left&&hit.rect.right<=safe.right&&hit.rect.top>=safe.top&&hit.rect.bottom<=safe.bottom,"Cargo interaction outside opening");}
+      png(b,out.resolve((RemasteredArt.enabled()?"hd":"classic")+"-details-race"+race+"-state"+state+"-large"+large+".png"));
+    }
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path generation=Paths.get(args[1]),out=Paths.get(args[2]);PortText.load(Files.newInputStream(Paths.get(args[3])));Hd2Movie.root=generation;Hd2Movie.frames=out.resolve("movies");Hd2Movie.timed=out.resolve("timed");RemasteredArt.setMemoryLimit(96L<<20);NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);NativeBridge.texts.put(1,"250\t150\t14\t34\t7\t14\t34\t10\t20\t0\t18");
+    for(boolean hd:new boolean[]{false,true}){RemasteredArt.configure(hd?generation.toFile():null);for(int race=0;race<3;race++){
+      NativeArt art=new NativeArt();NativeHud h=new NativeHud(art,race,new org.json.JSONObject());wireArt=art;reset137(race,new int[]{38,0,66}[race]);
+      for(int width:new int[]{640,641,700,853,1040,1280})for(int count:new int[]{1,2,6,8,12})for(boolean large:new boolean[]{false,true}){
+        Bitmap b=draw(h,width,count,large);RectF safe=h.informationBounds137();
+        RectF previous=null;for(NativeHud.Hit hit:h.hits)if(hit.selectUnit>=100&&hit.selectUnit<112){RectF r=hit.rect;check(r.left>=safe.left&&r.right<=safe.right&&r.top>=safe.top&&r.bottom<=safe.bottom,"Selected unit icon escapes information opening");if(large&&count>1&&previous!=null){near(r.top,previous.top,"Large selection remains one row");check(r.left>=previous.right,"Large selection overlaps");}previous=r;}layouts++;
+        if((width==853||width==1040)&&(count==1||count==8))png(b,out.resolve((hd?"hd":"classic")+"-race"+race+"-"+width+"-group"+count+"-large"+large+".png"));
+      }
+      for(int width:new int[]{640,700,853,1040})for(boolean large:new boolean[]{false,true})for(int kind:new int[]{1,2,3,4})for(int queue:new int[]{1,3,5})production137(h,width,race,large,kind,queue,out);
+      for(NativeArt.Font f:new NativeArt.Font[]{h.small,h.tiny,h.large,h.errorShadow}){Bitmap g=f.glyph('R',2);check((RemasteredArt.replacement(g)!=null)==hd,"In-game text is not using the selected graphics mode");}
+      details137(h,race,out);if(hd){physical137(h,race,out);for(int id:new int[]{0,2,4,11,12,13})check(RemasteredArt.replacement(h.frame(id))!=null,"HD frame missing");check(RemasteredArt.replacement(h.progressEmpty.image)!=null&&RemasteredArt.replacement(h.progressFull.image)!=null,"HD progress artwork missing");for(int id:new int[]{0,5,38,65,228})check(RemasteredArt.replacement(h.icon(id,0))!=null,"HD icon missing");}
+      if(race==1){cursor(h,hd,out);placement(h,hd,out);}menu(h,hd,race,out);statuses(h,hd,race,out);memory137(h,hd);h.close();
+    }}
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"renders\":"+renders+",\"layouts\":"+layouts+",\"cursorCases\":"+cursorCases+",\"menus\":"+menus+"}");
+  }
+}

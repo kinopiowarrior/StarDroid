@@ -1,0 +1,20 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13631,9 +13631,14 @@
+ 		} else if (p.controller == player_t::controller_computer) {
+ 			p.controller = player_t::controller_computer_defeated;
+ 		}
+-		for (auto i = st.player_units[owner].begin(); i != st.player_units[owner].end();) {
+-			unit_t* u = &*i++;
+-			make_unit_neutral(u);
++		// A transfer can also move the next unit (a turret or stored nuke).
++		// Its intrusive links then belong to the neutral list. Keep stable IDs
++		// instead of following those changed links into another list's sentinel.
++		a_vector<unit_id> departing_units;
++		for (unit_t* u : ptr(st.player_units[owner])) departing_units.push_back(get_unit_id(u));
++		for (auto id : departing_units) {
++			unit_t* u = get_unit(id);
++			if (u && u->owner == owner) make_unit_neutral(u);
+ 		}
+ 	}
+ 

@@ -1,0 +1,64 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -20049,10 +20049,11 @@
+         if (a.type == 22 || a.type == 23 || a.type == 24 || a.type == 25 || a.type == 38 || a.type == 39) invalidate_trigger_counts();
+         // Locations and concrete unit IDs are untrusted map data. Guard the
+         // core handlers before indexing; unsupported extensions remain inert.
+-        if (a.type == 25 || a.type == 38 || a.type == 44 || a.type == 46 || a.type == 52) {
++        if (a.type == 25 || a.type == 44 || a.type == 46 || a.type == 52) {
+             if (a.location < 1 || size_t(a.location) > st.locations.size()) return true;
+         }
+         if ((a.type == 38 || a.type == 46) && (a.group2_n < 1 || size_t(a.group2_n) > st.locations.size())) return true;
++        if (a.type == 38 && uint32_t(a.group2_n) > 255u) return true;
+         if (a.type == 44 && (a.extra_n < 0 || a.extra_n >= 228)) return true;
+         // A player's first result in a pass takes precedence.
+         if ((a.type == 1 || a.type == 2 || a.type == 56) && ets.victory_state[owner]) return true;
+@@ -20245,7 +20246,11 @@
+         }
+ 		case 38: // move location
+ 			if (true) {
+-				auto& loc = st.locations.at(a.location - 1);
++                // Retail MoveLocation consumes only the source BYTE. Its
++                // destination remains the independently guarded full DWORD.
++                const unsigned source = uint8_t(a.location);
++                if (!source || source > st.locations.size()) return true;
++				auto& loc = st.locations.at(source - 1);
+ 				xy pos = (loc.area.from + loc.area.to) / 2;
+ 				unit_t* u = trigger_find_unit(owner, loc, a.group_n, a.extra_n);
+ 				if (u) pos = u->sprite->position;
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -413,9 +413,21 @@
+             return 0;
+         }
+         if(a.type==39||a.type==42){
+-            if(a.location<1||size_t(a.location)>st.locations.size())return 0;
++            // MoveUnit has its own retail BYTE operands. Keep DoodadState's
++            // full-width source and all unrelated action fields unchanged.
++            const unsigned source=a.type==39?uint8_t(a.location):uint32_t(a.location);
++            if(!source||source>st.locations.size())return 0;
++            unsigned destination=0;
++            if(a.type==39){
++                if(!uint32_t(a.group2_n))return 0;
++                destination=uint8_t(a.group2_n);
++                // Retail decrements BYTE0 to index255, outside the supported
++                // location IDs1..255. Do not reinterpret that as Anywhere.
++                if(!destination)error("Unsupported MoveUnit destination low byte zero");
++                if(destination>st.locations.size())return 0;
++            }
+             a_vector<unit_t*> targets;
+-            for(auto* u:find_units(st.locations[a.location-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[a.location-1].elevation_flags))targets.push_back(u);
++            for(auto* u:find_units(st.locations[source-1].area))if(!unit_dying(u)&&!ut_turret(u)&&trigger_unit_self_pred(owner,u,a.group_n,a.extra_n)&&unit_is_at_elevation_flags(u,st.locations[source-1].elevation_flags))targets.push_back(u);
+             if(a.type==42){
+                 // Retail selects a single matching doodad, including when the
+                 // location contains multiple doors or traps of the same type.
+@@ -425,8 +437,7 @@
+                 }
+                 return 0;
+             }
+-            if(a.group2_n<1||size_t(a.group2_n)>st.locations.size())return 0;
+-            auto& loc=st.locations[a.group2_n-1];xy dest=(loc.area.from+loc.area.to)/2;int moved=0;
++            auto& loc=st.locations[destination-1];xy dest=(loc.area.from+loc.area.to)/2;int moved=0;
+             for(auto* u:targets){if(a.num_n&&moved>=a.num_n)break;if(us_hidden(u))continue;
+                 // Grounded structures use the trigger's center directly. T4
+                 // intentionally packs its silos with overlapping collision boxes.

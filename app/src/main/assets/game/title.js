@@ -8,7 +8,7 @@
   const persist=()=>{localStorage.setItem('openbw-profiles',JSON.stringify(profiles));localStorage.setItem('openbw-profile',selected);};
   const resize=()=>document.documentElement.style.setProperty('--title-scale',Math.min(innerWidth/640,innerHeight/480));resize();addEventListener('resize',resize);
   const select=next=>{page=next;for(const name of pages)$('title-'+name).hidden=next!==name;};
-  const slide=amount=>{slideAmount=amount;for(const g of groups)if(g.page===page)OpenBWOriginal.slide(g.el,g.w,amount);};
+  const slide=amount=>{slideAmount=amount;for(const g of groups)if(g.page===page)OpenBWOriginal.slide(g.el,g.w,amount,page==='registry'&&g.w.id===2);};
   // The main screen's planets stay put when Single Player is selected. Only the
   // Registry/campaign glue panels use the in/out movement seen in the recording.
   async function depart(){if(page==='registry'||page==='campaign'){sounds?.play('swishout');await tween.run(320,p=>slide(OpenBWOriginal.slideProgress(p)));}}
@@ -123,7 +123,7 @@
         ['title-single',3,chooseGame],['title-files',4,()=>message('Multiplayer is not implemented in this Android port.')],['title-options',5,()=>native('data')],['title-exit',2,()=>native('exit')],['title-intro',8,()=>native('cinematic/intro')],['title-credits',9,()=>native('diagnostics')]]);
       const registry=setupPage('registry','glulogin','palnl',[
         ['registry-ok',4,()=>profiles.includes(selected)&&show('campaign')],['registry-cancel',5,()=>show('main')],['registry-new',6,newID],['registry-delete',7,deleteID]]);
-      const heading=document.createElement('div'),w=registry.layout.get(9);OpenBWOriginal.place(heading,w);OpenBWOriginal.text(heading,w.text,fontFor(w,registry.p));registry.root.append(heading);groups.push({el:heading,w:registry.layout.get(1),page:'registry'});
+      const heading=document.createElement('div'),w=registry.layout.get(9);OpenBWOriginal.place(heading,w);OpenBWOriginal.text(heading,'Registry',fontFor(w,registry.p));registry.root.append(heading);groups.push({el:heading,w:registry.layout.get(1),page:'registry'});
       const list=document.createElement('div');list.id='registry-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Player names');OpenBWOriginal.place(list,registry.layout.get(8));registry.root.append(list);groups.push({el:list,w:registry.layout.get(1),page:'registry'});registryList();
       setupCampaign();
       document.querySelectorAll('.sc-button').forEach(b=>OpenBWArt.label(b,palette('palmm').fonts['16']));

@@ -1,0 +1,75 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -2351,29 +2351,38 @@
+ 		if(item && !unit_dying(item))release_powerup(item,u->sprite->position);
+ 	}
+ 	void release_powerup(unit_t* item, xy pos) {
++        // All carryable map objects share the retail terrain-before-displacement
++        // rule (4F3BAA-4F3BE8). A carrier lost over water returns its item home.
++        if(!unit_type_can_fit_at(item->unit_type,pos))pos=item->building.powerup.origin;
+ 		auto placement=find_unit_placement(item,pos,true,false);
+ 		move_unit(item,placement.first?placement.second:item->building.powerup.origin);
+ 		set_unit_order(item,get_order_type(Orders::PowerupIdle));
+-		item->main_order_timer=24;
+ 		if(us_hidden(item))show_unit(item);
+ 	}
+ 	bool campaign_carryable_powerup(const unit_t* u) const {
+ 		switch(u->unit_type->id) {
+ 		case UnitTypes::Powerup_Young_Chrysalis:case UnitTypes::Powerup_Psi_Emitter:
+ 		case UnitTypes::Powerup_Data_Disk:case UnitTypes::Powerup_Khaydarin_Crystal:
+-		case UnitTypes::Powerup_Uraj_Crystal:case UnitTypes::Powerup_Khalis_Crystal:return true;
++		case UnitTypes::Powerup_Uraj_Crystal:case UnitTypes::Powerup_Khalis_Crystal:
++        case UnitTypes::Powerup_Mineral_Cluster_Type_1:case UnitTypes::Powerup_Mineral_Cluster_Type_2:
++        case UnitTypes::Powerup_Protoss_Gas_Orb_Type_1:case UnitTypes::Powerup_Protoss_Gas_Orb_Type_2:
++        case UnitTypes::Powerup_Zerg_Gas_Sac_Type_1:case UnitTypes::Powerup_Zerg_Gas_Sac_Type_2:
++        case UnitTypes::Powerup_Terran_Gas_Tank_Type_1:case UnitTypes::Powerup_Terran_Gas_Tank_Type_2:return true;
+ 		default:return false;
+ 		}
+ 	}
+ 	void order_campaign_powerup(unit_t* item) {
+-		if(!campaign_carryable_powerup(item)||item->main_order_timer)return;
+-		item->main_order_timer=8;
+-		xy p=item->sprite->position;unit_t* carrier=nullptr;int distance=0x7fffffff;
+-		for(auto* u:find_units(rect{p-xy(32,32),p+xy(33,33)})) {
+-			if(!ut_worker(u)||u->owner>=8||!u_completed(u)||unit_dying(u)||us_hidden(u)||u_burrowed(u)||u_hallucination(u)||unit_is_disabled(u)||u->carrying_flags||u->worker.powerup)continue;
+-			int d=units_distance(item,u);if(d>16||d>=distance)continue;carrier=u;distance=d;
++		if(!campaign_carryable_powerup(item))return;
++		xy p=item->sprite->position;unit_t* carrier=nullptr;
++        // Retail 440930/4F3E10 use the first eligible worker in a +/-24px
++        // rectangle. Mineral/gas carry, disability and nonplayable ownership
++        // are not exclusions; only an already carried powerup blocks pickup.
++		for(auto* u:find_units(rect{p-xy(24,24),p+xy(24,24)})) {
++			if(!ut_worker(u)||!u_completed(u)||unit_dying(u)||us_hidden(u)||u_burrowed(u)||u_hallucination(u)||u->worker.powerup)continue;
++            carrier=u;break;
+ 		}
+ 		if(!carrier)return;
++        destroy_carrying_images(carrier);
+ 		const image_type_t* art=item->sprite->main_image->image_type;
+ 		hide_unit(item);set_unit_order(item,get_order_type(Orders::PowerupIdle),carrier);
+ 		carrier->worker.powerup=item;carrier->carrying_flags=4;
+@@ -7982,12 +7991,6 @@
+ 	}
+ 
+ 	void execute_main_order(unit_t* u) {
+-		// Map/trigger ownership can give objective items Neutral or guard orders.
+-		// Their pickup behavior is intrinsic, independent of the owning controller.
+-		if (campaign_carryable_powerup(u) && u_completed(u) && !unit_dying(u)) {
+-			if (!unit_is_disabled(u)) order_campaign_powerup(u);
+-			return;
+-		}
+ 		switch (u->order_type->id) {
+ 		case Orders::Die:
+ 			order_Die(u);
+@@ -8130,6 +8133,12 @@
+ 			return;
+ 		}
+ 		u->order_process_timer = 8;
++		// Cargo pickup shares ordinary order cadence even when map ownership
++		// assigns a Neutral/guard idle order. Retail PowerupIdle has no extra delay.
++		if (campaign_carryable_powerup(u) && u_completed(u) && !unit_dying(u)) {
++			order_campaign_powerup(u);
++			return;
++		}
+ 		switch (u->order_type->id) {
+ 		case Orders::Stop:
+ 			order_Stop(u);

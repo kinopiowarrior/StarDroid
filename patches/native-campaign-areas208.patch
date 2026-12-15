@@ -1,0 +1,308 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -233,6 +233,7 @@
+ 	std::array<type_indexed_array<uint8_t, TechTypes>, 12> tech_available;
+ 
+ 	std::array<xy, 12> start_locations;
++    a_vector<xy> resource_area_positions208;
+ 
+ 	int max_unit_width;
+ 	int max_unit_height;
+@@ -2259,6 +2260,23 @@
+ 		}
+ 		return r;
+ 	}
++
++    // The campaign area manager measures a route between the two actual endpoints,
++    // passing through the centers of intermediate regions. The result is in tiles.
++    int ai_ground_tiles208(xy from, xy to) const {
++        if (!is_in_map_bounds(from) || !is_in_map_bounds(to) || !is_reachable(from, to)) return 9999;
++        pathfinder pf;
++        if (!pathfinder_find_long_path(pf, from, to) || pf.long_path.empty() ||
++            pf.long_path.back() != get_region_at(to)) return 9999;
++        int distance = 0;
++        xy last = from;
++        for (size_t i = 1; i + 1 < pf.long_path.size(); ++i) {
++            xy next = to_xy(pf.long_path[i]->center);
++            distance += xy_length(next - last);
++            last = next;
++        }
++        return (distance + xy_length(to - last)) / 32;
++    }
+ 
+ 	int unit_long_path_distance(const unit_t* u, xy from, xy to) const {
+ 		if (~u->pathing_flags & 1) return xy_length(to - from);
+@@ -21197,6 +21215,8 @@
+ 
+ 	game_state& game_st = *st.game;
+ 
++    #include "resource_areas208.h"
++
+     // The loader's two setup updates can burn zero-HP EUP buildings before
+     // the first simulation frame. Forward only those deaths to the scenario
+     // owner so their projected loss/death counters and duplicate guards exist
+@@ -21215,6 +21235,7 @@
+ 		int starting_minerals = 50;
+ 		bool create_no_units = false;
+         bool extended_unit_limits = false;
++        bool campaign_resource_areas208 = false;
+ 	};
+ 	setup_info_t setup_info;
+ 
+@@ -23656,6 +23677,9 @@
+ 			}
+ 		}
+ 
++        game_st.resource_area_positions208.clear();
++        if (setup_info.campaign_resource_areas208) build_campaign_resource_areas208();
++
+ 		if (initial_processing) {
+ 			process_frame();
+ 			process_frame();
+--- /dev/null
++++ b/resource_areas208.h
+@@ -0,0 +1,88 @@
++// Included in game_load_functions. Resource area IDs are stable map metadata:
++// starts come first, then gas expansions, then sites with remaining minerals.
++void build_campaign_resource_areas208() {
++    auto& areas = game_st.resource_area_positions208;
++    for (size_t player = 0; player != 8; ++player) {
++        xy pos = game_st.start_locations[player];
++        if (pos != xy{} && is_in_map_bounds(pos)) areas.push_back(pos);
++    }
++    struct field {
++        xy pos;
++        int amount;
++        int height;
++        bool mineral;
++        bool assigned;
++    };
++    a_vector<field> fields;
++    auto in_range = [&](const field& resource, xy center, int height) {
++        const int tiles = resource.mineral ? 20 : 28;
++        return resource.height == height && xy_length(resource.pos - center) <= tiles * 32 &&
++            ai_ground_tiles208(center, resource.pos) <= tiles;
++    };
++    for (unit_t* unit : ptr(st.visible_units)) {
++        if (!unit->sprite || unit_dying(unit) || !ut_resource(unit)) continue;
++        xy pos = unit->sprite->position;
++        field f{pos, int(unit->building.resource.resource_count), get_ground_height_at(pos), unit_is_mineral_field(unit), false};
++        for (xy start : areas) {
++            if (in_range(f, start, get_ground_height_at(start))) {
++                f.assigned = true;
++                break;
++            }
++        }
++        fields.push_back(f);
++    }
++    struct candidate { size_t index; int score; };
++    for (bool mineral_pass : {false, true}) {
++        a_vector<candidate> candidates;
++        for (size_t i = 0; i < fields.size(); ++i) {
++            const auto& seed = fields[i];
++            if (seed.assigned || seed.mineral != mineral_pass) continue;
++            int score = 1;
++            for (const auto& f : fields) {
++                if (!f.assigned && in_range(f, seed.pos, seed.height))
++                    score += std::min(4, 1 + f.amount / 500);
++            }
++            candidates.push_back({i, score});
++        }
++        // Equal scores retain visible-unit order, as when the first maximum
++        // in the original candidate list is selected on each iteration.
++        std::stable_sort(candidates.begin(), candidates.end(), [](const candidate& a, const candidate& b) {
++            return a.score > b.score;
++        });
++        for (const auto& c : candidates) {
++            if (areas.size() >= 249) return;
++            const auto& seed = fields[c.index];
++            int count = 0;
++            xy sum{};
++            for (const auto& f : fields) {
++                if (f.assigned || !in_range(f, seed.pos, seed.height)) continue;
++                sum += f.pos;
++                ++count;
++            }
++            if (!count) continue;
++            // Recenter the catchment on the unclaimed mineral closest to its
++            // average by ground distance. A gas-only site retains the seed.
++            xy average = sum / count;
++            const field* anchor = &seed;
++            int nearest = 20;
++            for (const auto& f : fields) {
++                if (f.assigned || !f.mineral) continue;
++                const int distance = ai_ground_tiles208(average, f.pos);
++                if (distance <= nearest) {
++                    anchor = &f;
++                    nearest = distance;
++                }
++            }
++            xy low = anchor->pos, high = anchor->pos;
++            for (auto& f : fields) {
++                if (f.assigned || !in_range(f, anchor->pos, anchor->height)) continue;
++                f.assigned = true;
++                low.x = std::min(low.x, f.pos.x);
++                low.y = std::min(low.y, f.pos.y);
++                high.x = std::max(high.x, f.pos.x);
++                high.y = std::max(high.y, f.pos.y);
++            }
++            areas.push_back((low + high) / 2);
++        }
++    }
++}
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -1237,7 +1237,13 @@
+                     af.action_select(t.owner,u);if(af.action_order(t.owner,get_order_type(order),target,nullptr,nullptr,false))break;
+                 }break;
+             }
+-            case 111: {int p=ai_read(t,1),dest=ai_read(t,2);if(p<8&&st.alliances[t.owner][p])t.pc=dest;break;}
++            case 111: {
++                const int area=ai_read(t,1),block=ai_read(t,2);
++                if(t.done)break;
++                if(ai_campaign_session137())ai_watch_resource_area208(t,area,block);
++                else if(area<8&&st.alliances[t.owner][area])t.pc=block;
++                break;
++            }
+             case 112: {
+                 int count=ai_read(t,1),dest=ai_read(t,2);
+                 const auto& extras=extra_towns[t.owner];
+@@ -1460,6 +1466,102 @@
+             }
+             if(sent)return;
+         }
++    }
++    void ai_create_expansion_thread208(const thread& parent,int block,int number,xy pos,unit_t* worker,const airlift& lift) {
++        const int owner=parent.owner;
++        town next;
++        next.center=pos;
++        next.pending=true;
++        next.expansion_number=number;
++        if(worker)next.workers.push_back(get_unit_id(worker));
++        if(lift.transport.raw_value)next.lifts.push_back(lift);
++        extra_towns[owner].push_back(std::move(next));
++        ai_project_defence96(owner);
++        thread child=parent;
++        child.town_index=int(extra_towns[owner].size());
++        child.pc=block;
++        child.pos=pos;
++        child.script_area197={pos-xy{1,1},pos+xy{1,1}};
++        child.calls.clear();
++        child.wake=ai_clock+1;
++        child.kill_state111=0;
++        child.has_town197=false;
++        spawned.push_back(std::move(child));
++    }
++    void ai_watch_resource_area208(thread& parent,int area,int block) {
++        // allies_watch is a nonblocking expansion request. Its byte operand
++        // indexes the map's resource areas, including those beyond player 8.
++        const auto& areas=game_st.resource_area_positions208;
++        if(area<=0||size_t(area)>areas.size())return;
++        const xy center=areas[area-1];
++        const int owner=parent.owner;
++        const race_t race=st.players[owner].race;
++        const auto depot=race==race_t::zerg?UnitTypes::Zerg_Hatchery:
++                         race==race_t::protoss?UnitTypes::Protoss_Nexus:UnitTypes::Terran_Command_Center;
++        const auto* type=get_unit_type(depot);
++        if(extra_towns[owner].size()>=16 || threads.size()+spawned.size()>=128)return;
++        // A grounded building occupies the first area within the original
++        // twelve-tile ground-distance limit. Resource fields themselves do
++        // not occupy their area. A pending child reserves it before arrival.
++        auto claims=[&](xy p) {
++            for(size_t i=0;i<areas.size();++i)if(xy_length(areas[i]-p)<=384
++                &&ai_ground_tiles208(areas[i],p)<=12)return int(i)+1==area;
++            return false;
++        };
++        for(int p=0;p<12;++p) {
++            for(auto* u:ptr(st.player_units[p]))if(u_grounded_building(u)&&!unit_dying(u)&&!us_hidden(u)
++                &&!unit_is_mineral_field(u)&&!unit_is(u,UnitTypes::Resource_Vespene_Geyser)&&claims(u->position))return;
++            if(p<8)for(const town& existing:extra_towns[p])if(existing.pending&&claims(existing.center))return;
++        }
++        // A resource-area coordinate may fall on a mineral patch, water or a
++        // cliff. Find an actual depot footprint serving this area before asking
++        // a worker to scout it. The subsequent build still pays the normal cost.
++        xy site{};
++        int score=std::numeric_limits<int>::max();
++        for(int dy=-12;dy<=12;++dy)for(int dx=-12;dx<=12;++dx) {
++            xy pos=(center/32+xy{dx,dy})*32+type->placement_size/2;
++            const int d=xy_length(pos-center);
++            if(d>=score||!can_place_building(nullptr,owner,type,pos,false,true,true)
++                ||!is_reachable(center,pos)||!claims(pos))continue;
++            site=pos;score=d;
++        }
++        if(score==std::numeric_limits<int>::max())return;
++        ai_create_expansion_thread208(parent,block,area,site,nullptr,airlift{});
++    }
++    void ai_recruit_expansion_builder208(int owner,town& destination) {
++        // The child script starts independently of worker availability.
++        // Losing the builder in transit releases its reservation so a
++        // replacement can pursue the town's existing depot request.
++        unit_t* worker=nullptr;
++        int distance=std::numeric_limits<int>::max();
++        for(auto* u:ptr(st.player_units[owner])) {
++            if(!ut_worker(u)||ai_busy_worker(u)||us_hidden(u))continue;
++            const int source=ai_unit_town(owner,u);
++            if(&ai_town(owner,source)!=&destination&&ai_town(owner,source).pending)continue;
++            const bool reachable=is_reachable(u,destination.center);
++            const int d=xy_length(u->position-destination.center)+(reachable?0:65536);
++            if(d<distance){distance=d;worker=u;}
++        }
++        if(!worker)return;
++        const auto worker_id=get_unit_id(worker);
++        if(!is_reachable(worker,destination.center)) {
++            auto* ship=ai_available_transport(owner,worker->position);
++            if(!ship){ai_transport_requests(owner,1,towns[owner].builds);return;}
++            const auto race=st.players[owner].race;
++            airlift lift;
++            lift.transport=get_unit_id(ship);lift.target=destination.center;lift.started=ai_clock;
++            lift.build_type=int(race==race_t::zerg?UnitTypes::Zerg_Hatchery:
++                                race==race_t::protoss?UnitTypes::Protoss_Nexus:UnitTypes::Terran_Command_Center);
++            if(!ai_landing(worker,destination.center,worker->position,lift.landing))return;
++            lift.passengers.push_back(worker_id);
++            destination.lifts.push_back(std::move(lift));
++        } else {
++            // Scouting in range enables the town's normal paid build command.
++            issue_order(worker,false,get_order_type(Orders::Move),destination.center);
++        }
++        auto& prior=ai_town(owner,ai_unit_town(owner,worker)).workers;
++        prior.erase(std::remove(prior.begin(),prior.end(),worker_id),prior.end());
++        destination.workers.push_back(worker_id);
+     }
+     bool ai_expand(int owner,thread* script=nullptr,int number=0,int block=0,bool global_claims97=false) {
+         if(script) {
+@@ -1553,14 +1655,8 @@
+                     if(!ai_landing(worker,best,worker->position,lift.landing))continue;
+                     lift.passengers.push_back(get_unit_id(worker));
+                 }
+-                town next;next.center=best;next.pending=true;next.expansion_number=number;next.workers.push_back(get_unit_id(worker));
+-                if(lift.transport.raw_value)next.lifts.push_back(lift);
+-                extra_towns[owner].push_back(next);
+-                ai_project_defence96(owner);
+-                thread child=*script;child.town_index=int(extra_towns[owner].size());child.pc=block;child.pos=best;child.calls.clear();child.wake=ai_clock+1;child.kill_state111=0;
+-                child.script_area197={best-xy{1,1},best+xy{1,1}};
+-                child.has_town197=false;
+-                spawned.push_back(child);return true;
++                ai_create_expansion_thread208(*script,block,number,best,worker,lift);
++                return true;
+             }
+             if(!worker) {
+                 // Keep the depot on the resource island and arrange transport there.
+@@ -2552,6 +2648,8 @@
+         if(original_ai112()&&index==0)ai_queue_wanted112(owner);
+         if(a.pending)for(auto* base:ai_depots(owner))if(ai_local(owner,base)){a.pending=false;break;}
+         a.workers.erase(std::remove_if(a.workers.begin(),a.workers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner||!ut_worker(u);}),a.workers.end());
++        if(index>0&&a.pending&&a.workers.empty()&&ai_campaign_session137())
++            ai_recruit_expansion_builder208(owner,a);
+         ai_old_peons(owner);
+         if(index==0)ai_clear_expansion_path(owner);
+         ai_mine(owner);
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -264,6 +264,7 @@
+             load.setup_info.tournament_mode = 0;
+             load.setup_info.starting_units = 0;
+             load.setup_info.extended_unit_limits = use_map_settings;
++            load.setup_info.campaign_resource_areas208 = campaign;
+             load.setup_info.resource_type = 0;
+             load.setup_info.starting_minerals = 0;
+             load.setup_info.create_melee_units_for_player.fill(false);

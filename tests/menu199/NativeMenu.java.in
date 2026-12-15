@@ -1,0 +1,176 @@
+package org.openbw.androidtest;
+
+import java.nio.file.*;
+import java.util.*;
+import java.io.*;
+
+// The movie, Canvas and Paint adapters record the RGB/opacity sent to Android's draw call.
+class Bitmap {}
+class RectF {
+  float left,top,right,bottom;
+  RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+  float width(){return right-left;}
+  boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}
+  void offset(float x,float y){left+=x;right+=x;top+=y;bottom+=y;}
+}
+class ColorMatrixColorFilter {
+  final float[] matrix;
+  ColorMatrixColorFilter(float[] matrix){this.matrix=matrix;}
+}
+class Paint {
+  ColorMatrixColorFilter filter;
+  int alpha=255;
+  void setAlpha(int a){alpha=a;}
+  void setColorFilter(ColorMatrixColorFilter f){filter=f;}
+  void setXfermode(Object ignored){}
+}
+class Canvas {
+  void drawBitmap(Bitmap image,Object src,RectF rect,Paint p){}
+  void translate(float x,float y){} void save(){} void restore(){} void clipRect(float a,float b,float c,float d){}
+}
+class RemasteredArt {
+  static int mode;
+  static boolean enabled(){return mode!=0;}
+  static boolean carbot141(){return mode==2;}
+  static void drawBackdrop(Canvas c,Bitmap image,float width,Paint p){}
+  static Bitmap replacement(Bitmap b){return null;}
+  static void draw(Canvas c,Bitmap b,Object src,RectF r,Paint p){}
+  static void draw(Canvas c,Bitmap b,float x,float y,Paint p){}
+  static boolean drawMenuPanel(Canvas c,Bitmap b,float x,float y,float w,boolean right,Paint p){return false;}
+}
+class ReplayMenuLayout160 {
+  @ACTION_ID@
+  static RectF panel(NativeArt.Widget w){return null;}
+  static void drawDetailsPanel163(Canvas c,Bitmap b,RectF r,boolean right){}
+}
+class NativeArt {
+  static final Paint PIXELS=new Paint();
+  static String normal(String s){return s==null?"":s.replace((char)92,'/').toLowerCase(Locale.ROOT);}
+  @WIDGET@
+  static class Anim {int x,y,flags;String name;}
+  static class PCX {Bitmap image=new Bitmap();}
+  static class Movie {
+    int frames=36,interval=60,alpha,draws;
+    float brightness;
+    boolean hasHdMovie(){return RemasteredArt.enabled();}
+    boolean hasAsyncMenuMovie140(){return hasHdMovie();}
+    boolean waitingForHdFrame(){return false;}
+    boolean prepareMenuStart153(boolean loop){return true;}
+    boolean prepareMenuHandoff(double t,boolean loop){return true;}
+    void prepareMenuFrame(){}
+    void drawMenu(Canvas c,float x,float y,int dx,int dy,double time,boolean loop,Paint p){
+      draws++;alpha=p.alpha;brightness=p.filter==null?1:p.filter.matrix[0];
+      if(p.filter!=null&&(p.filter.matrix[6]!=brightness||p.filter.matrix[12]!=brightness||p.filter.matrix[18]!=1))
+        throw new AssertionError("Non-neutral tint or altered matte");
+    }
+  }
+  static class Dialog {
+    List<Widget> widgets=new ArrayList<>();
+    Widget get(int id){for(Widget w:widgets)if(w.id==id)return w;return null;}
+  }
+}
+class NativeGlue {
+  final List<Layer> layers=new ArrayList<>(),hdLayers=new ArrayList<>();
+  final NativeArt.Dialog layout=new NativeArt.Dialog();
+  final NativeArt.PCX background=new NativeArt.PCX();
+  final Paint paint=new Paint();final Map<Integer,NativeArt.PCX> panels=new HashMap<>();
+  final Set<Integer> scaledPanels=new HashSet<>();
+  final Bitmap campaignFrameLeft=null,campaignFrameRight=null;
+  static class Anchors {boolean rightAnchor(int id){return false;}float anchorWidth(int id,float w){return w;}}
+  final Anchors remastered=new Anchors();
+  static final int ENTER_MS=670,EXIT_MS=365;
+  float viewportSide,durationSide=-1;
+  int enterDuration,leaveDuration,hot=-1;
+  double elapsed,animationElapsed;
+  boolean slide=true,exiting,selectedStart,presentedStartHot;
+  String name;
+  boolean drawRoomPanel199(Canvas c,NativeArt.Widget w,float offset,Bitmap b,boolean right){return false;}
+  void recordConnectionPanel155(Canvas c,NativeArt.Widget w,NativeArt.PCX p,boolean logical){}
+  @METHODS@
+}
+
+class HoverInput {
+  NativeGlue glue;
+  String modal="",page="campaign";
+  Object pendingScreen,hud;
+  float menuHoverX,menuHoverY;
+  int hoverButton=-1;
+  boolean placementButtonAt(float x,float y){return false;}
+  void sfx(String s){}
+  static class CommandHover {void hover(float x,float y,boolean leave){}}
+  final CommandHover commandHover=new CommandHover();
+  static class Results {boolean ready(){return false;}boolean canSave;NativeArt.Dialog layout;}
+  Results results;
+  static class Button {boolean enabled;RectF rect;}
+  List<Button> buttons=new ArrayList<>();
+  @HOVER@
+}
+class ResultsMotion {
+  boolean exiting;
+  int slideDistance;
+  double animationElapsed;
+  float position(float viewportWidth) {
+    @RESULTS_OFFSET@
+    return -distance;
+  }
+}
+class NativeMenu {
+  static final Canvas canvas=new Canvas();
+  static void need(boolean condition,String msg){if(!condition)throw new AssertionError(msg);}
+  static NativeArt.Widget widget(NativeGlue g,int id,int x,int y,int width,int height){
+    NativeArt.Widget w=g.layout.get(id);
+    if(w==null){w=new NativeArt.Widget();w.id=id;w.x=x;w.y=y;w.w=width;w.h=height;g.layout.widgets.add(w);}
+    return w;
+  }
+  public static void main(String[]args)throws Exception{
+    String screen=args[0];int mode=Integer.parseInt(args[1]);
+    NativeGlue g=new NativeGlue();g.name=screen;RemasteredArt.mode=mode;
+    widget(g,1,0,330,240,150);widget(g,3,340,360,300,120);
+    for(String row:Files.readAllLines(Paths.get(args[2]))){
+      String[] fields=row.split("\\t");
+      if(!fields[0].equals(screen))continue;
+      NativeGlue.Layer l=new NativeGlue.Layer();
+      l.widget=widget(g,Integer.parseInt(fields[1]),Integer.parseInt(fields[2]),Integer.parseInt(fields[3]),Integer.parseInt(fields[6]),Integer.parseInt(fields[7]));
+      l.widget.type=14;l.widget.flags=Integer.parseInt(fields[8]);l.widget.rx=Integer.parseInt(fields[9]);l.widget.ry=Integer.parseInt(fields[10]);
+      l.widget.rx2=Integer.parseInt(fields[11]);l.widget.ry2=Integer.parseInt(fields[12]);
+      l.spec=new NativeArt.Anim();l.spec.name=fields[5];l.spec.flags=Integer.parseInt(fields[4]);
+      l.movie=new NativeArt.Movie();g.layers.add(l);g.hdLayers.add(l);
+    }
+    need(g.layers.size()==9,"Campaign layers missing");
+    final float width=mode==0?640:896;
+    for(int ms:new int[]{0,1,17,25,137,335,500,669,670}){
+      g.elapsed=g.animationElapsed=ms;g.draw(canvas,0,width);
+      System.out.printf(Locale.ROOT,"in %d %.8f %.8f %b%n",ms,g.shift(g.layout.get(1)),g.shift(g.layout.get(3)),g.labelVisible(6));
+    }
+    HoverInput input=new HoverInput();input.glue=g;
+    for(int hot:new int[]{-1,6,7,8,-1}){
+      RectF hit=hot<0?new RectF(0,0,0,0):g.layout.get(hot).hit();
+      input.updateHover((hit.left+hit.right)/2,(hit.top+hit.bottom)/2,hot<0);
+      need(g.hot==hot,"NativeSurface pointer did not select "+hot);
+      for(NativeGlue.Layer l:g.layers)l.movie.draws=0;
+      g.draw(canvas,17,width);
+      for(NativeGlue.Layer l:g.layers)System.out.printf(Locale.ROOT,"layer %d %d %d %d %.2f %d%n",hot,l.widget.id,l.spec.flags,l.movie.draws,l.movie.brightness,l.movie.alpha);
+    }
+    g.exiting=true;
+    for(int ms:new int[]{0,17,180,350,364,365}){
+      g.elapsed=ms;g.draw(canvas,0,width);
+      System.out.printf(Locale.ROOT,"out %d %.8f %.8f %b%n",ms,g.shift(g.layout.get(1)),g.shift(g.layout.get(3)),g.labelVisible(8));
+    }
+    ResultsMotion scores=new ResultsMotion();
+    for(boolean leaving:new boolean[]{false,true}){
+      scores.exiting=leaving;
+      for(int ms:new int[]{0,17,137,335,365,669,670}){
+        scores.animationElapsed=ms;
+        System.out.printf(Locale.ROOT,"results %b %d %.4f%n",leaving,ms,scores.position(width));
+      }
+    }
+    for(String menu:new String[]{"glulogin","glucustm","glurdyt","glurdyp","glurdyz","gluconn","gluchat","glujoin","gluload"}){
+      NativeGlue other=new NativeGlue();other.name=menu;
+      NativeArt.Widget panel=widget(other,99,20,80,190,180);panel.type=5;
+      other.elapsed=335;other.draw(canvas,0,width);
+      System.out.printf(Locale.ROOT,"panel %s %.4f%n",menu,other.shift(panel));
+    }
+    g.slide=false;g.exiting=false;g.elapsed=0;
+    System.out.println("static "+g.shift(g.layout.get(1))+" "+g.labelVisible(8));
+  }
+}

@@ -1,0 +1,63 @@
+--- a/eud_damage103.h
++++ b/eud_damage103.h
+@@ -0,0 +1,15 @@
++#pragma once
++#include <array>
++#include <cstdint>
++namespace bwgame {
++// Retail records are (type ID, independent, small, medium, large). The ID is
++// stored metadata; combat indexes the record directly using weapons.dat.
++inline constexpr std::array<uint32_t,25> eud_damage_defaults103{{
++    0,0,0,0,0, 1,0,128,192,256, 2,0,256,128,64,
++    3,0,256,256,256, 4,0,256,256,256
++}};
++inline uint32_t eud_damage_scale103(uint32_t raw_damage,uint32_t factor) {
++    // 00479A56 IMUL retains the low DWORD; 00479A59 SHR is logical.
++    return uint32_t(raw_damage*factor)>>8;
++}
++}
+--- a/eud_state95.h
++++ b/eud_state95.h
+@@ -4,6 +4,7 @@
+ #include <vector>
+ #include <unordered_map>
+ #include "eud_timing99.h"
++#include "eud_damage103.h"
+ #include "web/eud_archive_list101.h"
+ // Virtual 1.16.1 addresses are never native host pointers. These are simulation
+ // values: ordinary copies, saves, replay and lockstep all retain them.
+@@ -71,6 +72,7 @@
+     std::array<uint8_t,1280> legacy_locations96{};
+     std::array<eud_pool95_descriptor,4> pools{};
+     uint32_t bullet_count_bias=0;
++    std::array<uint32_t,25> damage_factors103=eud_damage_defaults103;
+     // Canonical per-owner classic text memory; two trailing alignment bytes
+     // remain zero and cannot be written by a map.
+     std::array<std::array<uint8_t,2836>,8> text_bytes96{};
+--- a/eud_memory95.h
++++ b/eud_memory95.h
+@@ -57,6 +57,8 @@
+             if(!valid)return false;if(commit)value=next;return true;
+         });
+     }
++    // Exact five-record table; the DWORD after 0x515BE4 is unrelated data.
++    EUD95_FIELD(0x515B84u, 25, 4, st.eud95.damage_factors103[i], true, st.eud95.damage_factors103[i] = next);
+     EUD95_FIELD(0x51CA14u, 1, 4, st.lcg_rand_state, true, st.lcg_rand_state = next);
+     EUD95_INT(0x57F0F0u, 12, 4, st.current_minerals[i]);
+     EUD95_INT(0x57F120u, 12, 4, st.current_gas[i]);
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -14170,7 +14170,12 @@
+ 			if (damage > armor) damage -= armor;
+ 			else damage = 0_fp8;
+ 		}
+-		switch (weapon->damage_type) {
++        if (game_st.eud_enabled95) {
++            const unsigned type=unsigned(weapon->damage_type),size=unsigned(target->unit_type->unit_size);
++            if(type>=5||size>=4)error("EUD damage table index outside supported layout");
++            const uint32_t factor=st.eud95.damage_factors103[type*5+1+size];
++            damage=fp8::from_raw(int(eud_damage_scale103(uint32_t(damage.raw_value),factor)));
++        } else switch (weapon->damage_type) {
+ 		case weapon_type_t::damage_type_none:
+ 			damage = 0_fp8;
+ 			break;

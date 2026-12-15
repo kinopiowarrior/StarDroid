@@ -1,0 +1,385 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -231,6 +231,7 @@
+     bool retail_parity247 = true;
+     bool retail_parity248 = true;
+     bool retail_parity249 = true;
++    bool retail_parity251 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -2722,6 +2723,12 @@
+ 		return true;
+ 	}
+ 
++	void finish_production251(unit_t* u) {
++		if (u->build_queue.empty()) return;
++		u->build_queue.erase(u->build_queue.begin());
++		if (stock_rules251()) u->production_head251 = uint8_t((u->production_head251 + 1) % 5);
++	}
++
+ 	void build_queue_clear_single(unit_t* u ) {
+ 		if (u->build_queue.empty()) return;
+ 		u->build_queue.erase(u->build_queue.begin());
+@@ -6997,6 +7004,10 @@
+             && u->order_type->id == Orders::ZergBirth;
+     }
+ 
++    bool stock_rules251() const {
++        return game_st.retail_parity251 && stock_rules249();
++    }
++
+     bool stock_rules249() const {
+         return game_st.retail_parity249 && stock_rules248();
+     }
+@@ -9544,7 +9555,7 @@
+ 					if (u_completed(build_unit)) {
+ 						if (unit_is(build_unit, UnitTypes::Terran_Nuclear_Missile)) hide_unit(build_unit);
+ 						else rally_unit(build_unit, u);
+-						if (!u->build_queue.empty()) u->build_queue.erase(u->build_queue.begin());
++						finish_production251(u);
+ 						u->current_build_unit = nullptr;
+ 						u->secondary_order_state = 0;
+ 					}
+@@ -9713,7 +9724,7 @@
+ 					}
+ 					// A raw EUD store may have cleared the queue while this fighter
+ 					// was already building. Completion still owns its hangar insertion.
+-					if (!u->build_queue.empty()) u->build_queue.erase(u->build_queue.begin());
++					finish_production251(u);
+ 					u->current_build_unit = nullptr;
+ 					u->secondary_order_state = 0;
+ 				}
+@@ -12200,6 +12211,9 @@
+ 			path->current_long_path_index = std::min(pf.current_long_path_index, path->long_path.size());
+ 			path->short_path = std::move(pf.short_path);
+ 			path->current_short_path_index = 0;
++			path->retained_word251 = path->short_path.size() > 1
++				? uint16_t(path->short_path[1].x)
++				: uint16_t(!path->long_path.empty() && path->long_path.front() ? path->long_path.front()->index : 0);
+ 
+ 			path->source = u->sprite->position;
+ 			path->destination = to;
+@@ -12220,7 +12234,15 @@
+ 		path->state_flags = 0;
+ 
+ 		// long_path[0] is uninitialized here, so we reproduce the uninitialized behavior
+-		if (path->short_path.size() <= 1) {
++		if (stock_rules251()) {
++			// Keep even a non-region value as data. Only a valid index
++			// may be turned into a pointer used by the pathfinder.
++			const auto& regions = game_st.regions.regions;
++			if (path->short_path.size() <= 1 && !path->long_path.empty() && path->long_path.front())
++				path->retained_word251 = uint16_t(path->long_path.front()->index);
++			const auto word = path->retained_word251;
++			path->long_path = {word < regions.size() ? &regions[word] : nullptr};
++		} else if (path->short_path.size() <= 1) {
+ 			// On a fresh circular_vector resize(1) can grow capacity without
+ 			// adding an entry. Keep the previous first region on reuse.
+ 			if (path->long_path.empty()) path->long_path.push_back(nullptr);
+@@ -14170,7 +14192,12 @@
+ 	}
+ 
+ 	void remove_target_references(bullet_t* b, const unit_t* target) {
+-		if (b->bullet_target == target) b->bullet_target = nullptr;
++		if (b->bullet_target == target) {
++			// Removal can happen after impact, when the unit has moved
++			// again. Capture the final location before clearing the link.
++			if (stock_rules251() && target && target->sprite) b->bullet_target_pos = target->sprite->position;
++			b->bullet_target = nullptr;
++		}
+ 		if (b->bullet_owner_unit == target) b->bullet_owner_unit = nullptr;
+ 	}
+ 
+@@ -15242,7 +15269,7 @@
+ 	}
+ 
+ 	void on_unit_damage(unit_t* u, unit_t* source_unit, bool reveal_source) {
+-		if (!source_unit || source_unit->owner == u->owner) return;
++		if (!u->sprite || !source_unit || !source_unit->sprite || source_unit->owner == u->owner) return;
+ 		u->last_attacking_player = source_unit->owner;
+ 		if (reveal_source && !unit_target_is_undetected(u, source_unit) && u->owner < 8) {
+ 			reveal_sight_at(source_unit->sprite->position, 1, 1 << u->owner, u_flying(source_unit));
+@@ -15308,7 +15335,7 @@
+ 	}
+ 
+ 	void unit_deal_damage(unit_t* u, fp8 damage, unit_t* source_unit, int source_owner, bool reveal_source = true, bool notify = true, bool defer_ai_cancel = false) {
+-		if (u->hp == 0_fp8 || cheat_damage_immune(u)) return;
++		if (!u->sprite || u->hp == 0_fp8 || cheat_damage_immune(u)) return;
+ 		// Source-less decay, stim and trigger HP edits are not attacks. Weapon hits
+ 		// notify separately so shield hits and projectiles with dead owners still count.
+ 		if (!game_st.retail_parity223 && notify && damage > 0_fp8 && source_unit) on_combat_damage(u, source_owner);
+@@ -15327,7 +15354,10 @@
+             const bool extractor = stock_rules247() && unit_is(u, UnitTypes::Zerg_Drone)
+                                 && (u->user_action_flags & 4) && !u->build_queue.empty()
+                                 && unit_is(u->build_queue.front(), UnitTypes::Zerg_Extractor);
+-            const bool pending = stock_rules245() && unit_dying(u) && !unit_dead(u)
++            // A direct hit can resolve after Die has run, while the original
++            // actor and sprite are still resident. Check before cancellation
++            // so that a removal triggered by this call is never retroactive.
++            const bool pending = stock_rules245() && unit_dying(u) && (!unit_dead(u) || stock_rules251())
+                               && (stock_rules248() || mine || extractor || (u_lifetime_expired(u) && (u->user_action_flags & 4)));
+             cancel_damaged_building223(u, source_unit);
+             if ((unit_dying(u) && !pending) || u->unit_type != before || u->hp == 0_fp8) return;
+@@ -15375,7 +15405,9 @@
+ 	}
+ 
+ 	void weapon_deal_damage(const weapon_type_t* weapon, fp8 damage, int damage_divisor, unit_t* target, direction_t heading, unit_t* source_unit, int source_owner) {
+-		if (target->hp == 0_fp8) return;
++		// HP processing runs after matrix and shield calculations. A
++		// released target must be rejected before any of those writes.
++		if (!target || !target->sprite || target->hp == 0_fp8) return;
+ 		if (u_invincible(target) || cheat_damage_immune(target)) return;
+ 		if (u_hallucination(target)) damage *= 2;
+ 		damage /= damage_divisor;
+@@ -15444,7 +15476,7 @@
+ 	}
+ 
+ 	void hallucinated_weapon_hit(const weapon_type_t* weapon, unit_t* target, direction_t heading, unit_t* source_unit) {
+-		if (target->hp == 0_fp8 || u_invincible(target)) return;
++		if (!target || !target->sprite || target->hp == 0_fp8 || u_invincible(target)) return;
+ 		if (source_unit) {
+ 			on_unit_damage(target, source_unit, weapon->id != WeaponTypes::Irradiate);
+             if (game_st.retail_parity225 && weapon->id != WeaponTypes::Irradiate) {
+@@ -15987,8 +16019,17 @@
+ 		}
+ 	}
+ 
++	void change_bullet_state251(bullet_t* b, int state) {
++		b->bullet_state = state;
++		// PC snapshots the current unit position on state changes. The
++		// flight destination can be offset on a miss. Ground casts keep
++		// their aim point because they have no target unit.
++		if (stock_rules251() && b->bullet_target && b->bullet_target->sprite)
++			b->bullet_target_pos = b->bullet_target->sprite->position;
++	}
++
+ 	void bullet_kill(bullet_t* b) {
+-		b->bullet_state = bullet_t::state_dying;
++		change_bullet_state251(b, bullet_t::state_dying);
+ 		sprite_run_anim(b->sprite, iscript_anims::Death);
+ 	}
+ 
+@@ -16015,7 +16056,7 @@
+ 		switch (b->weapon_type->bullet_type) {
+ 		case weapon_type_t::bullet_type_fly:
+ 		case weapon_type_t::bullet_type_extend_to_max_range:
+-			b->bullet_state = bullet_t::state_move;
++			change_bullet_state251(b, bullet_t::state_move);
+ 			sprite_run_anim(b->sprite, iscript_anims::GndAttkInit);
+ 			break;
+ 		case weapon_type_t::bullet_type_appear_at_target_unit:
+@@ -16025,19 +16066,19 @@
+ 			bullet_kill(b);
+ 			break;
+ 		case weapon_type_t::bullet_type_follow_target:
+-			b->bullet_state = bullet_t::state_follow;
++			change_bullet_state251(b, bullet_t::state_follow);
+ 			sprite_run_anim(b->sprite, iscript_anims::GndAttkInit);
+ 			break;
+ 		case weapon_type_t::bullet_type_persist_at_target_pos:
+-			b->bullet_state = bullet_t::state_damage_over_time;
++			change_bullet_state251(b, bullet_t::state_damage_over_time);
+ 			sprite_run_anim(b->sprite, iscript_anims::SpecialState2);
+ 			break;
+ 		case weapon_type_t::bullet_type_bounce:
+-			b->bullet_state = bullet_t::state_bounce;
++			change_bullet_state251(b, bullet_t::state_bounce);
+ 			sprite_run_anim(b->sprite, iscript_anims::GndAttkInit);
+ 			break;
+ 		case weapon_type_t::bullet_type_attack_target_pos:
+-			b->bullet_state = bullet_t::state_hit_near_target;
++			change_bullet_state251(b, bullet_t::state_hit_near_target);
+ 			sprite_run_anim(b->sprite, iscript_anims::GndAttkInit);
+ 			break;
+ 		default: error("unknown bullet type %d", b->weapon_type->bullet_type);
+@@ -16065,9 +16106,9 @@
+ 		unit_t* target = b->bullet_target;
+ 		if (target) {
+ 			if (~b->hit_flags & 1) set_bullet_move_target(b, target->sprite->position);
+-			else b->bullet_state = bullet_t::state_move;
++			else change_bullet_state251(b, bullet_t::state_move);
+ 		} else {
+-			b->bullet_state = bullet_t::state_move;
++			change_bullet_state251(b, bullet_t::state_move);
+ 			b->bullet_target = nullptr;
+ 		}
+ 		return bullet_state_move(b, ems);
+@@ -16079,9 +16120,9 @@
+ 			if (~b->hit_flags & 1) {
+ 				set_flingy_move_target(b, restrict_pos_to_map_bounds(target->sprite->position + hit_near_target_positions[b->hit_near_target_position_index]));
+ 				set_next_target_waypoint(b, b->move_target.pos);
+-			} else b->bullet_state = bullet_t::state_move;
++			} else change_bullet_state251(b, bullet_t::state_move);
+ 		} else {
+-			b->bullet_state = bullet_t::state_move;
++			change_bullet_state251(b, bullet_t::state_move);
+ 			b->bullet_target = nullptr;
+ 		}
+ 		return bullet_state_move(b, ems);
+@@ -16599,6 +16640,12 @@
+ 				if (noop) break;
+                 if (!raw98 && global_st.empty_attack249 && pc >= global_st.empty_attack249) {
+                     set_empty_frame249(image, uint16_t(a));
++                    // The verified empty-attack prefix also requests a
++                    // sprite at offset (0,-124) before the first wait.
++                    // Use the bounded synthetic program, never a raw jump.
++                    if (stock_rules251() && pc == global_st.empty_attack249)
++                        create_thingy_at_image(image, get_sprite_type(SpriteTypes(0)),
++                                               {0,-124}, image->sprite->elevation_level + 1);
+                     break;
+                 }
+ 				play_frame(a);
+@@ -16750,7 +16797,13 @@
+ 			case opc_end:
+ 				if (noop) break;
+ 				if (image == image->sprite->main_image && !allow_main_image_destruction) error("iscript_execute: main image not allowed to be destroyed here");
+-				state.program_counter = 0;
++				if (stock_rules251()) {
++					// The free image slot retains the cursor just past End.
++					// The byte after End need not be a compiled instruction.
++					const size_t address = raw98 ? pc : iscript_to_raw_pc98(pc);
++					iscript_prepare_raw98(state);
++					state.program_counter = iscript_raw_tag98 | uint16_t(address + 1);
++				} else state.program_counter = 0;
+ 				destroy_image(image);
+ 				return false;
+ 			case opc_setflipstate:
+@@ -17151,6 +17204,8 @@
+ 			bool is_main_image = image == sprite->main_image;
+ 			bool destroyed = !iscript_execute(image, image->iscript_state, false, nullptr, true);
+ 			if (is_main_image && destroyed && !sprite->images.empty()) {
++				if (!sprite->retired_primary251 && stock_rules251())
++					sprite->retired_primary251 = uint32_t(image->index + 1);
+ 				sprite->main_image = &sprite->images.front();
+ 			}
+ 		}
+@@ -17205,6 +17260,15 @@
+ 		}
+ 	}
+ 
++	// Object storage stays allocated for the lifetime of the state. Read
++	// metadata only. Never draw, splice or execute an unlinked slot.
++	const image_t* primary_record251(const sprite_t* sprite) const {
++		if (!sprite) return nullptr;
++		if (!sprite->retired_primary251) return sprite->main_image;
++		const auto* slot = st.images_container.try_get(sprite->retired_primary251 - 1);
++		return slot && slot->image_type ? slot : nullptr;
++	}
++
+ 	void destroy_image(image_t* image) {
+ 		image->grp = nullptr;
+ 		image->sprite->images.remove(*image);
+@@ -17226,6 +17290,7 @@
+ 		st.images_container.pop();
+ 
+ 		if (sprite->images.empty()) {
++			sprite->retired_primary251 = 0;
+ 			sprite->main_image = image;
+ 			sprite->images.push_front(*image);
+ 		} else {
+@@ -17237,6 +17302,11 @@
+ 				else sprite->images.insert(++sprite->images.iterator_to(*relimg), *image);
+ 			}
+ 		}
++		// Reusing the same slot on this sprite makes it primary again.
++		if (sprite->retired_primary251 == image->index + 1) {
++			sprite->main_image = image;
++			sprite->retired_primary251 = 0;
++		}
+ 		initialize_image(image, image_type, sprite, offset);
+ 		set_image_modifier(image, image->image_type->modifier);
+ 		i_set_flag(image, image_t::flag_has_iscript_animations, (image->image_type->has_iscript_animations & 1) != 0);
+@@ -17303,7 +17373,10 @@
+ 		f->movement_flags = 0;
+ 		// 1.16.1 (496360) resets next speed and facing. Recycled unit
+ 		// slots keep their previous speed and velocity, just like morphs.
+-		const bool reuse = unit_slot && stock_rules246();
++		// Projectile slots follow the same allocator rule. A new shot
++		// resets next speed and facing, keeping dormant motion fields until
++		// a movement step actually writes them.
++		const bool reuse = unit_slot ? stock_rules246() : stock_rules251();
+ 		if (!reuse && (!retain_move_target || !stock_rules244())) {
+ 			f->current_speed = 0_fp8;
+ 			f->velocity = {};
+@@ -18353,6 +18426,7 @@
+ 
+ 		if (!initialize_unit_type(u, unit_type, pos, owner)) return false;
+ 
++		u->production_head251 = 0;
+ 		new (&u->build_queue) static_vector<const unit_type_t*, 5>();
+ 		new (&u->build_queue_limbo) static_vector<const unit_type_t*, 5>();
+ 		++u->unit_id_generation;
+--- a/game_types.h
++++ b/game_types.h
+@@ -493,7 +493,13 @@
+ 	size_t width;
+ 	size_t height;
+ 	xy position;
++	// Keep a live anchor for image insertion and drawing. The retail
++	// primary slot can be outside this list while an overlay finishes.
+ 	image_t* main_image;
++	uint32_t retired_primary251 = 0; // pool index plus one
++	bool primary251(const image_t* layer) const {
++		return retired_primary251 ? layer && layer->index + 1 == retired_primary251 : layer == main_image;
++	}
+ 	intrusive_list<image_t, default_link_f> images;
+ 
+ };
+@@ -576,6 +582,14 @@
+ 
+ 	a_circular_vector<const regions_t::region*> long_path;
+ 	size_t full_long_path_size;
++	// The first four bytes of the PC route buffer contain the first
++	// short point. The next word survives a one-step rewrite.
++	uint16_t retained_word251 = 0;
++	uint16_t region_id251(size_t i) const {
++		if (i >= long_path.size()) return 0;
++		if (long_path[i]) return uint16_t(long_path[i]->index);
++		return i == 0 && short_path.size()==1 ? retained_word251 : 0;
++	}
+ 	a_circular_vector<xy> short_path;
+ 
+ 	size_t current_long_path_index = 0;
+@@ -674,6 +688,9 @@
+ 	int user_action_flags;
+ 	int cloak_counter;
+ 	int movement_state;
++	// Simulation iterates in production order. The five unit-record
++	// slots rotate as completed items leave the queue.
++	uint8_t production_head251 = 0;
+ 	static_vector<const unit_type_t*, 5> build_queue;
+ 	static_vector<const unit_type_t*, 5> build_queue_limbo;
+ 	fp8 energy;
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -236,11 +236,15 @@
+     case 0x094: value = uint16_t(eud95_native_buttonset95(u,true)) | (uint32_t(uint8_t(u->cloak_counter)) << 16) | (uint32_t(uint8_t(u->movement_state)) << 24); break;
+     case 0x098: case 0x09c: case 0x0a0: {
+         size_t slot = (offset - 0x98) / 2;
+-        int lo = slot < u->build_queue.size() ? int(u->build_queue[slot]->id) : 228;
+-        int hi = offset == 0xa0 ? int(u->energy.raw_value) : slot + 1 < u->build_queue.size() ? int(u->build_queue[slot + 1]->id) : 228;
++        const auto queued = [&](size_t physical) {
++            const size_t logical = (physical + 5 - u->production_head251) % 5;
++            return logical < u->build_queue.size() ? int(u->build_queue[logical]->id) : 228;
++        };
++        int lo = queued(slot);
++        int hi = offset == 0xa0 ? int(u->energy.raw_value) : queued(slot + 1);
+         value = eud95_unit_words(lo, hi); break;
+     }
+-    case 0x0a4: value = eud95_unit_bytes(0, u->unit_id_generation & 31u, int(u->secondary_order_type->id), u->damage_overlay_state); break;
++    case 0x0a4: value = eud95_unit_bytes(u->production_head251, u->unit_id_generation & 31u, int(u->secondary_order_type->id), u->damage_overlay_state); break;
+     case 0x0a8: value = eud95_unit_words(u->hp_construction_rate.raw_value, u->shield_construction_rate.raw_value); break;
+     case 0x0ac: value = eud95_unit_words(u->remaining_build_time, u->previous_hp); break;
+     case 0x0b0: case 0x0b4: case 0x0b8: case 0x0bc: {
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -2305,7 +2305,7 @@
+ 		if (cloak_shimmer_sprite.at(sprite->index)) {
+ 			for (auto* image : ptr(reverse(sprite->images))) {
+ 				if (i_flag(image,image_t::flag_hidden)) continue;
+-				if (image==sprite->main_image || (image->modifier>=2 && image->modifier<=7))
++				if (sprite->primary251(image) || (image->modifier>=2 && image->modifier<=7))
+ 					draw_image(image,data,data_pitch,st.players[sprite->owner].color,true);
+ 			}
+ 			return; // No health bars, selection circles, shadows or opaque overlays.

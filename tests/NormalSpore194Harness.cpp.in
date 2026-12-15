@@ -1,0 +1,81 @@
+#include <cstdint>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include "bwenums.h"
+using namespace bwgame;
+using a_string=std::string;
+
+// Only data/label lookup boundaries are adapted. The command type, prerequisite
+// table, producer/addon tables and requirement formatter are copied verbatim.
+struct Fixture {
+  struct {bool eud_enabled95=false,hero_mode=false;} game_st;
+  struct Eud {std::vector<int> requirement_words;bool changed=false;};
+  struct {Eud eud95;} st;
+  struct Hero {int tech1=-1,tech2=-1;} hero;
+  struct Program {bool changed;};
+  int my_player=0;bool researched=false;
+  Program eud95_requirement_program(const Eud& e,int,unsigned){return {e.changed};}
+  const Hero* hero_definition(UnitTypes){return &hero;}
+  bool player_has_researched(int,TechTypes){return researched;}
+  const TechTypes* get_tech_type(TechTypes id){static TechTypes tech;tech=id;return &tech;}
+  const char* tech_name(const TechTypes*){return "Lurker Aspect";}
+  const char* unit_name(UnitTypes id){switch(id){/* UNIT NAMES */default:return "unknown unit";}}
+  /* COMMAND TYPE */
+  /* PRODUCTION METHODS */
+};
+
+static int checks=0;
+static void check(bool ok,const char* message){++checks;if(!ok)throw std::runtime_error(message);}
+static void requirement(Fixture& f,Fixture::cmd_act action,UnitTypes type,const std::string& expected,bool enabled){
+  Fixture::cmd_t c{'s',"Morph Spore Colony",action,type,enabled};
+  auto before=c;
+  const auto actual=f.command_requirements113(c);
+  if(actual!=expected)throw std::runtime_error("Requirement mismatch for unit "+std::to_string(int(type))+": expected '"+expected+"', got '"+actual+"'");
+  check(actual==expected,"Wrong requirement");
+  check(c.enabled==before.enabled&&c.ut==before.ut&&c.act==before.act&&c.req==before.req&&c.tech==before.tech&&c.key==before.key&&c.label==before.label,"Formatting changed command state");
+}
+
+int main(int argc,char**argv){try{
+  Fixture f;using U=UnitTypes;using F=Fixture;
+  const bool baseline=argc>1&&std::string(argv[1])=="--baseline";
+  struct BuildingCase {U target;const char* required;const char* source;};
+  const BuildingCase buildings[]={
+    {U::Zerg_Spore_Colony,"Zerg Evolution Chamber","Zerg Creep Colony"},
+    {U::Zerg_Sunken_Colony,"Zerg Spawning Pool","Zerg Creep Colony"},
+    {U::Zerg_Lair,"Zerg Spawning Pool","Zerg Hatchery"},
+    {U::Zerg_Hive,"Zerg Queens Nest","Zerg Lair"},
+    {U::Zerg_Greater_Spire,"Zerg Hive","Zerg Spire"}
+  };
+  for(const auto& b:buildings)for(bool enabled:{false,true})
+    requirement(f,F::C_MORPHBLDG,b.target,std::string(b.required)+(baseline?std::string(", ")+b.source:""),enabled);
+  for(bool enabled:{false,true}){
+    requirement(f,F::C_MORPH,U::Zerg_Lurker,"Lurker Aspect, Zerg Hydralisk",enabled);
+    requirement(f,F::C_MORPH,U::Zerg_Guardian,"Zerg Greater Spire, Zerg Mutalisk",enabled);
+    requirement(f,F::C_MORPH,U::Zerg_Devourer,"Zerg Greater Spire, Zerg Mutalisk",enabled);
+    requirement(f,F::C_MORPH,U::Zerg_Zergling,"Zerg Spawning Pool",enabled);
+    requirement(f,F::C_BUILD,U::Zerg_Creep_Colony,"",enabled);
+    requirement(f,F::C_TRAIN,U::Terran_Battlecruiser,"Terran Control Tower, Terran Physics Lab",enabled);
+    requirement(f,F::C_BUILD,U::Protoss_Arbiter_Tribunal,"Protoss Templar Archives, Protoss Stargate",enabled);
+    requirement(f,F::C_ARCHON,U::Protoss_Archon,"2 Protoss High Templar",enabled);
+    requirement(f,F::C_DARCHON,U::Protoss_Dark_Archon,"2 Protoss Dark Templar",enabled);
+  }
+  // A custom map's requirement program must still suppress the standard tree.
+  f.game_st.eud_enabled95=true;f.st.eud95.requirement_words={1};f.st.eud95.changed=true;
+  for(const auto& b:buildings)for(bool enabled:{false,true})
+    requirement(f,F::C_MORPHBLDG,b.target,"Map-defined requirements",enabled);
+  f.st.eud95.changed=false;
+  requirement(f,F::C_MORPHBLDG,U::Zerg_Spore_Colony,baseline?"Zerg Evolution Chamber, Zerg Creep Colony":"Zerg Evolution Chamber",false);
+  // Existing addon-parent deduplication and explicit hero technology remain.
+  f.game_st.hero_mode=true;f.hero.tech1=int(U::Terran_Science_Facility);f.hero.tech2=int(U::Terran_Physics_Lab);
+  requirement(f,F::C_TRAIN,U::Terran_Battlecruiser,"Terran Physics Lab",true);
+  f.game_st.hero_mode=false;
+  Fixture::cmd_t research{'u',"Upgrade",F::C_UPGRADE,U::None,false};research.req=U::Zerg_Lair;
+  check(f.command_requirements113(research)=="Zerg Lair","Genuine upgrade requirement omitted");
+  Fixture::cmd_t spell{'l',"Lurker",F::C_SPELL,U::None,false};spell.tech=TechTypes::Lurker_Aspect;
+  check(f.command_requirements113(spell)=="Lurker Aspect","Missing technology omitted");
+  f.researched=true;check(f.command_requirements113(spell).empty(),"Satisfied nonproduction technology changed");
+  std::cout<<"RESULT {\"passed\":true,\"checks\":"<<checks<<",\"buildingMorphCases\":10,\"baseline\":"<<(baseline?"true":"false")<<"}\n";
+  return 0;
+}catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<"\n";return 1;}}

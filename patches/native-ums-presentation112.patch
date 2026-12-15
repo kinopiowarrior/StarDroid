@@ -1,0 +1,283 @@
+diff --git a/actions.h b/actions.h
+--- a/actions.h
++++ b/actions.h
+@@ -1483,11 +1483,14 @@
+     virtual void on_eud_chat96(int owner,const a_string& text) {}
+ 
+     virtual bool cinematic_skip_campaign111() const { return true; }
++    virtual bool cinematic_eud_skip112(int owner,bool apply) { return false; }
++    virtual bool cinematic_eud_skip_available112(int owner) const { return false; }
+     bool cinematic_skip_available111(int owner) const {
+         // Retail Escape reaches this path only during a single-player trigger
+-        // Pause Game. EUD VM nodes have a separate flags/list contract.
+-        if (!cinematic_skip_campaign111() || game_st.eud_enabled95 || !scenario_units_paused()
++        // Pause Game. EUD VM nodes use their live flags/list contract.
++        if (!cinematic_skip_campaign111() || !scenario_units_paused()
+             || !scenario_pause_applicable(owner)) return false;
++        if(game_st.eud_enabled95)return cinematic_eud_skip_available112(owner);
+         for (const auto& rt : st.running_triggers[owner])
+             if ((rt.flags & 1) && !(rt.flags & 0x40)) return true;
+         return false;
+@@ -1495,7 +1498,8 @@
+     virtual void on_cinematic_skip111(int owner) {}
+     bool action_cinematic_skip111(int owner) {
+         if (!cinematic_skip_available111(owner)) return false;
+-        for (auto& rt : st.running_triggers[owner])
++        if(game_st.eud_enabled95) {if(!cinematic_eud_skip112(owner,true))return false;}
++        else for (auto& rt : st.running_triggers[owner])
+             if ((rt.flags & 1) && !(rt.flags & 0x40)) rt.flags |= 0x10;
+         // Retail clears the owner's shared slot when any eligible trigger was
+         // skipped; waits belonging to other players are untouched.
+diff --git a/bwgame.h b/bwgame.h
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -426,7 +426,7 @@
+ 	virtual int on_scenario_action(int owner, const trigger::action& a) { return a.time_n; }
+     virtual bool scenario_camera_recording111() const { return false; }
+     virtual void scenario_clear_triggers111(int owner) {}
+-    virtual bool scenario_center_view111(int owner,running_trigger::action& ra,const trigger::action& a) {
++    virtual bool scenario_center_view111(int owner,running_trigger::action& ra,const trigger::action& a,unsigned action_index) {
+         on_scenario_action(owner,a);return true;
+     }
+     virtual bool scenario_transmission_applicable(int owner, const trigger::action& a) const { return true; }
+@@ -20157,7 +20157,7 @@
+ 			if (!st.trigger_waiting[owner]) return true;
+ 			ra.flags |= 1;
+ 			return false;
+-        case 10:return scenario_center_view111(owner,ra,a);
++        case 10:return scenario_center_view111(owner,ra,a,rt.current_action_index);
+ 		case 8: case 9: case 12: case 17:
+ 		case 11: case 13: case 14: case 23: case 28: case 43:
+ 		case 18: case 19: case 20: case 21: case 29:
+diff --git a/web/campaign.h b/web/campaign.h
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -76,7 +76,7 @@
+ 	bool timer_paused = false;
+     bool timer_visible = false;
+     int scenario_paused_frames = 0;
+-#include "ums_center_view111.h"
++#include "ums_center_view112.h"
+     struct scenario_leaderboard {
+         int type=0,text=0,location=0,unit=0;
+         uint32_t goal=0;
+diff --git a/web/eud_runtime95.h b/web/eud_runtime95.h
+--- a/web/eud_runtime95.h
++++ b/web/eud_runtime95.h
+@@ -652,7 +652,7 @@
+                 unsigned index=(flags&1)?std::min(64u,eud95_read_bytes(address+2407,1)):0;
+                 flags|=1;eud95_write_bytes(address+2376,flags,4);
+                 bool waiting=false;
+-                for(;index<64;++index){uint32_t at=address+328+32*index;auto a=eud95_decode_action(at);if(a.flags&2)continue;if(!a.type){index=64;break;}
++                for(;index<64;++index){scenario_eud_action_context112(address,index,e.cp);uint32_t at=address+328+32*index;auto a=eud95_decode_action(at);if(a.flags&2)continue;if(!a.type){index=64;break;}
+                     if(a.type>59){if(!eud109_recover(2,uint32_t(a.type)))eud95_fault("action opcode",uint32_t(a.type));continue;}
+                     if(a.type==45&&(eud95_memory_operation(a.group_n,a.extra_n,a.unk)||(a.group_n==13&&e.cp>=12))) {
+                         // One decoded SetDeaths operation is the recovery unit.
+diff --git a/web/ums_center_view112.h b/web/ums_center_view112.h
+--- /dev/null
++++ b/web/ums_center_view112.h
+@@ -0,0 +1,204 @@
++// Included inside campaign_ui. Deterministic classic UMS presentation also
++// follows live EUD nodes, never the stale decoded CHK running-trigger copies.
++uint32_t scenario_center_node112=0,scenario_center_action112=0;
++int scenario_center_list_owner112=-1;
++
++uint32_t scenario_eud_peek112(uint32_t address,unsigned bytes) const {
++    // Eligibility and save validation are observations, not VM instructions.
++    // Non-blob virtual reads otherwise increment the synchronized read count.
++    const auto reads=st.eud95.reads;
++    try {const auto value=eud95_read_bytes(address,bytes);st.eud95.reads=reads;return value;}
++    catch(...){st.eud95.reads=reads;throw;}
++}
++trigger::action scenario_eud_peek_action112(uint32_t address) const {
++    const auto reads=st.eud95.reads;
++    try {auto value=eud95_decode_action(address);st.eud95.reads=reads;return value;}
++    catch(...){st.eud95.reads=reads;throw;}
++}
++
++bool scenario_eud_nodes112(int owner,std::vector<uint32_t>& nodes) const {
++    nodes.clear();
++    if(owner<0||owner>=8||!st.eud95.initialized)return false;
++    a_unordered_set<uint32_t> seen;
++    try {
++        for(uint32_t at=st.eud95.heads[owner];at&&!(at&0x80000000u);at=scenario_eud_peek112(at+4,4)) {
++            if((at&3)||at>0x7ffff698u||!seen.insert(at).second||nodes.size()>=2000000)return false;
++            // Validate every node before a skip edits any flags. Nodes may be
++            // relocated to STR payloads; no CHK address/copy is authoritative.
++            (void)scenario_eud_peek112(at+2376,4);nodes.push_back(at);
++        }
++    }catch(const std::runtime_error&){return false;}
++    return true;
++}
++bool cinematic_eud_skip112(int owner,bool apply) override {
++    std::vector<uint32_t> nodes;if(!scenario_eud_nodes112(owner,nodes))return false;
++    std::vector<uint32_t> eligible;
++    for(auto at:nodes){const auto flags=scenario_eud_peek112(at+2376,4);if((flags&1)&&!(flags&0x40))eligible.push_back(at);}
++    if(apply)for(auto at:eligible)eud95_write(at+2376,0x10,0x10);
++    return !eligible.empty();
++}
++bool cinematic_eud_skip_available112(int owner) const override {
++    std::vector<uint32_t> nodes;if(!scenario_eud_nodes112(owner,nodes))return false;
++    for(auto at:nodes){const auto flags=scenario_eud_peek112(at+2376,4);if((flags&1)&&!(flags&0x40))return true;}
++    return false;
++}
++bool scenario_eud_center_alive112() const {
++    if(!scenario_center_node112||scenario_center_list_owner112<0||scenario_center_list_owner112>=8
++        ||scenario_center_action112>=64)return false;
++    std::vector<uint32_t> nodes;if(!scenario_eud_nodes112(scenario_center_list_owner112,nodes)
++        ||std::find(nodes.begin(),nodes.end(),scenario_center_node112)==nodes.end())return false;
++    try {
++        const uint32_t at=scenario_center_node112;
++        if((scenario_eud_peek112(at+2376,4)&9)!=1||scenario_eud_peek112(at+2407,1)!=scenario_center_action112)return false;
++        const auto a=scenario_eud_peek_action112(at+328+32*scenario_center_action112);
++        const unsigned location=uint8_t(uint32_t(a.location));
++        if(a.type!=10||(a.flags&3)!=1||!location||location>st.locations.size())return false;
++        const auto& loc=st.locations[location-1];
++        return scenario_center_target111==scenario_center_destination111((loc.area.from+loc.area.to)/2);
++    }catch(const std::runtime_error&){return false;}
++}
++void scenario_eud_action_context112(uint32_t node,unsigned index,uint32_t owner) {
++    if(scenario_center_active111&&scenario_center_node112==node&&scenario_center_action112==index
++        &&(scenario_center_list_owner112!=st.eud95.owner||owner!=uint32_t(scenario_center_owner111))) {
++        // Current Player is live and can be rewritten by a preceding node.
++        // A pending marker belongs to the old owner's callback, not its new CP.
++        const uint32_t at=node+328+32*index;
++        // A preceding node may also have installed a different action in this
++        // slot. Its live flags belong to that replacement, not our callback.
++        if(eud95_read_bytes(at+26,1)==10)eud95_write_bytes(at+28,eud95_read_bytes(at+28,1)&~1u,1);
++        scenario_abort_center_view111(scenario_center_owner111);
++    }
++}
++bool scenario_center_active111=false,scenario_center_pending111=false;
++int scenario_center_owner111=-1;
++xy scenario_center_target111{};
++uint32_t scenario_center_accel111=0,scenario_center_phase111=0;
++
++bool scenario_camera_recording111() const override {
++    return use_map_settings&&!network_scenario;
++}
++void scenario_stop_center_view111(int owner) {
++    if(!scenario_center_active111||owner!=scenario_center_owner111)return;
++    scenario_center_active111=scenario_center_pending111=false;
++    scenario_center_owner111=-1;scenario_center_target111={};
++    scenario_center_accel111=scenario_center_phase111=0;
++    scenario_center_node112=scenario_center_action112=0;scenario_center_list_owner112=-1;
++}
++void scenario_abort_center_view111(int owner) {
++    if(!scenario_center_active111||owner!=scenario_center_owner111)return;
++    if(scenario_center_node112&&scenario_center_action112<64) {
++        const auto at=scenario_center_node112+328+32*scenario_center_action112;
++        // A removed node may still reside in the supported writable payload.
++        // Clear only our old Center View marker, never a replacement opcode.
++        if(const auto* bytes=eud95_blob(at,32))if(bytes[26]==10&&(bytes[28]&1))eud95_write_bytes(at+28,bytes[28]&~1u,1);
++    }
++    // Only release the indefinite Wait claimed by this scroll. A later
++    // authored Wait may already have reused the shared owner slot.
++    if(scenario_center_pending111&&st.trigger_waiting[owner]&&st.trigger_wait_timers[owner]==-1) {
++        st.trigger_waiting[owner]=false;st.trigger_wait_timers[owner]=0;st.trigger_timer=1;
++    }
++    scenario_stop_center_view111(owner);
++}
++void scenario_clear_triggers111(int owner) override {
++    if(scenario_center_node112&&scenario_center_list_owner112==owner)scenario_abort_center_view111(scenario_center_owner111);
++    else scenario_abort_center_view111(owner);
++}
++bool scenario_center_action_alive111(int owner) const {
++    if(st.players[owner].controller!=player_t::controller_occupied)return false;
++    if(game_st.eud_enabled95)return scenario_eud_center_alive112();
++    for(const auto& rt:st.running_triggers[owner]) {
++        const auto n=rt.current_action_index;
++        if((rt.flags&9)==1&&rt.t&&n<rt.actions.size()
++            &&rt.t->actions[n].type==10&&(rt.actions[n].flags&1))return true;
++    }
++    return false;
++}
++xy scenario_center_destination111(xy center) const {
++    // Retail 004C6F02 bounds at map extent minus viewport minus one, then
++    // 0047EB87 rounds the target down to eight pixels.
++    xy pos=center-xy(320,200);
++    pos.x=std::max(0,std::min(std::max(0,int(game_st.map_width)-641),pos.x))&~7;
++    pos.y=std::max(0,std::min(std::max(0,int(game_st.map_height)-401),pos.y))&~7;
++    return pos;
++}
++bool scenario_center_valid111() const {
++    if(scenario_center_accel111>6||scenario_center_phase111>9)return false;
++    if(!scenario_center_active111)return !scenario_center_pending111&&scenario_center_owner111==-1
++        &&scenario_center_target111==xy()&&!scenario_center_accel111&&!scenario_center_phase111
++        &&!scenario_center_node112&&!scenario_center_action112&&scenario_center_list_owner112==-1;
++    if(!game_st.eud_enabled95&&(scenario_center_node112||scenario_center_action112||scenario_center_list_owner112!=-1))return false;
++    if(!scenario_camera_recording111()||scenario_center_owner111<0||scenario_center_owner111>=8)return false;
++    if(!scenario_center_action_alive111(scenario_center_owner111))return false;
++    if(scenario_center_pending111&&(!st.trigger_waiting[scenario_center_owner111]
++        ||st.trigger_wait_timers[scenario_center_owner111]!=-1))return false;
++    const auto target=scenario_center_target111,current=st.eud_cameras95[scenario_center_owner111];
++    if(target.x<0||target.y<0||target.x>std::max(0,int(game_st.map_width)-641)
++        ||target.y>std::max(0,int(game_st.map_height)-401)||(target.x&7)||(target.y&7))return false;
++    // EUD camera memory retains raw unsigned16 origins, including unaligned
++    // positions outside the map. Projection alone clamps the physical view.
++    const int max_x=game_st.eud_enabled95?65535:int(game_st.map_width);
++    const int max_y=game_st.eud_enabled95?65535:int(game_st.map_height);
++    return current.x>=0&&current.y>=0&&current.x<=max_x&&current.y<=max_y;
++}
++bool scenario_center_view111(int owner,running_trigger::action& ra,const trigger::action& original,unsigned action_index) override {
++    if(!use_map_settings){on_scenario_action(owner,original);return true;}
++    auto a=original;a.location=uint8_t(uint32_t(original.location));
++    if(owner<0||owner>=8)return true;
++    if(!a.location||size_t(a.location)>st.locations.size()
++        ||units_paused||st.players[owner].controller!=player_t::controller_occupied) {
++        if(ra.flags&1){ra.flags&=~1;scenario_abort_center_view111(owner);}
++        return true;
++    }
++    if(network_scenario){on_scenario_action(owner,a);return true;}
++    if(st.trigger_waiting[owner])return false;
++    if(ra.flags&1){ra.flags&=~1;scenario_stop_center_view111(owner);return true;}
++    // A replaced scroll invokes its old completion callback first.
++    if(scenario_center_active111&&scenario_center_pending111){
++        st.trigger_waiting[scenario_center_owner111]=false;
++        st.trigger_wait_timers[scenario_center_owner111]=0;st.trigger_timer=1;
++    }
++    scenario_center_active111=scenario_center_pending111=true;
++    scenario_center_owner111=owner;scenario_center_accel111=scenario_center_phase111=0;
++    scenario_center_node112=game_st.eud_enabled95?st.eud95.current:0;
++    scenario_center_list_owner112=game_st.eud_enabled95?st.eud95.owner:-1;
++    scenario_center_action112=game_st.eud_enabled95?action_index:0;
++    const auto& loc=st.locations[a.location-1];
++    scenario_center_target111=scenario_center_destination111((loc.area.from+loc.area.to)/2);
++    st.trigger_waiting[owner]=true;st.trigger_wait_timers[owner]=-1;ra.flags|=1;
++    return false;
++}
++void scenario_tick_center_view111() {
++    if(!scenario_center_active111)return;
++    const int owner=scenario_center_owner111;
++    if(owner>=0&&owner<8&&!scenario_center_action_alive111(owner)){scenario_abort_center_view111(owner);return;}
++    if(!scenario_center_valid111())throw std::runtime_error("Invalid UMS Center View state");
++    if(units_paused)return;
++    if(scenario_center_pending111){
++        // Retail scroll input is clocked outside simulation at >10 ms. The
++        // port advances its verified curve on a deterministic 10 ms grid,
++        // using the canonical 42 ms frame rather than device render time.
++        static constexpr int step[7]={0,8,24,32,40,56,64};
++        scenario_center_phase111+=42;
++        while(scenario_center_phase111>=10&&scenario_center_pending111){
++            scenario_center_phase111-=10;
++            auto pos=st.eud_cameras95[owner];const xy delta=scenario_center_target111-pos;
++            if(delta.x||delta.y){
++                scenario_center_accel111=std::min(6u,scenario_center_accel111+1);
++                while(scenario_center_accel111&&((delta.x&&step[scenario_center_accel111]>std::abs(delta.x))
++                    ||(delta.y&&step[scenario_center_accel111]>std::abs(delta.y))))--scenario_center_accel111;
++                // Recorded origins normally use eight-pixel alignment. A raw
++                // older saved camera may not; the last step still converges.
++                const int amount=std::max(1,step[scenario_center_accel111]);
++                auto advance=[&](int n){return n<0?-std::min(-n,amount):std::min(n,amount);};
++                pos+=xy(advance(delta.x),advance(delta.y));eud105_set_camera105(unsigned(owner),pos);
++            }
++            if(st.eud_cameras95[owner]==scenario_center_target111){
++                // 004894A0 releases the shared slot and schedules the next
++                // trigger pass. The action's next invocation ends its lock.
++                st.trigger_waiting[owner]=false;st.trigger_wait_timers[owner]=0;st.trigger_timer=1;
++                scenario_center_pending111=false;scenario_center_phase111=0;
++            }
++        }
++    }
++    eud95_project_camera95(owner);
++}

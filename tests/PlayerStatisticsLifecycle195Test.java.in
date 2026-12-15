@@ -1,0 +1,87 @@
+package org.openbw.androidtest;
+import java.util.*;
+import java.io.*;
+import org.json.*;
+
+final class PlayerStatisticsLifecycle195Test {
+  static int checks;
+  static void need(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  final Prefs prefs=new Prefs();
+  final ArrayList<String> profiles=new ArrayList<>(Arrays.asList("Pilot","Other"));
+  final CampaignProgress campaignProgress=new CampaignProgress("",profiles);
+  PlayerStatistics195 playerStatistics195;PlayerStatistics195.Session statisticsSession195;
+  String selectedProfile="Pilot",campaignProfile="",modal="",musicPhase="";
+  int missionCode,lastOutcome;boolean replayGame,multiplayerGame;
+  Nearby nearby;
+  static final class Nearby {boolean closed;boolean observing204(){return false;}int finishes;void finish(){finishes++;}}
+  boolean localObserver159(){return NativeBridge.observer;}
+  boolean defeatedObserver169(){return multiplayerGame&&NativeBridge.defeated;}
+  void closeChat(){}void cancelGesture(){}void sfx(String s){}void recordCampaignCompletion(int outcome){}
+  static class NativePreferences {static Prefs open(PlayerStatisticsLifecycle195Test owner){return owner.prefs;}}
+  Prefs getSharedPreferences(String name,int mode){return prefs;}
+  __METHODS__
+  __PREFERENCES__
+  void tick(){__TICK__}
+  static final class Prefs implements android.content.SharedPreferences {
+    final Map<String,String> data=new HashMap<>();boolean fail;
+    public String getString(String key,String fallback){return data.containsKey(key)?data.get(key):fallback;}
+    public Editor edit(){return new Editor(){final Map<String,String> changes=new HashMap<>();
+      public Editor putString(String key,String value){changes.put(key,value);return this;}
+      public boolean commit(){if(fail)return false;data.putAll(changes);return true;}
+    };}
+  }
+  PlayerStatisticsLifecycle195Test()throws Exception {
+    playerStatistics195=PlayerStatistics195.read("");saveProfiles();
+  }
+  static void resetBridge(){NativeBridge.defeated=false;NativeBridge.observer=false;NativeBridge.outcome=0;NativeBridge.ongoing=false;NativeBridge.raw="";}
+  static void lifecycle()throws Exception {
+    resetBridge();PlayerStatisticsLifecycle195Test h=new PlayerStatisticsLifecycle195Test();String owner=h.campaignProgress.playerId("Pilot"),other=h.campaignProgress.playerId("Other");
+    h.beginPlayerStatistics195(owner,0);need(h.statisticsSession195!=null,"new campaign issues session");
+    PlayerStatistics195.Session session=h.statisticsSession195;JSONObject checkpoint=PlayerStatistics195Test.saved(session);
+    h.selectedProfile="Other";NativeBridge.outcome=1;NativeBridge.raw=PlayerStatistics195Test.score(1,1,2400);h.tick();
+    need(h.playerStatistics195.entry(owner).totals[1]==1&&h.playerStatistics195.entry(other).totals[0]==0,"switching selected profile cannot steal result");
+    h.recordPlayerStatistics195(1);need(h.playerStatistics195.entry(owner).totals[0]==1,"results reopen cannot double-count");
+    h.missionCode=1;h.campaignProfile=owner;h.restorePlayerStatistics195(checkpoint);h.recordPlayerStatistics195(1);
+    need(h.playerStatistics195.entry(owner).totals[0]==1,"saved game reload deduplicates");
+    h.restorePlayerStatistics195(new JSONObject());need(h.statisticsSession195==null,"identity-less old save excluded");
+    h.campaignProfile=other;h.restorePlayerStatistics195(checkpoint);need(h.statisticsSession195==null,"foreign campaign owner rejected");
+    h.missionCode=0;h.restorePlayerStatistics195(checkpoint);need(h.statisticsSession195==null,"wrong campaign/custom metadata rejected");
+    h.beginPlayerStatistics195(owner,1);NativeBridge.raw=PlayerStatistics195Test.score(1,2,24);h.replayGame=true;h.recordPlayerStatistics195(1);
+    need(h.playerStatistics195.entry(owner).totals[0]==1,"replay result excluded");h.replayGame=false;
+    NativeBridge.observer=true;h.recordPlayerStatistics195(1);need(h.playerStatistics195.entry(owner).totals[0]==1,"pure observer excluded");NativeBridge.observer=false;
+    h.multiplayerGame=true;h.nearby=new Nearby();h.lastOutcome=0;h.beginPlayerStatistics195(owner,2);
+    NativeBridge.outcome=2;NativeBridge.ongoing=true;NativeBridge.raw=PlayerStatistics195Test.score(2,0,4800);h.tick();
+    need(h.playerStatistics195.entry(owner).totals[2]==1&&h.playerStatistics195.entry(owner).modes[2]==1,"defeat captured before observer transition");
+    need(NativeBridge.defeated&&h.lastOutcome==0&&h.nearby.finishes==1,"original defeat-observer behavior retained");
+    NativeBridge.outcome=4;NativeBridge.ongoing=false;NativeBridge.raw="4\t7200\t2\n0\t1\t2\t103\t104\t1005\t1006\t7007\t108\t109\t110\t111\t7012\t7013\t1014\t1015\t0\t1\t2";h.tick();
+    need(h.playerStatistics195.entry(owner).totals[0]==2&&h.playerStatistics195.entry(owner).totals[2]==1,"eventual observer result does not create second loss");
+    resetBridge();h.multiplayerGame=false;h.nearby=null;h.lastOutcome=0;
+    String before=h.playerStatistics195.serialize();h.prefs.fail=true;h.beginPlayerStatistics195(owner,1);
+    need(h.statisticsSession195==null&&before.equals(h.playerStatistics195.serialize()),"failed session reservation never enters saves");
+    h.prefs.fail=false;h.beginPlayerStatistics195(owner,1);before=h.playerStatistics195.serialize();NativeBridge.raw=PlayerStatistics195Test.score(1,1,24);
+    h.prefs.fail=true;h.recordPlayerStatistics195(1);need(before.equals(h.playerStatistics195.serialize()),"failed result persistence does not mutate published totals");
+    h.prefs.fail=false;h.recordPlayerStatistics195(1);need(h.playerStatistics195.entry(owner).totals[0]==3,"result persistence can retry once");
+    h.profiles.remove("Pilot");h.saveProfiles();h.recordPlayerStatistics195(1);need(h.playerStatistics195.entry(owner).totals[0]==0,"deleted owner cannot receive result");
+  }
+  static void preferences()throws Exception {
+    resetBridge();PlayerStatisticsLifecycle195Test h=new PlayerStatisticsLifecycle195Test();String owner=h.campaignProgress.playerId("Pilot");
+    h.beginPlayerStatistics195(owner,1);NativeBridge.raw=PlayerStatistics195Test.score(1,1,24);h.recordPlayerStatistics195(1);
+    ProfileBackup151.Preferences adapter=h.profilePreferences151();JSONObject snapshot=adapter.read();
+    need(snapshot.has("statistics"),"backup preference snapshot includes statistics");
+    JSONObject legacy=new JSONObject(snapshot.toString());legacy.remove("statistics");adapter.write(legacy);
+    need(PlayerStatistics195.read(h.prefs.getString(PlayerStatistics195.KEY,"")).entry(owner).totals[0]==1,"actual Android preference adapter keeps matching legacy-backup statistics");
+    String before=h.prefs.getString(PlayerStatistics195.KEY,"");h.prefs.fail=true;boolean failed=false;try{adapter.write(snapshot);}catch(IOException expected){failed=true;}
+    need(failed&&before.equals(h.prefs.getString(PlayerStatistics195.KEY,"")),"atomic preference write failure surfaced");h.prefs.fail=false;
+    h.prefs.data.put(PlayerStatistics195.KEY,"broken");failed=false;try{adapter.read();}catch(Exception expected){failed=true;}
+    need(failed&&h.prefs.getString(PlayerStatistics195.KEY,"").equals("broken"),"malformed stored statistics are not silently reset");
+  }
+  public static void main(String[] args)throws Exception{lifecycle();preferences();System.out.println("RESULT "+new JSONObject().put("passed",true).put("checks",checks));}
+}
+final class NativeBridge {
+  static boolean observer,defeated,ongoing;static int outcome;static String raw;
+  static int value(int key,int index){return key==7?outcome:key==64?(observer?1:0):key==69?(ongoing?1:0):key==70?(defeated?1:0):0;}
+  static String text(int key){return defeated?"4\t2400":raw;}
+  static void command(int key,int a,int b,int c,int d){if(key==51)defeated=true;}
+  static void sound(Object o,int key,boolean value){}
+}
+final class MatchOutcome {static String sound(int outcome){return "";}}

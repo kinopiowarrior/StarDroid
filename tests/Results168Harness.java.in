@@ -1,0 +1,143 @@
+package org.openbw.androidtest;
+import android.graphics.*;
+import java.io.*;import java.nio.file.*;import java.nio.file.Path;import java.util.*;
+import javax.imageio.ImageIO;
+public class Results168Harness {
+  static long checks,protectedPixels,glassPixels,fringePixels;
+  static final Map<String,Integer> defects=new TreeMap<>();
+  static int cases,violations;
+  static boolean fixed;
+  static boolean quick="1".equals(System.getenv("RESULTS168_QUICK"));
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  static void contract(boolean value,String message){checks++;if(!value){violations++;defects.put(message,defects.getOrDefault(message,0)+1);if(fixed)throw new AssertionError(message);}}
+  static void save(Path p,Bitmap b)throws Exception{ImageIO.write(b.image,"png",p.toFile());}
+  static int[] pixels(Bitmap b){int[]p=new int[b.getWidth()*b.getHeight()];b.getPixels(p,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());return p;}
+  static String score(int count){StringBuilder s=new StringBuilder("2\t1920\n");for(int i=0;i<count;i++){if(i>0)s.append('\n');s.append("0\t").append(i%3).append('\t').append(i).append("\t85\t26\t14500\t8900\t3200\t43\t12\t11\t3\t8300\t4900\t7200\t6500\t").append(i).append("\t2\t2\t\t3");}return s.toString();}
+  static Bitmap render(NativeResults r,int width,int height){Bitmap b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);float scale=Math.min(width/640f,height/480f);c.translate((width-640*scale)/2,(height-480*scale)/2);c.scale(scale,scale);float viewport=FrontendViewport131.width(width,height,RemasteredArt.enabled()),left=FrontendViewport131.left(viewport);c.clipRect(left,0,640-left,480);r.animationElapsed=1000;r.progress=1;r.canSave=true;r.draw(c,0,viewport);return b;}
+  static Bitmap panel(NativeResults r,int width){Bitmap b=Bitmap.createBitmap(width,480,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);c.translate((width-640)/2f,0);r.placeForViewport162(width);r.panels(c);return b;}
+  static Bitmap checker(Bitmap image){int w=image.getWidth(),h=image.getHeight();int[]a=new int[w*h];for(int y=0;y<h;y++)for(int x=0;x<w;x++)a[y*w+x]=((x/16+y/16)&1)==0?0xffbbc3ca:0xffe3e7eb;Bitmap b=Bitmap.createBitmap(a,w,h,Bitmap.Config.ARGB_8888);new Canvas(b).drawBitmap(image,0,0,NativeArt.PIXELS);return b;}
+  static boolean overlap(NativeArt.Widget a,NativeArt.Widget b){return a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;}
+  static void classic(Path out)throws Exception{
+    RemasteredArt.configure(null);
+    for(int race=0;race<3;race++)for(int outcome:new int[]{1,2}){
+      String key=new String[]{"z","t","p"}[race]+(outcome==1?"v":"d");NativeResults r=new NativeResults(new NativeArt(),race,outcome,score(3));
+      int glass=new NativeArt.PCX(NativeBridge.asset(0,"glue/pal"+key+"/teffect.pcx"),false,-1).pixels[1]&255;
+      NativeArt.PCX original=new NativeArt.PCX(NativeBridge.asset(0,"glue/score"+key+"/pmain.pcx"),true,-1);
+      int[]before=pixels(original.image),after=pixels(r.main.image);
+      for(int y=0;y<original.height;y++)for(int x=0;x<original.width;x++){int i=y*original.width+x,index=original.pixels[y*original.stride+x]&255;
+        if(index!=glass){contract(before[i]==after[i],"Classic frame pixel changed "+key);protectedPixels++;}
+        else {contract((after[i]>>>24)==80,"Classic glass opacity changed "+key);glassPixels++;}}
+      for(int tab=0;tab<4;tab++){r.tab=tab;save(out.resolve("classic-"+key+"-tab"+tab+".png"),render(r,640,480));cases++;}
+      check(!overlap(r.layout.get(9),r.layout.get(61))&&!overlap(r.layout.get(61),r.layout.get(7)),"Classic footer controls overlap");
+    }
+  }
+  static void modern(Path out,Path data,boolean carbot)throws Exception{
+    Files.createDirectories(out);
+    RemasteredArt.configure(data.toFile());
+    for(int race=0;race<3;race++)for(int outcome:new int[]{1,2}){
+      String key=new String[]{"z","t","p"}[race]+(outcome==1?"v":"d");
+      if(quick&&!key.equals("pd"))continue;
+      Path source=data.resolve("hd2/glue/score"+key+"/pmain.dds");if(!Files.isRegularFile(source))continue;
+      Bitmap raw=RemasteredArt.decodeDds(Files.readAllBytes(source));save(out.resolve("raw-"+key+".png"),raw);save(out.resolve("raw-checker-"+key+".png"),checker(raw));
+      NativeResults r=new NativeResults(new NativeArt(),race,outcome,score(3));check(r.frame162!=null,"Retail HD frame not detected "+key);
+      NativeResults.ResultFrame162 f=r.frame162;StringBuilder anchors=new StringBuilder("FRAME "+key+" "+f.width+"x"+f.height+" body="+f.bodyLeft+","+f.bodyRight+","+f.bodyBottom+" footerY="+f.footerY+","+f.footerBottom+" tabsY="+f.tabY+","+f.tabBottom167);for(int[]a:f.footer)anchors.append(" footer=").append(Arrays.toString(a));for(int[]a:f.tabs)anchors.append(" tab=").append(Arrays.toString(a));System.out.println(anchors);
+      Bitmap processed=RemasteredArt.replacement(r.main.image);save(out.resolve("processed-"+key+".png"),processed);
+      if(!carbot) {
+        contract(f.bodyLeft==285&&f.bodyRight==1493,"Bronze must not become a red frame anchor");
+        contract(f.footerY==859&&f.bodyBottom==825,"Footer and main rail anchors must match authored red rows");
+        int[] original=pixels(raw),treated=pixels(processed);
+        for(int i=0;i<original.length;i++) {
+          int color=original[i],alpha=color>>>24;
+          if(alpha!=191||((color>>>16)&255)>8||((color>>>8)&255)>8||(color&255)>8) {
+            contract(color==treated[i],"Different-alpha/color artwork must remain exact");protectedPixels++;
+          }
+        }
+        // The U corner has BC3-tinted glass with exactly the interior's alpha.
+        // These two pixels created the raised dark ledge in the reported frame.
+        for(int x:new int[]{688,689}) {
+          check(raw.getPixel(x,64)==0xbf080000,"Retail donor fringe changed");
+          contract(processed.getPixel(x,64)==0x50080000,"Connected BC3 glass fringe remains opaque");fringePixels++;
+        }
+        Bitmap rawInset=RemasteredArt.decodeDds(Files.readAllBytes(data.resolve("hd2/glue/score"+key+"/pinset.dds")));
+        int[] insetBefore=pixels(rawInset),insetAfter=pixels(RemasteredArt.replacement(r.inset.image));
+        for(int i=0;i<insetBefore.length;i++) {
+          int alpha=insetBefore[i]>>>24;
+          int wanted=(insetBefore[i]&0xffffff)|(((alpha*80+85)/170)<<24);
+          contract(insetAfter[i]==wanted,"Rounded row glass must scale the complete alpha ramp");
+        }
+      }
+      if(r.notch167!=null) {
+        Rect s=r.notchSource167;Bitmap cap=r.notch167;
+        contract(cap.getWidth()==s.height()&&cap.getHeight()==s.width(),"Concave cap must retain source density");
+        if(cap.getWidth()==s.height()&&cap.getHeight()==s.width())
+          for(int y=0;y<s.height();y++)for(int x=0;x<s.width();x++)
+            contract(cap.getPixel(s.height()-1-y,x)==processed.getPixel(s.left+x,s.top+y),"Authored corner rotation must preserve every RGBA pixel");
+      }
+      for(boolean smooth:new boolean[]{false,true}){
+        NativeArt.PIXELS.setFilterBitmap(smooth);
+        for(int width:new int[]{640,853})for(int tab=0;tab<(quick?1:4);tab++){r.tab=tab;
+          Canvas.allDraws.clear();
+          save(out.resolve("hd-"+key+"-"+width+"-s"+smooth+"-tab"+tab+".png"),render(r,width,480));cases++;
+          Bitmap tabBitmap=RemasteredArt.replacement(r.tabArt.image);int strips=0,caps=0;
+          for(Canvas.Draw draw:Canvas.allDraws)if(draw.bitmap==tabBitmap) {
+            strips++;
+            contract(Math.abs(draw.bounds.height()-tabBitmap.getHeight()/(f.height/480f))<.001f,"Inactive tab rail uses its genuine HD height");
+            if(!carbot)contract(draw.bounds.width()>80,"Inactive tab rail includes side bevels");
+          }
+          for(Canvas.Draw draw:Canvas.allDraws) {
+            if(draw.bitmap==r.notch167)
+              contract(Math.abs(draw.bounds.width()*2-draw.bitmap.getWidth())<.001f
+                  &&Math.abs(draw.bounds.height()*2-draw.bitmap.getHeight())<.001f,
+                  "Rotated corner must not stretch during composition");
+            Rect s=draw.source;
+            if(draw.bitmap==processed&&s!=null&&s.top==f.footerBottom-14
+                &&s.bottom==f.footerBottom+14&&s.width()==28) {
+              caps++;
+              contract(Math.abs(draw.bounds.width()*2-s.width())<.001f
+                  &&Math.abs(draw.bounds.height()*2-s.height())<.001f,
+                  "Footer cap must retain native pixel aspect");
+            }
+          }
+          if(width==640&&tab==0&&smooth==false)
+            contract(caps==2,"Footer uses two isolated authored caps instead of stretched return loops");
+          check(strips==3,"Wrong inactive tab strip count");
+          check(!overlap(r.layout.get(9),r.layout.get(61))&&!overlap(r.layout.get(61),r.layout.get(7)),"HD footer controls overlap "+key);
+          check(r.layout.get(9).y+r.layout.get(9).h<=480,"Elapsed below viewport");
+          if(tab==0)save(out.resolve("panel-"+key+"-"+width+"-s"+smooth+".png"),checker(panel(r,width)));
+          if(tab==0&&r.composedFrame167!=null) {
+            Bitmap composed=r.composedFrame167;render(r,width,480);
+            check(composed==r.composedFrame167,"Static frame was recomposed per draw");
+            save(out.resolve("native-panel-"+key+"-"+width+"-s"+smooth+".png"),composed);
+          }
+        }
+      }
+      r.tab=0;save(out.resolve("hd-"+key+"-1536x709.png"),render(r,1536,709));
+      if(!quick){NativeResults eight=new NativeResults(new NativeArt(),race,outcome,score(8));save(out.resolve("hd-"+key+"-8players.png"),render(eight,1536,709));cases++;}
+    }
+  }
+  static void customFallbacks()throws Exception{
+    int[] p=new int[640*480];Arrays.fill(p,0xff123456);
+    Bitmap custom=Bitmap.createBitmap(p,640,480,Bitmap.Config.ARGB_8888);
+    check(NativeResults.ResultFrame162.inspect(custom)==null,"Unknown colored artwork was interpreted as frame geometry");
+    check(Arrays.equals(p,pixels(ResultsPanel167.modern(custom,true))),"Unknown colored artwork changed");
+    // A near-black opaque metal fringe must not enter the expanded glass mask.
+    Arrays.fill(p,0xff000000);for(int y=0;y<480;y++)p[y*640+639]=0xff080000;
+    Bitmap opaque=ResultsPanel167.modern(Bitmap.createBitmap(p,640,480,Bitmap.Config.ARGB_8888),true);
+    for(int y=0;y<480;y++)check(opaque.getPixel(639,y)==0xff080000,"Opaque custom fringe changed");
+    Arrays.fill(p,0);for(int y=40;y<400;y++)for(int x=40;x<500;x++)p[y*640+x]=0xbf000000;
+    p[470*640+630]=0xbf080000;
+    Bitmap disconnected=ResultsPanel167.modern(Bitmap.createBitmap(p,640,480,Bitmap.Config.ARGB_8888),true);
+    check(disconnected.getPixel(630,470)==0xbf080000,"Disconnected tinted pixel was mistaken for glass fringe");
+    if(fixed) {
+      java.lang.reflect.Method method=ResultsPanel167.class.getDeclaredMethod("inset168",Bitmap.class);
+      Bitmap result=(Bitmap)method.invoke(null,custom);
+      check(Arrays.equals(pixels(result),pixels(custom)),"Custom colored inset was uniformly faded");
+    }
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);Path out=Paths.get(args[1]);fixed=args[2].equals("fixed");PortText.load(Files.newInputStream(Paths.get(args[3])));
+    if(!quick)classic(out);modern(out,Paths.get(args[5]),false);modern(out.resolve("carbot"),Paths.get(args[6]),true);customFallbacks();
+    System.out.println("DEFECTS "+defects);
+    System.out.println("RESULT {\"cases\":"+cases+",\"checks\":"+checks+",\"violations\":"+violations+",\"protectedPixels\":"+protectedPixels+",\"glassPixels\":"+glassPixels+",\"fringePixels\":"+fringePixels+"}");
+  }
+}

@@ -1,0 +1,71 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2358,7 +2358,8 @@
+             if(unit_dying(u)||!u_completed(u)||ut_building(u)||ut_turret(u)||u_hallucination(u)||us_hidden(u)
+                 ||u_loaded(u)||unit_is_disabled(u)||u_order_not_interruptible(u)||u_iscript_nobrk(u)||u_burrowed(u)
+                 ||ai_lifting(owner,u)||ai_casting(u))continue;
+-            if(!ut_has_energy(u)&&!unit_is_marine(u)&&!unit_is_firebat(u))continue;
++            const bool mine_layer=st.combat_ai217 && custom_melee_ai112() && unit_is_vulture(u);
++            if(!mine_layer&&!ut_has_energy(u)&&!unit_is_marine(u)&&!unit_is_firebat(u))continue;
+             auto order=u->order_type->id;
+             // Story Move/Follow paths, transports, construction and other
+             // explicit scripted actions remain authoritative. Combat guards,
+@@ -2367,6 +2368,7 @@
+                 &&order!=Orders::MoveToAttack&&order!=Orders::HoldPosition&&order!=Orders::HealMove
+                 &&!(order==Orders::Follow&&(ai_attacking(towns[owner],u)
+                     ||(u->order_target.unit&&u->order_target.unit->owner==owner&&ai_attacking(towns[owner],u->order_target.unit)))))continue;
++            if(mine_layer){ai_vulture_mine217(u);continue;}
+             if(ai_hard_tactics()&&unit_is_ghost(u)&&ai_hard_nuclear_strike(u))continue;
+             if(ut_has_energy(u)) {
+                 if(ai_support_spell(u))continue;
+@@ -2690,6 +2692,17 @@
+                 if(ai_hard_tactics()&&bases>=2&&game_st.unit_type_allowed[owner][UnitTypes::Terran_Nuclear_Missile])
+                     ai_terran_support_request140(owner,req,int(UnitTypes::Terran_Nuclear_Silo),1,89);
+             }
++            if(st.combat_ai217 && index==0) {
++                // The stock build scripts do not guarantee these Machine Shop
++                // technologies even after the enhanced AI fields their users.
++                auto request_tech = [&](TechTypes tech) {
++                    if (!game_st.tech_available[owner][tech] || player_has_researched(owner,tech)) return;
++                    ai_request(req,int(UnitTypes::Terran_Machine_Shop),1,84);
++                    ai_request(a.techs,int(tech),1,84);
++                };
++                if (ai_count(owner,int(UnitTypes::Terran_Siege_Tank_Tank_Mode))) request_tech(TechTypes::Tank_Siege_Mode);
++                if (ai_count(owner,int(UnitTypes::Terran_Vulture))) request_tech(TechTypes::Spider_Mines);
++            }
+             ai_terran_normal_requests140(owner,req);
+             allowed_requests(); ai_melee_prerequisites(req);
+             if(bases>1)ai_request(req,110,bases,94);
+@@ -3060,6 +3073,7 @@
+             }
+         }
+     }
++#include "../../native/terran_combat217.h"
+     void ai_tanks(int owner) {
+         action_functions af(st,ai_actions);
+         for(auto* u:ptr(st.player_units[owner])) {
+@@ -3068,6 +3082,8 @@
+             auto order=u->order_type->id;
+             if((order==Orders::Move&&(!game_st.updated_ai193||!unit_is_sieged_tank(u)))||order==Orders::Sieging||order==Orders::Unsieging)continue;
+             unit_t* target=nullptr;
++            unit_t* close_threat=nullptr;
++            int nearest_threat=129;
+             for(auto* other:find_units(square_at(u->position,416))) {
+                 if(unit_dying(other)||u_flying(other)||u_invincible(other)||ut_turret(other)
+                     ||!unit_target_is_enemy(u,other)||!unit_can_see_target(u,other))continue;
+@@ -3075,9 +3091,15 @@
+                     ||unit_is(u,UnitTypes::Hero_Edmund_Duke_Siege_Mode)?
+                     WeaponTypes::Arclite_Shock_Cannon_Edmund_Duke:WeaponTypes::Arclite_Shock_Cannon);
+                 const int distance=units_distance(u,other);
++                if(st.combat_ai217 && custom_melee_ai112() && distance<nearest_threat &&
++                    !ut_building(other) && !unit_is_disabled(other) && (!ut_worker(other) || other->order_target.unit==u)) {
++                    const auto* weapon=unit_target_weapon(other,u);
++                    if(weapon && (distance<=gun->min_range || weapon_max_range(other,weapon)<=64)) {close_threat=other;nearest_threat=distance;}
++                }
+                 if(game_st.updated_ai193&&(distance<=gun->min_range||distance>weapon_max_range(u,gun)))continue;
+                 if(!target||distance<units_distance(u,target))target=other;
+             }
++            if(close_threat && ai_tank_maneuver217(u,close_threat))continue;
+             af.action_select(owner,u);
+             if(unit_is_unsieged_tank(u)&&target&&(game_st.updated_ai193
+                 ||(units_distance(u,target)>=64&&units_distance(u,target)<=384)))

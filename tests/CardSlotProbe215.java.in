@@ -1,0 +1,88 @@
+package org.openbw.androidtest;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Observe the icon and palette row chosen by the APK's drawing and input methods. */
+final class CardSlotProbe215 {
+    final HudCache165.Rows cardRows165 = new HudCache165.Rows();
+    final JSONObject maps;
+    final Tiny tiny = new Tiny();
+    int page, race;
+    String previous = "";
+    static final class NativeBridge {
+        static int cursor, race;
+        static int value(int key, int index) { return key == 0 ? cursor : race; }
+    }
+    static final class Hit {
+        int slot;
+        String[] fields;
+        boolean more, localCancel191;
+    }
+    static final class Canvas {}
+    static final class Bitmap {
+        final int icon, ramp;
+        Bitmap(int icon, int ramp) { this.icon = icon; this.ramp = ramp; }
+    }
+    static final class Tiny {
+        void draw(Canvas c, String s, float x, float y, int w, int a, int b, int d) {}
+    }
+    Bitmap displayed;
+    Bitmap frame(int index) { return null; }
+    Bitmap icon(int id, int ramp) { return id < 0 ? null : new Bitmap(id, ramp); }
+    void image(Canvas canvas, Bitmap bitmap, float x, float y) {
+        if (bitmap != null) displayed = bitmap;
+    }
+
+    CardSlotProbe215(JSONObject maps) { this.maps = maps; }
+
+    @HUD_METHODS@
+
+    private JSONArray slots(String card, int unit) {
+        JSONArray slots = new JSONArray();
+        for (int n = 0; n < 9; ++n) {
+            Hit hit = commandHitForSlot(n, card, unit);
+            if (hit == null) {
+                slots.put(JSONObject.NULL);
+                continue;
+            }
+            displayed = null;
+            drawCommandFace(new Canvas(), hit, 0, 0);
+            JSONObject row = new JSONObject();
+            row.put("icon", displayed == null ? -1 : displayed.icon);
+            row.put("ramp", displayed == null ? -1 : displayed.ramp);
+            row.put("label", hit.more ? "More" : hit.fields[1]);
+            row.put("hotkey", hit.more ? "" : hit.fields[0]);
+            row.put("enabled", hit.more || !"0".equals(hit.fields[2]));
+            slots.put(row);
+        }
+        return slots;
+    }
+
+    public static void main(String[] args) throws Exception {
+        JSONObject maps = new JSONObject(Files.readString(Path.of(args[0])));
+        for (int i = 1; i < args.length; ++i) {
+            Path path = Path.of(args[i]);
+            String data = Files.readString(path, StandardCharsets.ISO_8859_1);
+            int newline = data.indexOf('\n');
+            String[] header = data.substring(0, newline).split("\t", -1);
+            int unit = Integer.parseInt(header[0]);
+            NativeBridge.cursor = Integer.parseInt(header[1]);
+            // Only the worker Build and Advanced menu icons use the selected unit's race.
+            NativeBridge.race = unit == 41 ? 0 : unit == 64 ? 2 : 1;
+            CardSlotProbe215 probe = new CardSlotProbe215(maps);
+            probe.race = NativeBridge.race;
+            JSONObject result = new JSONObject();
+            result.put("case", path.getFileName().toString().replaceFirst("\\.tsv$", ""));
+            result.put("slots", probe.slots(data.substring(newline + 1), unit));
+            System.out.println(result);
+        }
+    }
+}

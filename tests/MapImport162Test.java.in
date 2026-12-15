@@ -1,0 +1,97 @@
+package org.openbw.androidtest;
+import java.io.*;import java.nio.file.*;import java.security.*;import java.util.*;import java.util.zip.*;
+
+/** Real ZIP staging, canonical MPQ extraction, catalog and actual import UI callback. */
+final class MapImport162Test {
+  static int checks;static File extractor,work;static int extracted;
+  static void check(boolean value,String why){checks++;if(!value)throw new AssertionError(why);}
+  static String sha(byte[] bytes)throws Exception {StringBuilder s=new StringBuilder();for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}
+  static byte[] scenario(File map)throws Exception {
+    File chk=File.createTempFile("scenario-",".chk",work),log=File.createTempFile("extract-",".log",work);
+    try {
+      Process p=new ProcessBuilder(extractor.getPath(),map.getPath(),"staredit\\scenario.chk",chk.getPath()).redirectErrorStream(true).redirectOutput(log).start();
+      check(p.waitFor()==0,"Canonical MPQ scenario extraction failed");extracted++;return Files.readAllBytes(chk.toPath());
+    }finally{chk.delete();log.delete();}
+  }
+  static MapImportTask.Source source(File p){return new MapImportTask.Source(){public String name(){return p.getName();}public InputStream open()throws IOException{return new FileInputStream(p);}};}
+  static MapImportState.Snapshot run(File pack,File files,File cache,boolean multi,boolean bw)throws Exception {
+    long ticket=MapImportState.begin(multi,bw);check(ticket>0,"Ticket");GameDataOperation.Lease lease=GameDataOperation.begin("test");check(lease!=null,"Lease");
+    MapImportTask.run(ticket,lease,Collections.singletonList(source(pack)),cache,files,NativeMapCatalog113.validator(MapImport162Test::scenario));
+    MapImportState.Snapshot s=MapImportState.snapshot();check(!s.running&&!GameDataOperation.busy(),"Terminal state/lease");check(cache.list().length==0,"Staged archive cleanup");return s;
+  }
+  static void dismiss(MapImportState.Snapshot s){check(MapImportState.dismiss(s.id),"Dismiss");}
+  static final class Preferences {
+    Map<String,Object> values=new HashMap<>();Preferences edit(){return this;}
+    Preferences putInt(String k,int v){values.put(k,v);return this;}Preferences putBoolean(String k,boolean v){values.put(k,v);return this;}void apply(){}
+  }
+  static final class Ui {
+    String page="custom",modal="",mapImportMessage="",mapImportStatus="",hint="";
+    boolean multiplayerSetup,nearbyExpansion,expansion,importingMaps;MapImportState.Snapshot mapImport;
+    File gameFiles,customMap;Object customMapInfo=new Object();List<File> customMaps=new ArrayList<>();
+    List<NativeMapCatalog113.Entry> mapCatalog113=new ArrayList<>();int mapFilter113=3,mapSort113=0,selected,refreshes,shows;
+    float mapOffset;List<Object> buttons=new ArrayList<>(),menuCaptions=new ArrayList<>();Preferences prefs=new Preferences();
+    Ui(File files,boolean multi,boolean bw){gameFiles=files;multiplayerSetup=multi;expansion=nearbyExpansion=bw;}
+    void enqueue(Runnable r){r.run();}void showCustom(){page="custom";shows++;}void cancelGesture(){}
+    boolean mapExpansion116(){return multiplayerSetup?nearbyExpansion:expansion;}
+    int mapMaxOffset(){return Math.max(0,customMaps.size()*22-220);}
+    void selectCustomMap(File map){try{MapExpansion116.require(NativeMapCatalog113.read(map).expansionRequirement116,mapExpansion116());}catch(IOException e){throw new AssertionError(e);}customMap=map;selected++;}
+    void refreshMapBrowser113(){refreshes++;mapCatalog113=NativeMapCatalog113.entries(gameFiles);customMaps=NativeMapCatalog113.filter(mapCatalog113,mapFilter113,mapSort113,mapExpansion116());}
+    /* UI_METHODS */
+  }
+  static void coldCache()throws Exception {
+    for(Class<?> c:new Class<?>[]{NativeMapCatalog113.class,NativeMaps.class}){java.lang.reflect.Field f=c.getDeclaredField(c==NativeMaps.class?"labels":"cache");f.setAccessible(true);((Map<?,?>)f.get(null)).clear();}
+  }
+  static void actualUi(MapImportState.Snapshot s,File files,boolean multi,boolean baseline)throws Exception {
+    Ui u=new Ui(files,multi,false);u.mapSort113=1;u.buttons.add(new Object());u.menuCaptions.add(new Object());u.mapImportChanged(s);
+    check(u.modal.equals("map-import")&&!u.importingMaps,"Completion popup");
+    if(baseline){check(u.customMaps.isEmpty()&&!u.mapExpansion116(),"Baseline must reproduce hidden BW pack");check(!u.mapImportMessage.contains("Showing imported maps"),"Baseline unexpectedly explains destination");return;}
+    check(u.mapFilter113==0&&Integer.valueOf(0).equals(u.prefs.values.get("map-filter113")),"Imported category must be visible");
+    check(u.mapExpansion116(),"BW pack must open BW browser");check(u.customMaps.size()==32,"All31 imports plus builtin must be visible");
+    check(s.installed.contains(u.customMap)&&u.selected==1,"Select imported map");
+    check(u.mapImportMessage.contains("Showing imported maps in Brood War."),"Expansion switch needs explanation");
+    check(u.buttons.isEmpty()&&u.menuCaptions.isEmpty(),"Old input controls leak");
+    if(multi)check(!u.expansion&&!u.prefs.values.containsKey("expansion"),"Hosted import changed SP preference");
+    else check(Boolean.TRUE.equals(u.prefs.values.get("expansion")),"Local expansion not retained");
+    u.mapImportChanged(s);check(u.selected==1,"Duplicate status reselects map");
+    Ui recreated=new Ui(files,false,false);recreated.page="main";recreated.mapImportChanged(s);
+    check(recreated.multiplayerSetup==multi&&recreated.mapExpansion116()&&recreated.customMaps.size()==32&&recreated.shows==1,"Recreation lost completed import/context");
+    check(u.mapOffset>=0&&u.mapOffset<=u.mapMaxOffset(),"Scroll escaped list");
+    check(NativeMapCatalog113.filter(NativeMapCatalog113.entries(files),0,0,false).isEmpty(),"SC compatibility filter weakened");
+    u.closeMapImport();check(MapImportState.snapshot()==null&&u.modal.isEmpty()&&u.mapImport==null,"Closing import lost/retained state");
+  }
+  public static void main(String[] args)throws Exception {
+    File fixtures=new File(args[0]);extractor=new File(args[1]);work=Files.createTempDirectory("map162-").toFile();boolean baseline=args.length>2&&args[2].equals("baseline");
+    try {
+      File files=new File(work,"files"),cache=new File(work,"cache");files.mkdirs();cache.mkdirs();
+      MapImportState.Snapshot first=run(new File(fixtures,"bw32.zip"),files,cache,false,false);
+      check(first.accepted==31&&first.rejected==1&&first.sourceFailures==0,"32 entry pack count must be31valid+1invalid");
+      check(first.installed.size()==31&&first.collection.size()==32&&first.duplicates==0,"Unique imports not tracked");
+      check(first.message.contains("broken/Rejected map.scx")&&first.message.contains("Missing map dimensions"),"Rejected map name/reason absent");
+      actualUi(first,files,false,baseline);
+      if(baseline){dismiss(first);System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"reproducedHiddenImports\":31}");return;}
+      // Exact map bytes and same leaf names survive nested ZIP groups.
+      try(ZipFile pack=new ZipFile(new File(fixtures,"bw32.zip"))){int valid=0;for(Enumeration<? extends ZipEntry> e=pack.entries();e.hasMoreElements();){ZipEntry item=e.nextElement();if(item.getName().startsWith("broken/"))continue;byte[] bytes;try(InputStream in=pack.getInputStream(item)){bytes=readAll(in);}File saved=new File(new File(files,"melee-maps"),sha(bytes)+".scx");check(saved.isFile()&&Arrays.equals(bytes,Files.readAllBytes(saved.toPath())),"Nested map content collapsed/changed");check(NativeMaps.sourceNames112(saved).contains(item.getName()),"Source alias lost");valid++;}check(valid==31,"Fixture manifest");}
+      coldCache();check(NativeMapCatalog113.pending(NativeMapCatalog113.entries(files))==0,"Catalog not durable after restart");
+      check(NativeMapCatalog113.filter(NativeMapCatalog113.entries(files),0,0,true).size()==32,"Restart lost imports");
+      MapImportState.Snapshot again=run(new File(fixtures,"bw32.zip"),files,cache,true,false);
+      check(again.accepted==31&&again.duplicates==31&&again.installed.size()==31&&again.collection.size()==32,"Reimport duplicate accounting");
+      check(again.message.contains("31 were already in the collection."),"Duplicate notice missing");actualUi(again,files,true,false);
+      MapImportState.Snapshot mixed=run(new File(fixtures,"mixed64.zip"),files,cache,false,false);
+      check(mixed.accepted==64&&mixed.rejected==0&&mixed.installed.size()==64,"64map import truncated");
+      MapImportView162.Plan plan=MapImportView162.plan(mixed,NativeMapCatalog113.entries(files),false,0);
+      check(plan.switched&&plan.expansion&&plan.importedVisible==64&&mixed.installed.contains(plan.selected),"Mixed pack must reveal every accepted map");
+      check(NativeMapCatalog113.filter(NativeMapCatalog113.entries(files),0,0,false).size()==32,"SC browser leaked BW maps or lost32 SC maps");dismiss(mixed);
+      MapImportState.Snapshot classic=run(new File(fixtures,"classic32.zip"),files,cache,false,false);
+      plan=MapImportView162.plan(classic,NativeMapCatalog113.entries(files),false,0);
+      check(classic.accepted==32&&plan.importedVisible==32&&!plan.switched&&!plan.expansion,"Classic-only import unnecessarily changes game");
+      try{classic.installed.clear();throw new AssertionError("Mutable terminal import list");}catch(UnsupportedOperationException ok){checks++;}dismiss(classic);
+      MapImportState.Snapshot unknown=run(new File(fixtures,"unknown.zip"),files,cache,false,false);
+      plan=MapImportView162.plan(unknown,NativeMapCatalog113.entries(files),false,0);check(plan.expansion&&plan.switched&&plan.importedVisible==1,"Conservatively classified import invisible");dismiss(unknown);
+      MapImportState.Snapshot bad=run(new File(fixtures,"invalid.zip"),files,cache,false,false);
+      plan=MapImportView162.plan(bad,NativeMapCatalog113.entries(files),false,0);check(bad.accepted==0&&bad.rejected==1&&!plan.switched&&!plan.expansion&&plan.selected==null,"Failed import changed game or selected unrelated map");dismiss(bad);
+      check(NativeMaps.MAX_COUNT==10000,"Unexpected per-batch cap");
+      System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"mpqExtractions\":"+extracted+",\"validMapsInReported32Case\":31,\"largestNativeValidatedPack\":64}");
+    }finally{MapImportState.Snapshot s=MapImportState.snapshot();if(s!=null&&!s.running)MapImportState.dismiss(s.id);try(java.util.stream.Stream<Path> paths=Files.walk(work.toPath())){paths.sorted(Comparator.reverseOrder()).forEach(p->{try{Files.delete(p);}catch(IOException e){throw new UncheckedIOException(e);}});}}
+  }
+  static byte[] readAll(InputStream in)throws IOException {ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] block=new byte[8192];int n;while((n=in.read(block))!=-1)b.write(block,0,n);return b.toByteArray();}
+}

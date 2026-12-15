@@ -1,0 +1,259 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -210,6 +210,7 @@
+ 	bool retail_parity228 = true;
+ 	bool retail_parity229 = true;
+ 	bool retail_parity230 = true;
++	bool retail_parity231 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1006,6 +1007,17 @@
+ 		}), [](unit_t* u) {
+ 			return u != nullptr;
+ 		});
++	}
++
++	// PC checks each passenger's current slot, generation, sprite and death
++	// state. Only some callers use the current DAT capacity. In particular,
++	// destroying or emptying a transport still visits all eight physical slots.
++	size_t cargo_limit231(const unit_t* carrier) const {
++		return std::min(carrier->unit_type->space_provided, carrier->loaded_units.size());
++	}
++	unit_t* passenger231(const unit_t* carrier, size_t slot) const {
++		auto* passenger = get_unit(carrier->loaded_units[slot]);
++		return passenger && passenger->sprite ? passenger : nullptr;
+ 	}
+ 
+ 	size_t unit_space_occupied(const unit_t* u) const {
+@@ -1202,17 +1214,18 @@
+ 		disable_effect_end(u, ImageTypes::IMAGEID_Stasis_Field_Small, ImageTypes::IMAGEID_Stasis_Field_Large);
+ 	}
+ 
++	bool irradiate_affects231(const unit_t* source_unit, const unit_t* target) const {
++		if (!ut_organic(target) || ut_building(target)) return false;
++		if (unit_is(target, UnitTypes::Zerg_Larva) || unit_is(target, UnitTypes::Zerg_Egg) ||
++			unit_is(target, UnitTypes::Zerg_Lurker_Egg)) return false;
++		if (u_burrowed(target) && target != source_unit) return false;
++		return u_loaded(game_st.retail_parity231 ? source_unit : target) ||
++			unit_target_in_range(source_unit, target, 32);
++	}
++
+ 	void deal_irradiate_damage(unit_t* source_unit) {
+ 		auto damage = [&](unit_t* target) {
+-			if (!ut_organic(target)) return;
+-			if (ut_building(target)) return;
+-			if (unit_is(target, UnitTypes::Zerg_Larva)) return;
+-			if (unit_is(target, UnitTypes::Zerg_Egg)) return;
+-			if (unit_is(target, UnitTypes::Zerg_Lurker_Egg)) return;
+-			if (u_burrowed(target) && target != source_unit) return;
+-			if (!u_loaded(target)) {
+-				if (!unit_target_in_range(source_unit, target, 32)) return;
+-			}
++			if (!irradiate_affects231(source_unit, target)) return;
+ 			auto* w = get_weapon_type(WeaponTypes::Irradiate);
+ 			weapon_deal_damage(w, fp8::integer(w->damage_amount) / w->cooldown, 1, target, 0_dir, source_unit->irradiated_by, source_unit->irradiate_owner);
+ 		};
+@@ -1221,7 +1234,11 @@
+ 		} else if (u_loaded(source_unit)) {
+ 			auto* transport = source_unit->connected_unit;
+ 			if (!transport) return;
+-			if (game_st.updated_rules195) {
++			if (game_st.retail_parity231 && game_st.updated_rules195) {
++				const size_t count = cargo_limit231(transport);
++				for (size_t i = 0; i < count; ++i)
++					if (auto* n = passenger231(transport, i)) damage(n);
++			} else if (game_st.updated_rules195) {
+ 				// Snapshot the slots: lethal damage can remove a passenger.
+ 				const auto passengers = transport->loaded_units;
+ 				for (const auto id : passengers) {
+@@ -1971,6 +1988,11 @@
+ 	}
+ 
+ 	unit_t* unit_first_loaded_unit(const unit_t* u) const {
++		if (game_st.retail_parity231) {
++			for (size_t i = 0; i < cargo_limit231(u); ++i)
++				if (auto* n = passenger231(u, i)) return n;
++			return nullptr;
++		}
+ 		for (unit_t* nu : loaded_units(u)) {
+ 			return nu;
+ 		}
+@@ -1992,6 +2014,13 @@
+ 	}
+ 
+ 	size_t unit_space_left(const unit_t* u) const {
++		if (game_st.retail_parity231) {
++			const auto capacity = cargo_limit231(u);
++			size_t used = 0;
++			for (size_t i = 0; i < capacity; ++i)
++				if (auto* n = passenger231(u, i)) used += n->unit_type->space_required;
++			return used < capacity ? capacity - used : 0;
++		}
+ 		size_t r = u->unit_type->space_provided;
+ 		for (const unit_t* nu : loaded_units(u)) {
+ 			r -= nu->unit_type->space_required;
+@@ -2007,6 +2036,11 @@
+ 		if (ut_building(u)) {
+ 			if (unit_race(target) != race_t::terran) return false;
+ 			if (target->unit_type->space_required > 1) return false;
++		}
++		if (game_st.retail_parity231 && !target->unit_type->space_required) {
++			for (size_t i = 0; i < cargo_limit231(u); ++i)
++				if (!passenger231(u, i)) return true;
++			return false;
+ 		}
+ 		return unit_space_left(u) >= target->unit_type->space_required;
+ 	}
+@@ -3500,15 +3534,16 @@
+ 		return false;
+ 	}
+ 
+-	void unit_load_target(unit_t* u, unit_t* target) {
++	bool unit_load_target(unit_t* u, unit_t* target) {
+ 		size_t index = (size_t)-1;
+-		for (size_t i = 0; i != u->unit_type->space_provided; ++i) {
+-			unit_t* n = get_unit(u->loaded_units.at(i));
++		for (size_t i = 0; i < cargo_limit231(u); ++i) {
++			unit_t* n = game_st.retail_parity231 ? passenger231(u, i) : get_unit(u->loaded_units.at(i));
+ 			if (!n) {
+ 				index = i;
+ 				break;
+ 			}
+ 		}
++		if (index >= u->loaded_units.size()) return false;
+ 		play_sound(40 + (int)unit_race(u), u);
+ 		u->loaded_units.at(index) = get_unit_id(target);
+ 		target->connected_unit = u;
+@@ -3527,6 +3562,7 @@
+ 				reset_movement_state(turret);
+ 			} else move_unit(target, u->sprite->position);
+ 		}
++		return true;
+ 	}
+ 
+ 	void unit_unload_impl(unit_t* u, bool container_destroyed) {
+@@ -3535,13 +3571,13 @@
+ 		if (container) {
+ 			auto uid = get_unit_id(u);
+ 			size_t index = (size_t)-1;
+-			for (size_t i = 0; i != container->unit_type->space_provided; ++i) {
++			for (size_t i = 0; i < container->loaded_units.size(); ++i) {
+ 				if (container->loaded_units[i] == uid) {
+ 					index = i;
+ 					break;
+ 				}
+ 			}
+-			container->loaded_units.at(index) = unit_id();
++			if (index < container->loaded_units.size()) container->loaded_units[index] = unit_id();
+ 			u->connected_unit = nullptr;
+ 			u_unset_status_flag(u, unit_t::status_flag_loaded);
+ 
+@@ -3577,7 +3613,8 @@
+ 		if (u->subunit) move_unit(u->subunit, pos);
+ 		iscript_run_to_idle(u);
+ 		unit_unload_impl(u, false);
+-		set_unit_order(u, u->unit_type->return_to_idle);
++		if (game_st.retail_parity231 && has_order_ai223(u)) set_unit_order(u, get_order_type(Orders::ComputerAI));
++		else set_unit_order(u, u->unit_type->return_to_idle);
+ 		if (!u_grounded_building(container)) {
+ 			if (unit_is(u, UnitTypes::Protoss_Reaver)) u->main_order_timer = 30;
+ 			else {
+@@ -3610,8 +3647,12 @@
+ 		}
+ 		give_unit_to(u, new_owner);
+ 		if (unit_provides_space(u)) {
+-			for (unit_t* n : loaded_units(u)) {
+-				give_unit_to(n, new_owner);
++			if (game_st.retail_parity231) {
++				const size_t count = cargo_limit231(u);
++				for (size_t i = 0; i < count; ++i)
++					if (auto* n = passenger231(u, i)) give_unit_to(n, new_owner);
++			} else {
++				for (unit_t* n : loaded_units(u)) give_unit_to(n, new_owner);
+ 			}
+ 		}
+ 		if (unit_is_carrier(u)) {
+@@ -5686,7 +5727,7 @@
+ 		set_next_target_waypoint(u, target->sprite->position);
+ 		try_follow_unit(u, target);
+ 		if (unit_target_in_range(u, target, 1)) {
+-			unit_load_target(target, u);
++			if (!unit_load_target(target, u)) order_done(u);
+ 		}
+ 	}
+ 
+@@ -6217,7 +6258,7 @@
+ 		if (unit_target_in_range(u, ship, 1)) {
+ 			const auto destination = u->order_target.pos;
+ 			const auto origin = ship->position;
+-			unit_load_target(ship, u);
++			if (!unit_load_target(ship, u)) { order_done(u); return; }
+ 			set_unit_order(ship, get_order_type(Orders::MoveUnload), destination);
+ 			if (retail ? has_order_ai223(ship) : st.players[ship->owner].controller == player_t::controller_computer_game)
+ 				queue_order_back(ship, get_order_type(Orders::Move), {origin, nullptr});
+@@ -6274,10 +6315,20 @@
+ 		}
+ 	}
+ 
+-	bool can_drop_early223(unit_t* ship, xy destination, int distance) const {
++	bool can_drop_early223(unit_t* ship, xy destination, int distance) {
+ 		if (!has_order_ai223(ship) || distance > 0xca0 || !is_in_map_bounds(destination) ||
+ 			get_ground_height_at(ship->position) != get_ground_height_at(destination) ||
+ 			!unit_can_move_from_to_region(ship->owner, get_region_at(ship->position), get_region_at(destination))) return false;
++		if (game_st.retail_parity231) {
++			// Check the entire manifest for workers before moving any passenger.
++			for (auto* passenger : loaded_units(ship)) if (ut_worker(passenger)) return false;
++			for (auto* passenger : loaded_units(ship)) {
++				if (unit_is(passenger, UnitTypes::Protoss_Reaver) && distance > 512) return false;
++				move_unit(passenger, ship->sprite->position);
++				if (!find_unit_placement(passenger, ship->sprite->position, false).first) return false;
++			}
++			return true;
++		}
+ 		for (auto* passenger : loaded_units(ship)) {
+ 			if (ut_worker(passenger) || (unit_is(passenger, UnitTypes::Protoss_Reaver) && distance > 512)) return false;
+ 			auto saved_error = st.last_error;
+@@ -6297,13 +6348,18 @@
+ 			}
+ 		}
+ 		int distance = xy_length(to_xy_fp8(u->order_target.pos) - u->exact_position).integer_part();
+-		if (distance <= 16 || can_drop_early223(u, u->order_target.pos, distance)) {
+-			queue_order_front(u, get_order_type(Orders::Unload), {});
+-			activate_next_order(u);
+-		} else {
++		if (distance > 16) {
++			if (!game_st.retail_parity231 && can_drop_early223(u, u->order_target.pos, distance)) {
++				queue_order_front(u, get_order_type(Orders::Unload), {});
++				activate_next_order(u);
++				return;
++			}
+ 			set_unit_move_target(u, u->order_target.pos);
+ 			set_next_target_waypoint(u, u->order_target.pos);
+-		}
++			if (!game_st.retail_parity231 || !can_drop_early223(u, u->order_target.pos, distance)) return;
++		}
++		queue_order_front(u, get_order_type(Orders::Unload), {});
++		activate_next_order(u);
+ 	}
+ 
+ 	void order_PlaceMine(unit_t* u) {
+@@ -14970,6 +15026,8 @@
+ 		} else {
+ 			if (unit_provides_space(u) && !ut_building(u)) {
+                 for (unit_t* n : loaded_units(u)) {
++                    // A passenger may already have died to Irradiate this frame.
++                    if (game_st.retail_parity231 && (!n->sprite || unit_dying(n))) continue;
+                     if (!game_st.retail_parity223) credit_unit_kill(source_unit,n);
+                     on_scenario_kill(source_owner,n);
+                     if (game_st.retail_parity223) on_combat_passenger_death223(n);
+@@ -14979,6 +15037,9 @@
+             credit_unit_kill(source_unit,u);
+ 			on_scenario_kill(source_owner, u);
+ 			u->hp = 0_fp8;
++			// Combat also counts a hidden victim. Scripted passenger removal
++			// still goes through the normal kill_unit path without this signal.
++			if (game_st.retail_parity231 && us_hidden(u)) on_combat_passenger_death223(u);
+ 			kill_unit(u);
+ 
+ 		}

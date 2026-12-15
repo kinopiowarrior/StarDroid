@@ -1,0 +1,237 @@
+{
+  "fixture_origin": "Synthetic StarDroid regression payloads; no game files. Compressed using unmodified RAR6.24 and7.30beta2 evaluation tools, not bundled.",
+  "tools": [
+    {
+      "url": "https://www.rarlab.com/rar/rarlinux-x64-730b2.tar.gz",
+      "sha256": "4d8a473ad1eec515c0ac0669c9ea5091961b5f5a3e58ea6f49fc34f73e447cb6"
+    },
+    {
+      "url": "https://www.rarlab.com/rar/rarlinux-x64-624.tar.gz",
+      "sha256": "88e22a8e84125c947637bbf28c746e338a0a63279d80f9f9d7373603875db1eb"
+    }
+  ],
+  "payloads": {
+    "Maps/Alpha.scx": {
+      "size": 4,
+      "sha256": "af98b82c4cc35d9965f165d44720ad84aa6039057db046f67bf23cc9e68d8dbe"
+    },
+    "Maps/Beta.scm": {
+      "size": 4,
+      "sha256": "7770950c185d213966bbb9b5d02a1c4b91571d91e5b90a0159fc072ccbb7debd"
+    },
+    "Replays/Alpha.rep": {
+      "size": 32,
+      "sha256": "cac2f595781630e4e929c6f9d5ab3986c861d731b4c6cb868380353c48e80d61"
+    },
+    "Replays/Beta.rep": {
+      "size": 32,
+      "sha256": "1e580486ed84f8a400d11fd7b150a5ef3b8ca06a2b3ab38ba1d0c3c82b9d18bd"
+    },
+    "Unicode/\u661f\u969b/\u661f.scx": {
+      "size": 4,
+      "sha256": "25eafd0206233534e6e5bfae9b251f9e9d7cb61dbb380bedecb68d94efeca2e6"
+    },
+    "Empty.txt": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "Readme.txt": {
+      "size": 53,
+      "sha256": "434570e1c3577701954587fb89f262eab911f9440215eccff855293b45162299"
+    },
+    "Padding.bin": {
+      "size": 16000,
+      "sha256": "1937c9816fba6eb2b898afbb15bade2eedb3a2ce8fb43ef24a169c613e219643"
+    }
+  },
+  "archives": [
+    {
+      "name": "rar4",
+      "first": "rar4.rar",
+      "volumes": [
+        "rar4.rar"
+      ],
+      "sha256": {
+        "rar4.rar": "cc19891eca43bdc42e89225069c8b0320e89d669cf5efef3d09a3e593484cc31"
+      },
+      "options": [
+        "-ma4"
+      ]
+    },
+    {
+      "name": "rar5",
+      "first": "rar5.rar",
+      "volumes": [
+        "rar5.rar"
+      ],
+      "sha256": {
+        "rar5.rar": "f2b94411eeb0cab91bd4af54cd36eb78f6439f8a97cda17bc86fdf2a86d18754"
+      },
+      "options": []
+    },
+    {
+      "name": "rar4-solid",
+      "first": "rar4-solid.rar",
+      "volumes": [
+        "rar4-solid.rar"
+      ],
+      "sha256": {
+        "rar4-solid.rar": "e0f5fd69267b58e2fd4efbd2c6f229cfd9be9bc56d06fcd0cfa2b0ec77450340"
+      },
+      "options": [
+        "-ma4",
+        "-s"
+      ]
+    },
+    {
+      "name": "rar5-solid",
+      "first": "rar5-solid.rar",
+      "volumes": [
+        "rar5-solid.rar"
+      ],
+      "sha256": {
+        "rar5-solid.rar": "5d8fab113a3a41105485d333b6f69ca77f9129b881f89ed6cf41b49c27389440"
+      },
+      "options": [
+        "-s"
+      ]
+    },
+    {
+      "name": "rar4-volume",
+      "first": "rar4-volume.part1.rar",
+      "volumes": [
+        "rar4-volume.part1.rar",
+        "rar4-volume.part2.rar",
+        "rar4-volume.part3.rar",
+        "rar4-volume.part4.rar",
+        "rar4-volume.part5.rar"
+      ],
+      "sha256": {
+        "rar4-volume.part1.rar": "1df971c1cd77946d179b39bda2e0fc675e7e9175d67f0fc8ccbea1b530b3ec79",
+        "rar4-volume.part2.rar": "cdff5c9fbf380309a5a780f6392548dfda6a59cb19f3787398232f0297d7d55f",
+        "rar4-volume.part3.rar": "b08a89a580980586710e738a6c17a79b7a0d4f327d506ad0f4c748caa8c62f5c",
+        "rar4-volume.part4.rar": "fce0c7f61527e8b1a8479c0852fca8b8538d4975452e4dd2535b471e36b84530",
+        "rar4-volume.part5.rar": "d480a823ce4e5cb6271481c09dd585e9638da11266460193f985de5e392cb441"
+      },
+      "options": [
+        "-ma4",
+        "-v4k"
+      ]
+    },
+    {
+      "name": "rar5-volume",
+      "first": "rar5-volume.part1.rar",
+      "volumes": [
+        "rar5-volume.part1.rar",
+        "rar5-volume.part2.rar",
+        "rar5-volume.part3.rar",
+        "rar5-volume.part4.rar",
+        "rar5-volume.part5.rar"
+      ],
+      "sha256": {
+        "rar5-volume.part1.rar": "919fd3f06e1acb33b199e8d65192ef4c02aadb271554149fc3243d0da1a4919c",
+        "rar5-volume.part2.rar": "409499bffd1924c969a4ed3fbf0fe19dc98a56de100b581d00eca865180138f4",
+        "rar5-volume.part3.rar": "02fce2c946bfea938c8870b9be157236f642afa96f546e8c09fc8b599b0b27e9",
+        "rar5-volume.part4.rar": "208dffe260a9f36fa1d7088aa6ee61cded156825671d9c3fb28fefee94f9499c",
+        "rar5-volume.part5.rar": "e2a90ae183e4ac55c29a53b000c113f067cb1e4c67b686b7ed410601efd16bab"
+      },
+      "options": [
+        "-v4k"
+      ]
+    },
+    {
+      "name": "rar5-solid-volume",
+      "first": "rar5-solid-volume.part1.rar",
+      "volumes": [
+        "rar5-solid-volume.part1.rar",
+        "rar5-solid-volume.part2.rar",
+        "rar5-solid-volume.part3.rar",
+        "rar5-solid-volume.part4.rar",
+        "rar5-solid-volume.part5.rar"
+      ],
+      "sha256": {
+        "rar5-solid-volume.part1.rar": "ebb0daceeca5b4ee363bc3c1a55b358a43ef7e50ef2f8f0b601a0de9af193e9a",
+        "rar5-solid-volume.part2.rar": "9e3cc7f4b761973075ae5d1f507219ce21ffad57c8012b1b2c609026e0d47fbe",
+        "rar5-solid-volume.part3.rar": "f4b3a1f17d265dc04177bba644e800480dee9a2e8fbf91c02515a0f06b6a7a06",
+        "rar5-solid-volume.part4.rar": "33211ec8afed79d93d954a56cd85a7fe635549da4c86cebad0b080bf34f5ef39",
+        "rar5-solid-volume.part5.rar": "1748ceee6908181b08f74884fc8a55fbe8ae2053192b1c09acb79451ad06792a"
+      },
+      "options": [
+        "-s",
+        "-v4k"
+      ]
+    },
+    {
+      "name": "rar5-blake2",
+      "first": "rar5-blake2.rar",
+      "volumes": [
+        "rar5-blake2.rar"
+      ],
+      "sha256": {
+        "rar5-blake2.rar": "d8dd42beb9f11accd65d70ff77e75ddb380f9ea75b75e41cee134599f81a7770"
+      },
+      "options": [
+        "-htb"
+      ]
+    },
+    {
+      "name": "rar4-solid-volume",
+      "first": "rar4-solid-volume.part1.rar",
+      "volumes": [
+        "rar4-solid-volume.part1.rar",
+        "rar4-solid-volume.part2.rar",
+        "rar4-solid-volume.part3.rar",
+        "rar4-solid-volume.part4.rar",
+        "rar4-solid-volume.part5.rar"
+      ],
+      "sha256": {
+        "rar4-solid-volume.part1.rar": "4ea44e0d7d55f684a3ba091bbf8dc91e91c9f00573f035214c795a8a6c026664",
+        "rar4-solid-volume.part2.rar": "d4911a2109f2499cf824e8e9cfd3b98b6f9d0d630c08d7a94f4d5f470bfbde2e",
+        "rar4-solid-volume.part3.rar": "41a0fea862acc392685fb04332b8cbe0a7288c46f3e891b1699f5a7f6f916019",
+        "rar4-solid-volume.part4.rar": "08ec39aeb31b1c6cfaab56ab56287daba07c31522cf7df404eedd3223cd2e5c2",
+        "rar4-solid-volume.part5.rar": "59699cf60fb79ada2bf743210e90115530adf4b70e41eb220edfc082094abb29"
+      },
+      "options": [
+        "-ma4",
+        "-s",
+        "-v4k"
+      ]
+    },
+    {
+      "name": "rar4-old-volumes",
+      "first": "rar4-old-volumes.rar",
+      "volumes": [
+        "rar4-old-volumes.rar",
+        "rar4-old-volumes.r00",
+        "rar4-old-volumes.r01",
+        "rar4-old-volumes.r02",
+        "rar4-old-volumes.r03"
+      ],
+      "sha256": {
+        "rar4-old-volumes.rar": "3c7c19306c117665f5df3b490fe3bc76bea68a31c1187ff571129d66be50c130",
+        "rar4-old-volumes.r00": "89e29e22d4fa36e4c4ba985fb6325f4259d250d0dd3ed36f5b496dcf35fa873c",
+        "rar4-old-volumes.r01": "8d3eec7be899478c90f5d15cb070a8aaf2d620d0b460f34af348e1ae9eaf8333",
+        "rar4-old-volumes.r02": "b96847cd654ef226fff5895fc368e5a68065dccb77388179d1b7e09ca9dee73e",
+        "rar4-old-volumes.r03": "ab65a974ef87eb8e2f84bfba96e2ae69dd8186faf7073bd2e1ecbeeef9840893"
+      },
+      "options": [
+        "-ma4",
+        "-vn",
+        "-v4k"
+      ]
+    },
+    {
+      "name": "rar5-quickopen",
+      "first": "rar5-quickopen.rar",
+      "volumes": [
+        "rar5-quickopen.rar"
+      ],
+      "sha256": {
+        "rar5-quickopen.rar": "a13c855ed957618c696129b47599c50c3d664241a0a4e4cdff40223c3ab14852"
+      },
+      "options": [
+        "-qo+"
+      ]
+    }
+  ]
+}

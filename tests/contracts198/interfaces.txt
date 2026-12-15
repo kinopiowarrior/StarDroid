@@ -1,0 +1,2383 @@
+ANDROID COMMAND 000 static void command(int op,int a,int b,int c,int d){
+ANDROID COMMAND 001 if(op==53){
+ANDROID COMMAND 002 if(hard_campaign_available217()&&!naudio::playing(62))g_campaign->finish_paused_voice219(a,b);
+ANDROID COMMAND 003 return;
+ANDROID COMMAND 004 }
+ANDROID COMMAND 005 if(op==54){
+ANDROID COMMAND 006 if(hard_campaign_available217())g_campaign->restore_voice_mute219(a,b,c);
+ANDROID COMMAND 007 return;
+ANDROID COMMAND 008 }
+ANDROID COMMAND 009 if(op==52){
+ANDROID COMMAND 010 if(hard_campaign_available217())g_campaign->hard_campaign_ai217=a!=0;
+ANDROID COMMAND 011 return;
+ANDROID COMMAND 012 }
+ANDROID COMMAND 013 if(op==51){
+ANDROID COMMAND 014 net_observe_defeat169();
+ANDROID COMMAND 015 return;
+ANDROID COMMAND 016 }
+ANDROID COMMAND 017 if(op!=0&&op!=3&&op!=21&&op!=36&&op!=46&&op!=47&&op!=50)minimap_cache165.invalidate();
+ANDROID COMMAND 018 if(op==50){
+ANDROID COMMAND 019 native_diagnostics159::recorder().set_enabled(a!=0);
+ANDROID COMMAND 020 native_diagnostics159::reset_game();
+ANDROID COMMAND 021 return;
+ANDROID COMMAND 022 }
+ANDROID COMMAND 023 if(op==49){
+ANDROID COMMAND 024 observer_set_view159(a);
+ANDROID COMMAND 025 return;
+ANDROID COMMAND 026 }
+ANDROID COMMAND 027 if(op==14&&g_ui&&(g_ui->observer159||g_ui->defeated_observer169||native_replay::is_active())) {
+ANDROID COMMAND 028 for(auto id:g_ui->current_selection)if(id.raw_value==uint32_t(a)) {
+ANDROID COMMAND 029 auto* u=g_ui->get_unit(id);
+ANDROID COMMAND 030 if(u&&!g_ui->unit_dying(u)&&!g_ui->unit_hidden_by_fog(u))openbw_debug_select(a,0);
+ANDROID COMMAND 031 break;
+ANDROID COMMAND 032 }
+ANDROID COMMAND 033 return;
+ANDROID COMMAND 034 }
+ANDROID COMMAND 035 if(g_ui&&(g_ui->observer159||g_ui->defeated_observer169)&&!native_replay::is_active()) {
+ANDROID COMMAND 036 if(op==4)d=1;
+ANDROID COMMAND 037 if(op==1&&b!=1)return;
+ANDROID COMMAND 038 if(op==33&&b!=1)return;
+ANDROID COMMAND 039 if(op==37&&c!=0)return;
+ANDROID COMMAND 040 switch(op) {
+ANDROID COMMAND 041 case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 8:case 19:case 21: case 22:case 26:case 32:case 33:case 34:case 36:case 37:case 46:case 47:break;
+ANDROID COMMAND 042 default:return;
+ANDROID COMMAND 043 }
+ANDROID COMMAND 044 }
+ANDROID COMMAND 045 if(op==46||op==47){
+ANDROID COMMAND 046 if(g_ui){
+ANDROID COMMAND 047 if(op==46)g_ui->selection_occlusion113.clear();
+ANDROID COMMAND 048 else if(c>a&&d>b&&g_ui->selection_occlusion113.size()<8192) g_ui->selection_occlusion113.push_back({
+ANDROID COMMAND 049 bwgame::xy(a,b),bwgame::xy(c,d)}
+ANDROID COMMAND 050 );
+ANDROID COMMAND 051 }
+ANDROID COMMAND 052 return;
+ANDROID COMMAND 053 }
+ANDROID COMMAND 054 if(native_replay::is_active()){
+ANDROID COMMAND 055 if(op==31){
+ANDROID COMMAND 056 native_replay::set_view(a);
+ANDROID COMMAND 057 return;
+ANDROID COMMAND 058 }
+ANDROID COMMAND 059 if(op==35){
+ANDROID COMMAND 060 if(!g_ui)return;
+ANDROID COMMAND 061 g_ui->refresh_card();
+ANDROID COMMAND 062 if(a<0||a>=int(g_ui->card.size()))return;
+ANDROID COMMAND 063 const auto& entry=g_ui->card[a];
+ANDROID COMMAND 064 if(g_ui->command_token(entry)!=b||(entry.act!=bwgame::play_ui::C_EUD_REPLAY100&&entry.act!=bwgame::play_ui::C_EUD_MENU95))return;
+ANDROID COMMAND 065 g_ui->run_command(0,a);
+ANDROID COMMAND 066 g_ui->refresh_card();
+ANDROID COMMAND 067 return;
+ANDROID COMMAND 068 }
+ANDROID COMMAND 069 if(op==41){
+ANDROID COMMAND 070 if(!g_ui)return;
+ANDROID COMMAND 071 auto& control=g_ui->playback100;
+ANDROID COMMAND 072 if(a==0){
+ANDROID COMMAND 073 if(g_ui->st.current_frame<native_replay::playing.frames||native_replay::seeking)control.action(bwgame::replay_controls100::toggle);
+ANDROID COMMAND 074 }
+ANDROID COMMAND 075 else if(a==1)control.action(bwgame::replay_controls100::faster);
+ANDROID COMMAND 076 else if(a==2)control.action(bwgame::replay_controls100::slower);
+ANDROID COMMAND 077 else if(a==3)control.cycle();
+ANDROID COMMAND 078 else if(a==4)control.pause_at_end();
+ANDROID COMMAND 079 return;
+ANDROID COMMAND 080 }
+ANDROID COMMAND 081 if(op==4)d=1;
+ANDROID COMMAND 082 if(op==1&&b!=1)return;
+ANDROID COMMAND 083 if(op==33&&b!=1)return;
+ANDROID COMMAND 084 if(op==37&&c!=0)return;
+ANDROID COMMAND 085 if(op==32&&a&&c!=224&&c!=225&&c!=228&&c!=229&&c!=43&&c!=44)return;
+ANDROID COMMAND 086 if(op!=0&&op!=1&&op!=3&&op!=4&&op!=5&&op!=6&&op!=8&&op!=19&&op!=21&&op!=22&&op!=26&&op!=27&&op!=28&&op!=32&&op!=33&&op!=34&&op!=36&&op!=37)return;
+ANDROID COMMAND 087 }
+ANDROID COMMAND 088 if(net_active && ((op>=9&&op<=18&&op!=12)||op==20||op==23||op==29||op==30))return;
+ANDROID COMMAND 089 if(g_ui&&(op==9||op==11||op==13||op==15||op==16||op==17||op==18))g_ui->rep_on=false;
+ANDROID COMMAND 090 switch(op){
+ANDROID COMMAND 091 case 48:diplomacy_command151(unsigned(a),unsigned(b),unsigned(c),unsigned(d));
+ANDROID COMMAND 092 break;
+ANDROID COMMAND 093 case 0:openbw_mouse_move(a,b);
+ANDROID COMMAND 094 break;
+ANDROID COMMAND 095 case 1:openbw_mouse_button(a,b,c,d,1);
+ANDROID COMMAND 096 break;
+ANDROID COMMAND 097 case 2:openbw_key(1,a,b);
+ANDROID COMMAND 098 openbw_key(0,a,b);
+ANDROID COMMAND 099 break;
+ANDROID COMMAND 100 case 3:openbw_pan(a,b);
+ANDROID COMMAND 101 break;
+ANDROID COMMAND 102 case 32:openbw_key(a!=0,b,c);
+ANDROID COMMAND 103 break;
+ANDROID COMMAND 104 case 33:if(g_ui&&(b==1||b==3)){
+ANDROID COMMAND 105 int x,y;
+ANDROID COMMAND 106 g_ui->wnd.get_cursor_pos(&x,&y);
+ANDROID COMMAND 107 openbw_mouse_button(a!=0,b,x,y,c>=2?2:1);
+ANDROID COMMAND 108 }
+ANDROID COMMAND 109 break;
+ANDROID COMMAND 110 case 34:openbw_reset_input();
+ANDROID COMMAND 111 openbw_touch_cancel();
+ANDROID COMMAND 112 if(g_ui)g_ui->is_moving_replay_slider=false;
+ANDROID COMMAND 113 break;
+ANDROID COMMAND 114 case 38:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
+ANDROID COMMAND 115 collect_eud_camera95();
+ANDROID COMMAND 116 g_ui->cmds.eud_key95(a,b!=0);
+ANDROID COMMAND 117 }
+ANDROID COMMAND 118 break;
+ANDROID COMMAND 119 case 39:if(g_ui&&g_ui->game_st.eud_enabled95&&a>=0&&a<256){
+ANDROID COMMAND 120 collect_eud_camera95();
+ANDROID COMMAND 121 g_ui->cmds.eud_pulse95(a);
+ANDROID COMMAND 122 }
+ANDROID COMMAND 123 break;
+ANDROID COMMAND 124 case 40:clear_eud_input95();
+ANDROID COMMAND 125 break;
+ANDROID COMMAND 126 case 43:if(retail_active200)retail_lan200::request_pause(a!=0);
+ANDROID COMMAND 127 else if(g_ui&&g_campaign&&g_ui->game_st.eud_enabled95&&!native_replay::is_active())g_ui->cmds.bare(a?16:17);
+ANDROID COMMAND 128 break;
+ANDROID COMMAND 129 case 44:collect_eud_pointer105(unsigned(a),b,c,d!=0);
+ANDROID COMMAND 130 break;
+ANDROID COMMAND 131 case 45:if(g_ui&&g_campaign&&g_campaign->network_scenario)g_ui->cmd_eud_chat_recipients105(unsigned(a),unsigned(b));
+ANDROID COMMAND 132 break;
+ANDROID COMMAND 133 case 42:if(g_ui&&g_campaign)g_ui->cmd_eud_chat_mode101(a?(g_campaign->network_scenario?2u:1u):0u);
+ANDROID COMMAND 134 break;
+ANDROID COMMAND 135 case 35:openbw_command_button(a,b);
+ANDROID COMMAND 136 break;
+ANDROID COMMAND 137 case 37:minimap_action(a,b,c!=0);
+ANDROID COMMAND 138 break;
+ANDROID COMMAND 139 case 36:if(auto* u=selected_portrait_unit())if(a>0&&g_ui->get_unit_id(u).raw_value==uint32_t(a))g_ui->center_on(u->sprite->position);
+ANDROID COMMAND 140 break;
+ANDROID COMMAND 141 case 4:{
+ANDROID COMMAND 142 if(!d&&touch_beacon_move(a,b))break;
+ANDROID COMMAND 143 if (g_ui) if (auto* near=g_ui->touch_selection_near(a,b,std::max(0,int(touch_radius/std::max(.5,g_ui->minimap_scale))),d!=0)) {
+ANDROID COMMAND 144 bool shift=g_ui->key_shift();
+ANDROID COMMAND 145 if((c || g_ui->key_ctrl()) && near->owner==g_ui->my_player && !g_ui->ut_building(near)) {
+ANDROID COMMAND 146 if(!shift)g_ui->current_selection_clear();
+ANDROID COMMAND 147 bwgame::a_vector<bwgame::unit_t*> candidates;
+ANDROID COMMAND 148 for(auto* other:g_ui->find_units({
+ANDROID COMMAND 149 g_ui->screen_pos,g_ui->screen_pos+bwgame::xy(g_ui->view_width,g_ui->view_height)}
+ANDROID COMMAND 150 )) if(other!=near && other->owner==near->owner && other->unit_type==near->unit_type && g_ui->unit_can_be_selected(other) && !g_ui->unit_hidden_by_fog(other))candidates.push_back(other);
+ANDROID COMMAND 151 g_ui->add_area_selection216(candidates,near);
+ANDROID COMMAND 152 }
+ANDROID COMMAND 153 else g_ui->select_clicked_unit220(near,shift);
+ANDROID COMMAND 154 g_ui->on_selection(c!=0);
+ANDROID COMMAND 155 break;
+ANDROID COMMAND 156 }
+ANDROID COMMAND 157 int action=d?0:openbw_touch_action(a,b);
+ANDROID COMMAND 158 if(g_ui && action!=2 && !touch_ground_orders) {
+ANDROID COMMAND 159 auto* hit=g_ui->select_get_unit_at(g_ui->screen_to_map(a,b));
+ANDROID COMMAND 160 if(!hit||g_ui->unit_hidden_by_fog(hit))action=0;
+ANDROID COMMAND 161 }
+ANDROID COMMAND 162 if(action==3 && touch_attack_move)openbw_touch_attack();
+ANDROID COMMAND 163 int button=(action==1 || (action==3 && !touch_attack_move))?3:1;
+ANDROID COMMAND 164 openbw_mouse_move(a,b);
+ANDROID COMMAND 165 openbw_mouse_button(1,button,a,b,c?2:1);
+ANDROID COMMAND 166 openbw_mouse_button(0,button,a,b,c?2:1);
+ANDROID COMMAND 167 break;
+ANDROID COMMAND 168 }
+ANDROID COMMAND 169 case 22:touch_radius=std::max(0,std::min(40,a));
+ANDROID COMMAND 170 touch_attack_move=b!=0;
+ANDROID COMMAND 171 touch_ground_orders=c!=0;
+ANDROID COMMAND 172 break;
+ANDROID COMMAND 173 case 23:nearby_defenders=a!=0;
+ANDROID COMMAND 174 if(g_campaign&&!g_campaign->use_map_settings&&g_campaign->base_defence_enabled!=nearby_defenders){
+ANDROID COMMAND 175 g_campaign->base_defence_enabled=nearby_defenders;
+ANDROID COMMAND 176 if(!nearby_defenders)g_campaign->defence_alerts={
+ANDROID COMMAND 177 }
+ANDROID COMMAND 178 ;
+ANDROID COMMAND 179 if(g_ui->st.current_frame)g_ui->rep_on=false;
+ANDROID COMMAND 180 else native_replay::begin();
+ANDROID COMMAND 181 }
+ANDROID COMMAND 182 break;
+ANDROID COMMAND 183 case 26:if(g_ui)g_ui->host_controls_edge_scroll=a!=0;
+ANDROID COMMAND 184 break;
+ANDROID COMMAND 185 case 27:case 28:break;
+ANDROID COMMAND 186 case 29:if(g_ui)g_ui->set_test_invincible(a!=0);
+ANDROID COMMAND 187 break;
+ANDROID COMMAND 188 case 30:if(g_ui)g_ui->set_test_unlimited_supply(a!=0);
+ANDROID COMMAND 189 break;
+ANDROID COMMAND 190 case 25:if(g_ui && !g_ui->paused && !g_ui->campaign_control_lock && a>=0 && a<10){
+ANDROID COMMAND 191 g_ui->clear_pending();
+ANDROID COMMAND 192 if(b)g_ui->assign_group(a);
+ANDROID COMMAND 193 else g_ui->recall_group(a);
+ANDROID COMMAND 194 }
+ANDROID COMMAND 195 break;
+ANDROID COMMAND 196 case 24:if(g_ui){
+ANDROID COMMAND 197 g_ui->sync_selection();
+ANDROID COMMAND 198 g_ui->cmds.unload(uint32_t(a));
+ANDROID COMMAND 199 }
+ANDROID COMMAND 200 break;
+ANDROID COMMAND 201 case 5:openbw_touch_cancel();
+ANDROID COMMAND 202 break;
+ANDROID COMMAND 203 case 6:openbw_set_paused(a);
+ANDROID COMMAND 204 break;
+ANDROID COMMAND 205 case 7:openbw_cancel(a);
+ANDROID COMMAND 206 break;
+ANDROID COMMAND 207 case 8:openbw_set_minimap_terrain(a);
+ANDROID COMMAND 208 break;
+ANDROID COMMAND 209 case 9:openbw_test_money();
+ANDROID COMMAND 210 break;
+ANDROID COMMAND 211 case 10:openbw_test_instant(a);
+ANDROID COMMAND 212 break;
+ANDROID COMMAND 213 case 11:openbw_reveal_map();
+ANDROID COMMAND 214 break;
+ANDROID COMMAND 215 case 12:openbw_resign();
+ANDROID COMMAND 216 break;
+ANDROID COMMAND 217 case 13:openbw_debug_outcome(a);
+ANDROID COMMAND 218 break;
+ANDROID COMMAND 219 case 14:openbw_debug_select(a,b);
+ANDROID COMMAND 220 break;
+ANDROID COMMAND 221 case 15:openbw_debug_set_life(a,b,c);
+ANDROID COMMAND 222 break;
+ANDROID COMMAND 223 case 16:openbw_debug_kill(a);
+ANDROID COMMAND 224 break;
+ANDROID COMMAND 225 case 17:openbw_debug_resources(a,b);
+ANDROID COMMAND 226 break;
+ANDROID COMMAND 227 case 18:openbw_debug_warp(a,b,c);
+ANDROID COMMAND 228 break;
+ANDROID COMMAND 229 case 19:openbw_set_order_lines(a);
+ANDROID COMMAND 230 break;
+ANDROID COMMAND 231 case 21:if(g_ui){
+ANDROID COMMAND 232 g_ui->hud_bottom_inset=std::max(0,a);
+ANDROID COMMAND 233 g_ui->clamp_viewport();
+ANDROID COMMAND 234 if(g_campaign&&(g_ui->game_st.eud_enabled95||g_campaign->scenario_camera_recording111())&&g_campaign->eud95_camera_baseline_valid)g_campaign->eud95_note_camera95();
+ANDROID COMMAND 235 }
+ANDROID COMMAND 236 break;
+ANDROID COMMAND 237 case 20:custom_bot_slot=std::max(-1,std::min(7,a));
+ANDROID COMMAND 238 custom_ai_race=std::max(0,std::min(2,b));
+ANDROID COMMAND 239 g_terran_ai_level=bwgame::clamp_ai_difficulty112(c);
+ANDROID COMMAND 240 g_skirmish_expansion=d!=1;
+ANDROID COMMAND 241 break;
+ANDROID COMMAND 242 }
+ANDROID COMMAND 243 }
+JNI JAVA GpuPresenter132.nativeClose(long) -> void
+JNI JAVA GpuPresenter132.nativeFrameGpu(int, double) -> boolean
+JNI JAVA GpuPresenter132.nativeMakeCurrent(long) -> void
+JNI JAVA GpuPresenter132.nativeOpen(Surface) -> long
+JNI JAVA GpuPresenter132.nativePresent(long, float[], boolean, int, int, boolean, boolean) -> void
+JNI JAVA GpuPresenter132.nativeReleaseWorld(long) -> void
+JNI JAVA GpuPresenter132.nativeRendererError() -> String
+JNI JAVA GpuPresenter132.nativeTexture(long) -> int
+JNI JAVA GpuPresenter132.nativeTrimHdResources(long) -> void
+JNI JAVA Hd2Movie.nativeClose(long) -> void
+JNI JAVA Hd2Movie.nativeFrame(long, long, Bitmap) -> void
+JNI JAVA Hd2Movie.nativeInfo(long) -> int[]
+JNI JAVA Hd2Movie.nativeOpen(String) -> long
+JNI JAVA NativeArchive.extract(String[], String, long, long, int, Callback) -> int
+JNI JAVA NativeBridge.archiveText(String) -> byte[]
+JNI JAVA NativeBridge.asset(int, String) -> byte[]
+JNI JAVA NativeBridge.audio(boolean, float, float) -> void
+JNI JAVA NativeBridge.campaignEffect(int) -> void
+JNI JAVA NativeBridge.campaignSound(int) -> int
+JNI JAVA NativeBridge.cargoWire(Bitmap, int) -> void
+JNI JAVA NativeBridge.chk() -> byte[]
+JNI JAVA NativeBridge.close() -> void
+JNI JAVA NativeBridge.command(int, int, int, int, int) -> void
+JNI JAVA NativeBridge.configuredInit(int, int[], int[], int, boolean, boolean, boolean, int[], boolean, boolean, boolean, int[], byte[][], int, int, int, int, boolean) -> long[]
+JNI JAVA NativeBridge.cursor(Bitmap) -> boolean
+JNI JAVA NativeBridge.endGame() -> void
+JNI JAVA NativeBridge.eudChat(byte[]) -> void
+JNI JAVA NativeBridge.frame(Bitmap, int, double) -> void
+JNI JAVA NativeBridge.graphicsMemoryStats136() -> long[]
+JNI JAVA NativeBridge.hd2SpriteIds() -> int[]
+JNI JAVA NativeBridge.importRemasteredData(String, String, RemasteredPack.Progress) -> int
+JNI JAVA NativeBridge.init(int, int, int, int) -> void
+JNI JAVA NativeBridge.mapScenario(String) -> byte[]
+JNI JAVA NativeBridge.minimap(Bitmap) -> void
+JNI JAVA NativeBridge.mix(short[], int) -> void
+JNI JAVA NativeBridge.movieClose(int) -> void
+JNI JAVA NativeBridge.movieFrame(int, double, boolean, Bitmap) -> void
+JNI JAVA NativeBridge.movieOpen(byte[], boolean) -> int[]
+JNI JAVA NativeBridge.movieOpenAsset(int, String, boolean) -> int[]
+JNI JAVA NativeBridge.multiplayerApply(byte[], byte[]) -> void
+JNI JAVA NativeBridge.multiplayerApplyAll(byte[][]) -> void
+JNI JAVA NativeBridge.multiplayerCollect() -> byte[]
+JNI JAVA NativeBridge.multiplayerHash() -> long
+JNI JAVA NativeBridge.multiplayerInit(int, int, int, int, int, boolean) -> long[]
+JNI JAVA NativeBridge.multiplayerPeerLeft() -> void
+JNI JAVA NativeBridge.multiplayerRestore(byte[]) -> void
+JNI JAVA NativeBridge.multiplayerSave() -> byte[]
+JNI JAVA NativeBridge.multiplayerStep() -> void
+JNI JAVA NativeBridge.open(int, String) -> void
+JNI JAVA NativeBridge.patchData119(String) -> byte[]
+JNI JAVA NativeBridge.playing(int) -> boolean
+JNI JAVA NativeBridge.rawText(int) -> byte[]
+JNI JAVA NativeBridge.replay() -> byte[]
+JNI JAVA NativeBridge.replayCancelSeek() -> void
+JNI JAVA NativeBridge.replayInfo(byte[]) -> byte[]
+JNI JAVA NativeBridge.replayOpen(byte[]) -> void
+JNI JAVA NativeBridge.replayScenario(byte[]) -> byte[]
+JNI JAVA NativeBridge.replaySeek(int) -> void
+JNI JAVA NativeBridge.resize(int, int, double) -> void
+JNI JAVA NativeBridge.restoreState(byte[]) -> void
+JNI JAVA NativeBridge.saveState() -> byte[]
+JNI JAVA NativeBridge.scoreSound(byte[], byte[], int) -> int
+JNI JAVA NativeBridge.scrApplyTurn200(int, byte[], byte[]) -> void
+JNI JAVA NativeBridge.scrApplyTurn201(int, byte[][]) -> void
+JNI JAVA NativeBridge.scrApplyTurn202(int, byte[][], int[], int[]) -> void
+JNI JAVA NativeBridge.scrInit200(String, int, int[], long) -> int[]
+JNI JAVA NativeBridge.scrInit201(String, int, int[], int[], int[], int[], int[], int, int, int, long) -> int[]
+JNI JAVA NativeBridge.scrLocalTurn200(int, int) -> byte[]
+JNI JAVA NativeBridge.seekSound(int, int) -> void
+JNI JAVA NativeBridge.setCampaignAudioBinding193(int) -> void
+JNI JAVA NativeBridge.setContentLanguages149(String, String[], String[], String[]) -> void
+JNI JAVA NativeBridge.setGraphicsMemoryProfile(int) -> void
+JNI JAVA NativeBridge.setHd2Sprites(String, boolean) -> int
+JNI JAVA NativeBridge.setHd2StructureSkin(String, boolean, String, int) -> int
+JNI JAVA NativeBridge.setRemasteredBloom204(boolean) -> void
+JNI JAVA NativeBridge.setRemasteredEffects(boolean) -> void
+JNI JAVA NativeBridge.sound(byte[], int, boolean) -> int
+JNI JAVA NativeBridge.soundPosition(int) -> double
+JNI JAVA NativeBridge.step() -> void
+JNI JAVA NativeBridge.trimGraphicsMemory() -> void
+JNI JAVA NativeBridge.validateHd2Sprites(String) -> int
+JNI JAVA NativeBridge.value(int, int) -> int
+JNI JAVA NativeBridge.wire(Bitmap, int) -> void
+JNI JAVA NativeCampaign.playCapturedEffect197(int, byte[]) -> void
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeClose(JNIEnv*, jclass, jlong) -> void
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeFrameGpu(JNIEnv*, jclass, jint, jdouble) -> jboolean
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeMakeCurrent(JNIEnv*, jclass, jlong) -> void
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeOpen(JNIEnv*, jclass, jobject) -> jlong
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativePresent(JNIEnv*, jclass, jlong, jfloatArray, jboolean, jint, jint, jboolean, jboolean) -> void
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeReleaseWorld(JNIEnv*, jclass, jlong) -> void
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeRendererError(JNIEnv*, jclass) -> jstring
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeTexture(JNIEnv*, jclass, jlong) -> jint
+JNI NATIVE Java_org_openbw_androidtest_GpuPresenter132_nativeTrimHdResources(JNIEnv*, jclass, jlong) -> void
+JNI NATIVE Java_org_openbw_androidtest_Hd2Movie_nativeClose(JNIEnv*, jclass, jlong) -> void
+JNI NATIVE Java_org_openbw_androidtest_Hd2Movie_nativeFrame(JNIEnv*, jclass, jlong, jlong, jobject) -> void
+JNI NATIVE Java_org_openbw_androidtest_Hd2Movie_nativeInfo(JNIEnv*, jclass, jlong) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_Hd2Movie_nativeOpen(JNIEnv*, jclass, jstring) -> jlong
+JNI NATIVE Java_org_openbw_androidtest_NativeArchive_extract(JNIEnv*, jclass, jobjectArray, jstring, jlong, jlong, jint, jobject) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_archiveText(JNIEnv*, jclass, jstring) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_asset(JNIEnv*, jclass, jint, jstring) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_audio(JNIEnv*, jclass, jboolean, jfloat, jfloat) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_campaignEffect(JNIEnv*, jclass, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_campaignSound(JNIEnv*, jclass, jint) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_cargoWire(JNIEnv*, jclass, jobject, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_chk(JNIEnv*, jclass) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_close(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_command(JNIEnv*, jclass, jint, jint, jint, jint, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_configuredInit(JNIEnv*, jclass, jint, jintArray, jintArray, jint, jboolean, jboolean, jboolean, jintArray, jboolean, jboolean, jboolean, jintArray, jobjectArray, jint, jint, jint, jint, jboolean) -> jlongArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_cursor(JNIEnv*, jclass, jobject) -> jboolean
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_endGame(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_eudChat(JNIEnv*, jclass, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_frame(JNIEnv*, jclass, jobject, jint, jdouble) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_graphicsMemoryStats136(JNIEnv*, jclass) -> jlongArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_hd2SpriteIds(JNIEnv*, jclass) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_importRemasteredData(JNIEnv*, jclass, jstring, jstring, jobject) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_init(JNIEnv*, jclass, jint, jint, jint, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_mapScenario(JNIEnv*, jclass, jstring) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_minimap(JNIEnv*, jclass, jobject) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_mix(JNIEnv*, jclass, jshortArray, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_movieClose(JNIEnv*, jclass, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_movieFrame(JNIEnv*, jclass, jint, jdouble, jboolean, jobject) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_movieOpen(JNIEnv*, jclass, jbyteArray, jboolean) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_movieOpenAsset(JNIEnv*, jclass, jint, jstring, jboolean) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerApply(JNIEnv*, jclass, jbyteArray, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerApplyAll(JNIEnv*, jclass, jobjectArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerCollect(JNIEnv*, jclass) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerHash(JNIEnv*, jclass) -> jlong
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerInit(JNIEnv*, jclass, jint, jint, jint, jint, jint, jboolean) -> jlongArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerPeerLeft(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerRestore(JNIEnv*, jclass, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerSave(JNIEnv*, jclass) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_multiplayerStep(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_open(JNIEnv*, jclass, jint, jstring) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_patchData119(JNIEnv*, jclass, jstring) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_playing(JNIEnv*, jclass, jint) -> jboolean
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_rawText(JNIEnv*, jclass, jint) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replay(JNIEnv*, jclass) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replayCancelSeek(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replayInfo(JNIEnv*, jclass, jbyteArray) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replayOpen(JNIEnv*, jclass, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replayScenario(JNIEnv*, jclass, jbyteArray) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_replaySeek(JNIEnv*, jclass, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_resize(JNIEnv*, jclass, jint, jint, jdouble) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_restoreState(JNIEnv*, jclass, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_saveState(JNIEnv*, jclass) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scoreSound(JNIEnv*, jclass, jbyteArray, jbyteArray, jint) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn200(JNIEnv*, jclass, jint, jbyteArray, jbyteArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn201(JNIEnv*, jclass, jint, jobjectArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrApplyTurn202(JNIEnv*, jclass, jint, jobjectArray, jintArray, jintArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrInit200(JNIEnv*, jclass, jstring, jint, jintArray, jlong) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrInit201(JNIEnv*, jclass, jstring, jint, jintArray, jintArray, jintArray, jintArray, jintArray, jint, jint, jint, jlong) -> jintArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_scrLocalTurn200(JNIEnv*, jclass, jint, jint) -> jbyteArray
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_seekSound(JNIEnv*, jclass, jint, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setCampaignAudioBinding193(JNIEnv*, jclass, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setContentLanguages149(JNIEnv*, jclass, jstring, jobjectArray, jobjectArray, jobjectArray) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setGraphicsMemoryProfile(JNIEnv*, jclass, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setHd2Sprites(JNIEnv*, jclass, jstring, jboolean) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setHd2StructureSkin(JNIEnv*, jclass, jstring, jboolean, jstring, jint) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setRemasteredBloom204(JNIEnv*, jclass, jboolean) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_setRemasteredEffects(JNIEnv*, jclass, jboolean) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_sound(JNIEnv*, jclass, jbyteArray, jint, jboolean) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_soundPosition(JNIEnv*, jclass, jint) -> jdouble
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_step(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_text(JNIEnv*, jclass, jint) -> jstring
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_trimGraphicsMemory(JNIEnv*, jclass) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_validateHd2Sprites(JNIEnv*, jclass, jstring) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_value(JNIEnv*, jclass, jint, jint) -> jint
+JNI NATIVE Java_org_openbw_androidtest_NativeBridge_wire(JNIEnv*, jclass, jobject, jint) -> void
+JNI NATIVE Java_org_openbw_androidtest_NativeCampaign_playCapturedEffect197(JNIEnv*, jclass, jint, jbyteArray) -> void
+REPLAY COMMAND 000 static void walk_validated_actions197(const Parsed& p, const bwgame::a_vector<uint8_t>& actions, Block block, Command command) {
+REPLAY COMMAND 001 std::array<int,256> owners;
+REPLAY COMMAND 002 owners.fill(-1);
+REPLAY COMMAND 003 for(int slot=0;
+REPLAY COMMAND 004 slot<12;
+REPLAY COMMAND 005 slot++) {
+REPLAY COMMAND 006 uint32_t id=u32(p.header.data()+161+slot*36+4);
+REPLAY COMMAND 007 if(slot<8&&id<owners.size()&&owners[id]<0)owners[id]=slot;
+REPLAY COMMAND 008 bool active=p.controllers[slot]==bwgame::player_t::controller_occupied||p.controllers[slot]==bwgame::player_t::controller_computer_game;
+REPLAY COMMAND 009 if(active&&slot>=8)need(p.use_map_settings, );
+REPLAY COMMAND 010 if(active&&slot<8)need(id<owners.size()&&owners[id]==slot&& (p.races[slot]<3||(p.use_map_settings&&p.races[slot]==3)), );
+REPLAY COMMAND 011 }
+REPLAY COMMAND 012 for(size_t frameAt=0;
+REPLAY COMMAND 013 frameAt<actions.size();
+REPLAY COMMAND 014 ) {
+REPLAY COMMAND 015 need(actions.size()-frameAt>=5, );
+REPLAY COMMAND 016 need(u32(actions.data()+frameAt)<=unsigned(p.frames), );
+REPLAY COMMAND 017 size_t at=frameAt+5,end=at+actions[frameAt+4];
+REPLAY COMMAND 018 need(end<=actions.size(), );
+REPLAY COMMAND 019 block(frameAt);
+REPLAY COMMAND 020 while(at<end) {
+REPLAY COMMAND 021 const size_t command_start=at;
+REPLAY COMMAND 022 need(end-at>=2, );
+REPLAY COMMAND 023 int owner=owners[actions[at++]];
+REPLAY COMMAND 024 unsigned op=actions[at++];
+REPLAY COMMAND 025 need(owner>=0&&owner<8&&(p.controllers[owner]==bwgame::player_t::controller_occupied||p.controllers[owner]==bwgame::player_t::controller_computer_game), );
+REPLAY COMMAND 026 auto bytes=[&](size_t count){
+REPLAY COMMAND 027 need(count<=end-at, );
+REPLAY COMMAND 028 const uint8_t* data=actions.data()+at;
+REPLAY COMMAND 029 at+=count;
+REPLAY COMMAND 030 return data;
+REPLAY COMMAND 031 }
+REPLAY COMMAND 032 ;
+REPLAY COMMAND 033 auto word=[](const uint8_t* data){
+REPLAY COMMAND 034 return unsigned(data[0])|(unsigned(data[1])<<8);
+REPLAY COMMAND 035 }
+REPLAY COMMAND 036 ;
+REPLAY COMMAND 037 auto unitType=[&](unsigned type,bool nullable=false){
+REPLAY COMMAND 038 need(type<unsigned(bwgame::UnitTypes::None)||(nullable&&type==unsigned(bwgame::UnitTypes::None)), );
+REPLAY COMMAND 039 }
+REPLAY COMMAND 040 ;
+REPLAY COMMAND 041 auto orderType=[&](unsigned type){
+REPLAY COMMAND 042 need(type<unsigned(bwgame::Orders::None), );
+REPLAY COMMAND 043 }
+REPLAY COMMAND 044 ;
+REPLAY COMMAND 045 auto extendedId=[&](const uint8_t* d){
+REPLAY COMMAND 046 uint32_t raw=u32(d);
+REPLAY COMMAND 047 need(raw<=0x7fffffffu&&(raw&4095)<=3400, );
+REPLAY COMMAND 048 }
+REPLAY COMMAND 049 ;
+REPLAY COMMAND 050 if(op>=96&&op<=101)need(p.remastered159, );
+REPLAY COMMAND 051 auto modernId=[&](const uint8_t* d){
+REPLAY COMMAND 052 uint32_t tag=u32(d);
+REPLAY COMMAND 053 if(tag&&tag!=65535u){
+REPLAY COMMAND 054 unsigned slot=tag&(p.expanded159?8191u:2047u);
+REPLAY COMMAND 055 need(slot&&slot<=(p.expanded159?3400u:1700u), );
+REPLAY COMMAND 056 }
+REPLAY COMMAND 057 }
+REPLAY COMMAND 058 ;
+REPLAY COMMAND 059 if((op>=200&&op<=209)||op==211||op==212||op==213||op==214||op==215||op==216)need(p.rules.present, );
+REPLAY COMMAND 060 if((op>=206&&op<=209)||op==211||op==212||op==213||op==214||op==215)need(p.use_map_settings, );
+REPLAY COMMAND 061 switch(op) {
+REPLAY COMMAND 062 case 99:case 100:case 101:{
+REPLAY COMMAND 063 unsigned count=bytes(1)[0];
+REPLAY COMMAND 064 need(count<=12, );
+REPLAY COMMAND 065 for(unsigned i=0;
+REPLAY COMMAND 066 i<count;
+REPLAY COMMAND 067 i++)modernId(bytes(4));
+REPLAY COMMAND 068 break;
+REPLAY COMMAND 069 }
+REPLAY COMMAND 070 case 96:{
+REPLAY COMMAND 071 auto d=bytes(11);
+REPLAY COMMAND 072 modernId(d+4);
+REPLAY COMMAND 073 unitType(word(d+8),true);
+REPLAY COMMAND 074 need(d[10]<=1, );
+REPLAY COMMAND 075 break;
+REPLAY COMMAND 076 }
+REPLAY COMMAND 077 case 97:{
+REPLAY COMMAND 078 auto d=bytes(12);
+REPLAY COMMAND 079 modernId(d+4);
+REPLAY COMMAND 080 unitType(word(d+8),true);
+REPLAY COMMAND 081 orderType(d[10]);
+REPLAY COMMAND 082 need(d[11]<=1, );
+REPLAY COMMAND 083 break;
+REPLAY COMMAND 084 }
+REPLAY COMMAND 085 case 98:modernId(bytes(4));
+REPLAY COMMAND 086 break;
+REPLAY COMMAND 087 case 217:{
+REPLAY COMMAND 088 need(p.rules.present&&p.rules.engine>=221&&!p.rules.network&&!p.rules.observer159 &&owner==p.rules.player&&p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 089 const auto* tag=bytes(4);
+REPLAY COMMAND 090 extendedId(tag);
+REPLAY COMMAND 091 const unsigned slot=u32(tag)&4095u;
+REPLAY COMMAND 092 need(slot&&slot<=(p.rules.extended?3400u:1700u), );
+REPLAY COMMAND 093 break;
+REPLAY COMMAND 094 }
+REPLAY COMMAND 095 case 216:need(!p.rules.network&&p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 096 break;
+REPLAY COMMAND 097 case 200:case 201:case 202:{
+REPLAY COMMAND 098 unsigned count=bytes(1)[0];
+REPLAY COMMAND 099 need(count<=12, );
+REPLAY COMMAND 100 for(unsigned i=0;
+REPLAY COMMAND 101 i<count;
+REPLAY COMMAND 102 i++)extendedId(bytes(4));
+REPLAY COMMAND 103 break;
+REPLAY COMMAND 104 }
+REPLAY COMMAND 105 case 203:{
+REPLAY COMMAND 106 auto d=bytes(11);
+REPLAY COMMAND 107 extendedId(d+4);
+REPLAY COMMAND 108 unitType(word(d+8),true);
+REPLAY COMMAND 109 need(d[10]<=1, );
+REPLAY COMMAND 110 break;
+REPLAY COMMAND 111 }
+REPLAY COMMAND 112 case 204:{
+REPLAY COMMAND 113 auto d=bytes(12);
+REPLAY COMMAND 114 extendedId(d+4);
+REPLAY COMMAND 115 unitType(word(d+8),true);
+REPLAY COMMAND 116 orderType(d[10]);
+REPLAY COMMAND 117 need(d[11]<=1, );
+REPLAY COMMAND 118 break;
+REPLAY COMMAND 119 }
+REPLAY COMMAND 120 case 205:extendedId(bytes(4));
+REPLAY COMMAND 121 break;
+REPLAY COMMAND 122 case 215:need(bytes(5)[4]<=45, );
+REPLAY COMMAND 123 need(p.rules.network&&p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 124 break;
+REPLAY COMMAND 125 case 206:need(bytes(2)[1]<=1, );
+REPLAY COMMAND 126 break;
+REPLAY COMMAND 127 case 207:bytes(4);
+REPLAY COMMAND 128 break;
+REPLAY COMMAND 129 case 208:bytes(1);
+REPLAY COMMAND 130 break;
+REPLAY COMMAND 131 case 209:break;
+REPLAY COMMAND 132 case 213:{
+REPLAY COMMAND 133 const auto* d=bytes(5);
+REPLAY COMMAND 134 need(bwgame::eud_mouse105::valid_event(d[0],word(d+1),word(d+3)), );
+REPLAY COMMAND 135 need(p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 136 break;
+REPLAY COMMAND 137 }
+REPLAY COMMAND 138 case 212:{
+REPLAY COMMAND 139 unsigned mode=bytes(1)[0];
+REPLAY COMMAND 140 need(mode<=4, );
+REPLAY COMMAND 141 need(p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 142 need(!mode||(p.rules.network?mode>=2:mode==1), );
+REPLAY COMMAND 143 break;
+REPLAY COMMAND 144 }
+REPLAY COMMAND 145 case 214:{
+REPLAY COMMAND 146 auto d=bytes(2);
+REPLAY COMMAND 147 need(d[0]>=2&&d[0]<=4&&p.rules.network, );
+REPLAY COMMAND 148 need(p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 149 break;
+REPLAY COMMAND 150 }
+REPLAY COMMAND 151 case 211:{
+REPLAY COMMAND 152 unsigned size=bytes(1)[0];
+REPLAY COMMAND 153 need(size&&size<=180, );
+REPLAY COMMAND 154 const auto* data=bytes(size);
+REPLAY COMMAND 155 need(bwgame::valid_eud_chat96(data,size), );
+REPLAY COMMAND 156 need(p.controllers[owner]==bwgame::player_t::controller_occupied, );
+REPLAY COMMAND 157 break;
+REPLAY COMMAND 158 }
+REPLAY COMMAND 159 case 9:case 10:case 11:{
+REPLAY COMMAND 160 unsigned count=bytes(1)[0];
+REPLAY COMMAND 161 need(count<=12, );
+REPLAY COMMAND 162 bytes(count*2);
+REPLAY COMMAND 163 break;
+REPLAY COMMAND 164 }
+REPLAY COMMAND 165 case 12:{
+REPLAY COMMAND 166 auto d=bytes(7);
+REPLAY COMMAND 167 orderType(d[0]);
+REPLAY COMMAND 168 unitType(word(d+5));
+REPLAY COMMAND 169 break;
+REPLAY COMMAND 170 }
+REPLAY COMMAND 171 case 13:bytes(2);
+REPLAY COMMAND 172 break;
+REPLAY COMMAND 173 case 14:bytes(4);
+REPLAY COMMAND 174 break;
+REPLAY COMMAND 175 case 19:{
+REPLAY COMMAND 176 auto d=bytes(2);
+REPLAY COMMAND 177 need(d[0]<=2&&d[1]<10, );
+REPLAY COMMAND 178 break;
+REPLAY COMMAND 179 }
+REPLAY COMMAND 180 case 20:{
+REPLAY COMMAND 181 auto d=bytes(9);
+REPLAY COMMAND 182 unitType(word(d+6),true);
+REPLAY COMMAND 183 need(d[8]<=1, );
+REPLAY COMMAND 184 break;
+REPLAY COMMAND 185 }
+REPLAY COMMAND 186 case 21:{
+REPLAY COMMAND 187 auto d=bytes(10);
+REPLAY COMMAND 188 unitType(word(d+6),true);
+REPLAY COMMAND 189 orderType(d[8]);
+REPLAY COMMAND 190 need(d[9]<=1, );
+REPLAY COMMAND 191 break;
+REPLAY COMMAND 192 }
+REPLAY COMMAND 193 case 16:case 17:case 24:case 25:case 27:case 28:case 39:case 42:case 46:case 49:case 51:case 52:case 54:case 90:break;
+REPLAY COMMAND 194 case 26:case 30:case 37:case 38:case 40:case 43:case 44:need(bytes(1)[0]<=1, );
+REPLAY COMMAND 195 break;
+REPLAY COMMAND 196 case 31:case 35:case 53:unitType(word(bytes(2)));
+REPLAY COMMAND 197 break;
+REPLAY COMMAND 198 case 32:{
+REPLAY COMMAND 199 unsigned slot=word(bytes(2));
+REPLAY COMMAND 200 need(slot<5||slot==254, );
+REPLAY COMMAND 201 break;
+REPLAY COMMAND 202 }
+REPLAY COMMAND 203 case 33:case 34:case 45:case 87:bytes(1);
+REPLAY COMMAND 204 break;
+REPLAY COMMAND 205 case 41:bytes(2);
+REPLAY COMMAND 206 break;
+REPLAY COMMAND 207 case 47:case 88:bytes(4);
+REPLAY COMMAND 208 break;
+REPLAY COMMAND 209 case 48:need(bytes(1)[0]<unsigned(bwgame::TechTypes::None), );
+REPLAY COMMAND 210 break;
+REPLAY COMMAND 211 case 50:need(bytes(1)[0]<unsigned(bwgame::UpgradeTypes::None), );
+REPLAY COMMAND 212 break;
+REPLAY COMMAND 213 case 92:bytes(81);
+REPLAY COMMAND 214 break;
+REPLAY COMMAND 215 case 18:case 210:throw std::runtime_error( );
+REPLAY COMMAND 216 default:throw std::runtime_error( );
+REPLAY COMMAND 217 }
+REPLAY COMMAND 218 command(command_start,at);
+REPLAY COMMAND 219 }
+REPLAY COMMAND 220 frameAt=end;
+REPLAY COMMAND 221 }
+REPLAY COMMAND 222 }
+REPLAY constexpr uint32_t ENGINE=221;
+REPLAY constexpr uint64_t MAGIC=0x3130505244445453ull;
+REPLAY need(engine==ENGINE||engine==217||engine==207||engine==200||engine==198||engine==197||engine==196||engine==195||engine==194||engine==193||engine==174||engine==171||engine==169||engine==168||engine==161||engine==160, );
+SAVE 0000 #pragma once #include <unordered_map> #include <unordered_set> #include <type_traits> #include <limits> namespace native_save {
+SAVE 0001 using namespace bwgame;
+SAVE 0002 constexpr size_t MAX_BYTES=64*1024*1024;
+SAVE 0003 inline void check(bool v,const char* why= ) {
+SAVE 0004 if(!v)throw std::runtime_error(why);
+SAVE 0005 }
+SAVE 0006 inline uint64_t hash_bytes(const void* data,size_t n,uint64_t h=14695981039346656037ull) {
+SAVE 0007 auto p=static_cast<const uint8_t*>(data);
+SAVE 0008 while(n--) {
+SAVE 0009 h^=*p++;
+SAVE 0010 h*=1099511628211ull;
+SAVE 0011 }
+SAVE 0012 return h;
+SAVE 0013 }
+SAVE 0014 template<class C> uint64_t hash(const C& v,uint64_t h=14695981039346656037ull) {
+SAVE 0015 return hash_bytes(v.data(),v.size()*sizeof(v[0]),h);
+SAVE 0016 }
+SAVE 0017 struct HostState {
+SAVE 0018 int bot_slot=-1;
+SAVE 0019 bool bot_enabled=false;
+SAVE 0020 unsigned bot_frame=0;
+SAVE 0021 std::array<std::vector<uint8_t>,4> turns;
+SAVE 0022 }
+SAVE 0023 ;
+SAVE 0024 template<class T> struct Table {
+SAVE 0025 std::vector<const T*> items{
+SAVE 0026 nullptr}
+SAVE 0027 ;
+SAVE 0028 std::unordered_map<const T*,uint64_t> ids;
+SAVE 0029 void add(const T* p) {
+SAVE 0030 ids.emplace(p,items.size());
+SAVE 0031 items.push_back(p);
+SAVE 0032 }
+SAVE 0033 uint64_t id(const T* p) {
+SAVE 0034 if(!p)return 0;
+SAVE 0035 auto i=ids.find(p);
+SAVE 0036 check(i!=ids.end(), );
+SAVE 0037 return i->second;
+SAVE 0038 }
+SAVE 0039 }
+SAVE 0040 ;
+SAVE 0041 struct Codec {
+SAVE 0042 uint64_t version=36;
+SAVE 0043 bool reading;
+SAVE 0044 std::vector<uint8_t>& bytes;
+SAVE 0045 size_t pos=0;
+SAVE 0046 state& st;
+SAVE 0047 std::array<uint8_t,999> image_palette_baseline104{
+SAVE 0048 }
+SAVE 0049 ;
+SAVE 0050 bool image_palette_ready104=false;
+SAVE 0051 template<class C> void set_image_palette_baseline104(const C& types) {
+SAVE 0052 check(types.size()==image_palette_baseline104.size(), );
+SAVE 0053 for(size_t i=0;
+SAVE 0054 i<types.size();
+SAVE 0055 ++i)image_palette_baseline104[i]=uint8_t(types[i].color_shift);
+SAVE 0056 image_palette_ready104=true;
+SAVE 0057 }
+SAVE 0058 std::array<uint32_t,228> unit_layout_flags{
+SAVE 0059 }
+SAVE 0060 ;
+SAVE 0061 bool unit_layout_ready=false;
+SAVE 0062 template<class C> void set_unit_layout_baseline(const C& types) {
+SAVE 0063 check(types.size()==unit_layout_flags.size(), );
+SAVE 0064 for(size_t i=0;
+SAVE 0065 i<types.size();
+SAVE 0066 ++i)unit_layout_flags[i]=uint32_t(types[i].flags);
+SAVE 0067 unit_layout_ready=true;
+SAVE 0068 }
+SAVE 0069 uint32_t saved_unit_layout_flags(const unit_type_t* type) const {
+SAVE 0070 if(!reading||!st.game->eud_enabled95)return uint32_t(type->flags);
+SAVE 0071 const unsigned index=unsigned(type->id);
+SAVE 0072 check(unit_layout_ready&&index<unit_layout_flags.size(), );
+SAVE 0073 auto found=st.eud95.dat_overrides.find(0x664080u+index*4u);
+SAVE 0074 return found==st.eud95.dat_overrides.end()?unit_layout_flags[index]:found->second;
+SAVE 0075 }
+SAVE 0076 Codec(bool r,std::vector<uint8_t>& b,state& s):reading(r),bytes(b),st(s) {
+SAVE 0077 }
+SAVE 0078 template<class T> std::enable_if_t<std::is_integral<T>::value> io(T& v) {
+SAVE 0079 if(reading) {
+SAVE 0080 check(pos+8<=bytes.size(), );
+SAVE 0081 uint64_t n=0;
+SAVE 0082 for(int k=0;
+SAVE 0083 k<8;
+SAVE 0084 k++)n|=uint64_t(bytes[pos++])<<(8*k);
+SAVE 0085 if constexpr(std::is_signed<T>::value) {
+SAVE 0086 int64_t z=static_cast<int64_t>(n);
+SAVE 0087 check(z>=std::numeric_limits<T>::min()&&z<=std::numeric_limits<T>::max());
+SAVE 0088 v=T(z);
+SAVE 0089 }
+SAVE 0090 else {
+SAVE 0091 check(n<=uint64_t(std::numeric_limits<T>::max()));
+SAVE 0092 v=T(n);
+SAVE 0093 }
+SAVE 0094 }
+SAVE 0095 else {
+SAVE 0096 check(bytes.size()+8<=MAX_BYTES, );
+SAVE 0097 uint64_t n=uint64_t(v);
+SAVE 0098 for(int k=0;
+SAVE 0099 k<8;
+SAVE 0100 k++)bytes.push_back(uint8_t(n>>(8*k)));
+SAVE 0101 }
+SAVE 0102 }
+SAVE 0103 template<class T> std::enable_if_t<std::is_enum<T>::value> io(T& v) {
+SAVE 0104 int n=int(v);
+SAVE 0105 io(n);
+SAVE 0106 if(reading)v=T(n);
+SAVE 0107 }
+SAVE 0108 std::vector<uint32_t*> legacy_ids;
+SAVE 0109 uint32_t migrate_id(uint32_t raw) {
+SAVE 0110 check(raw<=65535, );
+SAVE 0111 classic_unit_id old{
+SAVE 0112 uint16_t(raw)}
+SAVE 0113 ;
+SAVE 0114 if(!old.index())return 0;
+SAVE 0115 check(old.index()<=1700, );
+SAVE 0116 auto* u=st.units_container.try_get(old.index()-1);
+SAVE 0117 if(!u||(u->unit_id_generation&31)!=old.generation())return 0;
+SAVE 0118 return unit_id(old.index(),u->unit_id_generation&((1u<<unit_id::generation_bits)-1)).raw_value;
+SAVE 0119 }
+SAVE 0120 void migrate_ids(){
+SAVE 0121 if(reading&&version<=5){
+SAVE 0122 for(auto* id:legacy_ids)*id=migrate_id(*id);
+SAVE 0123 legacy_ids.clear();
+SAVE 0124 }
+SAVE 0125 }
+SAVE 0126 template<class T> void io(unit_id_t<T>& v) {
+SAVE 0127 io(v.raw_value);
+SAVE 0128 if(reading&&version<=5)legacy_ids.push_back(&v.raw_value);
+SAVE 0129 else check(v.raw_value<=0x7fffffffu&&v.index()<=3400, );
+SAVE 0130 }
+SAVE 0131 template<class T> auto io(T& v)->decltype((void)v.raw_value) {
+SAVE 0132 io(v.raw_value);
+SAVE 0133 }
+SAVE 0134 template<class C> void migrate_cache(C& cache) {
+SAVE 0135 if(!reading||version>5)return;
+SAVE 0136 C converted;
+SAVE 0137 for(auto& x:cache){
+SAVE 0138 auto id=migrate_id(x.first);
+SAVE 0139 if(id)converted.emplace(id,x.second);
+SAVE 0140 }
+SAVE 0141 cache=std::move(converted);
+SAVE 0142 }
+SAVE 0143 template<class C> void migrate_set(C& cache) {
+SAVE 0144 if(!reading||version>5)return;
+SAVE 0145 C converted;
+SAVE 0146 for(auto x:cache){
+SAVE 0147 auto id=migrate_id(x);
+SAVE 0148 if(id)converted.insert(id);
+SAVE 0149 }
+SAVE 0150 cache=std::move(converted);
+SAVE 0151 }
+SAVE 0152 template<class T> void io(xy_t<T>& v) {
+SAVE 0153 fields(v.x,v.y);
+SAVE 0154 }
+SAVE 0155 template<class T> void io(rect_t<T>& v) {
+SAVE 0156 fields(v.from,v.to);
+SAVE 0157 }
+SAVE 0158 template<class A,class B> void io(std::pair<A,B>& v) {
+SAVE 0159 fields(v.first,v.second);
+SAVE 0160 }
+SAVE 0161 template<class T,size_t N> void io(std::array<T,N>& v) {
+SAVE 0162 for(auto& x:v)io(x);
+SAVE 0163 }
+SAVE 0164 template<class T,size_t N> void io(T (&v)[N]) {
+SAVE 0165 for(auto& x:v)io(x);
+SAVE 0166 }
+SAVE 0167 template<class T,class I,size_t N> void io(type_indexed_array<T,I,N>& v) {
+SAVE 0168 for(auto& x:v)io(x);
+SAVE 0169 }
+SAVE 0170 size_t count(size_t n,size_t limit=1000000) {
+SAVE 0171 io(n);
+SAVE 0172 check(n<=limit, );
+SAVE 0173 if(reading)check(n<=bytes.size()-pos);
+SAVE 0174 return n;
+SAVE 0175 }
+SAVE 0176 template<class C> void sequence(C& v,size_t max=1000000) {
+SAVE 0177 size_t n=count(v.size(),max);
+SAVE 0178 if(reading)v.resize(n);
+SAVE 0179 for(auto& x:v)io(x);
+SAVE 0180 }
+SAVE 0181 template<class T,class A> void io(std::vector<T,A>& v) {
+SAVE 0182 sequence(v);
+SAVE 0183 }
+SAVE 0184 void packed_bytes(std::vector<uint8_t>& v,size_t limit=32u*1024*1024) {
+SAVE 0185 size_t n=count(v.size(),limit);
+SAVE 0186 if(reading) {
+SAVE 0187 check(pos<=bytes.size()&&n<=bytes.size()-pos, );
+SAVE 0188 v.assign(bytes.begin()+pos,bytes.begin()+pos+n);
+SAVE 0189 pos+=n;
+SAVE 0190 }
+SAVE 0191 else {
+SAVE 0192 check(n<=MAX_BYTES-bytes.size(), );
+SAVE 0193 bytes.insert(bytes.end(),v.begin(),v.end());
+SAVE 0194 }
+SAVE 0195 }
+SAVE 0196 template<size_t N> void packed_bytes(std::array<uint8_t,N>& v) {
+SAVE 0197 if(reading) {
+SAVE 0198 check(pos<=bytes.size()&&N<=bytes.size()-pos, );
+SAVE 0199 std::copy_n(bytes.begin()+pos,N,v.begin());
+SAVE 0200 pos+=N;
+SAVE 0201 }
+SAVE 0202 else {
+SAVE 0203 check(N<=MAX_BYTES-bytes.size(), );
+SAVE 0204 bytes.insert(bytes.end(),v.begin(),v.end());
+SAVE 0205 }
+SAVE 0206 }
+SAVE 0207 void memory_words(std::unordered_map<uint32_t,uint32_t>& v,size_t limit) {
+SAVE 0208 size_t n=count(v.size(),limit);
+SAVE 0209 if(reading) {
+SAVE 0210 v.clear();
+SAVE 0211 for(size_t i=0;
+SAVE 0212 i<n;
+SAVE 0213 ++i){
+SAVE 0214 uint32_t address=0,value=0;
+SAVE 0215 fields(address,value);
+SAVE 0216 check(v.emplace(address,value).second, );
+SAVE 0217 }
+SAVE 0218 }
+SAVE 0219 else {
+SAVE 0220 std::vector<uint32_t> addresses;
+SAVE 0221 addresses.reserve(v.size());
+SAVE 0222 for(const auto& word:v)addresses.push_back(word.first);
+SAVE 0223 std::sort(addresses.begin(),addresses.end());
+SAVE 0224 for(auto address:addresses){
+SAVE 0225 io(address);
+SAVE 0226 io(v.at(address));
+SAVE 0227 }
+SAVE 0228 }
+SAVE 0229 }
+SAVE 0230 template<class T,class A> void io(std::deque<T,A>& v) {
+SAVE 0231 sequence(v);
+SAVE 0232 }
+SAVE 0233 template<class T,size_t N> void io(static_vector<T,N>& v) {
+SAVE 0234 sequence(v,N);
+SAVE 0235 }
+SAVE 0236 template<class T,class A> void io(circular_vector<T,A>& v) {
+SAVE 0237 size_t n=count(v.size());
+SAVE 0238 if(reading){
+SAVE 0239 v.clear();
+SAVE 0240 for(size_t i=0;
+SAVE 0241 i<n;
+SAVE 0242 i++){
+SAVE 0243 T x{
+SAVE 0244 }
+SAVE 0245 ;
+SAVE 0246 io(x);
+SAVE 0247 v.push_back(x);
+SAVE 0248 }
+SAVE 0249 }
+SAVE 0250 else for(auto& x:v)io(x);
+SAVE 0251 }
+SAVE 0252 template<class C,class A> void io(std::basic_string<char,C,A>& v) {
+SAVE 0253 size_t n=count(v.size());
+SAVE 0254 if(reading){
+SAVE 0255 check(n<=bytes.size()-pos);
+SAVE 0256 v.assign(reinterpret_cast<const char*>(bytes.data()+pos),n);
+SAVE 0257 pos+=n;
+SAVE 0258 }
+SAVE 0259 else {
+SAVE 0260 check(bytes.size()+n<=MAX_BYTES);
+SAVE 0261 bytes.insert(bytes.end(),v.begin(),v.end());
+SAVE 0262 }
+SAVE 0263 }
+SAVE 0264 template<class K,class V,class H,class E,class A> void io(std::unordered_map<K,V,H,E,A>& v) {
+SAVE 0265 size_t n=count(v.size());
+SAVE 0266 if(reading){
+SAVE 0267 v.clear();
+SAVE 0268 for(size_t i=0;
+SAVE 0269 i<n;
+SAVE 0270 i++){
+SAVE 0271 K k{
+SAVE 0272 }
+SAVE 0273 ;
+SAVE 0274 V x{
+SAVE 0275 }
+SAVE 0276 ;
+SAVE 0277 fields(k,x);
+SAVE 0278 check(v.emplace(k,std::move(x)).second);
+SAVE 0279 }
+SAVE 0280 }
+SAVE 0281 else {
+SAVE 0282 std::vector<K> keys;
+SAVE 0283 for(auto& x:v)keys.push_back(x.first);
+SAVE 0284 std::sort(keys.begin(),keys.end());
+SAVE 0285 for(auto k:keys){
+SAVE 0286 io(k);
+SAVE 0287 io(v.at(k));
+SAVE 0288 }
+SAVE 0289 }
+SAVE 0290 }
+SAVE 0291 template<class K,class H,class E,class A> void io(std::unordered_set<K,H,E,A>& v) {
+SAVE 0292 size_t n=count(v.size());
+SAVE 0293 if(reading){
+SAVE 0294 v.clear();
+SAVE 0295 for(size_t i=0;
+SAVE 0296 i<n;
+SAVE 0297 i++){
+SAVE 0298 K k{
+SAVE 0299 }
+SAVE 0300 ;
+SAVE 0301 io(k);
+SAVE 0302 check(v.insert(k).second);
+SAVE 0303 }
+SAVE 0304 }
+SAVE 0305 else {
+SAVE 0306 std::vector<K> keys(v.begin(),v.end());
+SAVE 0307 std::sort(keys.begin(),keys.end());
+SAVE 0308 for(auto k:keys)io(k);
+SAVE 0309 }
+SAVE 0310 }
+SAVE 0311 template<class... T> void fields(T&... v) {
+SAVE 0312 (io(v),...);
+SAVE 0313 }
+SAVE 0314 #define TABLE(T,N) Table<T> N;
+SAVE 0315 Table<T>& table(const T*) {
+SAVE 0316 return N;
+SAVE 0317 }
+SAVE 0318 TABLE(unit_t,units) TABLE(bullet_t,bullets) TABLE(sprite_t,sprites) TABLE(image_t,images) TABLE(order_t,orders) TABLE(path_t,paths) TABLE(thingy_t,thingies) TABLE(creep_life_t::entry,creep) TABLE(unit_type_t,unitTypes) TABLE(weapon_type_t,weaponTypes) TABLE(upgrade_type_t,upgradeTypes) TABLE(tech_type_t,techTypes) TABLE(flingy_type_t,flingyTypes) TABLE(sprite_type_t,spriteTypes) TABLE(image_type_t,imageTypes) TABLE(order_type_t,orderTypes) TABLE(grp_t,grps) TABLE(iscript_t::script,scripts) TABLE(regions_t::region,regions) TABLE(trigger,triggers) #undef TABLE template<class T> const eud_pool95_descriptor* eud_pool() const {
+SAVE 0319 if constexpr(std::is_same<T,bullet_t>::value)return &st.eud95.pools[0];
+SAVE 0320 if constexpr(std::is_same<T,sprite_t>::value)return &st.eud95.pools[1];
+SAVE 0321 if constexpr(std::is_same<T,image_t>::value)return &st.eud95.pools[2];
+SAVE 0322 if constexpr(std::is_same<T,order_t>::value)return &st.eud95.pools[3];
+SAVE 0323 return nullptr;
+SAVE 0324 }
+SAVE 0325 template<class T> void io(T*& v) {
+SAVE 0326 auto& t=table(v);
+SAVE 0327 uint64_t id=reading?0:t.id(v);
+SAVE 0328 io(id);
+SAVE 0329 check(id<t.items.size(), );
+SAVE 0330 if constexpr(std::is_same<T,bullet_t>::value||std::is_same<T,sprite_t>::value||std::is_same<T,image_t>::value||std::is_same<T,order_t>::value) if(id)check(!eud95_pool_retired95(*eud_pool<T>(),t.items[id]->index), );
+SAVE 0331 if(reading)v=const_cast<T*>(t.items[id]);
+SAVE 0332 }
+SAVE 0333 template<class T,class F,std::pair<T*,T*> T::* M> void io(intrusive_list<T,F,M>& v) {
+SAVE 0334 auto& references=table(static_cast<const T*>(nullptr));
+SAVE 0335 size_t n=0;
+SAVE 0336 if(!reading) {
+SAVE 0337 std::unordered_set<const T*> seen;
+SAVE 0338 for(auto it=v.begin();
+SAVE 0339 it!=v.end();
+SAVE 0340 ++it) {
+SAVE 0341 const T* p=it.operator->();
+SAVE 0342 check(p&&references.ids.count(p)&&seen.insert(p).second, );
+SAVE 0343 check(++n<references.items.size(), );
+SAVE 0344 }
+SAVE 0345 }
+SAVE 0346 n=count(n,references.items.size()-1);
+SAVE 0347 if(reading) {
+SAVE 0348 v.clear();
+SAVE 0349 std::unordered_set<T*> seen;
+SAVE 0350 for(size_t i=0;
+SAVE 0351 i<n;
+SAVE 0352 i++){
+SAVE 0353 T* p=nullptr;
+SAVE 0354 io(p);
+SAVE 0355 check(p&&seen.insert(p).second, );
+SAVE 0356 v.push_back(*p);
+SAVE 0357 }
+SAVE 0358 }
+SAVE 0359 else for(auto& x:v){
+SAVE 0360 T* p=&x;
+SAVE 0361 io(p);
+SAVE 0362 }
+SAVE 0363 }
+SAVE 0364 template<class C> void register_values(const C& c) {
+SAVE 0365 for(auto& x:c)table(&x).add(&x);
+SAVE 0366 }
+SAVE 0367 template<class T,size_t N,size_t G,size_t C,size_t L> void pool_header(object_container<T,N,G,C,L>& p) {
+SAVE 0368 if(version>=6)io(p.allocation_limit);
+SAVE 0369 else if(reading)p.allocation_limit=C;
+SAVE 0370 const auto* extended=eud_pool<T>();
+SAVE 0371 const bool installed=extended&&extended->count;
+SAVE 0372 const bool replay_capacity159=version>=24&&st.game->remastered_replay159&& st.units_container.allocation_limit==3400&&std::is_same<T,bullet_t>::value&&p.allocation_limit==400;
+SAVE 0373 check(installed?(version>=8&&st.game->eud_enabled95&&p.allocation_limit==L+extended->count) :(p.allocation_limit==C||p.allocation_limit==L||replay_capacity159), );
+SAVE 0374 size_t n=p.size;
+SAVE 0375 io(n);
+SAVE 0376 check(n<=p.allocation_limit&&(n%G==0||n==p.allocation_limit), );
+SAVE 0377 check(!installed||n==p.allocation_limit, );
+SAVE 0378 if(reading)while(p.size<n)p.grow(false);
+SAVE 0379 check(p.size==n, );
+SAVE 0380 for(size_t offset=0;
+SAVE 0381 offset<p.size;
+SAVE 0382 ++offset) {
+SAVE 0383 auto& x=p.list[offset/G][offset%G];
+SAVE 0384 if constexpr(std::is_same<T,unit_t>::value)if(reading){
+SAVE 0385 auto index=x.index;
+SAVE 0386 memset(&x,0,sizeof(x));
+SAVE 0387 new (&x)unit_t();
+SAVE 0388 x.index=index;
+SAVE 0389 }
+SAVE 0390 table(&x).add(&x);
+SAVE 0391 }
+SAVE 0392 }
+SAVE 0393 template<class T,size_t N,size_t G,size_t C,size_t L> void pool_data(object_container<T,N,G,C,L>& p) {
+SAVE 0394 io(p.free_list);
+SAVE 0395 std::unordered_set<const T*> free;
+SAVE 0396 for(auto& x:p.free_list)free.insert(&x);
+SAVE 0397 const auto* extended=eud_pool<T>();
+SAVE 0398 for(size_t offset=0;
+SAVE 0399 offset<p.size;
+SAVE 0400 ++offset) {
+SAVE 0401 auto& x=p.list[offset/G][offset%G];
+SAVE 0402 const bool retired=extended&&eud95_pool_retired95(*extended,x.index);
+SAVE 0403 check(!retired||!free.count(&x), );
+SAVE 0404 if constexpr(std::is_same<T,unit_t>::value)io(x.unit_id_generation);
+SAVE 0405 if(!retired&&!free.count(&x))io(x);
+SAVE 0406 if constexpr(std::is_same<T,unit_t>::value)if(free.count(&x)) {
+SAVE 0407 if(version>=14)fields(x.secondary_order_type,x.secondary_order_position101,x.secondary_order_state,x.current_build_unit);
+SAVE 0408 else if(reading){
+SAVE 0409 x.secondary_order_type=nullptr;
+SAVE 0410 x.secondary_order_position101=0;
+SAVE 0411 x.secondary_order_state=0;
+SAVE 0412 x.current_build_unit=nullptr;
+SAVE 0413 }
+SAVE 0414 if(version>=19)io(x.shield_construction_rate);
+SAVE 0415 else if(reading)x.shield_construction_rate={
+SAVE 0416 }
+SAVE 0417 ;
+SAVE 0418 }
+SAVE 0419 check(x.index==p.index_for(offset), );
+SAVE 0420 }
+SAVE 0421 }
+SAVE 0422 template<class T,class A> void list_header(std::list<T,A>& v) {
+SAVE 0423 size_t n=count(v.size(),20000);
+SAVE 0424 if(reading)v.resize(n);
+SAVE 0425 register_values(v);
+SAVE 0426 }
+SAVE 0427 void references() {
+SAVE 0428 auto& g=*st.game;
+SAVE 0429 auto& a=*st.global;
+SAVE 0430 register_values(g.unit_types.vec);
+SAVE 0431 register_values(g.weapon_types.vec);
+SAVE 0432 register_values(g.upgrade_types.vec);
+SAVE 0433 register_values(g.tech_types.vec);
+SAVE 0434 register_values(g.flingy_types.vec);
+SAVE 0435 register_values(g.sprite_types.vec);
+SAVE 0436 register_values(g.image_types.vec);
+SAVE 0437 register_values(a.order_types.vec);
+SAVE 0438 register_values(a.grps);
+SAVE 0439 std::vector<unsigned> keys;
+SAVE 0440 for(auto& x:a.iscript.scripts)keys.push_back(x.first);
+SAVE 0441 std::sort(keys.begin(),keys.end());
+SAVE 0442 for(auto k:keys)scripts.add(&a.iscript.scripts.at(k));
+SAVE 0443 register_values(g.regions.regions);
+SAVE 0444 register_values(g.triggers);
+SAVE 0445 pool_header(st.units_container);
+SAVE 0446 pool_header(st.bullets_container);
+SAVE 0447 pool_header(st.sprites_container);
+SAVE 0448 pool_header(st.images_container);
+SAVE 0449 pool_header(st.orders_container);
+SAVE 0450 list_header(st.paths);
+SAVE 0451 list_header(st.thingies);
+SAVE 0452 register_values(st.creep_life.entry_container);
+SAVE 0453 }
+SAVE 0454 void io(player_t& v) {
+SAVE 0455 fields(v.controller,v.race,v.force,v.color,v.initially_active,v.victory_state);
+SAVE 0456 }
+SAVE 0457 void io(running_trigger::action& v) {
+SAVE 0458 fields(v.flags);
+SAVE 0459 }
+SAVE 0460 void io(running_trigger& v) {
+SAVE 0461 fields(v.actions,v.t,v.flags,v.current_action_index);
+SAVE 0462 }
+SAVE 0463 void io(location& v) {
+SAVE 0464 fields(v.area,v.elevation_flags);
+SAVE 0465 if(version>=8)io(v.string_index);
+SAVE 0466 else if(reading)v.string_index=0;
+SAVE 0467 }
+SAVE 0468 void io(eud_pool95_descriptor& v) {
+SAVE 0469 fields(v.base,v.count,v.pending_head,v.pending_tail);
+SAVE 0470 sequence(v.retired_indices,10000);
+SAVE 0471 }
+SAVE 0472 void io(eud_state95& v) {
+SAVE 0473 fields(v.initialized,v.cp,v.str_pointer,v.current,v.owner);
+SAVE 0474 packed_bytes(v.strings,eud_string_bytes_limit103);
+SAVE 0475 packed_bytes(v.triggers);
+SAVE 0476 fields(v.heads,v.tails);
+SAVE 0477 memory_words(v.dat_overrides,65536);
+SAVE 0478 memory_words(v.scratch,version>=12?eud_scratch_limit99:8);
+SAVE 0479 if(reading&&version<12)for(const auto& word:v.scratch) check(word.first>=0x51a280u&&word.first<0x51a2e0u&&(word.first-0x51a280u)%12==0, );
+SAVE 0480 memory_words(v.button_words,version>=10?3566:750);
+SAVE 0481 if(reading&&version<10)for(const auto& word:v.button_words) check(!(word.first&3u)&&word.first>=0x5187e8u&&word.first<0x5193a0u, );
+SAVE 0482 memory_words(v.requirement_words,1352);
+SAVE 0483 fields(v.pools,v.bullet_count_bias);
+SAVE 0484 fields(v.reads,v.writes,v.executed,v.payload_executed,v.memory_hash);
+SAVE 0485 if(version>=9) {
+SAVE 0486 memory_words(v.graphics_words96,4096);
+SAVE 0487 for(auto& row:v.text_bytes96)packed_bytes(row);
+SAVE 0488 io(v.text_index96);
+SAVE 0489 fields(v.stat_text_pointer96,v.stat_text_extent96);
+SAVE 0490 memory_words(v.stat_text_words96,262144);
+SAVE 0491 io(v.ai_script_pointers96);
+SAVE 0492 memory_words(v.ai_script_words96,524288);
+SAVE 0493 for(auto& row:v.player_names96)packed_bytes(row);
+SAVE 0494 packed_bytes(v.legacy_locations96);
+SAVE 0495 io(v.text_deadlines96);
+SAVE 0496 }
+SAVE 0497 else if(reading) {
+SAVE 0498 v.graphics_words96.clear();
+SAVE 0499 v.text_bytes96={
+SAVE 0500 }
+SAVE 0501 ;
+SAVE 0502 v.text_index96={
+SAVE 0503 }
+SAVE 0504 ;
+SAVE 0505 v.stat_text_pointer96=0x73000000u;
+SAVE 0506 v.stat_text_extent96=0;
+SAVE 0507 v.stat_text_words96.clear();
+SAVE 0508 v.ai_script_pointers96={
+SAVE 0509 {
+SAVE 0510 0x74000000u,0x74100000u}
+SAVE 0511 }
+SAVE 0512 ;
+SAVE 0513 v.ai_script_words96.clear();
+SAVE 0514 v.player_names96={
+SAVE 0515 }
+SAVE 0516 ;
+SAVE 0517 v.legacy_locations96={
+SAVE 0518 }
+SAVE 0519 ;
+SAVE 0520 v.text_deadlines96={
+SAVE 0521 }
+SAVE 0522 ;
+SAVE 0523 }
+SAVE 0524 if(version>=10) {
+SAVE 0525 memory_words(v.terrain_words97,262144);
+SAVE 0526 fields(v.speed_intervals97,v.legacy_tech_flags97,v.portrait_init_words97,v.game_brightness97);
+SAVE 0527 }
+SAVE 0528 else if(reading) {
+SAVE 0529 v.terrain_words97.clear();
+SAVE 0530 v.speed_intervals97={
+SAVE 0531 {
+SAVE 0532 167,111,83,67,56,48,42}
+SAVE 0533 }
+SAVE 0534 ;
+SAVE 0535 v.legacy_tech_flags97=st.game->eud_enabled95;
+SAVE 0536 v.portrait_init_words97={
+SAVE 0537 {
+SAVE 0538 0x00110026u,0x0000003cu}
+SAVE 0539 }
+SAVE 0540 ;
+SAVE 0541 v.game_brightness97=31;
+SAVE 0542 }
+SAVE 0543 if(version>=11){
+SAVE 0544 fields(v.iscript_pointer98,v.iscript_extent98);
+SAVE 0545 memory_words(v.iscript_words98,262144);
+SAVE 0546 }
+SAVE 0547 else if(reading){
+SAVE 0548 v.iscript_pointer98=0x75000000u;
+SAVE 0549 v.iscript_extent98=0;
+SAVE 0550 v.iscript_words98.clear();
+SAVE 0551 }
+SAVE 0552 if(version>=12)fields(v.timing_profile99,v.provider_rate99);
+SAVE 0553 else if(reading){
+SAVE 0554 v.timing_profile99=0;
+SAVE 0555 v.provider_rate99=eud_provider_rate_default99;
+SAVE 0556 }
+SAVE 0557 if(version>=14) {
+SAVE 0558 fields(v.archive_changed101,v.archive_links101);
+SAVE 0559 check(eud_archive_list101::canonical(v.archive_links101,v.archive_changed101), );
+SAVE 0560 memory_words(v.minimap_words101,28);
+SAVE 0561 }
+SAVE 0562 else if(reading) {
+SAVE 0563 v.archive_changed101=false;
+SAVE 0564 v.archive_links101={
+SAVE 0565 }
+SAVE 0566 ;
+SAVE 0567 v.minimap_words101.clear();
+SAVE 0568 }
+SAVE 0569 if(version>=16)io(v.damage_factors103);
+SAVE 0570 else if(reading)v.damage_factors103=eud_damage_defaults103;
+SAVE 0571 if(version>=15) {
+SAVE 0572 memory_words(v.repulse_unused_words102,0x7240u/4u);
+SAVE 0573 memory_words(v.presentation_words102,14);
+SAVE 0574 }
+SAVE 0575 else if(reading) {
+SAVE 0576 v.repulse_unused_words102.clear();
+SAVE 0577 v.presentation_words102.clear();
+SAVE 0578 }
+SAVE 0579 if(version>=16)packed_bytes(v.screen_redraw_tiles103);
+SAVE 0580 else if(reading)v.screen_redraw_tiles103={
+SAVE 0581 }
+SAVE 0582 ;
+SAVE 0583 if(version>=17){
+SAVE 0584 packed_bytes(v.pause_remaining104);
+SAVE 0585 io(v.game_paused104);
+SAVE 0586 }
+SAVE 0587 else if(reading){
+SAVE 0588 v.pause_remaining104=eud_pause104::defaults;
+SAVE 0589 v.game_paused104=false;
+SAVE 0590 }
+SAVE 0591 if(version>=18)fields(v.drop_last_closed105,v.drop_remaining105);
+SAVE 0592 else if(reading){
+SAVE 0593 v.drop_last_closed105=eud_drop105::initial_last;
+SAVE 0594 v.drop_remaining105=eud_drop105::initial_remaining;
+SAVE 0595 }
+SAVE 0596 if(version>=19)fields(v.options109,v.recovered109,v.last_recovery_kind109,v.last_recovery_address109,v.repulse_layout109);
+SAVE 0597 else if(reading){
+SAVE 0598 v.options109=v.recovered109=v.last_recovery_kind109=v.last_recovery_address109=0;
+SAVE 0599 v.repulse_layout109=0;
+SAVE 0600 }
+SAVE 0601 if (version >= 29) fields(v.first_recovery_frame195, v.first_recovery_kind195, v.first_recovery_address195);
+SAVE 0602 else if (reading) {
+SAVE 0603 v.first_recovery_frame195 = -1;
+SAVE 0604 v.first_recovery_kind195 = v.first_recovery_address195 = 0;
+SAVE 0605 }
+SAVE 0606 check(eud109_valid_options(v), );
+SAVE 0607 }
+SAVE 0608 void io(tile_t& v) {
+SAVE 0609 fields(v.visible,v.explored,v.flags);
+SAVE 0610 }
+SAVE 0611 void io(target_t& v) {
+SAVE 0612 fields(v.pos,v.unit);
+SAVE 0613 }
+SAVE 0614 void io(iscript_state_t& v) {
+SAVE 0615 fields(v.current_script,v.program_counter,v.return_address,v.animation,v.wait);
+SAVE 0616 if(version>=11)fields(v.raw_header98,v.raw_mode98);
+SAVE 0617 else if(reading){
+SAVE 0618 v.raw_header98=v.current_script?v.current_script->raw_header98:0;
+SAVE 0619 v.raw_mode98=false;
+SAVE 0620 }
+SAVE 0621 }
+SAVE 0622 void io(image_t& v) {
+SAVE 0623 fields(v.index,v.image_type,v.modifier,v.frame_index_offset,v.flags,v.offset,v.iscript_state,v.frame_index_base,v.frame_index,v.grp,v.modifier_data1,v.modifier_data2,v.sprite,v.frozen_y_value);
+SAVE 0624 if(version>=17)io(v.remap_palette104);
+SAVE 0625 else if(reading) {
+SAVE 0626 v.remap_palette104=0;
+SAVE 0627 if(v.modifier==9) {
+SAVE 0628 check(v.image_type&&image_palette_ready104, );
+SAVE 0629 const unsigned image=unsigned(v.image_type->id);
+SAVE 0630 check(image<image_palette_baseline104.size(), );
+SAVE 0631 const uint32_t address=0x669a40u+image;
+SAVE 0632 const auto saved=st.eud95.dat_overrides.find(address&~3u);
+SAVE 0633 v.remap_palette104=saved==st.eud95.dat_overrides.end()?image_palette_baseline104[image]:uint8_t(saved->second>>(8*(address&3u)));
+SAVE 0634 }
+SAVE 0635 }
+SAVE 0636 }
+SAVE 0637 void io(sprite_t& v) {
+SAVE 0638 fields(v.index,v.sprite_type,v.owner,v.selection_index,v.visibility_flags,v.elevation_level,v.flags,v.selection_timer,v.width,v.height,v.position,v.main_image,v.images);
+SAVE 0639 }
+SAVE 0640 void io(thingy_t& v) {
+SAVE 0641 fields(v.hp,v.sprite);
+SAVE 0642 }
+SAVE 0643 void io(flingy_t& v) {
+SAVE 0644 io(static_cast<thingy_t&>(v));
+SAVE 0645 fields(v.move_target,v.next_movement_waypoint,v.next_target_waypoint,v.movement_flags,v.heading,v.flingy_turn_rate,v.next_velocity_direction,v.flingy_type,v.flingy_movement_type,v.position,v.exact_position,v.flingy_top_speed,v.current_speed,v.next_speed,v.velocity,v.flingy_acceleration,v.current_velocity_direction,v.desired_velocity_direction,v.order_signal);
+SAVE 0646 check(v.flingy_movement_type>=0&&v.flingy_movement_type<=255, );
+SAVE 0647 }
+SAVE 0648 void io(bullet_t& v) {
+SAVE 0649 io(static_cast<flingy_t&>(v));
+SAVE 0650 fields(v.index,v.bullet_state,v.bullet_target,v.bullet_target_pos,v.weapon_type,v.remaining_time,v.hit_flags,v.remaining_bounces,v.owner,v.bullet_owner_unit,v.prev_bounce_unit,v.hit_near_target_position_index);
+SAVE 0651 }
+SAVE 0652 void io(order_target_t& v) {
+SAVE 0653 fields(v.position,v.unit,v.unit_type);
+SAVE 0654 }
+SAVE 0655 void io(order_t& v) {
+SAVE 0656 fields(v.index,v.order_type,v.target);
+SAVE 0657 }
+SAVE 0658 void io(path_t& v) {
+SAVE 0659 fields(v.delay,v.creation_frame,v.state_flags,v.long_path,v.full_long_path_size,v.short_path,v.current_long_path_index,v.current_short_path_index,v.source,v.destination,v.next,v.last_collision_unit,v.last_collision_speed,v.slide_free_direction);
+SAVE 0660 }
+SAVE 0661 void io(state_base_non_copyable::unit_finder_entry& v) {
+SAVE 0662 fields(v.u,v.value);
+SAVE 0663 }
+SAVE 0664 void io(action_state& v) {
+SAVE 0665 fields(v.player_id,v.actions_data_position,v.next_action_frame,v.selection,v.control_groups);
+SAVE 0666 }
+SAVE 0667 void io(campaign_ai::defence_alert& v) {
+SAVE 0668 fields(v.source,v.victim,v.wake,v.until);
+SAVE 0669 }
+SAVE 0670 void io(campaign_ai::request& v) {
+SAVE 0671 fields(v.type,v.amount,v.priority);
+SAVE 0672 }
+SAVE 0673 void io(campaign_ai::request_policy112& v) {
+SAVE 0674 fields(v.wanted_unit,v.default_build,v.farms_timing);
+SAVE 0675 }
+SAVE 0676 void io(campaign_ai::region_policy112& v) {
+SAVE 0677 fields(v.repeat_attacks,v.difficulty,v.default_min,v.max_force,v.target_expansion, v.attack_phase,v.attack_town,v.target_region,v.staging_region,v.started,v.last_progress, v.target,v.staging,v.target_unit);
+SAVE 0678 }
+SAVE 0679 void io(campaign_ai::region_state112& v) {
+SAVE 0680 fields(v.region,v.state,v.flags,v.last_scouted,v.detector);
+SAVE 0681 }
+SAVE 0682 void io(campaign_ai::assault158& v) {
+SAVE 0683 fields(v.target,v.target_unit,v.last_progress);
+SAVE 0684 sequence(v.units,1700);
+SAVE 0685 check(v.last_progress>=0&&!v.units.empty(), );
+SAVE 0686 }
+SAVE 0687 void io(campaign_ai::supply_watch161& v) {
+SAVE 0688 fields(v.worker,v.type,v.position,v.target,v.last_progress);
+SAVE 0689 }
+SAVE 0690 void io(campaign_ai::airlift& v) {
+SAVE 0691 fields(v.transport,v.passengers,v.target,v.landing,v.phase,v.started,v.retry,v.build_type);
+SAVE 0692 check(v.phase>=0&&v.phase<=2&&(v.phase!=2||v.build_type>=0)&&v.build_type>=-1&&v.build_type<228&&v.passengers.size()<=8);
+SAVE 0693 }
+SAVE 0694 void io(campaign_ai::resource_guard97& v) {
+SAVE 0695 fields(v.type,v.home,v.unit,v.producer,v.wake,v.deaths);
+SAVE 0696 }
+SAVE 0697 void io(campaign_ai::defence_training97& v) {
+SAVE 0698 fields(v.producer,v.unit,v.type);
+SAVE 0699 }
+SAVE 0700 void io(campaign_ai::defence_order97& v) {
+SAVE 0701 fields(v.type,v.category);
+SAVE 0702 }
+SAVE 0703 void io(campaign_ai::defence_region97& v) {
+SAVE 0704 fields(v.region,v.source,v.victim,v.wake,v.until);
+SAVE 0705 sequence(v.defenders,decltype(st.units_container)::maximum_size);
+SAVE 0706 sequence(v.training,decltype(st.units_container)::maximum_size);
+SAVE 0707 sequence(v.requests,40);
+SAVE 0708 }
+SAVE 0709 void io(campaign_ai::town& v) {
+SAVE 0710 fields(v.active,v.campaign,v.supply,v.center,v.builds,v.techs,v.upgrades,v.defence,v.wave,v.limits,v.nuke_rate,v.attackers,v.built,v.trained,v.attacks,v.orders,v.opcodes);
+SAVE 0711 if(version>=4)sequence(v.lifts,4);
+SAVE 0712 if(version>=6){
+SAVE 0713 sequence(v.workers,3400);
+SAVE 0714 fields(v.expansion_number,v.pending,v.old_peons);
+SAVE 0715 check(v.expansion_number>=0&&v.expansion_number<=255&&v.old_peons>=0&&v.old_peons<=255);
+SAVE 0716 }
+SAVE 0717 if(version>=9)io(v.defence_floor96);
+SAVE 0718 else if(reading)v.defence_floor96=v.defence;
+SAVE 0719 if(version>=21)sequence(v.player_needs112,100);
+SAVE 0720 else if(reading)v.player_needs112.clear();
+SAVE 0721 }
+SAVE 0722 void io(campaign_ai::thread& v) {
+SAVE 0723 fields(v.owner,v.pc,v.wake,v.file,v.calls,v.id,v.pos,v.done);
+SAVE 0724 if(version>=6)io(v.town_index);
+SAVE 0725 if(version>=20)io(v.kill_state111);
+SAVE 0726 else if(reading)v.kill_state111=0;
+SAVE 0727 if(version>=31)fields(v.script_area197,v.has_town197);
+SAVE 0728 check(v.kill_state111<=2, );
+SAVE 0729 }
+SAVE 0730 void io(campaign_ui::scenario_leaderboard& v) {
+SAVE 0731 fields(v.type,v.text,v.location,v.unit,v.goal,v.computers);
+SAVE 0732 }
+SAVE 0733 void io(play_ui::alert_t& v) {
+SAVE 0734 fields(v.unit,v.pos,v.ttl,v.kind);
+SAVE 0735 }
+SAVE 0736 void io(play_ui::log_msg& v) {
+SAVE 0737 fields(v.text,v.age);
+SAVE 0738 }
+SAVE 0739 void io(ui_functions::fog_snapshot_t& v) {
+SAVE 0740 io(v.valid);
+SAVE 0741 size_t n=count(v.images.size());
+SAVE 0742 if(reading)v.images.resize(n);
+SAVE 0743 if (reading) v.observed = {
+SAVE 0744 }
+SAVE 0745 ;
+SAVE 0746 for(auto& image:v.images){
+SAVE 0747 if(reading){
+SAVE 0748 io(image);
+SAVE 0749 image.sprite=nullptr;
+SAVE 0750 }
+SAVE 0751 else {
+SAVE 0752 auto saved=image;
+SAVE 0753 saved.sprite=nullptr;
+SAVE 0754 io(saved);
+SAVE 0755 }
+SAVE 0756 }
+SAVE 0757 }
+SAVE 0758 void io(game_load_functions::setup_info_t& v) {
+SAVE 0759 fields(v.create_melee_units_for_player,v.victory_condition,v.tournament_mode,v.starting_units,v.resource_type,v.starting_minerals,v.create_no_units);
+SAVE 0760 if(version>=6)io(v.extended_unit_limits);
+SAVE 0761 }
+SAVE 0762 void io(replay_saver_state& v) {
+SAVE 0763 fields(v.history,v.current_history_frame,v.current_actions_size,v.current_actions_size_index,v.current_actions_size_offset,v.random_seed,v.player_name,v.map_tile_width,v.map_tile_height,v.active_player_count,v.slot_count,v.game_speed,v.game_type,v.tileset,v.game_name,v.map_name,v.setup_info,v.players,v.player_names);
+SAVE 0764 if(version>=11)packed_bytes(v.host_name98);
+SAVE 0765 }
+SAVE 0766 void io(HostState& v) {
+SAVE 0767 fields(v.bot_slot,v.bot_enabled,v.bot_frame,v.turns);
+SAVE 0768 }
+SAVE 0769 void io(unit_t& v) {
+SAVE 0770 io(static_cast<flingy_t&>(v));
+SAVE 0771 fields(v.index,v.owner,v.order_type,v.order_state,v.order_unit_type,v.main_order_timer,v.ground_weapon_cooldown,v.air_weapon_cooldown,v.spell_cooldown,v.order_target);
+SAVE 0772 fields(v.shield_points,v.unit_type,v.subunit,v.order_queue,v.auto_target_unit,v.connected_unit,v.order_queue_count,v.order_process_timer,v.unknown_0x086,v.attack_notify_timer);
+SAVE 0773 fields(v.previous_unit_type,v.last_event_timer,v.last_event_color,v.rank_increase,v.kill_count,v.last_attacking_player,v.secondary_order_timer,v.user_action_flags,v.cloak_counter,v.movement_state);
+SAVE 0774 fields(v.build_queue,v.build_queue_limbo,v.energy,v.secondary_order_type,v.damage_overlay_state,v.hp_construction_rate,v.shield_construction_rate,v.remaining_build_time,v.previous_hp,v.loaded_units);
+SAVE 0775 fields(v.status_flags,v.carrying_flags,v.wireframe_randomizer,v.secondary_order_state,v.move_target_timer,v.detected_flags,v.current_build_unit,v.path,v.pathing_collision_counter,v.pathing_flags);
+SAVE 0776 fields(v.unused_0x106,v.is_being_healed,v.terrain_no_collision_bounds,v.remove_timer,v.defensive_matrix_hp,v.defensive_matrix_timer,v.stim_timer,v.ensnare_timer,v.lockdown_timer,v.irradiate_timer);
+SAVE 0777 fields(v.stasis_timer,v.plague_timer,v.storm_timer,v.irradiated_by,v.irradiate_owner,v.parasite_flags,v.cycle_counter,v.blinded_by,v.maelstrom_timer,v.acid_spore_count);
+SAVE 0778 fields(v.acid_spore_time,v.next_hit_near_target_position_index,v.air_strength,v.ground_strength,v.repulse_flags,v.repulse_direction,v.repulse_index,v.unit_finder_bounding_box,v.unit_finder_visited,v.unit_finder_index_from);
+SAVE 0779 fields(v.unit_finder_index_to);
+SAVE 0780 if(version>=18)io(v.unused_0x08c105);
+SAVE 0781 else if(reading)v.unused_0x08c105=0;
+SAVE 0782 if(version>=27) {
+SAVE 0783 io(v.eud_buttonset169);
+SAVE 0784 const bool illusion_card = v.unit_type && (v.status_flags & unit_t::status_flag_hallucination) && (v.eud_buttonset169 == 244 || v.eud_buttonset169 == unsigned(v.unit_type->id));
+SAVE 0785 check(v.eud_buttonset169==0xffff || illusion_card || (st.eud_fields169 && st.game->eud_enabled95 && v.eud_buttonset169<250), );
+SAVE 0786 check(!st.eud_fields169 || (v.unused_0x106>=0 && v.unused_0x106<=255), );
+SAVE 0787 }
+SAVE 0788 else if(reading)v.eud_buttonset169=0xffff;
+SAVE 0789 if(version>=7)io(v.map_owner);
+SAVE 0790 else if(reading)v.map_owner=0;
+SAVE 0791 check(v.map_owner==0||(v.map_owner>=12&&v.owner==11), );
+SAVE 0792 check(v.unit_type && v.owner>=0 && v.owner<12 && v.order_type && v.secondary_order_type);
+SAVE 0793 state_functions f(st);
+SAVE 0794 const uint32_t layout=saved_unit_layout_flags(v.unit_type);
+SAVE 0795 auto has=[&](unit_type_t::flags_t flag){
+SAVE 0796 return (layout&uint32_t(flag))!=0;
+SAVE 0797 }
+SAVE 0798 ;
+SAVE 0799 if(f.unit_is_vulture(&v))io(v.vulture.spider_mine_count);
+SAVE 0800 if(f.unit_is(&v,UnitTypes::Protoss_Interceptor)||f.unit_is(&v,UnitTypes::Protoss_Scarab))fields(v.fighter.parent,v.fighter.is_outside);
+SAVE 0801 if(f.unit_is_carrier(&v)||f.unit_is_reaver(&v))fields(v.carrier.inside_units,v.carrier.outside_units,v.carrier.inside_count,v.carrier.outside_count);
+SAVE 0802 if(f.unit_is_special_beacon(&v))fields(v.beacon.unknown_00,v.beacon.unknown_04,v.beacon.flag_spawn_frame);
+SAVE 0803 if(f.unit_is_ghost(&v))io(v.ghost.nuke_dot);
+SAVE 0804 if(has(unit_type_t::flag_worker))fields(v.worker.powerup,v.worker.target_resource_position,v.worker.target_resource_unit,v.worker.repair_timer,v.worker.is_gathering,v.worker.resources_carried,v.worker.gather_target);
+SAVE 0805 if(has(unit_type_t::flag_building)) {
+SAVE 0806 fields(v.building.addon,v.building.addon_build_type,v.building.upgrade_research_time,v.building.researching_type,v.building.upgrading_type,v.building.larva_timer,v.building.is_landing,v.building.creep_timer,v.building.upgrading_level,v.building.rally);
+SAVE 0807 }
+SAVE 0808 if(has(unit_type_t::flag_resource))fields(v.building.resource.resource_count,v.building.resource.resource_iscript,v.building.resource.is_being_gathered,v.building.resource.gather_queue);
+SAVE 0809 if(f.unit_is(&v,UnitTypes::Zerg_Nydus_Canal))io(v.building.nydus.exit);
+SAVE 0810 if(f.unit_is(&v,UnitTypes::Protoss_Pylon))io(v.building.pylon.psi_field_sprite);
+SAVE 0811 if(f.unit_is(&v,UnitTypes::Terran_Nuclear_Silo))fields(v.building.silo.nuke,v.building.silo.ready);
+SAVE 0812 if(has(unit_type_t::flag_powerup))io(v.building.powerup.origin);
+SAVE 0813 if(f.unit_is_hatchery(&v))io(v.building.hatchery.larva_spawn_side_values);
+SAVE 0814 if(version>=18)fields(v.ctf_placed105,v.ctf_carrier105);
+SAVE 0815 else if(reading){
+SAVE 0816 v.ctf_placed105=false;
+SAVE 0817 v.ctf_carrier105=nullptr;
+SAVE 0818 }
+SAVE 0819 check(!v.ctf_placed105||f.unit_is_flag_beacon105(&v), );
+SAVE 0820 check(!v.ctf_carrier105||f.unit_is(&v,UnitTypes::Powerup_Flag), );
+SAVE 0821 if(version>=14)io(v.secondary_order_position101);
+SAVE 0822 else if(reading)v.secondary_order_position101=0;
+SAVE 0823 }
+SAVE 0824 void io(creep_life_t& v) {
+SAVE 0825 fields(v.recede_timer,v.check_dead_unit_timer);
+SAVE 0826 for(auto& e:v.entry_container)fields(e.tile_pos,e.n_neighboring_creep_tiles);
+SAVE 0827 if(reading) {
+SAVE 0828 for(auto& l:v.lists)l.clear();
+SAVE 0829 v.free_list.clear();
+SAVE 0830 for(auto& l:v.table.buckets)l.clear();
+SAVE 0831 }
+SAVE 0832 fields(v.lists,v.lists_size,v.free_list,v.free_list_size,v.table.buckets);
+SAVE 0833 }
+SAVE 0834 void world() {
+SAVE 0835 if(version>=8){
+SAVE 0836 fields(st.eud95,st.eud_keys95,st.eud_key_pulses95,st.eud_cameras95,st.eud_supply_max95,st.eud_owner_aux95);
+SAVE 0837 check(eud95_validate_pools95(st.eud95,version>=32), );
+SAVE 0838 if(!st.game->eud_enabled95)for(const auto& pool:st.eud95.pools)check(!pool.count, );
+SAVE 0839 }
+SAVE 0840 references();
+SAVE 0841 fields(st.update_tiles_countdown,st.order_timer_counter,st.secondary_order_timer_counter,st.current_frame,st.players,st.alliances,st.upgrade_levels,st.upgrade_upgrading);
+SAVE 0842 fields(st.tech_researched,st.tech_researching,st.unit_counts,st.completed_unit_counts,st.factory_counts,st.building_counts,st.non_building_counts,st.completed_factory_counts);
+SAVE 0843 fields(st.completed_building_counts,st.completed_non_building_counts,st.total_buildings_ever_completed,st.total_non_buildings_ever_completed,st.unit_score,st.building_score,st.supply_used,st.supply_available);
+SAVE 0844 fields(st.shared_vision,st.tiles,st.tiles_mega_tile_index,st.random_counts,st.total_random_counts,st.lcg_rand_state,st.last_error,st.trigger_timer);
+SAVE 0845 fields(st.running_triggers,st.trigger_wait_timers,st.trigger_waiting,st.active_orders_size,st.active_bullets_size,st.active_thingies_size,st.repulse_field,st.prev_bullet_heading_offset_clockwise);
+SAVE 0846 fields(st.current_minerals,st.current_gas,st.total_minerals_gathered,st.total_gas_gathered,st.recent_lurker_hits,st.recent_lurker_hit_current_index,st.creep_life,st.update_psionic_matrix);
+SAVE 0847 fields(st.disruption_webbed_units,st.cheats_enabled,st.cheat_operation_cwal,st.locations);
+SAVE 0848 pool_data(st.units_container);
+SAVE 0849 pool_data(st.bullets_container);
+SAVE 0850 pool_data(st.sprites_container);
+SAVE 0851 pool_data(st.images_container);
+SAVE 0852 pool_data(st.orders_container);
+SAVE 0853 for(auto& p:st.paths)io(p);
+SAVE 0854 for(auto& t:st.thingies)io(t);
+SAVE 0855 fields(st.visible_units,st.hidden_units,st.map_revealer_units,st.dead_units,st.player_units,st.cloaked_units,st.psionic_matrix_units, st.active_bullets,st.sprites_on_tile_line,st.free_paths,st.active_thingies,st.free_thingies, st.unit_finder_x,st.unit_finder_y,st.consider_collision_with_unit_bug,st.prev_bullet_source_unit);
+SAVE 0856 if(version>=13) {
+SAVE 0857 fields(st.independent_flingy_active100,st.independent_flingy100.index,st.independent_flingy100);
+SAVE 0858 const auto& f=st.independent_flingy100;
+SAVE 0859 check(f.index==0&&f.move_target.unit==nullptr, );
+SAVE 0860 check(f.flingy_movement_type>=0&&f.flingy_movement_type<=255, );
+SAVE 0861 check(st.independent_flingy_active100?bool(f.sprite&&f.flingy_type):f.sprite==nullptr, );
+SAVE 0862 if(f.sprite) {
+SAVE 0863 for(auto& free:st.sprites_container.free_list) check(&free!=f.sprite, );
+SAVE 0864 std::unordered_set<const unit_t*> free_units;
+SAVE 0865 for(auto& free:st.units_container.free_list)free_units.insert(&free);
+SAVE 0866 for(const auto* unit:units.items)if(unit&&!free_units.count(unit)) {
+SAVE 0867 check(unit->sprite!=f.sprite, );
+SAVE 0868 state_functions functions(st);
+SAVE 0869 if(functions.unit_is(unit,UnitTypes::Protoss_Pylon)) check(unit->building.pylon.psi_field_sprite!=f.sprite, );
+SAVE 0870 }
+SAVE 0871 for(auto* bullet:ptr(st.active_bullets)) check(bullet->sprite!=f.sprite, );
+SAVE 0872 for(auto* thingy:ptr(st.active_thingies)) check(thingy->sprite!=f.sprite, );
+SAVE 0873 }
+SAVE 0874 }
+SAVE 0875 else if(reading) {
+SAVE 0876 st.independent_flingy_active100=false;
+SAVE 0877 st.independent_flingy100={
+SAVE 0878 }
+SAVE 0879 ;
+SAVE 0880 }
+SAVE 0881 if(version>=14) {
+SAVE 0882 io(st.eud_chat_mode101);
+SAVE 0883 for(size_t owner=0;
+SAVE 0884 owner<st.eud_chat_mode101.size();
+SAVE 0885 ++owner) {
+SAVE 0886 const auto mode=st.eud_chat_mode101[owner];
+SAVE 0887 check(mode<=(version>=18?4:2), );
+SAVE 0888 check(!mode||(st.game->eud_enabled95&&st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
+SAVE 0889 }
+SAVE 0890 }
+SAVE 0891 else if(reading) st.eud_chat_mode101={
+SAVE 0892 }
+SAVE 0893 ;
+SAVE 0894 if(version>=18) {
+SAVE 0895 for(auto& pointer:st.eud_pointer105) {
+SAVE 0896 fields(pointer.flags,pointer.x,pointer.y);
+SAVE 0897 check(eud_mouse105::valid(pointer), );
+SAVE 0898 check(st.game->eud_enabled95||eud_mouse105::empty(pointer), );
+SAVE 0899 }
+SAVE 0900 }
+SAVE 0901 else if(reading) st.eud_pointer105={
+SAVE 0902 }
+SAVE 0903 ;
+SAVE 0904 if(version>=18)io(st.eud_chat_recipients105);
+SAVE 0905 else if(reading)st.eud_chat_recipients105.fill(255);
+SAVE 0906 if(version>=18)for(unsigned owner=0;
+SAVE 0907 owner<8;
+SAVE 0908 ++owner){
+SAVE 0909 auto& q=st.eud_command_buffers105[owner];
+SAVE 0910 fields(q.bytes,q.used);
+SAVE 0911 check(eud_commands105::valid(q), );
+SAVE 0912 check(st.game->eud_enabled95||eud_commands105::empty(q), );
+SAVE 0913 check(!q.used||(st.players[owner].controller==player_t::controller_occupied&&(!st.players[owner].victory_state||st.players[owner].victory_state==4)), );
+SAVE 0914 }
+SAVE 0915 else if(reading)st.eud_command_buffers105={
+SAVE 0916 }
+SAVE 0917 ;
+SAVE 0918 check(st.current_frame>=0 && st.tiles.size()==st.game->map_tile_width*st.game->map_tile_height);
+SAVE 0919 check(st.recent_lurker_hit_current_index<st.recent_lurker_hits.size());
+SAVE 0920 migrate_ids();
+SAVE 0921 }
+SAVE 0922 void presentation(play_ui& u,campaign_ui* c) {
+SAVE 0923 fields(u.my_player,u.my_race,u.spectator,u.competitive,u.campaign_control_lock,u.campaign_speech_muted,u.sound_rotation,u.ack_unit);
+SAVE 0924 if(version>=24)fields(u.observer159,u.observer_view159);
+SAVE 0925 else if(reading){
+SAVE 0926 u.observer159=false;
+SAVE 0927 u.observer_view159=-1;
+SAVE 0928 }
+SAVE 0929 fields(u.ack_count,u.screen_pos,u.fog_player,u.current_selection,u.current_action_state,u.groups,u.outgoing,u.test_instant);
+SAVE 0930 fields(u.outcome,u.score_killed,u.score_razed,u.score_lost,u.score_buildings_lost,u.score_kills,u.score_razings,u.alerts);
+SAVE 0931 fields(u.last_event_pos,u.have_last_event,u.last_life,u.last_stim,u.announced,u.ready_notifications,u.last_ready_sound,u.last_ready_type);
+SAVE 0932 fields(u.events_seeded,u.msg_log,u.player_had_units,u.player_eliminated,u.alert_cooldown,u.event_tick,u.advisor_queue,u.technology_notifications);
+SAVE 0933 fields(u.rescue_notifications,u.last_rescue_sound);
+SAVE 0934 sequence(u.fog_snapshots,decltype(st.sprites_container)::maximum_size);
+SAVE 0935 fields(u.rep,u.rep_on);
+SAVE 0936 if(version>=4)sequence(u.pending_larva_morphs,12);
+SAVE 0937 if(c) {
+SAVE 0938 fields(c->units_paused,c->objectives,c->countdown_ms,c->timer_paused,c->deaths,c->scores,c->counted_deaths,c->switches);
+SAVE 0939 fields(c->kills,c->events,c->towns,c->threads,c->spawned,c->ai_actions,c->ai_error,c->ai_trace);
+SAVE 0940 fields(c->ai_clock,c->ai_random);
+SAVE 0941 if(version>=36)io(c->last_nuke_seconds221);
+SAVE 0942 else if(reading)c->last_nuke_seconds221={
+SAVE 0943 }
+SAVE 0944 ;
+SAVE 0945 if(version>=35)io(c->hard_campaign_ai217);
+SAVE 0946 else if(reading)c->hard_campaign_ai217=false;
+SAVE 0947 if(version>=20)io(c->generic_targets111);
+SAVE 0948 else if(reading)c->generic_targets111={
+SAVE 0949 }
+SAVE 0950 ;
+SAVE 0951 if(version>=2)io(c->defence_alerts);
+SAVE 0952 if(version>=6){
+SAVE 0953 for(auto& row:c->extra_towns)sequence(row,16);
+SAVE 0954 io(c->wide_placement);
+SAVE 0955 }
+SAVE 0956 if(version>=21) {
+SAVE 0957 io(c->request_policies112);
+SAVE 0958 for(auto& pending:c->pending_spending112)sequence(pending,63);
+SAVE 0959 io(c->region_policy112s);
+SAVE 0960 for(auto& regions:c->regions112)sequence(regions,st.game->regions.regions.size());
+SAVE 0961 }
+SAVE 0962 else if(reading) {
+SAVE 0963 c->request_policies112={
+SAVE 0964 }
+SAVE 0965 ;
+SAVE 0966 c->pending_spending112={
+SAVE 0967 }
+SAVE 0968 ;
+SAVE 0969 c->region_policy112s={
+SAVE 0970 }
+SAVE 0971 ;
+SAVE 0972 c->regions112={
+SAVE 0973 }
+SAVE 0974 ;
+SAVE 0975 for(unsigned owner=0;
+SAVE 0976 owner<8;
+SAVE 0977 ++owner) {
+SAVE 0978 bool campaign=c->towns[owner].campaign;
+SAVE 0979 for(const auto& town:c->extra_towns[owner])campaign=campaign||town.campaign;
+SAVE 0980 c->region_policy112s[owner].difficulty=campaign?1:0;
+SAVE 0981 }
+SAVE 0982 }
+SAVE 0983 if(version>=23) {
+SAVE 0984 for(auto& owner:c->assaults158) {
+SAVE 0985 const size_t n=count(owner.size(),1700);
+SAVE 0986 if(reading)owner.resize(n);
+SAVE 0987 size_t units=0;
+SAVE 0988 for(auto& assault:owner) {
+SAVE 0989 io(assault);
+SAVE 0990 units+=assault.units.size();
+SAVE 0991 check(units<=1700, );
+SAVE 0992 }
+SAVE 0993 }
+SAVE 0994 }
+SAVE 0995 else if(reading) {
+SAVE 0996 c->assaults158={
+SAVE 0997 }
+SAVE 0998 ;
+SAVE 0999 }
+SAVE 1000 if(version>=25) {
+SAVE 1001 io(c->supply_recovery161);
+SAVE 1002 for(auto& watches:c->supply_watches161)sequence(watches,1700);
+SAVE 1003 }
+SAVE 1004 else if(reading) {
+SAVE 1005 c->supply_recovery161=true;
+SAVE 1006 c->supply_watches161={
+SAVE 1007 }
+SAVE 1008 ;
+SAVE 1009 }
+SAVE 1010 c->ai_validate_requests112();
+SAVE 1011 c->ai_validate_regions112();
+SAVE 1012 c->ai_validate_assaults158();
+SAVE 1013 c->ai_validate_supply_watches161();
+SAVE 1014 if(version>=8) {
+SAVE 1015 io(c->transports_off95);
+SAVE 1016 fields(c->eud95_camera_baseline_valid,c->eud95_camera_baseline_owner, c->eud95_camera_baseline_origin,c->eud95_camera_baseline_size);
+SAVE 1017 check(!c->eud95_camera_baseline_valid||(c->eud95_camera_baseline_owner>=0&&c->eud95_camera_baseline_owner<8), );
+SAVE 1018 }
+SAVE 1019 else if(reading) {
+SAVE 1020 c->transports_off95.fill(false);
+SAVE 1021 c->eud95_camera_baseline_valid=false;
+SAVE 1022 c->eud95_camera_baseline_owner=-1;
+SAVE 1023 c->eud95_camera_baseline_origin={
+SAVE 1024 }
+SAVE 1025 ;
+SAVE 1026 c->eud95_camera_baseline_size={
+SAVE 1027 }
+SAVE 1028 ;
+SAVE 1029 }
+SAVE 1030 if(version>=9)io(c->defence_lists96);
+SAVE 1031 else if(reading)c->defence_lists96={
+SAVE 1032 }
+SAVE 1033 ;
+SAVE 1034 if(version>=10) {
+SAVE 1035 fields(c->defence_scripted97,c->panic_blocks97);
+SAVE 1036 for(auto& regions:c->defence_regions97)sequence(regions,st.game->regions.regions.size());
+SAVE 1037 for(auto& guards:c->resource_guards97)sequence(guards,249);
+SAVE 1038 }
+SAVE 1039 else if(reading) {
+SAVE 1040 c->ai_validate_defence96();
+SAVE 1041 c->defence_regions97={
+SAVE 1042 }
+SAVE 1043 ;
+SAVE 1044 c->defence_scripted97={
+SAVE 1045 }
+SAVE 1046 ;
+SAVE 1047 c->panic_blocks97={
+SAVE 1048 }
+SAVE 1049 ;
+SAVE 1050 c->resource_guards97={
+SAVE 1051 }
+SAVE 1052 ;
+SAVE 1053 for(unsigned owner=0;
+SAVE 1054 owner<8;
+SAVE 1055 ++owner) {
+SAVE 1056 for(const auto& list:c->defence_lists96[owner])for(auto type:list) if(type)c->defence_scripted97[owner]=true;
+SAVE 1057 c->ai_project_defence96(int(owner));
+SAVE 1058 }
+SAVE 1059 }
+SAVE 1060 if(reading){
+SAVE 1061 c->ai_validate_defence97();
+SAVE 1062 c->ai_validate_guards97();
+SAVE 1063 }
+SAVE 1064 for(auto* list:{
+SAVE 1065 &c->threads,&c->spawned}
+SAVE 1066 )for(auto& thread:*list)check(thread.owner>=0&&thread.owner<8&&thread.town_index>=0&&size_t(thread.town_index)<=c->extra_towns[thread.owner].size(), );
+SAVE 1067 if(version>=5)fields(c->use_map_settings,c->network_scenario,c->timer_visible,c->scenario_boards,c->scenario_objectives,c->scenario_speech_muted,c->scenario_paused_frames);
+SAVE 1068 else if(reading) {
+SAVE 1069 check(u.my_player>=0&&u.my_player<8, );
+SAVE 1070 c->timer_visible=c->timer_visible||c->countdown_ms>0;
+SAVE 1071 c->scenario_objectives[u.my_player]=c->objectives;
+SAVE 1072 c->scenario_speech_muted[u.my_player]=u.campaign_speech_muted;
+SAVE 1073 }
+SAVE 1074 if(version>=20) {
+SAVE 1075 fields(c->scenario_center_active111,c->scenario_center_pending111,c->scenario_center_owner111, c->scenario_center_target111,c->scenario_center_accel111,c->scenario_center_phase111);
+SAVE 1076 if(version>=21)fields(c->scenario_center_node112,c->scenario_center_list_owner112,c->scenario_center_action112);
+SAVE 1077 else if(reading){
+SAVE 1078 c->scenario_center_node112=0;
+SAVE 1079 c->scenario_center_list_owner112=-1;
+SAVE 1080 c->scenario_center_action112=0;
+SAVE 1081 }
+SAVE 1082 check(c->scenario_center_valid111(), );
+SAVE 1083 }
+SAVE 1084 else if(reading) {
+SAVE 1085 c->scenario_center_active111=c->scenario_center_pending111=false;
+SAVE 1086 c->scenario_center_owner111=-1;
+SAVE 1087 c->scenario_center_target111={
+SAVE 1088 }
+SAVE 1089 ;
+SAVE 1090 c->scenario_center_accel111=c->scenario_center_phase111=0;
+SAVE 1091 c->scenario_center_node112=0;
+SAVE 1092 c->scenario_center_list_owner112=-1;
+SAVE 1093 c->scenario_center_action112=0;
+SAVE 1094 if(c->scenario_camera_recording111()&&u.my_player>=0&&u.my_player<8) {
+SAVE 1095 c->st.eud_cameras95[u.my_player]=c->eud95_classic_camera95(u.screen_pos+xy(320,200));
+SAVE 1096 c->eud95_camera_baseline_valid=false;
+SAVE 1097 }
+SAVE 1098 }
+SAVE 1099 }
+SAVE 1100 migrate_ids();
+SAVE 1101 migrate_cache(u.last_life);
+SAVE 1102 migrate_cache(u.last_stim);
+SAVE 1103 migrate_cache(u.announced);
+SAVE 1104 if(c)migrate_set(c->counted_deaths);
+SAVE 1105 if(reading) {
+SAVE 1106 for(const auto& player:u.rep.players) check(int(player.controller)>=0&&int(player.controller)<=255&&int(player.race)>=0&&int(player.race)<=255 &&player.force>=0&&player.force<=255&&player.color>=0&&player.color<=255, );
+SAVE 1107 u.ensure_sprite_ui_capacity95();
+SAVE 1108 }
+SAVE 1109 check(u.my_player>=0&&u.my_player<8&&int(u.my_race)>=0&&int(u.my_race)<3);
+SAVE 1110 check(u.observer_view159>=-1&&u.observer_view159<8, );
+SAVE 1111 if(u.observer159) {
+SAVE 1112 check(u.spectator&&c&&!c->use_map_settings&&!c->network_scenario&&!u.game_st.eud_enabled95, );
+SAVE 1113 for(int p=0;
+SAVE 1114 p<8;
+SAVE 1115 ++p)check(st.players[p].controller!=player_t::controller_occupied, );
+SAVE 1116 check((u.observer_players159()&(u.observer_players159()-1u))!=0, );
+SAVE 1117 check(u.observer_view159<0||(u.observer_players159()&(1u<<u.observer_view159)), );
+SAVE 1118 check(u.fog_player==u.observer_view159&&u.outgoing.empty()&&!u.test_instant, );
+SAVE 1119 }
+SAVE 1120 else check(u.observer_view159==-1, );
+SAVE 1121 }
+SAVE 1122 }
+SAVE 1123 ;
+SAVE 1124 inline uint64_t assets_signature(play_ui& ui,campaign_ui* campaign,uint64_t version=36) {
+SAVE 1125 auto& g=ui.global_st;
+SAVE 1126 uint64_t h=hash(ui.rep_map);
+SAVE 1127 h=hash(g.units_dat,h);
+SAVE 1128 h=hash(g.weapons_dat,h);
+SAVE 1129 h=hash(g.upgrades_dat,h);
+SAVE 1130 h=hash(g.techdata_dat,h);
+SAVE 1131 h=hash(g.iscript.program_data,h);
+SAVE 1132 h=hash(g.tileset_vf4.at(ui.game_st.tileset_index),h);
+SAVE 1133 h=hash(g.tileset_cv5.at(ui.game_st.tileset_index),h);
+SAVE 1134 if(version>=11)h=hash(g.iscript.raw_data98,h);
+SAVE 1135 if(ui.game_st.terrain_compat94_used) {
+SAVE 1136 static constexpr uint8_t terrainRecipeVersion[]={
+SAVE 1137 , , ,1}
+SAVE 1138 ;
+SAVE 1139 h=hash_bytes(terrainRecipeVersion,sizeof terrainRecipeVersion,h);
+SAVE 1140 }
+SAVE 1141 if(ui.game_st.terrain_compat110_used) {
+SAVE 1142 static constexpr uint8_t terrainRecipeVersion110[]={
+SAVE 1143 , , , ,1}
+SAVE 1144 ;
+SAVE 1145 h=hash_bytes(terrainRecipeVersion110,sizeof terrainRecipeVersion110,h);
+SAVE 1146 }
+SAVE 1147 if(ui.game_st.eud_enabled95) {
+SAVE 1148 static constexpr uint8_t eudRecipeVersion[]={
+SAVE 1149 , , ,1}
+SAVE 1150 ;
+SAVE 1151 h=hash_bytes(eudRecipeVersion,sizeof eudRecipeVersion,h);
+SAVE 1152 h=hash(ui.game_st.eud_archive95,h);
+SAVE 1153 if(version>=14){
+SAVE 1154 const uint64_t identity=ui.game_st.eud_archive_content_hash101;
+SAVE 1155 uint8_t bytes[8];
+SAVE 1156 for(unsigned i=0;
+SAVE 1157 i<8;
+SAVE 1158 ++i)bytes[i]=uint8_t(identity>>(8*i));
+SAVE 1159 h=hash_bytes(bytes,sizeof bytes,h);
+SAVE 1160 }
+SAVE 1161 const uint8_t expansion=ui.game_st.eud_expansion95?1:0;
+SAVE 1162 h=hash_bytes(&expansion,sizeof expansion,h);
+SAVE 1163 auto scalar=[&](uint32_t value){
+SAVE 1164 uint8_t bytes[4];
+SAVE 1165 for(unsigned i=0;
+SAVE 1166 i<4;
+SAVE 1167 ++i)bytes[i]=uint8_t(value>>(8*i));
+SAVE 1168 h=hash_bytes(bytes,sizeof bytes,h);
+SAVE 1169 }
+SAVE 1170 ;
+SAVE 1171 if(version>=14) {
+SAVE 1172 scalar(uint32_t(g.order_types.vec.size()));
+SAVE 1173 for(const auto& order:g.order_types.vec) {
+SAVE 1174 scalar(uint8_t(order.targets_enemies));
+SAVE 1175 scalar(uint8_t(order.can_be_queued));
+SAVE 1176 }
+SAVE 1177 }
+SAVE 1178 if(version>=26) {
+SAVE 1179 scalar(0x4f524431u);
+SAVE 1180 scalar(uint32_t(g.order_types.vec.size()));
+SAVE 1181 for(const auto& order:g.order_types.vec) {
+SAVE 1182 scalar(uint8_t(order.weapon));
+SAVE 1183 scalar(uint8_t(order.tech_type));
+SAVE 1184 scalar(uint8_t(order.animation));
+SAVE 1185 }
+SAVE 1186 }
+SAVE 1187 if(version>=18){
+SAVE 1188 scalar(0x494d4735u);
+SAVE 1189 scalar(uint32_t(g.grps.size()));
+SAVE 1190 for(size_t index=0;
+SAVE 1191 index<g.grps.size();
+SAVE 1192 ++index){
+SAVE 1193 const auto& source=g.grps[index].source_bytes105;
+SAVE 1194 scalar(uint32_t(index));
+SAVE 1195 scalar(uint32_t(source.size()));
+SAVE 1196 h=hash(source,h);
+SAVE 1197 }
+SAVE 1198 }
+SAVE 1199 if(version>=15&&campaign)scalar(campaign->eud102_resource_base102());
+SAVE 1200 scalar(uint32_t(g.flingy_types.vec.size()));
+SAVE 1201 for(const auto& f:g.flingy_types.vec) {
+SAVE 1202 scalar(uint32_t(SpriteTypes(f.sprite)));
+SAVE 1203 scalar(uint32_t(f.top_speed.raw_value));
+SAVE 1204 scalar(uint32_t(f.acceleration.raw_value));
+SAVE 1205 scalar(uint32_t(f.halt_distance.raw_value));
+SAVE 1206 scalar(uint32_t(f.turn_rate.raw_value));
+SAVE 1207 scalar(uint32_t(f.unused));
+SAVE 1208 scalar(uint32_t(f.movement_type));
+SAVE 1209 }
+SAVE 1210 if(version>=9) {
+SAVE 1211 scalar(uint32_t(g.sprite_types.vec.size()));
+SAVE 1212 for(const auto& s:g.sprite_types.vec) {
+SAVE 1213 scalar(uint32_t(ImageTypes(s.image)));
+SAVE 1214 scalar(uint32_t(s.health_bar_size));
+SAVE 1215 scalar(uint32_t(s.unk0));
+SAVE 1216 scalar(s.visible);
+SAVE 1217 scalar(uint32_t(s.selection_circle));
+SAVE 1218 scalar(uint32_t(s.selection_circle_vpos));
+SAVE 1219 }
+SAVE 1220 scalar(uint32_t(g.image_types.vec.size()));
+SAVE 1221 for(const auto& i:g.image_types.vec) {
+SAVE 1222 scalar(uint32_t(i.grp_filename_index));
+SAVE 1223 scalar(i.has_directional_frames);
+SAVE 1224 scalar(i.is_clickable);
+SAVE 1225 scalar(i.has_iscript_animations);
+SAVE 1226 scalar(i.always_visible);
+SAVE 1227 scalar(uint32_t(i.modifier));
+SAVE 1228 scalar(uint32_t(i.color_shift));
+SAVE 1229 scalar(uint32_t(i.iscript_id));
+SAVE 1230 scalar(uint32_t(i.shield_filename_index));
+SAVE 1231 scalar(uint32_t(i.attack_filename_index));
+SAVE 1232 scalar(uint32_t(i.damage_filename_index));
+SAVE 1233 scalar(uint32_t(i.special_filename_index));
+SAVE 1234 scalar(uint32_t(i.landing_dust_filename_index));
+SAVE 1235 scalar(uint32_t(i.lift_off_filename_index));
+SAVE 1236 }
+SAVE 1237 }
+SAVE 1238 }
+SAVE 1239 if(campaign)for(auto& b:campaign->scripts)h=hash(b,h);
+SAVE 1240 if(version>=9&&campaign&&ui.game_st.eud_enabled95) {
+SAVE 1241 for(const auto& bytes:campaign->eud96_graphics_assets96())h=hash(bytes,h);
+SAVE 1242 h=hash(campaign->eud96_stat_assets96(),h);
+SAVE 1243 for(const auto& bytes:campaign->eud96_terrain_assets96())h=hash(bytes,h);
+SAVE 1244 h=hash(campaign->eud96_network_assets96(),h);
+SAVE 1245 }
+SAVE 1246 return h;
+SAVE 1247 }
+SAVE 1248 inline void header(Codec& c,play_ui& ui,campaign_ui* campaign) {
+SAVE 1249 uint64_t magic=0x3156415357424f,version=c.version,signature=c.reading?0:assets_signature(ui,campaign,c.version);
+SAVE 1250 bool isCampaign=campaign;
+SAVE 1251 c.fields(magic,version,signature,isCampaign);
+SAVE 1252 check(magic==0x3156415357424f&&(version>=1&&version<=36), );
+SAVE 1253 check(version>=8||!ui.game_st.eud_enabled95, );
+SAVE 1254 check(version>=7||!ui.game_st.terrain_compat94_used, );
+SAVE 1255 c.version=version;
+SAVE 1256 bool heroes=version>=3?ui.game_st.hero_mode:false,teams=version>=3?ui.game_st.team_game:false;
+SAVE 1257 if(version>=3)c.fields(heroes,teams);
+SAVE 1258 check(heroes==ui.game_st.hero_mode&&teams==ui.game_st.team_game, );
+SAVE 1259 if(version>=5) {
+SAVE 1260 bool ums=campaign&&campaign->use_map_settings,network=campaign&&campaign->network_scenario;
+SAVE 1261 const bool expectedUms=ums,expectedNetwork=network;
+SAVE 1262 c.fields(ums,network);
+SAVE 1263 check(ums==expectedUms&&network==expectedNetwork, );
+SAVE 1264 }
+SAVE 1265 if(version>=21) {
+SAVE 1266 bool melee=campaign&&campaign->melee_ai;
+SAVE 1267 int difficulty=melee?campaign->melee_ai_level:0;
+SAVE 1268 const bool expectedMelee=melee;
+SAVE 1269 const int expectedDifficulty=difficulty;
+SAVE 1270 c.fields(melee,difficulty);
+SAVE 1271 check(difficulty>=0&&difficulty<=3&&(!melee?difficulty==0:true), );
+SAVE 1272 check(melee==expectedMelee&&difficulty==expectedDifficulty, );
+SAVE 1273 }
+SAVE 1274 else {
+SAVE 1275 check(!campaign||!campaign->melee_ai||campaign->melee_ai_level!=3, );
+SAVE 1276 }
+SAVE 1277 unsigned options=version>=22?ui.game_st.match_options113:0;
+SAVE 1278 if(version>=22)c.io(options);
+SAVE 1279 check(!(options&~15u)&&options==ui.game_st.match_options113, );
+SAVE 1280 if(version>=26)c.io(c.st.eud_fields168);
+SAVE 1281 else if(c.reading)c.st.eud_fields168=false;
+SAVE 1282 if(version>=27)c.io(c.st.eud_fields169);
+SAVE 1283 else if(c.reading)c.st.eud_fields169=false;
+SAVE 1284 if(version>=28)c.io(c.st.eud_fields171);
+SAVE 1285 else if(c.reading)c.st.eud_fields171=false;
+SAVE 1286 if(version>=30)c.io(c.st.updated_opponents196);
+SAVE 1287 else if(c.reading)c.st.updated_opponents196=false;
+SAVE 1288 if(version>=31)c.io(c.st.updated_rules197);
+SAVE 1289 else if(c.reading)c.st.updated_rules197=false;
+SAVE 1290 if(version>=32)c.io(c.st.updated_rules198);
+SAVE 1291 else if(c.reading)c.st.updated_rules198=false;
+SAVE 1292 if(version>=33)c.io(c.st.updated_rules200);
+SAVE 1293 else if(c.reading)c.st.updated_rules200=c.st.game->initial_rules200;
+SAVE 1294 if(version>=34)c.io(c.st.normal_waves207);
+SAVE 1295 else if(c.reading)c.st.normal_waves207=false;
+SAVE 1296 if(version>=35)c.io(c.st.combat_ai217);
+SAVE 1297 else if(c.reading)c.st.combat_ai217=false;
+SAVE 1298 check(!c.st.eud_fields169 || c.st.eud_fields168, );
+SAVE 1299 check(!c.st.eud_fields171 || (c.st.eud_fields169 && c.st.eud_fields168), );
+SAVE 1300 check(signature==assets_signature(ui,campaign,version)&&isCampaign==bool(campaign), );
+SAVE 1301 }
+SAVE 1302 inline std::vector<uint8_t> save(play_ui& ui,campaign_ui* campaign,HostState& host) {
+SAVE 1303 check(eud109_valid_options(ui.st.eud95), );
+SAVE 1304 check((campaign&&campaign->use_map_settings)||!ui.st.eud95.options109, );
+SAVE 1305 check((ui.game_st.eud_enabled95&&ui.st.eud95.initialized)||!ui.st.eud95.recovered109, );
+SAVE 1306 check(ui.ctf_validate105(), );
+SAVE 1307 if(campaign) {
+SAVE 1308 campaign->eud101_validate_minimap101();
+SAVE 1309 check(campaign->eud102_validate_repulse102(), );
+SAVE 1310 campaign->eud102_validate_presentation102();
+SAVE 1311 campaign->eud103_validate_redraw103();
+SAVE 1312 campaign->eud104_validate_pause104();
+SAVE 1313 campaign->eud105_validate_drop105();
+SAVE 1314 campaign->eud105_validate_images105();
+SAVE 1315 }
+SAVE 1316 check(!campaign||campaign->eud95_read_shadow.empty(), );
+SAVE 1317 check(!campaign||!campaign->eud101_archive_transaction.dirty, );
+SAVE 1318 check(!campaign||std::none_of(campaign->eud95_camera_dirty.begin(),campaign->eud95_camera_dirty.end(),[](bool dirty){
+SAVE 1319 return dirty;
+SAVE 1320 }
+SAVE 1321 ), );
+SAVE 1322 check(!campaign||std::none_of(campaign->eud_camera_active105.begin(),campaign->eud_camera_active105.end(),[](bool active){
+SAVE 1323 return active;
+SAVE 1324 }
+SAVE 1325 ), );
+SAVE 1326 std::vector<uint8_t> b;
+SAVE 1327 Codec c(false,b,ui.st);
+SAVE 1328 header(c,ui,campaign);
+SAVE 1329 c.io(host);
+SAVE 1330 c.world();
+SAVE 1331 c.presentation(ui,campaign);
+SAVE 1332 uint64_t checksum=hash(b);
+SAVE 1333 c.io(checksum);
+SAVE 1334 return b;
+SAVE 1335 }
+SAVE 1336 inline void verify(const std::vector<uint8_t>& bytes) {
+SAVE 1337 check(bytes.size()>=40&&bytes.size()<=MAX_BYTES, );
+SAVE 1338 uint64_t expected=0;
+SAVE 1339 for(int k=0;
+SAVE 1340 k<8;
+SAVE 1341 k++)expected|=uint64_t(bytes[bytes.size()-8+k])<<(8*k);
+SAVE 1342 check(expected==hash_bytes(bytes.data(),bytes.size()-8), );
+SAVE 1343 }
+SAVE 1344 inline HostState restore(play_ui& ui,campaign_ui* campaign,std::vector<uint8_t>& bytes,bool require_turn_boundary=false) {
+SAVE 1345 verify(bytes);
+SAVE 1346 auto next=std::make_unique<state>();
+SAVE 1347 next->global=ui.st.global;
+SAVE 1348 next->game=ui.st.game;
+SAVE 1349 game_player player;
+SAVE 1350 player.set_st(*next);
+SAVE 1351 auto presentation=std::make_unique<campaign_ui>(std::move(player),ui.my_player,ui.my_race);
+SAVE 1352 presentation->load_data_file=ui.load_data_file;
+SAVE 1353 presentation->img.player_unit_colors=ui.img.player_unit_colors;
+SAVE 1354 presentation->img.player_minimap_colors=ui.img.player_minimap_colors;
+SAVE 1355 presentation->rep.host_name98=ui.rep.host_name98;
+SAVE 1356 if(campaign) {
+SAVE 1357 presentation->scripts=campaign->scripts;
+SAVE 1358 presentation->use_map_settings=campaign->use_map_settings;
+SAVE 1359 presentation->network_scenario=campaign->network_scenario;
+SAVE 1360 presentation->melee_ai=campaign->melee_ai;
+SAVE 1361 presentation->melee_ai_level=campaign->melee_ai_level;
+SAVE 1362 presentation->base_defence_enabled=campaign->base_defence_enabled;
+SAVE 1363 presentation->timer_visible=campaign->timer_visible;
+SAVE 1364 presentation->scenario_boards=campaign->scenario_boards;
+SAVE 1365 presentation->scenario_objectives=campaign->scenario_objectives;
+SAVE 1366 presentation->scenario_speech_muted=campaign->scenario_speech_muted;
+SAVE 1367 }
+SAVE 1368 Codec c(true,bytes,*next);
+SAVE 1369 header(c,ui,campaign);
+SAVE 1370 HostState host;
+SAVE 1371 c.io(host);
+SAVE 1372 check(!host.bot_enabled, );
+SAVE 1373 if(campaign&&ui.game_st.eud_enabled95) {
+SAVE 1374 presentation->eud96_graphics_raw96=campaign->eud96_graphics_assets96();
+SAVE 1375 presentation->wire_grp_loaded=true;
+SAVE 1376 presentation->eud96_stat_raw96=campaign->eud96_stat_assets96();
+SAVE 1377 presentation->eud96_terrain_raw96=campaign->eud96_terrain_assets96();
+SAVE 1378 presentation->eud96_vx4_extended140=campaign->eud96_vx4_extended140;
+SAVE 1379 presentation->eud96_network_raw=campaign->eud96_network_assets96();
+SAVE 1380 campaign->eud102_capture_resource102();
+SAVE 1381 presentation->eud102_resource_captured102=campaign->eud102_resource_captured102;
+SAVE 1382 presentation->eud102_resource_original102=campaign->eud102_resource_original102;
+SAVE 1383 }
+SAVE 1384 if(campaign&&ui.game_st.eud_enabled95) c.set_unit_layout_baseline(campaign->eud_dat_base95.captured?campaign->eud_dat_base95.units:ui.game_st.unit_types.vec);
+SAVE 1385 c.set_image_palette_baseline104(campaign&&campaign->eud_dat_base95.captured?campaign->eud_dat_base95.images:ui.game_st.image_types.vec);
+SAVE 1386 c.world();
+SAVE 1387 c.presentation(*presentation,campaign?presentation.get():nullptr);
+SAVE 1388 if(c.version<9) {
+SAVE 1389 for(size_t player=0;
+SAVE 1390 player<next->eud95.player_names96.size();
+SAVE 1391 ++player) {
+SAVE 1392 auto& row=next->eud95.player_names96[player];
+SAVE 1393 row.fill(0);
+SAVE 1394 const auto& name=presentation->rep.player_names[player];
+SAVE 1395 size_t length=0;
+SAVE 1396 while(length<24&&length<name.size()&&name[length])++length;
+SAVE 1397 if(length<name.size()&&name[length])while(length&&(uint8_t(name[length])&0xc0u)==0x80u)--length;
+SAVE 1398 std::copy_n(name.begin(),length,row.begin());
+SAVE 1399 }
+SAVE 1400 }
+SAVE 1401 check(next->eud95.first_recovery_frame195 <= next->current_frame, );
+SAVE 1402 check(presentation->observer159==ui.observer159, );
+SAVE 1403 check(c.pos==bytes.size()-8, );
+SAVE 1404 check(host.bot_slot>=-1&&host.bot_slot<8);
+SAVE 1405 check(!require_turn_boundary||next->current_frame%native_network_turn_frames97==0, );
+SAVE 1406 if(campaign&&c.version>=5)check(presentation->use_map_settings==campaign->use_map_settings&&presentation->network_scenario==campaign->network_scenario, );
+SAVE 1407 check((campaign&&presentation->use_map_settings)||!next->eud95.options109, );
+SAVE 1408 check((ui.game_st.eud_enabled95&&next->eud95.initialized)||!next->eud95.recovered109, );
+SAVE 1409 if(c.version>=14)for(auto mode:next->eud_chat_mode101) check(!mode||(campaign&&(presentation->network_scenario?mode>=2:mode==1)), );
+SAVE 1410 check(presentation->ctf_validate105([&](const unit_t* u){
+SAVE 1411 return (c.saved_unit_layout_flags(u->unit_type)&uint32_t(unit_type_t::flag_worker))!=0;
+SAVE 1412 }
+SAVE 1413 ), );
+SAVE 1414 if(campaign) {
+SAVE 1415 check(!presentation->hard_campaign_ai217 || (campaign->ai_campaign_session137() && !presentation->use_map_settings && !presentation->network_scenario && !presentation->spectator), );
+SAVE 1416 presentation->eud95_validate_restore();
+SAVE 1417 }
+SAVE 1418 if(campaign&&ui.game_st.eud_enabled95)campaign->eud95_capture_dat_base();
+SAVE 1419 check(presentation->eud109_validate_group_prediction109(), );
+SAVE 1420 ui.st=std::move(*next);
+SAVE 1421 auto& n=*presentation;
+SAVE 1422 if(campaign){
+SAVE 1423 campaign->eud95_read_shadow.clear();
+SAVE 1424 campaign->eud101_archive_transaction.reset();
+SAVE 1425 campaign->eud101_reset_palette_transaction101();
+SAVE 1426 campaign->eud95_camera_dirty.fill(false);
+SAVE 1427 campaign->eud_camera_active105.fill(false);
+SAVE 1428 campaign->eud_camera_dirty105.fill(false);
+SAVE 1429 campaign->eud96_graphics_dirty96=false;
+SAVE 1430 for(auto& cache:campaign->eud96_graphics_cache96)cache.clear();
+SAVE 1431 campaign->eud97_terrain_pending97=false;
+SAVE 1432 ui.invalidate_terrain_images97();
+SAVE 1433 if(ui.game_st.eud_enabled95){
+SAVE 1434 campaign->eud96_status_dirty.fill(true);
+SAVE 1435 ui.error_text.clear();
+SAVE 1436 ++ui.error_seq;
+SAVE 1437 campaign->eud96_status_seq=-1;
+SAVE 1438 }
+SAVE 1439 }
+SAVE 1440 if(campaign&&ui.game_st.eud_enabled95) {
+SAVE 1441 campaign->eud95_restore_dat();
+SAVE 1442 const_cast<game_state&>(ui.game_st).map_strings=std::move(n.eud95_restored_strings);
+SAVE 1443 }
+SAVE 1444 ui.my_player=std::move(n.my_player);
+SAVE 1445 ui.my_race=std::move(n.my_race);
+SAVE 1446 ui.spectator=std::move(n.spectator);
+SAVE 1447 ui.observer159=n.observer159;
+SAVE 1448 ui.observer_view159=n.observer_view159;
+SAVE 1449 ui.competitive=std::move(n.competitive);
+SAVE 1450 ui.campaign_control_lock=std::move(n.campaign_control_lock);
+SAVE 1451 ui.campaign_speech_muted=std::move(n.campaign_speech_muted);
+SAVE 1452 ui.sound_rotation=std::move(n.sound_rotation);
+SAVE 1453 ui.ack_unit=std::move(n.ack_unit);
+SAVE 1454 ui.ack_count=std::move(n.ack_count);
+SAVE 1455 ui.screen_pos=std::move(n.screen_pos);
+SAVE 1456 if(campaign) {
+SAVE 1457 campaign->eud95_camera_baseline_valid=n.eud95_camera_baseline_valid;
+SAVE 1458 campaign->eud95_camera_baseline_owner=n.eud95_camera_baseline_owner;
+SAVE 1459 campaign->eud95_camera_baseline_origin=n.eud95_camera_baseline_origin;
+SAVE 1460 campaign->eud95_camera_baseline_size=n.eud95_camera_baseline_size;
+SAVE 1461 }
+SAVE 1462 ui.fog_player=std::move(n.fog_player);
+SAVE 1463 ui.current_selection=std::move(n.current_selection);
+SAVE 1464 ui.current_action_state=std::move(n.current_action_state);
+SAVE 1465 ui.groups=std::move(n.groups);
+SAVE 1466 ui.outgoing=std::move(n.outgoing);
+SAVE 1467 ui.test_instant=std::move(n.test_instant);
+SAVE 1468 ui.outcome=std::move(n.outcome);
+SAVE 1469 ui.score_killed=std::move(n.score_killed);
+SAVE 1470 ui.score_razed=std::move(n.score_razed);
+SAVE 1471 ui.score_lost=std::move(n.score_lost);
+SAVE 1472 ui.score_buildings_lost=std::move(n.score_buildings_lost);
+SAVE 1473 ui.score_kills=std::move(n.score_kills);
+SAVE 1474 ui.score_razings=std::move(n.score_razings);
+SAVE 1475 ui.scored_losses.clear();
+SAVE 1476 for (int owner=0;
+SAVE 1477 owner<12;
+SAVE 1478 ++owner) for (auto* unit:ptr(ui.st.player_units[owner])) if (ui.unit_dying(unit)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
+SAVE 1479 for (auto* unit:ptr(ui.st.dead_units)) ui.scored_losses.insert(ui.get_unit_id(unit).raw_value);
+SAVE 1480 ui.alerts=std::move(n.alerts);
+SAVE 1481 ui.last_event_pos=std::move(n.last_event_pos);
+SAVE 1482 ui.have_last_event=std::move(n.have_last_event);
+SAVE 1483 ui.last_life=std::move(n.last_life);
+SAVE 1484 ui.last_stim=std::move(n.last_stim);
+SAVE 1485 ui.announced=std::move(n.announced);
+SAVE 1486 ui.ready_notifications=std::move(n.ready_notifications);
+SAVE 1487 ui.last_ready_sound=std::move(n.last_ready_sound);
+SAVE 1488 ui.last_ready_type=std::move(n.last_ready_type);
+SAVE 1489 ui.ready_portrait_serial=0;
+SAVE 1490 ui.ready_portrait_type=-1;
+SAVE 1491 ui.ready_queue151.clear();
+SAVE 1492 ui.events_seeded=std::move(n.events_seeded);
+SAVE 1493 ui.msg_log=std::move(n.msg_log);
+SAVE 1494 ui.player_had_units=std::move(n.player_had_units);
+SAVE 1495 ui.player_eliminated=std::move(n.player_eliminated);
+SAVE 1496 ui.alert_cooldown=std::move(n.alert_cooldown);
+SAVE 1497 ui.event_tick=std::move(n.event_tick);
+SAVE 1498 ui.restore_advisor_queue200(std::move(n.advisor_queue));
+SAVE 1499 ui.technology_notifications=std::move(n.technology_notifications);
+SAVE 1500 ui.rescue_notifications=std::move(n.rescue_notifications);
+SAVE 1501 ui.last_rescue_sound=std::move(n.last_rescue_sound);
+SAVE 1502 ui.fog_snapshots=std::move(n.fog_snapshots);
+SAVE 1503 ui.clear_observed_buildings197();
+SAVE 1504 #ifdef STARDROID_HD2_RUNTIME ui.hd2_terrain.clear_observations();
+SAVE 1505 #endif ui.current_selection_sprites_set=std::move(n.current_selection_sprites_set);
+SAVE 1506 ui.current_selection_sprites.clear();
+SAVE 1507 ui.fog_hidden_sprite=std::move(n.fog_hidden_sprite);
+SAVE 1508 ui.cloak_shimmer_sprite=std::move(n.cloak_shimmer_sprite);
+SAVE 1509 ui.fog_frozen_sprite=std::move(n.fog_frozen_sprite);
+SAVE 1510 ui.rep=std::move(n.rep);
+SAVE 1511 ui.rep_on=std::move(n.rep_on);
+SAVE 1512 if(campaign) {
+SAVE 1513 campaign->use_map_settings=n.use_map_settings;
+SAVE 1514 campaign->network_scenario=n.network_scenario;
+SAVE 1515 campaign->eud105_reset_client_context105();
+SAVE 1516 campaign->timer_visible=n.timer_visible;
+SAVE 1517 campaign->scenario_paused_frames=n.scenario_paused_frames;
+SAVE 1518 campaign->scenario_center_active111=n.scenario_center_active111;
+SAVE 1519 campaign->scenario_center_pending111=n.scenario_center_pending111;
+SAVE 1520 campaign->scenario_center_owner111=n.scenario_center_owner111;
+SAVE 1521 campaign->scenario_center_target111=n.scenario_center_target111;
+SAVE 1522 campaign->scenario_center_accel111=n.scenario_center_accel111;
+SAVE 1523 campaign->scenario_center_phase111=n.scenario_center_phase111;
+SAVE 1524 campaign->scenario_center_node112=n.scenario_center_node112;
+SAVE 1525 campaign->scenario_center_list_owner112=n.scenario_center_list_owner112;
+SAVE 1526 campaign->scenario_center_action112=n.scenario_center_action112;
+SAVE 1527 campaign->scenario_boards=std::move(n.scenario_boards);
+SAVE 1528 campaign->scenario_objectives=std::move(n.scenario_objectives);
+SAVE 1529 campaign->scenario_speech_muted=std::move(n.scenario_speech_muted);
+SAVE 1530 campaign->units_paused=std::move(n.units_paused);
+SAVE 1531 campaign->objectives=std::move(n.objectives);
+SAVE 1532 campaign->countdown_ms=std::move(n.countdown_ms);
+SAVE 1533 campaign->timer_paused=std::move(n.timer_paused);
+SAVE 1534 campaign->deaths=std::move(n.deaths);
+SAVE 1535 campaign->scores=std::move(n.scores);
+SAVE 1536 campaign->counted_deaths=std::move(n.counted_deaths);
+SAVE 1537 campaign->switches=std::move(n.switches);
+SAVE 1538 campaign->kills=std::move(n.kills);
+SAVE 1539 campaign->events=std::move(n.events);
+SAVE 1540 campaign->towns=std::move(n.towns);
+SAVE 1541 campaign->extra_towns=std::move(n.extra_towns);
+SAVE 1542 campaign->wide_placement=n.wide_placement;
+SAVE 1543 campaign->transports_off95=n.transports_off95;
+SAVE 1544 campaign->generic_targets111=n.generic_targets111;
+SAVE 1545 campaign->last_nuke_seconds221=n.last_nuke_seconds221;
+SAVE 1546 campaign->request_policies112=n.request_policies112;
+SAVE 1547 campaign->pending_spending112=std::move(n.pending_spending112);
+SAVE 1548 campaign->region_policy112s=n.region_policy112s;
+SAVE 1549 campaign->regions112=std::move(n.regions112);
+SAVE 1550 campaign->assaults158=std::move(n.assaults158);
+SAVE 1551 campaign->supply_recovery161=n.supply_recovery161;
+SAVE 1552 campaign->supply_watches161=std::move(n.supply_watches161);
+SAVE 1553 campaign->defence_lists96=n.defence_lists96;
+SAVE 1554 campaign->defence_scripted97=n.defence_scripted97;
+SAVE 1555 campaign->panic_blocks97=n.panic_blocks97;
+SAVE 1556 campaign->resource_guards97=std::move(n.resource_guards97);
+SAVE 1557 campaign->defence_regions97=std::move(n.defence_regions97);
+SAVE 1558 campaign->threads=std::move(n.threads);
+SAVE 1559 campaign->spawned=std::move(n.spawned);
+SAVE 1560 campaign->ai_actions=std::move(n.ai_actions);
+SAVE 1561 campaign->ai_error=std::move(n.ai_error);
+SAVE 1562 campaign->ai_trace=std::move(n.ai_trace);
+SAVE 1563 campaign->ai_clock=std::move(n.ai_clock);
+SAVE 1564 campaign->hard_campaign_ai217=n.hard_campaign_ai217;
+SAVE 1565 campaign->ai_random=std::move(n.ai_random);
+SAVE 1566 campaign->defence_alerts=std::move(n.defence_alerts);
+SAVE 1567 }
+SAVE 1568 ui.rep.map_data=ui.rep_map.data();
+SAVE 1569 ui.rep.map_data_size=ui.rep_map.size();
+SAVE 1570 ui.rep_out.clear();
+SAVE 1571 ui.iscript_unit=nullptr;
+SAVE 1572 ui.iscript_bullet=nullptr;
+SAVE 1573 ui.iscript_flingy=nullptr;
+SAVE 1574 ui.unit_finder_search_index=0;
+SAVE 1575 ui.current_selection_sprites.clear();
+SAVE 1576 std::fill(ui.current_selection_sprites_set.begin(),ui.current_selection_sprites_set.end(),nullptr);
+SAVE 1577 ui.pending_larva_morphs=std::move(n.pending_larva_morphs);
+SAVE 1578 ui.clear_pending();
+SAVE 1579 ui.targeting=false;
+SAVE 1580 ui.menu=0;
+SAVE 1581 ui.card.clear();
+SAVE 1582 ui.mouse_x=ui.mouse_y=-100;
+SAVE 1583 ui.last_recalled_group=-1;
+SAVE 1584 ui.flash_start=-1;
+SAVE 1585 ui.clamp_viewport();
+SAVE 1586 if(campaign&&c.version<20&&campaign->scenario_camera_recording111())campaign->eud95_note_camera95();
+SAVE 1587 for(auto& r:ui.st.game->regions.regions){
+SAVE 1588 r.pathfinder_flag=0;
+SAVE 1589 r.pathfinder_node=nullptr;
+SAVE 1590 }
+SAVE 1591 ui.eud109_rebuild_group_prediction109();
+SAVE 1592 if(campaign)campaign->eud_chat_senders203={
+SAVE 1593 }
+SAVE 1594 ;
+SAVE 1595 return host;
+SAVE 1596 }
+SAVE 1597 }
+TURN COMMAND 000 static void net_validate(const uint8_t* data,size_t size,bool retail=false) {
+TURN COMMAND 001 if(size>16384)throw std::runtime_error( );
+TURN COMMAND 002 for(size_t p=0;
+TURN COMMAND 003 p<size;
+TURN COMMAND 004 ) {
+TURN COMMAND 005 if(size-p<3)throw std::runtime_error( );
+TURN COMMAND 006 size_t n=data[p]|(size_t(data[p+1])<<8);
+TURN COMMAND 007 p+=2;
+TURN COMMAND 008 if(n==0||n>size-p)throw std::runtime_error( );
+TURN COMMAND 009 unsigned op=data[p];
+TURN COMMAND 010 size_t expected=0;
+TURN COMMAND 011 switch(op) {
+TURN COMMAND 012 case 217:throw std::runtime_error( );
+TURN COMMAND 013 case 216:throw std::runtime_error( );
+TURN COMMAND 014 case 200:case 201:case 202:if(n<2||data[p+1]>12)throw std::runtime_error( );
+TURN COMMAND 015 expected=2+4*data[p+1];
+TURN COMMAND 016 break;
+TURN COMMAND 017 case 203:expected=12;
+TURN COMMAND 018 break;
+TURN COMMAND 019 case 204:expected=13;
+TURN COMMAND 020 break;
+TURN COMMAND 021 case 205:expected=5;
+TURN COMMAND 022 break;
+TURN COMMAND 023 case 206:expected=3;
+TURN COMMAND 024 break;
+TURN COMMAND 025 case 207:expected=5;
+TURN COMMAND 026 break;
+TURN COMMAND 027 case 208:expected=2;
+TURN COMMAND 028 break;
+TURN COMMAND 029 case 209:expected=1;
+TURN COMMAND 030 break;
+TURN COMMAND 031 case 211:if(n<2||!data[p+1]||data[p+1]>180)throw std::runtime_error( );
+TURN COMMAND 032 expected=2+data[p+1];
+TURN COMMAND 033 break;
+TURN COMMAND 034 case 212:expected=2;
+TURN COMMAND 035 break;
+TURN COMMAND 036 case 213:expected=6;
+TURN COMMAND 037 break;
+TURN COMMAND 038 case 215:expected=6;
+TURN COMMAND 039 break;
+TURN COMMAND 040 case 214:expected=3;
+TURN COMMAND 041 break;
+TURN COMMAND 042 case 27:case 28:case 29:case 88: if(!retail)throw std::runtime_error( );
+TURN COMMAND 043 expected=op==88?5:1;
+TURN COMMAND 044 break;
+TURN COMMAND 045 case 10:case 11: if(!retail)throw std::runtime_error( );
+TURN COMMAND 046 [[fallthrough]];
+TURN COMMAND 047 case 9:if(n<2||data[p+1]>12)throw std::runtime_error( );
+TURN COMMAND 048 expected=2+2*data[p+1];
+TURN COMMAND 049 break;
+TURN COMMAND 050 case 13:expected=3;
+TURN COMMAND 051 break;
+TURN COMMAND 052 case 14:expected=5;
+TURN COMMAND 053 break;
+TURN COMMAND 054 case 19:expected=3;
+TURN COMMAND 055 break;
+TURN COMMAND 056 case 12:expected=8;
+TURN COMMAND 057 break;
+TURN COMMAND 058 case 20:expected=10;
+TURN COMMAND 059 break;
+TURN COMMAND 060 case 21:expected=11;
+TURN COMMAND 061 break;
+TURN COMMAND 062 case 16:case 17:case 24:case 25:case 39:case 42:case 46:case 49:case 51:case 52:case 54:case 90:expected=1;
+TURN COMMAND 063 break;
+TURN COMMAND 064 case 26:case 30:case 33:case 34:case 37:case 38:case 40:case 43:case 44:case 45:case 48:case 50:case 87:expected=2;
+TURN COMMAND 065 break;
+TURN COMMAND 066 case 31:case 32:case 35:case 41:case 53:expected=3;
+TURN COMMAND 067 break;
+TURN COMMAND 068 case 47:expected=5;
+TURN COMMAND 069 break;
+TURN COMMAND 070 default:throw std::runtime_error( );
+TURN COMMAND 071 }
+TURN COMMAND 072 if(n!=expected)throw std::runtime_error( );
+TURN COMMAND 073 if(op==13||op==14) {
+TURN COMMAND 074 if(g_ui&&(g_ui->game_st.team_game||g_ui->rep.game_type==3))throw std::runtime_error( );
+TURN COMMAND 075 if(op==13&&data[p+2])throw std::runtime_error( );
+TURN COMMAND 076 if(op==14) {
+TURN COMMAND 077 uint32_t packed=0;
+TURN COMMAND 078 for(int k=0;
+TURN COMMAND 079 k<4;
+TURN COMMAND 080 ++k)packed|=uint32_t(data[p+1+k])<<(8*k);
+TURN COMMAND 081 if(packed>>24)throw std::runtime_error( );
+TURN COMMAND 082 for(int k=0;
+TURN COMMAND 083 k<12;
+TURN COMMAND 084 ++k)if(((packed>>(2*k))&3)>2)throw std::runtime_error( );
+TURN COMMAND 085 }
+TURN COMMAND 086 }
+TURN COMMAND 087 if(op==19&&(data[p+1]>2||data[p+2]>=10))throw std::runtime_error( );
+TURN COMMAND 088 if(op==215&&data[p+5]>45)throw std::runtime_error( );
+TURN COMMAND 089 if(op==213&&!bwgame::eud_mouse105::valid_event(data[p+1],unsigned(data[p+2])|(unsigned(data[p+3])<<8),unsigned(data[p+4])|(unsigned(data[p+5])<<8)))throw std::runtime_error( );
+TURN COMMAND 090 if(op==206&&data[p+2]>1)throw std::runtime_error( );
+TURN COMMAND 091 if((op==212||op==214)&&(data[p+1]>4||(op==214&&data[p+1]<2)))throw std::runtime_error( );
+TURN COMMAND 092 if((op==212||op==214)&&data[p+1]&&g_campaign&&!g_campaign->eud101_valid_chat_mode101(data[p+1])) throw std::runtime_error( );
+TURN COMMAND 093 if(op==211&&!bwgame::valid_eud_chat96(data+p+2,n-2))throw std::runtime_error( );
+TURN COMMAND 094 auto reference=[&](size_t at){
+TURN COMMAND 095 uint32_t raw=0;
+TURN COMMAND 096 for(int k=0;
+TURN COMMAND 097 k<4;
+TURN COMMAND 098 k++)raw|=uint32_t(data[p+at+k])<<(8*k);
+TURN COMMAND 099 if(raw>0x7fffffffu||(raw&4095)>3400)throw std::runtime_error( );
+TURN COMMAND 100 }
+TURN COMMAND 101 ;
+TURN COMMAND 102 if(op>=200&&op<=202)for(size_t i=0;
+TURN COMMAND 103 i<data[p+1];
+TURN COMMAND 104 i++)reference(2+4*i);
+TURN COMMAND 105 if(op==203||op==204)reference(5);
+TURN COMMAND 106 if(op==205)reference(1);
+TURN COMMAND 107 p+=n;
+TURN COMMAND 108 }
+TURN COMMAND 109 }
+WIRE NearbyProtocol BUILD = 221, VERSION = 2, MAX_BODY = 16384, MAX_MAP = 32 * 1024 * 1024
+WIRE NearbyProtocol FRAME_MS=42, TURN_FRAMES=4, TURN_MS=FRAME_MS*TURN_FRAMES, MAP_WINDOW=8, MAP_ACK_CHUNKS=4
+WIRE NearbyProtocol HELLO=1, CONFIG=2, CHUNK=3, ACK=4, READY=5, START=6, TURN=7, PAUSE=8, PING=9, LEAVE=10, ERROR=11, FINISH=12, PONG=13, STATE_META=14, STATE_CHUNK=15, STATE_ACK=16, STATE_READY=17, COUNTDOWN=18, RELOAD=19
+WIRE NearbyProtocol fields 000 o.writeInt(0x4f42574e);
+WIRE NearbyProtocol fields 001 o.writeByte(VERSION);
+WIRE NearbyProtocol fields 002 o.writeByte(type);
+WIRE NearbyProtocol fields 003 o.writeInt(number);
+WIRE NearbyProtocol fields 004 o.writeLong(hash);
+WIRE NearbyProtocol fields 005 o.writeInt(data.length);
+WIRE NearbyProtocol fields 006 o.write(data);
+WIRE NearbyProtocol fields 007 if(in.readInt()!=0x4f42574e || in.readUnsignedByte()!=VERSION)throw new IOException("Both devices need the same app version");
+WIRE NearbyProtocol fields 008 int type=in.readUnsignedByte(), number=in.readInt();
+WIRE NearbyProtocol fields 009 long hash=in.readLong();
+WIRE NearbyProtocol fields 010 int size=in.readInt();
+WIRE NearbyProtocol fields 011 in.readFully(data);
+WIRE NearbyProtocol fields 012 void put(Message m,int current) throws IOException {
+WIRE NearbyProtocol fields 013 Message old=pending.get(m.number);
+WIRE NearbyProtocol fields 014 pending.put(m.number,m);
+WIRE NearbyProtocol fields 015 return pending.get(number);
+WIRE RoomProtocol BUILD = 221, MAX=16384, HEADER=26
+WIRE RoomProtocol HELLO=1,CONFIG=2,MAP_CHUNK=3,MAP_ACK=4,MAP_READY=5,STATE_CHUNK=6,STATE_ACK=7,READY=8, COUNTDOWN=9,START=10,INPUT=11,PAUSE=12,PING=13,PONG=14,LEAVE=15,ERROR=16,CHAT=17,RACE=18,DEPART=19,SAVE=20,FINISH=21,COLOR=22,DROP_CLOCK=23, BRIEFING=24,BRIEFING_READY=25,BRIEFING_CANCEL=26,WHISPER=27,WHISPER_DELIVER=28,WHISPER_ACK=29,WHISPER_RESULT=30,ADMISSION_REJECT=31,ADMISSION_ACK=32,OBSERVERS204=33
+WIRE RoomProtocol MAX_OBSERVERS204=4, MAX_GUESTS204=7+MAX_OBSERVERS204
+WIRE RoomProtocol fields 000 out.writeInt(0x4f425752);
+WIRE RoomProtocol fields 001 out.writeByte(1);
+WIRE RoomProtocol fields 002 out.writeByte(t);
+WIRE RoomProtocol fields 003 out.writeInt(epoch);
+WIRE RoomProtocol fields 004 out.writeInt(number);
+WIRE RoomProtocol fields 005 out.writeLong(hash);
+WIRE RoomProtocol fields 006 out.writeInt(b.length);
+WIRE RoomProtocol fields 007 out.write(b);
+WIRE RoomProtocol fields 008 static Message read(byte[] b)throws IOException {
+WIRE RoomProtocol fields 009 if(in.readInt()!=0x4f425752||in.readUnsignedByte()!=1)throw new IOException("All devices need the same app version");
+WIRE RoomProtocol fields 010 int t=in.readUnsignedByte(),e=in.readInt(),n=in.readInt();
+WIRE RoomProtocol fields 011 long h=in.readLong();
+WIRE RoomProtocol fields 012 int size=in.readInt();
+WIRE RoomProtocol fields 013 in.readFully(data);

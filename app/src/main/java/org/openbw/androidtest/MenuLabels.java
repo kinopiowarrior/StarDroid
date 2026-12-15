@@ -49,8 +49,24 @@ final class MenuLabels {
     }
     if (name.equals("glulogin")) switch (id) {
       case 4: return "OK"; case 5: return "Cancel"; case 6: return "New ID";
-      case 7: return "Delete ID"; case 9: return "Select Player";
+      case 7: return "Delete ID"; case 9: return "Registry";
     }
+    // Imported BIN captions may be in a different language from the chosen
+    // interface. Resolve stock actions by their dialog/widget identity, while
+    // leaving authored briefing messages and mission objectives untouched.
+    if (name.equals("glurdyt") || name.equals("glurdyz") || name.equals("glurdyp")) switch (id) {
+      case 13: return "Start"; case 14: return "Cancel";
+      case 20: return "Replay"; case 65535: return "Objectives";
+    }
+    if (name.equals("glucustm")) switch (id) {
+      case 12: return "OK"; case 13: return "Cancel";
+    }
+    if (name.equals("gluload")) switch (id) {
+      case 4: return "OK"; case 5: return "Cancel";
+    }
+    if (name.equals("gluconn") && id == 10
+        || name.equals("glujoin") && id == 14
+        || name.equals("gluchat") && id == 8) return "Cancel";
     if (name.equals("gamemenu")) switch (id) {
       case 1: return "Save Game"; case 2: return "Load Game"; case 3: return "Game Options";
       case 4: return "StarCraft Tips"; case 5: return "Mission Objectives"; case 6: return "End Mission";

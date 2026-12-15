@@ -1,0 +1,395 @@
+{
+  "frameLimit": 21000,
+  "interval": 5000,
+  "missions": 64,
+  "frames": 1185394,
+  "stateChecks": 27993,
+  "branches": 217,
+  "notes": "No player input. Resume from a fresh map. Compare frame, simulation checksum, AI clock and outcome at save time and up to 128 frames later. An outcome ends that mission.",
+  "records": [
+    {
+      "code": 1,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 2,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 3,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 4,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 5,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 6,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 8,
+      "frames": 1692,
+      "outcome": 2,
+      "comparisons": 0
+    },
+    {
+      "code": 9,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 11,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 12,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 50,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 101,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 102,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 103,
+      "frames": 3183,
+      "outcome": 2,
+      "comparisons": 0
+    },
+    {
+      "code": 104,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 105,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 106,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 107,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 108,
+      "frames": 17804,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 109,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 110,
+      "frames": 19534,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 201,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 202,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 203,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 204,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 205,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 206,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 207,
+      "frames": 9426,
+      "outcome": 2,
+      "comparisons": 129
+    },
+    {
+      "code": 208,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 209,
+      "frames": 15893,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 210,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 301,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 302,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 303,
+      "frames": 18667,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 304,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 305,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 306,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 307,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 308,
+      "frames": 7723,
+      "outcome": 2,
+      "comparisons": 129
+    },
+    {
+      "code": 401,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 402,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 403,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 404,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 405,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 406,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 407,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 408,
+      "frames": 19780,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 415,
+      "frames": 3957,
+      "outcome": 2,
+      "comparisons": 0
+    },
+    {
+      "code": 501,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 502,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 503,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 504,
+      "frames": 9043,
+      "outcome": 2,
+      "comparisons": 129
+    },
+    {
+      "code": 505,
+      "frames": 9326,
+      "outcome": 2,
+      "comparisons": 129
+    },
+    {
+      "code": 506,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 507,
+      "frames": 8143,
+      "outcome": 2,
+      "comparisons": 129
+    },
+    {
+      "code": 508,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 509,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 510,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    },
+    {
+      "code": 514,
+      "frames": 15212,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 524,
+      "frames": 15336,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 534,
+      "frames": 14840,
+      "outcome": 2,
+      "comparisons": 258
+    },
+    {
+      "code": 544,
+      "frames": 15429,
+      "outcome": 2,
+      "comparisons": 387
+    },
+    {
+      "code": 554,
+      "frames": 14406,
+      "outcome": 2,
+      "comparisons": 258
+    },
+    {
+      "code": 599,
+      "frames": 21000,
+      "outcome": 0,
+      "comparisons": 516
+    }
+  ]
+}

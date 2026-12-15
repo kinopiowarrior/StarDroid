@@ -1,0 +1,444 @@
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -29,6 +29,15 @@
+         bool pending=false;
+         int built = 0, trained = 0, attacks = 0, orders = 0, opcodes = 0;
+     };
++    struct assault158 {
++        xy target;
++        unit_id target_unit;
++        int last_progress=0;
++        a_vector<unit_id> units;
++    };
++    // Completed attack preparations keep their launched armies independent
++    // from the next scripted wave. Schema23; older saves start with no groups.
++    std::array<a_vector<assault158>,8> assaults158;
+     struct thread {
+         int owner = 0, pc = 0, wake = 0, file = 0, town_index = 0;
+         a_vector<int> calls;
+@@ -151,6 +160,7 @@
+             auto& a=extra_towns[owner][i];
+             if(std::find(a.workers.begin(),a.workers.end(),id)!=a.workers.end())return int(i)+1;
+         }
++        if(melee_ai&&melee_ai_level==3&&ut_worker(u)&&std::find(towns[owner].workers.begin(),towns[owner].workers.end(),id)!=towns[owner].workers.end())return 0;
+         xy pos=u->position;
+         if(ut_worker(u)&&!u->build_queue.empty()&&ut_building(u->build_queue.front())) {
+             pos=u->order_target.pos;
+@@ -163,6 +173,17 @@
+             int d=xy_length(pos-a.center);if(d<distance){distance=d;result=int(i)+1;}
+         }
+         return result;
++    }
++    void ai_assign_workers158(int owner) {
++        if(!melee_ai||melee_ai_level!=3)return;
++        // Keep the producing town's worker identity when gathering paths cross
++        // a neighbouring town. Geometry alone repeatedly refilled expansions
++        // whose new workers walked toward an older mineral line.
++        for(auto* u:ptr(st.player_units[owner]))if(ut_worker(u)&&!unit_dying(u)) {
++            auto id=get_unit_id(u);bool assigned=false;
++            for(size_t i=0;i<=extra_towns[owner].size();++i){const auto& w=ai_town(owner,int(i)).workers;if(std::find(w.begin(),w.end(),id)!=w.end()){assigned=true;break;}}
++            if(!assigned)ai_town(owner,ai_unit_town(owner,u)).workers.push_back(id);
++        }
+     }
+     bool ai_local(int owner,unit_t* u) { return custom_melee_ai112()||ai_unit_town(owner,u)==(active_town_owner==owner?active_town_index:0); }
+     int ai_build_count(int owner,int type,bool complete=false,bool home=false) {
+@@ -406,7 +427,7 @@
+         int n=0;
+         for (auto* u:ptr(st.player_units[owner])) {
+             if (unit_dying(u) || ut_turret(u)) continue;
+-            if (home && ((custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))) continue;
++            if (home && ((custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))||ai_bunker_troop(u)||ai_defence_reserved97(owner,u)||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u)))) continue;
+             if (ai_type(u,type) && (!complete || u_completed(u))) ++n;
+             if (!complete) {
+                 size_t start=u->current_build_unit ? 1:0;
+@@ -485,6 +506,8 @@
+         return best;
+     }
+     xy ai_drop_target(int owner,unit_t* u) {
++        if(melee_ai&&melee_ai_level==3){auto id=get_unit_id(u);for(const auto& group:assaults158[owner])
++            if(std::find(group.units.begin(),group.units.end(),id)!=group.units.end())return group.target;}
+         if(u->order_type->id==Orders::AttackMove&&is_in_map_bounds(u->order_target.pos)
+             &&(!custom_melee_ai112()||ai_melee_destination115(owner,u,u->order_target.pos)))return u->order_target.pos;
+         if(custom_melee_ai112()) {
+@@ -500,6 +523,7 @@
+         for(auto* u:ptr(st.player_units[owner]))if(!unit_dying(u)&&u_completed(u)&&!u_flying(u)&&!ut_building(u)&&!ut_worker(u)
+             &&!ut_turret(u)&&!u_loaded(u)&&!us_hidden(u)&&u->order_type->id==Orders::AttackMove
+             &&!(custom_melee_ai112()?ai_attacking_any115(owner,u):ai_attacking(towns[owner],u))
++            &&!(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))
+             &&!ai_defence_reserved97(owner,u)&&is_in_map_bounds(u->order_target.pos)&&!is_reachable(u,u->order_target.pos))towns[owner].attackers.push_back(get_unit_id(u));
+     }
+     void ai_airlifts(int owner,a_vector<request>& req) {
+@@ -582,7 +606,10 @@
+             ++it;
+         }
+         int spaces=0;
+-        for(auto id:a.attackers) {
++        auto ferry_units158=a.attackers;
++        if(melee_ai&&melee_ai_level==3&&active_town_index==0)
++            for(const auto& group:assaults158[owner])ferry_units158.insert(ferry_units158.end(),group.units.begin(),group.units.end());
++        for(auto id:ferry_units158) {
+             auto* u=get_unit(id);if(!u)continue;xy target=ai_drop_target(owner,u);
+             if(unit_dying(u)||u->owner!=owner||u_flying(u)||u_loaded(u)||!u_completed(u)||ut_building(u)||ut_worker(u)||is_reachable(u,target))continue;
+             spaces+=u->unit_type->space_required;
+@@ -591,7 +618,7 @@
+             airlift lift;lift.transport=get_unit_id(ship);lift.target=target;lift.started=ai_clock;
+             if(!ai_landing(u,target,u->position,lift.landing))continue;
+             int capacity=int(ship->unit_type->space_provided);
+-            for(auto otherId:a.attackers) {
++            for(auto otherId:ferry_units158) {
+                 auto* cargo=get_unit(otherId);
+                 if(!cargo||unit_dying(cargo)||cargo->owner!=owner||!u_completed(cargo)||u_flying(cargo)||u_loaded(cargo)||us_hidden(cargo)
+                     ||ut_building(cargo)||ut_worker(cargo)||ai_lifting(owner,cargo)||ai_defence_reserved97(owner,cargo)||is_reachable(cargo,target)||!is_reachable(ai_drop_target(owner,cargo),target)
+@@ -756,13 +783,29 @@
+             case 6: {int n=ai_read(t,1),type=ai_read(t,2),priority=ai_read(t,1);if(type>=228){ai_fail(t,"invalid unit",op);break;}if(!t.done)ai_build_request112(a,type,n,priority,false);break;}
+             case 7: {int n=ai_read(t,1),type=ai_read(t,2),priority=ai_read(t,1);if(type>=61){ai_fail(t,"invalid upgrade",op);break;}ai_request(a.upgrades,type,n,priority);break;}
+             case 8: {int type=ai_read(t,2),priority=ai_read(t,1);if(type>=44){ai_fail(t,"invalid technology",op);break;}ai_request(a.techs,type,1,priority);break;}
+-            case 9: case 10: case 62: case 78: {int n=ai_read(t,1),type=ai_read(t,2);if((op==9||op==10?ai_build_count(t.owner,type,op!=10):ai_count(t.owner,type,true))<n){t.pc=at;t.wake=ai_clock+8;return;}break;}
+-            case 11: a.wave.fill(0); break;
++            case 9: case 10: case 78: {int n=ai_read(t,1),type=ai_read(t,2);if((op==9||op==10?ai_build_count(t.owner,type,op!=10):ai_count(t.owner,type,true))<n){t.pc=at;t.wake=ai_clock+8;return;}break;}
++            case 11:
++                if(melee_ai&&melee_ai_level==3){
++                    if(region_policy112s[t.owner].attack_phase==2)ai_retire_assault158(t.owner);
++                    ai_end_attack112(t.owner,region_policy112s[t.owner].attack_phase==1);
++                }
++                a.wave.fill(0); break;
+             case 12: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid attack unit",op);break;}a.wave[type]=std::min(200,a.wave[type]+n);break;}
+-            case 13: // Production is maintained while this instruction waits for the party.
++            case 13: // Original skirmish preparation runs alongside the build script.
++                if(melee_ai&&melee_ai_level==3){
++                    if(std::any_of(a.wave.begin(),a.wave.end(),[](int n){return n>0;}))ai_attack112(t.owner);
++                    break;
++                }
+                 {bool ready=true;for(int i=0;i<228;++i)if(a.wave[i] && ai_count(t.owner,i,true,true)<a.wave[i]+a.defence[i])ready=false;
+                 if(!ready){t.pc=at;t.wake=ai_clock+8;return;}}break;
+             case 14:
++                if(melee_ai&&melee_ai_level==3){
++                    // Stock scripts flush an empty first party before adding
++                    // their opening wave. That is not an indefinite wait.
++                    if(std::any_of(a.wave.begin(),a.wave.end(),[](int n){return n>0;})&&ai_attack112(t.owner)
++                        &&region_policy112s[t.owner].attack_phase==1){t.pc=at;t.wake=ai_clock+30;return;}
++                    break;
++                }
+                 if(original_ai112()&&(!ai_attack112(t.owner)||region_policy112s[t.owner].attack_phase==1)){t.pc=at;t.wake=ai_clock+30;return;}
+                 if(!original_ai112())ai_attack(t.owner);break;
+             case 15: if(!ai_secure112(t.owner)){t.pc=at;t.wake=ai_clock+30;return;}break;
+@@ -827,12 +870,15 @@
+             case 64: {int dest=ai_read(t,2);if(t.calls.size()>=16){ai_fail(t,"call depth limit");break;}t.calls.push_back(t.pc);t.pc=dest;break;}
+             case 65: if(t.calls.empty())ai_fail(t,"return without call",op);else{t.pc=t.calls.back();t.calls.pop_back();}break;
+             case 69: {int n=ai_read(t,1),type=ai_read(t,2);if(type>=228){ai_fail(t,"invalid training unit",op);break;}if(!t.done)ai_build_request112(a,type,n,80,true);break;}
+-            case 70: case 76: {
++            case 62: case 70: case 76: {
++                // wait_force trains while waiting for completed units; unlike
++                // wait_train it must keep replacing losses. Stock melee scripts
++                // can wait for more units than their preceding train requested.
+                 int n=ai_read(t,1),type=ai_read(t,2);if(t.done)break;
+                 if(type>=228){ai_fail(t,"invalid training unit",op);break;}
+-                if(ai_owned_count112(t.owner,type,op==70)<n){
++                if(ai_owned_count112(t.owner,type,op!=76)<n){
+                     request_policies112[t.owner].wanted_unit=type;
+-                    if(op==76){t.pc=at;t.wake=ai_clock+30;return;}
++                    if(op!=70){t.pc=at;t.wake=ai_clock+30;return;}
+                 }break;
+             }
+             case 71:
+@@ -1343,12 +1389,12 @@
+             if(target){af.action_select(owner,u);af.action_default_order(owner,target->sprite->position,target,nullptr,false);++a.orders;}
+         }
+     }
+-    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr,const xy* placement112=nullptr) {
++    bool ai_produce(int owner,int type,unit_t** produced_by97=nullptr,const xy* placement112=nullptr,bool scripted158=false) {
+         if(produced_by97)*produced_by97=nullptr;
+         // The flag suppresses AI transport/Observer construction, including
+         // requests made before it was set. Player build commands bypass this
+         // manager, and queued production is left intact.
+-        if(transports_off95[owner]&&(type==11||type==69||type==84))return false;
++        if(transports_off95[owner]&&(type==11||type==69||type==84)&&!(scripted158&&melee_ai&&melee_ai_level==3))return false;
+         if(original_ai112()&&ai_limit_reached112(owner,type))return false;
+         auto& a=ai_town(owner); const auto* ut=get_unit_type(UnitTypes(type)); action_functions af(st,ai_actions);
+         if(!game_st.unit_type_allowed[owner][ut->id])return false;
+@@ -1368,7 +1414,7 @@
+             // PlaceAddon starts its secondary build order on a later frame.
+             // Training during either phase would be overwritten by that order.
+             if(u->order_type->id==Orders::PlaceAddon || u->secondary_order_type->id==Orders::BuildAddon)continue;
+-            if(melee_ai&&(unit_is(u,UnitTypes::Zerg_Hydralisk)||unit_is(u,UnitTypes::Zerg_Mutalisk))&&ai_attacking(a,u))continue;
++            if(melee_ai&&(unit_is(u,UnitTypes::Zerg_Hydralisk)||unit_is(u,UnitTypes::Zerg_Mutalisk))&&(ai_attacking(a,u)||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))))continue;
+             af.action_select(owner,u);
+             if(!ut_building(ut)) {
+                 if(!has_available_supply_for(owner,ut,false))return false;
+@@ -1401,6 +1447,10 @@
+                             auto defenses=[&](xy p){int n=ai_local_buildings(owner,type,p);if(type==143)n+=ai_local_buildings(owner,144,p)+ai_local_buildings(owner,146,p);return n;};
+                             int lc=defenses(l),rc=defenses(r);if(lc!=rc)return lc<rc;}
+                         return xy_length(u->position-l)<xy_length(u->position-r);});}
++                  // Authored skirmish build orders may require several powered
++                  // buildings around one Pylon. Prefer roomy placement, then
++                  // retry legal compact footprints before stalling that script.
++                  for(int compact158=0;compact158<(melee_ai&&melee_ai_level==3?2:1);++compact158)
+                   for(auto center:centers)for(int ring=0;ring<=(melee_ai?14:12);++ring) {
+                   // creep 4 spreads colonies/cannons to the legal perimeter;
+                   // other values fill compactly near the town. Keep normal
+@@ -1415,7 +1465,7 @@
+                     xy pos=xy(tx*32,ty*32)+ut->placement_size/2;
+                     if(placement112&&get_region_at(pos)!=get_region_at(*placement112))continue;
+                     if(melee_ai&&!can_place_building(u,owner,ut,pos,false,false))continue;
+-                    if(melee_ai&&type==156) {
++                    if(melee_ai&&type==156&&!compact158) {
+                         bool covered=false;for(auto* p:ptr(st.player_units[owner]))if(unit_is(p,UnitTypes::Protoss_Pylon)&&!unit_dying(p)&&xy_length(p->position-pos)<160)covered=true;
+                         if(covered)continue;
+                     }
+@@ -1433,7 +1483,7 @@
+                             }
+                             return area;
+                         };
+-                        rect area=reserved(ut,pos);area.from-=xy(32,32);area.to+=xy(32,32);
++                        rect area=reserved(ut,pos);const int padding158=compact158?0:32;area.from-=xy(padding158,padding158);area.to+=xy(padding158,padding158);
+                         bool crowded=false;
+                         auto overlaps=[&](rect other){return area.from.x<other.to.x&&area.to.x>other.from.x&&area.from.y<other.to.y&&area.to.y>other.from.y;};
+                         for(auto* other:find_units(area))if(!unit_dying(other)&&ut_building(other)&&overlaps(reserved(other->unit_type,other->position)))crowded=true;
+@@ -1927,6 +1977,7 @@
+         return {}; // Missing/busy Lair cannot freeze the rest of the economy.
+     }
+     void ai_manage(int owner,int index=0) {
++        if(index==0)ai_assign_workers158(owner);
+         town_scope scope(*this,owner,index);
+         auto& a=ai_town(owner);
+         a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());
+@@ -2215,6 +2266,7 @@
+     #include "campaign_regions112.h"
+     #include "campaign_panic97.h"
+     #include "campaign_requests112.h"
++    #include "campaign_skirmish158.h"
+     #include "campaign_resources97.h"
+     #include "campaign_expansion117.h"
+     #include "campaign_defence97.h"
+@@ -2259,7 +2311,7 @@
+             }
+             if (!u_burrowed(u) && target && units_distance(u,target)<=192) {
+                 issue_order(u,false,get_order_type(Orders::Burrowing),{});
+-            } else if (u_burrowed(u) && !target && ai_attacking(towns[owner],u)) {
++            } else if (u_burrowed(u) && !target && (ai_attacking(towns[owner],u)||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u)))) {
+                 issue_order(u,false,get_order_type(Orders::Unburrowing),{});
+             }
+         }
+@@ -2280,7 +2332,7 @@
+             af.action_select(owner,u);
+             if(unit_is_unsieged_tank(u)&&target&&units_distance(u,target)>=64&&units_distance(u,target)<=384)
+                 af.action_siege(owner,false);
+-            else if(unit_is_sieged_tank(u)&&!target&&ai_attacking(towns[owner],u))
++            else if(unit_is_sieged_tank(u)&&!target&&(ai_attacking(towns[owner],u)||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))))
+                 af.action_unsiege(owner,false);
+         }
+     }
+@@ -2295,7 +2347,7 @@
+             if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
+         // Explicit map scripts may assign attacks to a human controller too.
+         if(ai_clock%24==0&&original_ai112())for(int p=0;p<8;++p)
+-            if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);
++            {if(region_policy112s[p].attack_phase||region_policy112s[p].target_expansion)ai_attack_tick112(p);ai_assault_tick158(p);}
+         if(ai_clock%24==0)for(int p=0;p<8;++p)if(p!=my_player && st.players[p].controller==player_t::controller_computer_game){ai_panic_tick97(p);ai_guard_tick97(p);ai_defend(p);ai_manage(p);for(size_t i=0;i<extra_towns[p].size();++i)ai_manage(p,int(i)+1);ai_garrison(p);ai_transport_return_tick117(p);}
+     }
+     a_string ai_status() {
+--- a/web/campaign_regions112.h
++++ b/web/campaign_regions112.h
+@@ -104,32 +104,60 @@
+         auto* enemy=ai_attack_target112(owner,a.center,p.target_expansion&&p.repeat_attacks);
+         if(!enemy)return false;
+         auto need=a.wave;int sent=0;
++        if(melee_ai&&melee_ai_level==3){need[5]+=need[30];need[30]=0;}
+         const xy target=enemy->position;
+         // A separate gather phase keeps a force together before advancing.
+         // Native path-region centers replace retail manager pointer records.
+         xy staging=a.center;
+         for(auto* u:ptr(st.player_units[owner])) {
+-            const int type=int(u->unit_type->id);
++            const int actual=int(u->unit_type->id);
++            const int type=melee_ai&&melee_ai_level==3&&actual==30?5:actual;
+             if(type>=228||unit_dying(u)||!u_completed(u)||ut_building(u)||(ut_worker(u)&&(all||need[type]<=0))||ut_turret(u)
+                 ||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
+             if(all&&!u->unit_type->ground_weapon&&!u->unit_type->air_weapon&&!unit_is_carrier(u)&&!unit_is_reaver(u)&&!ut_has_energy(u))continue;
+             if(!all&&need[type]<=0)continue;
+             bool reserved=false;for(size_t i=0;i<=extra_towns[owner].size();++i)if(ai_attacking(ai_town(owner,int(i)),u))reserved=true;
+-            if(reserved||(u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed)||u_iscript_nobrk(u)||(ai_casting(u)&&!u_burrowed(u)))continue;
++            if(reserved||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))||(u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed)||u_iscript_nobrk(u)||(ai_casting(u)&&!u_burrowed(u)))continue;
+             auto destination=quick?target:staging;
+             auto* order=get_order_type(is_reachable(u,destination)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
+-            if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{destination,nullptr});}
++            if(melee_ai&&melee_ai_level==3)ai_order_assault158(u,order,destination);
++            else if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{destination,nullptr});}
+             else issue_order(u,false,order,{destination,nullptr});
+             a.attackers.push_back(get_unit_id(u));--need[type];++sent;
+         }
+-        if(!sent)return false;
++        if(!sent&&!(melee_ai&&melee_ai_level==3&&std::any_of(a.wave.begin(),a.wave.end(),[](int n){return n>0;})))return false;
+         if(p.target_expansion&&p.repeat_attacks){--p.repeat_attacks;p.target_expansion=false;}
+         p.attack_phase=quick?2:1;p.attack_town=active_town_owner==owner?active_town_index:0;
+         p.target=target;p.staging=staging;p.target_unit=get_unit_id(enemy);
+         p.target_region=int(get_region_at(target)->index);p.staging_region=int(get_region_at(staging)->index);
+-        p.started=p.last_progress=ai_clock;++a.attacks;
++        p.started=p.last_progress=ai_clock;if(!(melee_ai&&melee_ai_level==3)||quick)++a.attacks;
+         ai_trace=format("P%d original wave %d: %d units at frame %d",owner+1,a.attacks,sent,st.current_frame);
+         return true;
++    }
++    void ai_gather_skirmish158(int owner) {
++        auto& p=region_policy112s[owner];auto& a=ai_town(owner);
++        auto need=a.wave;int sent=0;
++        if(melee_ai&&melee_ai_level==3){need[5]+=need[30];need[30]=0;}bool all=false;
++        for(auto id:a.attackers)if(auto* u=get_unit(id)) {
++            int type=int(u->unit_type->id);if(type==30)type=5;
++            if(type<228)--need[type];
++        }
++        for(auto* u:ptr(st.player_units[owner])) {
++            const int actual=int(u->unit_type->id);
++            const int type=melee_ai&&melee_ai_level==3&&actual==30?5:actual;
++            if(type>=228||unit_dying(u)||!u_completed(u)||ut_building(u)||(ut_worker(u)&&(all||need[type]<=0))||ut_turret(u)
++                ||u_loaded(u)||us_hidden(u)||unit_is_fighter(u)||ai_bunker_troop(u)||ai_defence_reserved97(owner,u))continue;
++            if(all&&!u->unit_type->ground_weapon&&!u->unit_type->air_weapon&&!unit_is_carrier(u)&&!unit_is_reaver(u)&&!ut_has_energy(u))continue;
++            if(!all&&need[type]<=0)continue;
++            bool reserved=false;for(size_t i=0;i<=extra_towns[owner].size();++i)if(ai_attacking(ai_town(owner,int(i)),u))reserved=true;
++            if(reserved||(melee_ai&&melee_ai_level==3&&ai_assault_member158(owner,u))||(u_order_not_interruptible(u)&&u->order_type->id!=Orders::Burrowed)||u_iscript_nobrk(u)||(ai_casting(u)&&!u_burrowed(u)))continue;
++            auto destination=p.staging;
++            auto* order=get_order_type(is_reachable(u,destination)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop);
++            if(melee_ai&&melee_ai_level==3)ai_order_assault158(u,order,destination);
++            else if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{destination,nullptr});}
++            else issue_order(u,false,order,{destination,nullptr});
++            a.attackers.push_back(get_unit_id(u));--need[type];++sent;
++        }
+     }
+     void ai_attack_tick112(int owner) {
+         if(!original_ai112())return;
+@@ -146,11 +174,21 @@
+         }
+         town_scope scope(*this,owner,p.attack_town);auto& a=ai_town(owner);
+         a.attackers.erase(std::remove_if(a.attackers.begin(),a.attackers.end(),[&](unit_id id){auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner;}),a.attackers.end());
+-        if(a.attackers.empty()){ai_end_attack112(owner,false);return;}
++        const bool skirmish=melee_ai&&melee_ai_level==3;
++        if(skirmish&&p.attack_phase==1)ai_gather_skirmish158(owner);
++        if(a.attackers.empty()&&!(skirmish&&p.attack_phase==1)){
++            // attack_do polls every30 frames, whereas this manager ticks every24.
++            // Retain an empty timed-out launch long enough for the script to see it.
++            if(skirmish&&p.attack_phase==2&&ai_clock-p.last_progress<60)return;
++            ai_end_attack112(owner,false);return;
++        }
++        bool full=true;
++        if(skirmish){auto need=a.wave;need[5]+=need[30];need[30]=0;for(auto id:a.attackers){auto* u=get_unit(id);int type=int(u->unit_type->id);if(type==30)type=5;if(type<228)--need[type];}for(int n:need)if(n>0)full=false;}
+         int gathered=0;
+         for(auto id:a.attackers){auto* u=get_unit(id);if(xy_length(u->position-p.staging)<=192||u_loaded(u))++gathered;}
+-        if(p.attack_phase==1&&(gathered*4>=int(a.attackers.size())*3||ai_clock-p.started>=240)) {
++        if(p.attack_phase==1&&((full&&!a.attackers.empty()&&gathered*4>=int(a.attackers.size())*3)||ai_clock-p.started>=(skirmish?15*120:240))) {
+             p.attack_phase=2;p.last_progress=ai_clock;
++            if(skirmish&&!a.attackers.empty())++a.attacks;
+             for(auto id:a.attackers){auto* u=get_unit(id);if(!u_loaded(u)&&!ai_lifting(owner,u)&&!ai_casting(u))
+                 issue_order(u,false,get_order_type(is_reachable(u,p.target)?(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove):Orders::Stop),{p.target,nullptr});}
+         }
+--- a/web/campaign_requests112.h
++++ b/web/campaign_requests112.h
+@@ -47,7 +47,12 @@
+         if(type<0||type>=228)return true;
+         const int limit=towns[owner].limits[type];
+         // define_max 0 removes the cap; 255 prohibits this type altogether.
+-        return limit==255||(limit>0&&ai_owned_count112(owner,type)>=limit);
++        // Scripted worker build/wait goals are per-town. A global worker
++        // cap otherwise strands the main town as soon as an expansion recruits
++        // a few workers (e.g.30 required at home but30 split across all towns).
++        const int count=melee_ai&&melee_ai_level==3&&ut_worker(get_unit_type(UnitTypes(type)))
++            ?ai_build_count(owner,type):ai_owned_count112(owner,type);
++        return limit==255||(limit>0&&count>=limit);
+     }
+     void ai_player_need_requests112(int owner,const town& a,a_vector<request>& req) {
+         for(const auto& r:a.player_needs112) {
+@@ -126,7 +131,7 @@
+             if(j.kind==0||j.kind==3||j.kind==4) {
+                 const auto* type=get_unit_type(UnitTypes(j.r.type));
+                 if(!game_st.unit_type_allowed[owner][type->id]||ai_limit_reached112(owner,j.r.type)
+-                    ||(transports_off95[owner]&&(j.r.type==11||j.r.type==69||j.r.type==84))){if(j.kind==3)erase_wanted(j.r.type);continue;}
++                    ||(transports_off95[owner]&&(j.r.type==11||j.r.type==69||j.r.type==84)&&!(j.kind==3&&melee_ai&&melee_ai_level==3))){if(j.kind==3)erase_wanted(j.r.type);continue;}
+                 if(j.kind==0&&ai_build_count(owner,j.r.type)>=j.r.amount)continue;
+                 minerals=type->mineral_cost;gas=type->gas_cost;
+                 if(j.r.type==68||j.r.type==63) {
+@@ -158,7 +163,7 @@
+             }
+             if(j.kind==0||j.kind==3||j.kind==4) {
+                 if(j.kind==3) {
+-                    for(size_t index=0;index<=extra_towns[owner].size();++index){town_scope other(*this,owner,int(index));if(ai_town(owner).active&&ai_produce(owner,j.r.type)){satisfied=true;break;}}
++                    for(size_t index=0;index<=extra_towns[owner].size();++index){town_scope other(*this,owner,int(index));if(ai_town(owner).active&&ai_produce(owner,j.r.type,nullptr,nullptr,true)){satisfied=true;break;}}
+                     if(satisfied)erase_wanted(j.r.type);
+                 } else if(j.kind==4) {
+                     const xy center=ai_region_center112(j.r.amount);satisfied=ai_produce(owner,j.r.type,nullptr,&center);
+--- /dev/null
++++ b/web/campaign_skirmish158.h
+@@ -0,0 +1,76 @@
++// Independent launched armies for Original skirmish. All state is saved/hashed.
++    void ai_order_assault158(unit_t* u,const order_type_t* order,xy target) {
++        if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
++        else if(unit_is_sieged_tank(u)) {
++            action_functions af(st,ai_actions);af.action_select(u->owner,u);
++            af.action_unsiege(u->owner,false);set_queued_order(u,false,order,{target,nullptr});
++        } else if(u->order_type->id==Orders::Sieging||u->order_type->id==Orders::Unsieging||u->order_type->id==Orders::Unburrowing)
++            set_queued_order(u,false,order,{target,nullptr});
++        else issue_order(u,false,order,{target,nullptr});
++    }
++    bool ai_assault_member158(int owner,const unit_t* u) const {
++        const auto id=get_unit_id(u);
++        for(const auto& group:assaults158[owner])
++            if(std::find(group.units.begin(),group.units.end(),id)!=group.units.end())return true;
++        return false;
++    }
++    void ai_prune_assaults158(int owner) {
++        auto& groups=assaults158[owner];
++        for(auto& group:groups)group.units.erase(std::remove_if(group.units.begin(),group.units.end(),[&](unit_id id){
++            auto* u=get_unit(id);return !u||unit_dying(u)||u->owner!=owner||ai_defence_reserved97(owner,u)||ai_bunker_troop(u);
++        }),group.units.end());
++        groups.erase(std::remove_if(groups.begin(),groups.end(),[](const assault158& group){return group.units.empty();}),groups.end());
++    }
++    void ai_retire_assault158(int owner) {
++        const auto& policy=region_policy112s[owner];
++        if(policy.attack_phase!=2)return;
++        ai_prune_assaults158(owner);
++        assault158 group;group.target=policy.target;group.target_unit=policy.target_unit;group.last_progress=ai_clock;
++        for(auto id:ai_town(owner,policy.attack_town).attackers) {
++            auto* u=get_unit(id);
++            if(u&&!unit_dying(u)&&u->owner==owner&&!ai_assault_member158(owner,u))group.units.push_back(id);
++        }
++        if(!group.units.empty())assaults158[owner].push_back(std::move(group));
++    }
++    void ai_assault_tick158(int owner) {
++        if(!melee_ai||melee_ai_level!=3)return;
++        ai_prune_assaults158(owner);
++        for(auto& group:assaults158[owner]) {
++            auto* target=get_unit(group.target_unit);
++            if(!ai_hostile112(owner,target)) {
++                target=ai_attack_target112(owner,group.target);
++                group.target_unit=target?get_unit_id(target):unit_id{};
++            }
++            if(target)group.target=target->position;
++            for(auto id:group.units) {
++                auto* u=get_unit(id);
++                if(u_loaded(u)||ai_lifting(owner,u)||u_burrowed(u)||ai_casting(u))continue;
++                if(target&&(xy_length(u->position-group.target)<=320||u->order_target.unit))group.last_progress=ai_clock;
++                if(target&&(ai_idle(u)||(xy_length(u->order_target.pos-group.target)>=32
++                    &&(u->order_type->id==Orders::AttackMove||u->order_type->id==Orders::HealMove)))&&is_reachable(u,group.target))
++                    issue_order(u,false,get_order_type(unit_is(u,UnitTypes::Terran_Medic)?Orders::HealMove:Orders::AttackMove),{group.target,nullptr});
++            }
++            if(!target||ai_clock-group.last_progress>=24*180) {
++                for(auto id:group.units){auto* u=get_unit(id);if(!u_loaded(u)&&!ai_casting(u))ai_order_assault158(u,get_order_type(Orders::Move),towns[owner].center);}
++                group.units.clear();
++            }
++        }
++        ai_prune_assaults158(owner);
++    }
++    void ai_validate_assaults158() const {
++        for(int owner=0;owner<8;++owner) {
++            size_t total=0;a_vector<uint32_t> used;
++            if(assaults158[owner].size()>1700)throw std::runtime_error("Invalid saved AI assault count");
++            for(const auto& group:assaults158[owner]) {
++                if(group.units.empty()||!is_in_map_bounds(group.target)||group.last_progress<0||group.last_progress>ai_clock)
++                    throw std::runtime_error("Invalid saved AI assault state");
++                total+=group.units.size();
++                for(auto id:group.units){if(!id.raw_value)throw std::runtime_error("Invalid saved AI assault unit");used.push_back(id.raw_value);}
++            }
++            if(total>1700)throw std::runtime_error("Invalid saved AI assault capacity");
++            std::sort(used.begin(),used.end());
++            if(std::adjacent_find(used.begin(),used.end())!=used.end())throw std::runtime_error("Duplicate saved AI assault reservation");
++            for(size_t i=0;i<=extra_towns[owner].size();++i)for(auto id:(i?extra_towns[owner][i-1]:towns[owner]).attackers)
++                if(std::binary_search(used.begin(),used.end(),id.raw_value))throw std::runtime_error("Duplicate saved AI assault reservation");
++        }
++    }

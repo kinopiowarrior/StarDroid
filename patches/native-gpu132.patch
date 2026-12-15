@@ -1,0 +1,99 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -377,6 +377,12 @@
+ 	} else {
+ 		draw_tile<true>(img, megatile_index, dst, pitch, offset_x, offset_y, width, height);
+ 	}
++#ifdef STARDROID_HD2_RUNTIME
++    if (auto* plane=stardroid::remastered::live::observing) {
++        for(size_t y=offset_y;y<height;++y)
++            if(width>offset_x)plane->underlay(dst+y*pitch+offset_x,width-offset_x);
++    }
++#endif
+ }
+ 
+ // Ordered palette writes also retire any HD2 samples under the same pixel.
+@@ -981,6 +987,9 @@
+ 	// This yields a soft gradient at vision boundaries. Applied over terrain and
+ 	// sprites, so anything in the dark is dimmed together.
+ 	void draw_fog(uint8_t* data, size_t data_pitch) {
++#ifdef STARDROID_HD2_RUNTIME
++        hd2_details.begin_fog();
++#endif
+ 		uint8_t mask = fog_player>=0 ? (uint8_t)(1 << fog_player) : 0;
+ 		const uint8_t* dark = tileset_img.dark_pcx.data.data();
+ 
+@@ -1058,6 +1067,9 @@
+                 row[sx] = dark[256 * level + row[sx]];
+ 			}
+ 		}
++#ifdef STARDROID_HD2_RUNTIME
++        hd2_details.end_fog(dark);
++#endif
+ 	}
+ 
+ 	// Is a sprite's tile explored by fog_player? (Used to hide sprites in the
+@@ -1445,6 +1457,19 @@
+ 		width = std::min(width, screen_width - screen_x);
+ 		height = std::min(height, screen_height - screen_y);
+ 
++#ifdef STARDROID_HD2_RUNTIME
++        // Missing HD frames still use the original GRP and palette remap. Only
++        // destination-reading modifiers need a bounded GPU background resolve.
++        const unsigned modifier=image->modifier;
++        if(hd2_palette.ready && hd2_details.gpu_active() &&
++           (cloak_shimmer || (modifier>=2 && modifier<=8) || modifier==10 || modifier==17 ||
++            (modifier==9 && image->remap_palette104))) {
++            const int left=modifier==8?0:screen_x-2;
++            const int right=modifier==8?int(screen_width):screen_x+int(width)+2;
++            const int bottom=screen_y+int(height)+(modifier==8?int(255/data_pitch)+2:0);
++            hd2_details.sync_indexed(left,screen_y,right,bottom,hd2_palette);
++        }
++#endif
+ 		if (cloak_shimmer) {
+ 			// The original GRP supplies the silhouette and the tileset's cloak ramp
+ 			// supplies its pixel strengths. Refract the background, never the unit's
+@@ -2261,6 +2286,10 @@
+             hd2_details.retire_xy(area.from.x,y);
+             hd2_details.retire_xy(area.to.x-1,y);
+         }
++        hd2_details.rgba_rect(area.from.x,area.from.y,area.to.x,area.from.y+1,color);
++        hd2_details.rgba_rect(area.from.x,area.to.y-1,area.to.x,area.to.y,color);
++        hd2_details.rgba_rect(area.from.x,area.from.y+1,area.from.x+1,area.to.y-1,color);
++        hd2_details.rgba_rect(area.to.x-1,area.from.y+1,area.to.x,area.to.y-1,color);
+ #endif
+ 		uint32_t* p = data + data_pitch * (size_t)area.from.y + (size_t)area.from.x;
+ 		for (size_t x = 0; x != width; ++x) {
+@@ -2986,7 +3015,8 @@
+ #ifdef STARDROID_HD2_RUNTIME
+         namespace hd2 = stardroid::remastered::live;
+         const bool observe = hd2_details.begin(hd2_output_requested && hd2_palette.ready && !game_st.eud_enabled95 && !use_new_images,
+-            data, indexed_surface->pitch, int(screen_width), int(screen_height), hd2_visible_height);
++            data, indexed_surface->pitch, int(screen_width), int(screen_height), hd2_visible_height,
++            tileset_img.wpe.data());
+         hd2::ObserveFrame coverage(observe ? &hd2_details : nullptr);
+ #endif
+ 		// A viewport can extend past the map beneath the Android console. Clear
+@@ -3007,10 +3037,20 @@
+ 			if (!external_minimap) draw_minimap(data, indexed_surface->pitch);
+ 			draw_ui(data, indexed_surface->pitch);
+ 		}
++#ifdef STARDROID_HD2_RUNTIME
++        hd2_details.finish_gpu();
++#endif
+ 		indexed_surface->unlock();
+ 
+-		rgba_surface->fill(0, 0, 0, 255);
+-		indexed_surface->blit(&*rgba_surface, 0, 0);
++#ifdef STARDROID_HD2_RUNTIME
++        // Successful direct GPU frames already own their color target. A later
++        // CPU retry begins a fresh DetailPlane and takes the original resolve.
++        if (!hd2_details.gpu_active())
++#endif
++        {
++            rgba_surface->fill(0, 0, 0, 255);
++            indexed_surface->blit(&*rgba_surface, 0, 0);
++        }
+ 
+ 		draw_image_queue();
+ 

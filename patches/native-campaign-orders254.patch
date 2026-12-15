@@ -1,0 +1,311 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -233,6 +233,7 @@
+     bool retail_parity249 = true;
+     bool retail_parity251 = true;
+     bool retail_parity253 = true;
++    bool retail_parity254 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1254,6 +1255,19 @@
+ 			unit_target_in_range(source_unit, target, 32);
+ 	}
+ 
++    // Fatal damage can return a carried objective to the map. Finish the
++    // spatial query before applying hits so show_unit can insert the item.
++    // Units remain allocated until the death pass. Preserve traversal order.
++    a_vector<unit_t*> damage_targets254(rect area,bool indexed=false) {
++        a_vector<unit_t*> targets;
++        if (indexed) {
++            for (auto* u : find_indexed_area230(area)) targets.push_back(u);
++        } else {
++            for (auto* u : find_units(area)) targets.push_back(u);
++        }
++        return targets;
++    }
++
+ 	void deal_irradiate_damage(unit_t* source_unit) {
+ 		auto damage = [&](unit_t* target) {
+ 			if (!irradiate_affects231(source_unit, target)) return;
+@@ -1277,7 +1291,7 @@
+ 				}
+ 			} else damage(transport);
+ 		} else {
+-			for (unit_t* n : find_indexed_area230(square_at(source_unit->sprite->position, 160))) {
++			for (unit_t* n : damage_targets254(square_at(source_unit->sprite->position, 160),true)) {
+ 				damage(n);
+ 			}
+ 		}
+@@ -1785,6 +1799,8 @@
+ 		return unit_hp_percent(u) < 50;
+ 	}
+ 
++	virtual bool campaign_orders254() const { return false; }
++    virtual void campaign_ammo254(unit_t*) {}
+ 	virtual bool retail_computer_orders223() const { return game_st.retail_parity223; }
+ 
+ 	bool has_order_ai223(const unit_t* u) const {
+@@ -7875,6 +7891,20 @@
+ 	}
+ 
+ 	void order_Burrowed(unit_t* u) {
++        if (!unit_is(u,UnitTypes::Zerg_Lurker) && !ut_worker(u) &&
++            campaign_orders254() && u->owner<8 && st.players[u->owner].controller==player_t::controller_computer_game &&
++            u->order_queue.empty() && !u_iscript_nobrk(u) && !unit_is_disabled(u)) {
++            if (auto* target=find_acquire_target(u)) {
++                if (u_flying(target) || is_reachable(u,target) || unit_target_in_weapon_movement_range(u,target)) {
++                    unburrow_unit(u);
++                    set_queued_order(u,false,u->unit_type->attack_unit,{target->position,target});
++                    // A waiting ambusher hides again after its target is lost.
++                    if (unit_can_use_tech(u,get_tech_type(TechTypes::Burrowing)))
++                        queue_order_back(u,get_order_type(Orders::Burrowing),{});
++                }
++            }
++            return;
++        }
+ 		if (unit_is(u, UnitTypes::Zerg_Lurker)) {
+ 			u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
+ 			order_done(u);
+@@ -9071,7 +9101,9 @@
+ 			return;
+ 		}
+ 		u->order_process_timer = 8;
+-		// Cargo pickup shares ordinary order cadence even when map ownership
++		// Computer hangars check production on the unit's own order cycle.
++        if ((unit_is_carrier(u) || unit_is_reaver(u)) && campaign_orders254()) campaign_ammo254(u);
++        // Cargo pickup shares ordinary order cadence even when map ownership
+ 		// assigns a Neutral/guard idle order. Retail PowerupIdle has no extra delay.
+ 		if (campaign_carryable_powerup(u) && u_completed(u) && !unit_dying(u)) {
+ 			order_campaign_powerup(u);
+@@ -9408,6 +9440,32 @@
+ 				}
+ 				break;
+ 			}
++            if (campaign_orders254() && has_order_ai223(u) && !ut_building(u) && !ut_worker(u)) {
++                xy home;
++                if (scenario_ai_guard_home112(u,home)) {
++                    // Lurkers hide when they reach a post, even if the
++                    // ambush has not turned hostile yet. A trigger Move
++                    // assigns a new home and runs to completion first.
++                    if (unit_is(u,UnitTypes::Zerg_Lurker) && !u_burrowed(u) &&
++                        !u_loaded(u) && u->order_queue.empty() && u->position==home &&
++                        !u_iscript_nobrk(u) && unit_can_use_tech(u,get_tech_type(TechTypes::Burrowing))) {
++                        set_unit_order(u,get_order_type(Orders::Burrowing));
++                        break;
++                    }
++                    if (!u_burrowed(u) && !u_loaded(u) && !unit_is_carrier(u) && !unit_is_reaver(u)) {
++                        u->order_type=get_order_type(Orders::GuardPost);
++                        order_GuardPost112(u);
++                        break;
++                    }
++                }
++            }
++            // ComputerAI may acquire a target underground. Queuing PlayerGuard
++            // here would force the ambusher to surface between shots.
++            if (unit_is(u,UnitTypes::Zerg_Lurker) && u_burrowed(u) &&
++                campaign_orders254() && has_order_ai223(u)) {
++                order_PlayerGuard(u);
++                break;
++            }
+             // The stock DAT sends computer-owned silos through ComputerAI.
+             // They still need the same missile-link/readiness bookkeeping as
+             // human silos while their secondary Train order runs.
+@@ -9728,6 +9786,7 @@
+ 					finish_production251(u);
+ 					u->current_build_unit = nullptr;
+ 					u->secondary_order_state = 0;
++                    if (campaign_orders254()) campaign_ammo254(u);
+ 				}
+ 			}
+ 		} else if (u->secondary_order_state == 3) {
+@@ -15560,7 +15619,7 @@
+ 			}
+ 		}
+ 		bool damages_allies = !is_air_splash && b->weapon_type->hit_type != weapon_type_t::hit_type_enemy_splash;
+-		for (unit_t* target : find_units(bb)) {
++		for (unit_t* target : damage_targets254(bb)) {
+ 			if (target == b->bullet_owner_unit && b->weapon_type->id != WeaponTypes::Psionic_Storm) continue;
+ 			if (!damages_allies && target->owner == b->owner && target != b->bullet_target) continue;
+ 			if (!weapon_can_target_unit(b->weapon_type, target)) continue;
+@@ -15920,7 +15979,7 @@
+ 		case weapon_type_t::hit_type_enemy_splash:
+ 		case weapon_type_t::hit_type_nuclear_missile:
+ 			if (b->weapon_type->id == WeaponTypes::Subterranean_Spines) {
+-				for (unit_t* target : find_units(square_at(b->sprite->position, b->weapon_type->outer_splash_radius))) {
++				for (unit_t* target : damage_targets254(square_at(b->sprite->position, b->weapon_type->outer_splash_radius))) {
+ 					if (target == b->bullet_owner_unit) continue;
+ 					// A force-fired target takes the spine hit even when it is
+ 					// ours. Other own units caught in the line are skipped.
+@@ -22526,6 +22585,11 @@
+ 
+ 	explicit game_load_functions(state& st) : state_functions(st) {}
+ 
++    // The two setup frames precede the creation of the live campaign AI.
++    bool campaign_orders254() const override {
++        return setup_info.campaign_resource_areas208 && game_st.retail_parity254;
++    }
++
+ 	game_state& game_st = *st.game;
+ 
+     #include "resource_areas208.h"
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -77,6 +77,7 @@
+     std::array<uint8_t,8> readiness224{};
+     std::array<bool,256> watched_areas224{};
+     std::array<a_vector<unit_id>,8> detached_town_units224;
++    bool campaign_orders254() const override { return game_st.retail_parity254 && campaign_attacks253(); }
+     bool retail_computer_orders223() const override { return retail_ai223(); }
+     bool custom_melee_ai112() const { return melee_ai && melee_ai_level<3; }
+     virtual bool ai_campaign_session137() const { return false; }
+@@ -1724,7 +1725,7 @@
+     }
+     bool ai_idle(unit_t* u) {
+         auto o=u->order_type->id;
+-        return o==Orders::PlayerGuard || o==Orders::Guard || o==Orders::ComputerAI || o==Orders::Stop || o==Orders::Nothing;
++        return (o==Orders::GuardPost && campaign_orders254()) || o==Orders::PlayerGuard || o==Orders::Guard || o==Orders::ComputerAI || o==Orders::Stop || o==Orders::Nothing;
+     }
+     void ai_release_lift95(int owner,unit_t* u) {
+         auto id=get_unit_id(u);
+@@ -1849,7 +1850,8 @@
+             // Town maintenance only uses idle local defenders. A mission's
+             // explicit EnBk action may also order compatible non-firing troops.
+             if(idle_only&&(!ai_idle(u)||!unit_can_fire_from_bunker(u)
+-                ||ai_attacking(towns[owner],u)||ai_defence_reserved97(owner,u)||!u->order_queue.empty()||ut_hero(u)))continue;
++                ||ai_attacking(towns[owner],u)||(ai_defence_reserved97(owner,u)&&!campaign_post254(owner,u)
++                    &&!(campaign_orders254() && u->military_home_region223==int(get_region_at(u->position)->index)))||!u->order_queue.empty()||ut_hero(u)))continue;
+             // Preserve troops already requested for the next scripted wave.
+             // Garrisoned/bunker-bound units are not available attack reserves.
+             int type=int(u->unit_type->id);
+@@ -3527,6 +3529,7 @@
+     }
+     #include "campaign_regions112.h"
+     #include "../../native/campaign_attack253.h"
++    #include "../../native/campaign_orders254.h"
+     #include "campaign_panic97.h"
+     #include "campaign_requests112.h"
+     #include "campaign_skirmish158.h"
+@@ -3687,6 +3690,7 @@
+     }
+     void ai_tick() {
+         ++ai_clock;
++        if (ai_clock==1 && campaign_orders254()) campaign_posts254();
+         if (retail_ai223()) {
+             for(auto it=threads.rbegin();it!=threads.rend();++it)if(!it->done&&it->wake<=ai_clock)ai_run(*it);
+         } else for(auto& t:threads)if(!t.done&&t.wake<=ai_clock)ai_run(t);
+@@ -3695,7 +3699,8 @@
+         threads.erase(std::remove_if(threads.begin(),threads.end(),[](const thread& t){return t.done;}),threads.end());
+         if(!spawned.empty()){threads.insert(threads.end(),spawned.begin(),spawned.end());spawned.clear();}
+         if(ai_clock%12==0)for(int p=0;p<8;++p)
+-            if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){if(game_st.updated_ai193&&ai_clock%48==0)ai_clear_friendly_choke(p);ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);ai_fighter_production(p);}}
++            if((p!=my_player||observer159) && st.players[p].controller==player_t::controller_computer_game){if(game_st.updated_ai193&&ai_clock%48==0)ai_clear_friendly_choke(p);if(!campaign_orders254())ai_burrowed_ambush(p);ai_lurkers(p);ai_tanks(p);if(ai_clock%24==0){ai_combat_abilities(p);if(!campaign_orders254())ai_fighter_production(p);}}
++        if(campaign_orders254())campaign_reserves254();
+         if(campaign_attacks253())for(int p=0;p<8;++p) {
+             campaign_attack_tick253(p);
+             if(ai_clock%24==0&&!assaults158[p].empty())campaign_prune253(p);
+--- a/web/campaign_defence97.h
++++ b/web/campaign_defence97.h
+@@ -66,10 +66,19 @@
+         for(size_t i=0;i<=extra_towns[owner].size();++i)if(ai_attacking(ai_town(owner,int(i)),u))return false;
+         return true;
+     }
++    void ai_defence_order254(int owner,const defence_region97& region,unit_t* u,xy target) {
++        if(campaign_orders254()) {
++            // A defender is sent to the threatened region. Following the
++            // nearest enemy instead can pull the entire garrison off its post.
++            u->military_home_region223=region.region;
++            if(int(get_region_at(u->position)->index)!=region.region)
++                ai_order_assault158(u,get_order_type(Orders::AtkMoveEP),campaign_point253(region.region,target));
++        } else issue_order(u,false,get_order_type(Orders::AttackMove),{target,nullptr});
++    }
+     void ai_defence_assign97(int owner,defence_region97& region,unit_t* u,xy target) {
+         const auto id=get_unit_id(u);
+         if(std::find(region.defenders.begin(),region.defenders.end(),id)==region.defenders.end())region.defenders.push_back(id);
+-        issue_order(u,false,get_order_type(Orders::AttackMove),{target,nullptr});
++        ai_defence_order254(owner,region,u,target);
+         ++towns[owner].orders;
+     }
+     void scenario_ai_production97(unit_t* producer,unit_t* unit) override {
+@@ -232,9 +241,21 @@
+                 return r.category!=category||!ai_defence_list_has97(build,r.type);
+             }),region.requests.end());
+             int strength=0;
++            if(campaign_orders254()) {
++                // Existing defenders, including occupied bunkers, count
++                // before another use/build batch is requested.
++                for(auto* local:ptr(st.player_units[owner])) {
++                    if(!local->sprite||unit_dying(local)||ut_turret(local)||!u_completed(local)||
++                       us_hidden(local)||u_loaded(local)||unit_is_disabled(local)||
++                       int(get_region_at(local->position)->index)!=region.region)continue;
++                    if(std::find(region.defenders.begin(),region.defenders.end(),get_unit_id(local))!=region.defenders.end())continue;
++                    strength+=unit_is(local,UnitTypes::Terran_Bunker)?
++                        get_unit_strength(local,!threat.air):ai_defence_strength97(local,threat.air);
++                }
++            }
+             for(auto id:region.defenders)if(auto* u=get_unit(id)) {
+                 strength+=ai_defence_strength97(u,threat.air);
+-                if(ai_idle(u)&&is_reachable(u,target))issue_order(u,false,get_order_type(Orders::AttackMove),{target,nullptr});
++                if(ai_idle(u)&&is_reachable(u,target))ai_defence_order254(owner,region,u,target);
+             }
+             for(const auto& pending:region.training)strength+=ai_defence_type_strength97(pending.type,threat.air)
+                 *((pending.type==37||pending.type==47)?2:1);
+--- a/web/campaign_resources97.h
++++ b/web/campaign_resources97.h
+@@ -204,6 +204,7 @@
+     void ai_guard_tick97(int owner) {
+         if(owner<0||owner>=8)return;
+         auto& guards=resource_guards97[owner];int produced=0;
++        const bool campaign=campaign_orders254();
+         for(auto it=guards.begin();it!=guards.end();) {
+             auto& guard=*it;
+             if(!ai_guard_type97(guard.type)){it=guards.erase(it);continue;}
+@@ -239,22 +240,23 @@
+                 if(died)guard.deaths=std::min(100,guard.deaths+1);
+                 // Retail campaigns discard a guard after its third loss.
+                 if(towns[owner].campaign&&guard.deaths>=3){it=guards.erase(it);continue;}
+-                // Native ai_clock counts simulation ticks; 24 ticks is the
+-                // scheduler's second. Retail's death backoff is 300 seconds.
+-                guard.wake=ai_clock+(died?7200:120);
++                // AI seconds are 16 logic frames. A killed guard can be
++                // replaced once the whole-second difference exceeds 300.
++                guard.wake=died && campaign
++                    ? (ai_clock/16+301)*16 : ai_clock+(died?7200:120);
+             }
+             if(guard.wake>ai_clock){++it;continue;}
+             unit_t* best=nullptr;int distance=0x7fffffff;
+             for(auto* candidate:ptr(st.player_units[owner])) {
+-                if(u_hallucination(candidate)||!ai_type(candidate,guard.type)||!ai_defence_idle97(owner,candidate)
++                if((campaign&&candidate->military_home_region223>=0)||u_hallucination(candidate)||!ai_type(candidate,guard.type)||!ai_defence_idle97(owner,candidate)
+                     ||ai_guard_reserved97(owner,candidate)||ai_defence_reserved97(owner,candidate)
+                     ||ai_bunker_troop(candidate)||!is_in_map_bounds(candidate->position)||!is_reachable(candidate,guard.home))continue;
+                 int d=xy_length(candidate->position-guard.home);
+                 if(d<distance||(d==distance&&best&&candidate->index<best->index)){best=candidate;distance=d;}
+             }
+-            if(best){guard.unit=get_unit_id(best);ai_guard_home97(owner,guard,best);++it;continue;}
++            if(best){guard.unit=get_unit_id(best);if(campaign)guard.wake=ai_clock;ai_guard_home97(owner,guard,best);++it;continue;}
+             guard.wake=ai_clock+24;
+-            if(produced>=2){++it;continue;}
++            if(produced>=2 || (campaign&& !towns[owner].active && extra_towns[owner].empty())){++it;continue;}
+             int town_index=0;distance=0x7fffffff;
+             for(size_t i=0;i<=extra_towns[owner].size();++i){auto& town=ai_town(owner,int(i));
+                 if(!town.active)continue;int d=xy_length(town.center-guard.home);if(d<distance){distance=d;town_index=int(i);}}
+--- a/web/campaign_skirmish158.h
++++ b/web/campaign_skirmish158.h
+@@ -3,7 +3,15 @@
+         if(u_burrowed(u)){unburrow_unit(u);set_queued_order(u,false,order,{target,nullptr});}
+         else if(unit_is_sieged_tank(u)) {
+             action_functions af(st,ai_actions);af.action_select(u->owner,u);
+-            if(af.action_unsiege(u->owner,false)||!game_st.updated_ai193
++            // A map can start with a deployed guard whose owner cannot
++            // research this ability. Its AI return order still has to
++            // unroot it. Keep the transformation and the follow-up separate.
++            if (campaign_orders254() && campaign_owner254(u->owner) &&
++                !unit_dying(u) && u_completed(u) && !unit_is_disabled(u) &&
++                u->order_type->id!=Orders::Unsieging) {
++                issue_order(u,false,get_order_type(Orders::Unsieging),{});
++                set_queued_order(u,false,order,{target,nullptr});
++            } else if(af.action_unsiege(u->owner,false)||!game_st.updated_ai193
+                 ||u->order_type->id==Orders::Unsieging)set_queued_order(u,false,order,{target,nullptr});
+         } else if(u->order_type->id==Orders::Sieging||u->order_type->id==Orders::Unsieging||u->order_type->id==Orders::Unburrowing)
+             set_queued_order(u,false,order,{target,nullptr});

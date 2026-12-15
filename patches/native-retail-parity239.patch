@@ -1,0 +1,81 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -218,6 +218,7 @@
+ 	bool retail_parity236 = true;
+ 	bool retail_parity237 = true;
+ 	bool retail_parity238 = true;
++	bool retail_parity239 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -270,6 +271,8 @@
+ #include "compiled_rules204.h"
+ 
+ struct state_base_copyable {
++    // Unit IDs survive state copies and include the unit generation.
++    std::array<unit_id,8> restoration_medic239{};
+ 	// Save/replay capability. Old continuations retain their original EUD ABI.
+ 	// Encoded in snapshot metadata, outside the historical world byte layout.
+ 	bool eud_fields168 = true;
+@@ -18584,12 +18587,40 @@
+ 		return true;
+ 	}
+ 
++    // PC 0x4A2830 registers the first Medic. A death or transfer
++    // replaces it in player-list order (0x43D302 and 0x4A22C0).
++    unit_t* restoration_medic239(int owner, unit_t* arriving=nullptr, unit_t* leaving=nullptr) {
++        if (!game_st.retail_parity239 || game_st.eud_enabled95 || owner<0 || owner>=8 ||
++            st.players[owner].controller!=player_t::controller_computer_game) return nullptr;
++        auto& id=st.restoration_medic239[owner];
++        auto eligible=[&](unit_t* candidate) {
++            return candidate && candidate!=leaving && candidate->owner==owner &&
++                unit_is(candidate,UnitTypes::Terran_Medic) && u_completed(candidate) &&
++                !unit_dying(candidate) && !u_hallucination(candidate);
++        };
++        auto* selected=get_unit(id);
++        if (eligible(selected)) return selected;
++        // A loaded, disabled or exhausted Medic still owns the role.
++        id={};
++        if (eligible(arriving)) {
++            id=get_unit_id(arriving);
++            return arriving;
++        }
++        for (auto* next:ptr(st.player_units[owner])) if (eligible(next)) {
++            id=get_unit_id(next);
++            return next;
++        }
++        return nullptr;
++    }
++
+ 	void add_completed_unit(unit_t* u, int count, bool increment_score) {
+         if (eud95_extended_counter_unit95(u)) { eud95_extended_completed95(u, count, increment_score); return; }
+ 		if (u_hallucination(u)) return;
+ 		if (ut_turret(u)) return;
+ 
+-		st.completed_unit_counts[u->owner][u->unit_type->id] += count;
++		if (unit_is(u,UnitTypes::Terran_Medic))
++            restoration_medic239(u->owner,count>0?u:nullptr,count<0?u:nullptr);
++        st.completed_unit_counts[u->owner][u->unit_type->id] += count;
+ 		auto race = unit_race(u);
+ 		if (race != race_t::none) {
+ 			st.supply_available[u->owner][(size_t)race] += u->unit_type->supply_provided * count;
+@@ -22369,6 +22400,7 @@
+ 		st.order_timer_counter = 10;
+ 		st.secondary_order_timer_counter = 150;
+ 		st.current_frame = 0;
++        st.restoration_medic239 = {};
+ 		st.chase_clear_timer223 = 16 + 301 * 6;
+ 
+ 		st.visible_units.clear();
+--- a/web/campaign_ai.h
++++ b/web/campaign_ai.h
+@@ -2896,7 +2896,8 @@
+             // Story Move/Follow paths, transports, construction and other
+             // explicit scripted actions remain authoritative. Combat guards,
+             // attack waves and support escorts may react to nearby visible foes.
+-            if(!ai_idle(u)&&order!=Orders::AttackMove&&order!=Orders::AttackUnit&&order!=Orders::AttackFixedRange
++            if(!ai_idle(u)&&!(stock_spells239()&&order==Orders::MedicIdle&&unit_is(u,UnitTypes::Terran_Medic))
++                &&order!=Orders::AttackMove&&order!=Orders::AttackUnit&&order!=Orders::AttackFixedRange
+                 &&order!=Orders::MoveToAttack&&order!=Orders::HoldPosition&&order!=Orders::HealMove
+                 &&!(order==Orders::Follow&&(ai_attacking(towns[owner],u)
+                     ||(u->order_target.unit&&u->order_target.unit->owner==owner&&ai_attacking(towns[owner],u->order_target.unit)))))continue;

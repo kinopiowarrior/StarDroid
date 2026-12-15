@@ -43,7 +43,7 @@ For a first install, open **App Options → Import game files** and choose your 
 
 [Full 1.9.78 developer source](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
-Use the developer ZIP for the complete source, engine patches, build instructions and tests. The APK and source archives contain no StarCraft game data.
+[Build from source](docs/BUILDING.md) using this repository. The developer ZIP also includes historical test reports. Game data is supplied separately.
 
 ---
 

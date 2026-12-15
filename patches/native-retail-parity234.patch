@@ -1,0 +1,415 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -213,6 +213,7 @@
+ 	bool retail_parity231 = true;
+ 	bool retail_parity232 = true;
+ 	bool retail_parity233 = true;
++	bool retail_parity234 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -4663,13 +4664,17 @@
+ 				if (can_attack_target()) {
+ 					stop_unit(u);
+ 				} else {
+-					if (!can_move || u_ready_to_attack(u)) {
++					bool pursue = game_st.retail_parity234 && st.players[u->owner].controller == player_t::controller_computer_game &&
++						u_status_flag(u, unit_t::status_flag_8);
++					if ((!can_move || u_ready_to_attack(u)) && !pursue) {
+ 						if (u->auto_target_unit == target) u->auto_target_unit = nullptr;
+ 						u->order_target.unit = nullptr;
+ 						return false;
+ 					}
+-					set_unit_move_target(u, u->order_target.pos);
+-					set_next_target_waypoint(u, u->order_target.pos);
++					xy destination = u->order_target.pos;
++					bool accepted = set_unit_move_target(u, destination);
++					set_next_target_waypoint(u, game_st.retail_parity234 ? destination : u->order_target.pos);
++					if (game_st.retail_parity234 && !accepted) return false;
+ 				}
+ 			}
+ 		}
+@@ -4700,7 +4705,7 @@
+ 		} else {
+ 			unit_t* new_target = find_acquire_random_target(u);
+ 			if (!new_target) {
+-				if (game_st.retail_parity224 && has_order_ai223(u) &&
++				if (!game_st.retail_parity234 && game_st.retail_parity224 && has_order_ai223(u) &&
+ 					(u->order_type->id == Orders::Carrier || u->order_type->id == Orders::Reaver)) {
+ 					order_done(u);
+ 				} else if (can_move && u->order_type->id != Orders::CarrierIgnore2) {
+@@ -5268,11 +5273,13 @@
+ 
+ 	void order_ConstructingBuilding(unit_t* u) {
+ 		unit_t* target = u->order_target.unit;
+-		auto done = [&]() {
++		auto done = [&](bool announce) {
+ 			sprite_run_anim(u->sprite, iscript_anims::WalkingToIdle);
+ 			if (target) {
+ 				target->connected_unit = nullptr;
+-				// todo: callback for sound?
++				// The SCV may resume after a script or another builder
++				// already finished the structure.
++				if (announce && game_st.retail_parity224) on_construction_notice224(u,target,target->unit_type);
+ 				if (unit_can_gather_gas(u, target)) {
+ 					set_unit_order(u, get_order_type(Orders::Harvest1), target);
+ 				} else {
+@@ -5281,7 +5288,7 @@
+ 			} else order_done(u);
+ 		};
+ 		if (!target || u_completed(target)) {
+-			done();
++			done(game_st.retail_parity234);
+ 			return;
+ 		}
+ 
+@@ -5360,8 +5367,7 @@
+ 		if (build) {
+ 			resume_building_unit(target, false);
+ 			if (u_completed(target)) {
+-                if (game_st.retail_parity224) on_construction_notice224(u,target,target->unit_type);
+-				done();
++				done(true);
+ 			}
+ 		}
+ 
+@@ -5878,7 +5884,7 @@
+ 			} else {
+ 				unit_t* addon = create_unit(addon_type, u->order_target.pos, u->owner);
+ 				if (!addon) {
+-					// todo: callback for error/sound
++					if (game_st.retail_parity234) display_last_error_for_player(u->owner);
+ 				} else {
+ 					st.current_minerals[u->owner] -= addon_type->mineral_cost;
+ 					st.current_gas[u->owner] -= addon_type->gas_cost;
+@@ -8064,6 +8070,26 @@
+ 		}
+ 	}
+ 
++	// The standalone order is distinct from constructing a Protoss building.
++	// Wait for the script twice and leave unrelated order signals untouched.
++	void order_WarpIn234(unit_t* u) {
++		if (!(u->order_signal & 1) || u->order_state > 1) return;
++		u->order_signal &= ~1;
++		if (u->order_state == 0) {
++			auto* sprite = u->sprite;
++			if (sprite && sprite->sprite_type && sprite->sprite_type->image) {
++				replace_sprite_images(sprite, sprite->sprite_type->image, u->heading);
++				sprite_run_anim(sprite, iscript_anims::WarpIn);
++			}
++			u->order_state = 1;
++		} else {
++			if (ut_initially_cloaked(u)) cloak_unit(u);
++			// 475420 releases the order lock before advancing the queue.
++			u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
++			order_done(u);
++		}
++	}
++
+ 	void order_IncompleteWarping(unit_t* u) {
+ 		if (u->order_state == 0) {
+ 			if (u->remaining_build_time == 0) {
+@@ -8301,6 +8327,21 @@
+ 		}
+ 	}
+ 
++	void order_CarrierIgnore234(unit_t* u) {
++		if (!unit_is_carrier(u) && !unit_is_reaver(u)) return;
++		if (u->order_state == 0) {
++			xy dest = u->order_target.pos;
++			bool accepted = set_unit_move_target(u, dest);
++			set_next_target_waypoint(u, dest);
++			if (!accepted) return;
++			u->order_state = 1;
++		}
++		if (unit_is_reaver(u)) {
++			order_Reaver(u);
++			if (u->order_target.unit) u->order_type = get_order_type(Orders::ReaverFight);
++		} else order_Carrier(u);
++	}
++
+ 	void order_Carrier(unit_t* u) {
+ 		if (carrier_reaver_attack(u, 32 * unit_target_acquisition_range(u), 0))  {
+ 			unit_t* fighter = release_fighter(u);
+@@ -8310,6 +8351,9 @@
+ 				set_unit_order(fighter, fighter->unit_type->attack_unit, u->order_target.unit);
+ 				u->main_order_timer = 7;
+ 			}
++		} else if (game_st.retail_parity234 && !u->main_order_timer && has_order_ai223(u) &&
++			u->order_type->id != Orders::Pickup4 && u->order_type->id != Orders::ComputerAI) {
++			set_unit_order(u, get_order_type(Orders::ComputerAI));
+ 		}
+ 	}
+ 
+@@ -8489,6 +8533,9 @@
+ 			} else {
+ 				u->order_process_timer = 0;
+ 			}
++		} else if (game_st.retail_parity234 && !u->main_order_timer && has_order_ai223(u) &&
++			u->order_type->id != Orders::Pickup4 && u->order_type->id != Orders::ComputerAI) {
++			set_unit_order(u, get_order_type(Orders::ComputerAI));
+ 		}
+ 	}
+ 
+@@ -8722,7 +8769,7 @@
+ 		case Orders::DisableDoodad:
+ 			set_doodad_state(u,false);break;
+ 		case Orders::WarpIn:
+-			error("WarpIn");
++			order_WarpIn234(u);
+ 			return;
+ 		default:
+ 			break;
+@@ -8867,9 +8914,6 @@
+ 		case Orders::PlayerGuard:
+ 			order_PlayerGuard(u);
+ 			break;
+-		case Orders::BunkerGuard:
+-			error("BunkerGuard");
+-			break;
+ 		case Orders::Move:
+ 			order_Move(u);
+ 			break;
+@@ -8885,17 +8929,11 @@
+ 		case Orders::AttackFixedRange:
+ 			order_AttackFixedRange(u);
+ 			break;
+-		case Orders::Hover:
+-			error("Hover");
+-			break;
+ 		case Orders::AttackMove:
+ 			order_AttackMove(u);
+ 			break;
+ 		case Orders::InfestedCommandCenter:
+ 			order_InfestedCommandCenter(u);
+-			break;
+-		case Orders::UnusedNothing:
+-			error("UnusedNothing");
+ 			break;
+ 		case Orders::UnusedPowerup:
+             if(unit_is(u,UnitTypes::Powerup_Flag))order_flag105(u,true);
+@@ -8968,8 +9006,16 @@
+ 		case Orders::CarrierMoveToAttack:
+ 			order_MoveToTargetOrder(u);
+ 			break;
++		// The visible dispatcher has no action for these orders. Hidden
++		// BunkerGuard and secondary orders use their own dispatchers.
++		case Orders::BunkerGuard:
++		case Orders::Hover:
++		case Orders::UnusedNothing:
++		case Orders::DroneLiftOff:
++		case Orders::Teleport:
++			break;
+ 		case Orders::CarrierIgnore2:
+-			error("CarrierIgnore2");
++			order_CarrierIgnore234(u);
+ 			break;
+ 		case Orders::CarrierFight:
+ 			order_Carrier(u);
+@@ -9004,9 +9050,6 @@
+ 		case Orders::DroneLand:
+ 			order_DroneLand(u);
+ 			break;
+-		case Orders::DroneLiftOff:
+-			error("DroneLiftOff");
+-			break;
+ 		case Orders::LiftingOff:
+ 			order_LiftingOff(u);
+ 			break;
+@@ -9135,9 +9178,6 @@
+ 			break;
+ 		case Orders::CastRecall:
+ 			order_CastRecall(u);
+-			break;
+-		case Orders::Teleport:
+-			error("Teleport");
+ 			break;
+ 		case Orders::CastScannerSweep:
+ 			order_CastScannerSweep(u);
+@@ -9243,9 +9283,6 @@
+ 			break;
+ 		case Orders::EnableDoodad:
+ 			set_doodad_state(u,true);
+-			break;
+-		case Orders::WarpIn:
+-			error("WarpIn");
+ 			break;
+ 		case Orders::MedicIdle:
+ 			order_MedicIdle(u);
+@@ -9727,9 +9764,9 @@
+ 		u_set_movement_flag(u, 1);
+ 	}
+ 
+-	void set_unit_move_target(unit_t* u, xy move_target) {
+-		if (u->move_target.pos == move_target) return;
+-		if (request_pickup232(u, move_target)) return;
++	bool set_unit_move_target(unit_t* u, xy move_target) {
++		if (u->move_target.pos == move_target) return true;
++		if (request_pickup232(u, move_target)) return false;
+ 		if (u->path) u->path->state_flags |= 1;
+ 		move_target = restrict_move_target_to_valid_bounds(u, move_target);
+ 		set_flingy_move_target(u, move_target);
+@@ -9740,6 +9777,7 @@
+ 		} else {
+ 			u_unset_movement_flag(u, 0x20);
+ 		}
++		return true;
+ 	}
+ 
+ 	void set_unit_move_target(unit_t* u, unit_t* target) {
+@@ -16798,7 +16836,10 @@
+ 	void image_update_cloak(image_t* image) {
+ 		if (image->modifier_data2) --image->modifier_data2;
+ 		else {
+-			++image->modifier_data1;
++			if (game_st.retail_parity234) {
++				image->modifier_data1 = uint8_t(image->modifier_data1 + 1);
++				image->flags |= image_t::flag_redraw;
++			} else ++image->modifier_data1;
+ 			image->modifier_data2 = 3;
+ 			if (image->modifier_data1 >= 8) {
+ 				set_image_modifier(image, image->modifier + 1);
+@@ -16814,8 +16855,10 @@
+ 		if (image->modifier_data2) --image->modifier_data2;
+ 		else {
+ 			image->modifier_data2 = 3;
++			if (game_st.retail_parity234) image->flags |= image_t::flag_redraw;
+ 			if (image->modifier_data1) --image->modifier_data1;
+ 			else {
++				if (game_st.retail_parity234) image->modifier_data1 = 255;
+ 				set_image_modifier(image, 0);
+ 				if (iscript_unit) {
+ 					u_unset_status_flag(iscript_unit, unit_t::status_flag_cloaked);
+@@ -16829,6 +16872,7 @@
+ 		if (image->modifier_data2) --image->modifier_data2;
+ 		else {
+ 			image->modifier_data2 = 2;
++			if (game_st.retail_parity234) image->flags |= image_t::flag_redraw;
+ 			if (image->modifier_data1 < 63) ++image->modifier_data1;
+ 			else {
+ 				iscript_run_anim(image, iscript_anims::Death);
+@@ -17724,6 +17768,13 @@
+ 		if (!unit_is_carrier(u)) return;
+ 		for (auto i = u->carrier.inside_units.begin(); i != u->carrier.inside_units.end();) {
+ 			unit_t* n = &*i++;
++			// Remove cargo immediately. Its hidden death order can run later.
++			if (game_st.retail_parity234) {
++				u->carrier.inside_units.remove(*n);
++				--u->carrier.inside_count;
++				n->fighter.parent = nullptr;
++				n->fighter.fighter_link = {nullptr, nullptr};
++			}
+ 			kill_unit(n, !game_st.retail_parity224);
+ 		}
+ 		for (auto i = u->carrier.outside_units.begin(); i != u->carrier.outside_units.end();) {
+@@ -17743,6 +17794,13 @@
+ 		} else if (unit_is_reaver(u)) {
+ 			for (auto i = u->reaver.inside_units.begin(); i != u->reaver.inside_units.end();) {
+ 				unit_t* n = &*i++;
++				// Remove cargo immediately. Its hidden death order can run later.
++				if (game_st.retail_parity234) {
++					u->reaver.inside_units.remove(*n);
++					--u->reaver.inside_count;
++					n->fighter.parent = nullptr;
++					n->fighter.fighter_link = {nullptr, nullptr};
++				}
+ 				kill_unit(n, !game_st.retail_parity224);
+ 			}
+ 			for (auto i = u->reaver.outside_units.begin(); i != u->reaver.outside_units.end();) {
+@@ -17895,9 +17953,7 @@
+ 						u->cloaked_unit_link = {nullptr, nullptr};
+ 					}
+ 					if (u_passively_cloaked(u)) u_unset_status_flag(u, unit_t::status_flag_passively_cloaked);
+-					if (u_requires_detector(u)) {
+-						// todo: callback for sound
+-					}
++					if (game_st.retail_parity234 && u_requires_detector(u)) decloak_unit(u);
+ 				}
+ 				if (u_grounded_building(u)) {
+ 					if (u->secondary_order_type->id == Orders::BuildAddon) {
+@@ -18593,7 +18649,22 @@
+ 		}
+         if (!can_allocate_replay_order159(u, order_type)) return;
+ 		if (order_type->id == Orders::Cloak) {
+-			error("cloak fixme");
++			// A direct main-order Cloak (474810) is different from the
++			// player's secondary toggle. Suspend the current work in front
++			// of the queue and keep its remembered unit type and location.
++			order_target_t resume(u->order_target.pos, u->order_target.unit);
++			resume.unit_type = u->order_unit_type;
++			const size_t before = st.active_orders_size;
++			queue_order_front(u, u->order_type, resume);
++			if (st.active_orders_size == before) return;
++			target.unit_type = nullptr;
++			queue_order_front(u, order_type, target);
++			if (st.active_orders_size == before + 1) {
++				remove_queued_order(u, &u->order_queue.front());
++				return;
++			}
++			u_unset_status_flag(u, unit_t::status_flag_order_not_interruptible);
++			order_done(u);
+ 		} else {
+ 			queue_order_back(u, order_type, target);
+ 		}
+@@ -18661,8 +18732,24 @@
+ 		u_unset_movement_flag(u, 8);
+ 	}
+ 
++	// 475000 checks burrowed computer units before checking the order lock.
++	// A mine stays underground. Lurkers can guard and fire without surfacing.
++	static bool needs_unburrow234(UnitTypes type, Orders next) {
++		if (next==Orders::Die || next==Orders::Unburrowing || next==Orders::Burrowed || next==Orders::ComputerAI) return false;
++		if (type==UnitTypes::Terran_Vulture_Spider_Mine) return false;
++		return type!=UnitTypes::Zerg_Lurker || (next!=Orders::Guard && next!=Orders::AttackFixedRange);
++	}
++
+ 	void activate_next_order(unit_t* u) {
+ 		if (u->order_queue.empty()) return;
++		if (game_st.retail_parity234 && u_burrowed(u) && has_order_ai223(u) &&
++			needs_unburrow234(u->unit_type->id,u->order_queue.front().order_type->id)) {
++			queue_order_front(u,get_order_type(Orders::Unburrowing),u->sprite->position);
++			// Preserve the pending order if the order pool is exhausted.
++			if (u->order_queue.front().order_type->id!=Orders::Unburrowing) return;
++			u_unset_status_flag(u,unit_t::status_flag_order_not_interruptible);
++			u->user_action_flags |= 1;
++		}
+ 		if ((u_order_not_interruptible(u) || u_iscript_nobrk(u)) && u->order_queue.front().order_type->id != Orders::Die) return;
+ 		const order_type_t* order_type = u->order_queue.front().order_type;
+ 		order_target_t target = u->order_queue.front().target;
+@@ -18688,7 +18775,8 @@
+ 			u->order_target.pos = target.position;
+ 			u->order_unit_type = target.unit_type;
+ 		}
+-		u->auto_target_unit = nullptr;
++		// AI orders retain their last attacker across an order change (475159).
++		if (!game_st.retail_parity234 || !has_order_ai223(u)) u->auto_target_unit = nullptr;
+ 		iscript_run_to_idle(u);
+ 		if (!ut_turret(u) && u->subunit && ut_turret(u->subunit)) {
+ 			const order_type_t* turret_order_type = order_type;
+@@ -18897,7 +18985,8 @@
+ 				u_set_status_flag(u, unit_t::status_flag_requires_detector);
+ 				for (image_t* image : ptr(u->sprite->images)) {
+ 					if (image->modifier == 0 || image->modifier == 4 || image->modifier == 7) {
+-						image->modifier = 2;
++						if (game_st.retail_parity234) set_image_modifier(image, 2);
++						else image->modifier = 2;
+ 						image->modifier_data1 = 0;
+ 						image->modifier_data2 = 3;
+ 					}
+@@ -18928,7 +19017,7 @@
+ 				u_unset_status_flag(u, unit_t::status_flag_requires_detector);
+ 				u_set_status_flag(u, unit_t::status_flag_cloaked);
+ 				for (image_t* image : ptr(u->sprite->images)) {
+-					show_image(image);
++					if (!game_st.retail_parity234 || !image->image_type->always_visible) show_image(image);
+ 					if (image->modifier == 2 || image->modifier == 3) {
+ 						set_image_modifier(image, 4);
+ 						image->modifier_data1 = 8;
+@@ -19108,6 +19197,7 @@
+     virtual void on_display_last_error(int, int) {}
+ 	void display_last_error_for_player(int player) {
+         on_display_last_error(player,st.last_error);
++        if (game_st.retail_parity234) st.last_error = 0; // The status is consumed even for a remote player.
+ 	}
+ 
+ 	bool player_has_unit(int owner, UnitTypes unit_type_id) const {

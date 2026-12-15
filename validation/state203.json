@@ -1,0 +1,281 @@
+{
+  "scope": "Offline SCRECBIN 0.1 comparisons using the same original replays. Windows digest and byte-provenance checks are per frame and sample. Frame zero is the Windows loading screen and is excluded.",
+  "controls": "CRC32C, short input, VALUES, digest, unknown/unverified values, first field, torn, missing, stale, unavailable.",
+  "beforeCorrection": [
+    {
+      "replay": "INTERNAL_00000001.rep",
+      "units": {
+        "frames": {
+          "equal": 1025,
+          "unrecorded": 3590,
+          "different": 1528
+        },
+        "firstDifference": {
+          "frame": 73,
+          "reference": "independent values verified against Windows digest",
+          "field": "slot[3344].movementFlags",
+          "expected": 0,
+          "observed": 1
+        }
+      }
+    },
+    {
+      "replay": "INTERNAL_00000002.rep",
+      "units": {
+        "frames": {
+          "equal": 1022,
+          "unrecorded": 3873,
+          "different": 1541
+        },
+        "firstDifference": {
+          "frame": 73,
+          "reference": "independent values verified against Windows digest",
+          "field": "slot[3344].movementFlags",
+          "expected": 0,
+          "observed": 1
+        }
+      }
+    }
+  ],
+  "afterCorrection": [
+    {
+      "replay": "INTERNAL_00000001.rep",
+      "replaySha256": "c02edbcf0ca5dc0b08544dd43c77a3a8ad0a4041f9241eef5d31a079a1802039",
+      "referenceSha256": "37c88eb8bd07af3b99da98dbd424989cb44cfcc5b514d517b3dc4e7bdc9859b1",
+      "coverage": {
+        "capturedFrames": 2554,
+        "first": 0,
+        "last": 6143,
+        "expectedRange": [
+          0,
+          6142
+        ],
+        "missingFrames": 3590,
+        "missingRanges": 159,
+        "missingInWindow0to256": 4,
+        "tornFrames": 0,
+        "unavailableSamples": 0,
+        "termination": 0,
+        "requirementsMet": true,
+        "captureExecutableSha256": "ce3ab05dc9a6aa35418947e5d95e19651ad6fbcd5e2c1856cd729c5b7c31281c",
+        "captureProducer": "sc-recorder-java-0.1.0"
+      },
+      "semanticFields": {
+        "triggers": {
+          "comparedFields": 162,
+          "differences": 0,
+          "firstDifference": null
+        },
+        "eud": {
+          "comparedFields": 9,
+          "differences": 0,
+          "firstDifference": null
+        },
+        "eud-hosts": {
+          "comparedFields": 0,
+          "differences": 0,
+          "firstDifference": null
+        }
+      },
+      "samples": {
+        "players": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "units": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "random": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "random-counters": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "locations": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "lists": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "triggers": {
+          "frames": {
+            "unprojected": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "eud": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "eud-hosts": {
+          "frames": {
+            "equal": 2553,
+            "unrecorded": 3590
+          },
+          "firstDifference": null
+        },
+        "ai": {
+          "frames": {
+            "unrecorded": 6143
+          },
+          "firstDifference": null
+        }
+      },
+      "profile": "offline diagnostic build projection 13515 to 10145"
+    },
+    {
+      "replay": "INTERNAL_00000002.rep",
+      "replaySha256": "98a53c53d7da73597ced26b04ec56a313bdc719e363f1a43bfaf06db804d5520",
+      "referenceSha256": "c8e778b39f1c6f9e8d5a60fc93cad00433e3ba8d1eea666902ac0c4cca1a9d6a",
+      "coverage": {
+        "capturedFrames": 2564,
+        "first": 0,
+        "last": 6436,
+        "expectedRange": [
+          0,
+          6435
+        ],
+        "missingFrames": 3873,
+        "missingRanges": 175,
+        "missingInWindow0to256": 6,
+        "tornFrames": 0,
+        "unavailableSamples": 0,
+        "termination": 0,
+        "requirementsMet": true,
+        "captureExecutableSha256": "ce3ab05dc9a6aa35418947e5d95e19651ad6fbcd5e2c1856cd729c5b7c31281c",
+        "captureProducer": "sc-recorder-java-0.1.0"
+      },
+      "semanticFields": {
+        "triggers": {
+          "comparedFields": 162,
+          "differences": 0,
+          "firstDifference": null
+        },
+        "eud": {
+          "comparedFields": 9,
+          "differences": 0,
+          "firstDifference": null
+        },
+        "eud-hosts": {
+          "comparedFields": 0,
+          "differences": 0,
+          "firstDifference": null
+        }
+      },
+      "samples": {
+        "players": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "units": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "random": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "random-counters": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "locations": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "lists": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "triggers": {
+          "frames": {
+            "unprojected": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "eud": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "eud-hosts": {
+          "frames": {
+            "equal": 2563,
+            "unrecorded": 3873
+          },
+          "firstDifference": null
+        },
+        "ai": {
+          "frames": {
+            "unrecorded": 6436
+          },
+          "firstDifference": null
+        }
+      },
+      "profile": "offline diagnostic build projection 13515 to 10145"
+    }
+  ],
+  "stableFramesCompared": 5116,
+  "matchingWholeSampleComparisons": 40928,
+  "matchingGroups": [
+    "players",
+    "units",
+    "random",
+    "random-counters",
+    "locations",
+    "lists",
+    "eud",
+    "eud-hosts"
+  ],
+  "activeEudNativePair": false,
+  "replayAiObserved": false,
+  "productionScope": "The in-place motion correction applies to retail PC LAN or external Remastered replays. Fresh allocations and Android-room replay profiles retain their established behavior."
+}

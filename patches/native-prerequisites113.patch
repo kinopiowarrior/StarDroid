@@ -1,0 +1,79 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1131,6 +1131,17 @@
+ 		case U::Terran_Science_Vessel: out[0] = U::Terran_Control_Tower; out[1] = U::Terran_Science_Facility; break;
+ 		case U::Terran_Battlecruiser:  out[0] = U::Terran_Control_Tower; out[1] = U::Terran_Physics_Lab; break;
+ 		case U::Terran_Valkyrie:       out[0] = U::Terran_Control_Tower; out[1] = U::Terran_Armory; break;
++		case U::Zerg_Zergling:        out[0] = U::Zerg_Spawning_Pool; break;
++		case U::Zerg_Hydralisk:       out[0] = U::Zerg_Hydralisk_Den; break;
++		case U::Zerg_Mutalisk: case U::Zerg_Scourge: out[0] = U::Zerg_Spire; break;
++		case U::Zerg_Guardian: case U::Zerg_Devourer: out[0] = U::Zerg_Greater_Spire; break;
++		case U::Zerg_Queen:           out[0] = U::Zerg_Queens_Nest; break;
++		case U::Zerg_Defiler:         out[0] = U::Zerg_Defiler_Mound; break;
++		case U::Zerg_Ultralisk:       out[0] = U::Zerg_Ultralisk_Cavern; break;
++		case U::Zerg_Lair: case U::Zerg_Sunken_Colony: out[0] = U::Zerg_Spawning_Pool; break;
++		case U::Zerg_Hive:            out[0] = U::Zerg_Queens_Nest; break;
++		case U::Zerg_Greater_Spire:    out[0] = U::Zerg_Hive; break;
++		case U::Zerg_Spore_Colony:    out[0] = U::Zerg_Evolution_Chamber; break;
+ 		case U::Protoss_Dragoon:       out[0] = U::Protoss_Cybernetics_Core; break;
+ 		case U::Protoss_High_Templar: case U::Protoss_Dark_Templar: out[0] = U::Protoss_Templar_Archives; break;
+ 		case U::Protoss_Reaver:        out[0] = U::Protoss_Robotics_Support_Bay; break;
+@@ -1140,6 +1151,48 @@
+ 		default: break;
+ 		}
+ 	}
++
++    // Technology prerequisites are shown even when already satisfied. The selected
++    // producer is implicit; consumed morph units are explicit. Addon parents (e.g.
++    // Science Facility behind Physics Lab) are omitted because they are implied.
++    a_string command_requirements113(const cmd_t& c) {
++        using U = UnitTypes;
++        const bool production=c.ut!=U::None && (c.act==C_BUILD || c.act==C_TRAIN
++            || c.act==C_MORPH || c.act==C_MORPHBLDG || c.act==C_FIGHTER);
++        if(!production) {
++            if(c.act==C_ARCHON)return c.ut==U::Hero_Tassadar_Zeratul_Archon
++                ? a_string(unit_name(U::Hero_Tassadar))+", "+unit_name(U::Hero_Zeratul)
++                : a_string("2 ")+unit_name(U::Protoss_High_Templar);
++            if(c.act==C_DARCHON)return a_string("2 ")+unit_name(U::Protoss_Dark_Templar);
++            if(c.req!=U::None)return unit_name(c.req);
++            return !c.enabled && c.tech!=TechTypes::None && !player_has_researched(my_player,c.tech)
++                ? a_string(tech_name(get_tech_type(c.tech))) : a_string();
++        }
++        // Authored EUD requirement programs replace the classic technology tree.
++        // Do not show contradictory classic prerequisites for an overridden unit.
++        if(game_st.eud_enabled95 && !st.eud95.requirement_words.empty()
++            && eud95_requirement_program(st.eud95,0,unsigned(c.ut)).changed)
++            return "Map-defined requirements";
++        U req[2];bw_requires(c.ut,req);
++        if(game_st.hero_mode)if(const auto* hero=hero_definition(c.ut)) {
++            req[0]=hero->tech1<0?U::None:U(hero->tech1);
++            req[1]=hero->tech2<0?U::None:U(hero->tech2);
++        }
++        a_string text;
++        auto add=[&](const char* name){if(!text.empty())text+=", ";text+=name;};
++        for(U id:req)if(id!=U::None) {
++            bool implied=false;
++            for(U other:req)if(other!=U::None && other!=id && bw_addon_parent(other)==id)implied=true;
++            if(!implied)add(unit_name(id));
++        }
++        if(c.ut==U::Zerg_Lurker)add(tech_name(get_tech_type(TechTypes::Lurker_Aspect)));
++        if(c.act==C_MORPH || c.act==C_MORPHBLDG) {
++            U source=bw_what_builds(c.ut);
++            if(source!=U::None && source!=U::Zerg_Larva && source!=U::Zerg_Drone
++                && source!=req[0] && source!=req[1])add(unit_name(source));
++        }
++        return text;
++    }
+ 
+ 	// Zerg buildings that morph from another building (not worker-built), so they don't
+ 	// belong in the worker's build menu.
+@@ -1878,8 +1931,7 @@
+ 			card_text += '\t'; card_text += format("%d", minc).c_str();
+ 			card_text += '\t'; card_text += format("%d", gasc).c_str();
+ 			card_text += '\t'; card_text += (afford ? '1' : '0');
+-			card_text += '\t'; card_text += (c.req != UnitTypes::None) ? unit_name(c.req)
+-                : !c.enabled && c.tech != TechTypes::None && !player_has_researched(my_player, c.tech) ? tech_name(get_tech_type(c.tech)) : "";
++			card_text += '\t'; card_text += command_requirements113(c);
+ 			card_text += '\t'; card_text += desc;
+ 			card_text += '\t'; card_text += (active_act >= 0 && (int)c.act == active_act) ? '1' : '0';
+ 			int command_icon = icon;

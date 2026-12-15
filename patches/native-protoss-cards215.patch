@@ -1,0 +1,40 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1709,7 +1709,11 @@
+ 			const char* nm = tech_name(te);
+ 			char k = bw_research_key(te->id);
+ 			if (k) for (auto& c : card) if (c.key == k) { k = 0; break; }
+-			card.push_back({k ? k : pick_key(nm), nm, C_RESEARCH, UnitTypes::None, true, te->id});
++			cmd_t research{k ? k : pick_key(nm), nm, C_RESEARCH, UnitTypes::None, true, te->id};
++			// The Fleet Beacon shows Develop Disruption Web; the Corsair casts
++			// it with the adjacent icon from techdata.dat.
++			if (te->id == TechTypes::Disruption_Web) research.eud_icon95 = 368;
++			card.push_back(research);
+ 		}
+ 	}
+ 
+@@ -1753,7 +1757,12 @@
+ 		using U = UnitTypes;
+         if (id == U::Protoss_Interceptor) return unit_name(id);
+         if(unit_is_flag_beacon105(u)){
+-            if(!u->ctf_placed105&&scenario_elapsed_seconds()<600){cmd_t c{'p',"Place Flag Beacon",C_BUILD,id,true};c.eud_build_order96=int(Orders::CTFCOP2);card.push_back(c);}
++            if (!u->ctf_placed105 && scenario_elapsed_seconds() < 600) {
++                cmd_t c{'p', "Place Flag Beacon", C_BUILD, id, true};
++                c.eud_build_order96 = int(Orders::CTFCOP2);
++                c.eud_icon95 = 283;  // Place COP in each of the three flag-beacon sets.
++                card.push_back(c);
++            }
+             return unit_name(id);
+         }
+         if (archon_merging(u) || (u_completed(u) && unit_unpowered(u))
+@@ -1862,8 +1871,8 @@
+         if(hero_merge_ready(u))card.push_back({'r', "Merge Heroes", C_ARCHON, U::Hero_Tassadar_Zeratul_Archon});
+ 		if (id == U::Protoss_High_Templar) card.push_back({'r', "Merge Archon", C_ARCHON, U::Protoss_Archon});
+ 		else if (id == U::Protoss_Dark_Templar) card.push_back({'r', "Dark Archon", C_DARCHON, U::Protoss_Dark_Archon});
+-		if (id == U::Protoss_Shield_Battery && u_completed(u))
+-			card.push_back({'r', "Recharge Shields", C_RECHARGE, U::None, !unit_is_disabled(u)});
++		if (id == U::Protoss_Shield_Battery && u_completed(u) && !unit_is_disabled(u))
++			card.push_back({'r', "Recharge Shields", C_RECHARGE, U::None, true});
+ 		// Targeted spellcaster abilities: visible when the scenario permits the tech,
+ 		// grayed until researched; low energy leaves the icon active. The canonical key falls back to auto-assign on a collision.
+ 		size_t nsp; const spell_t* sp = spells(nsp);

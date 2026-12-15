@@ -1,0 +1,58 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -7,6 +7,7 @@
+ #include "native_sound.h"
+ #ifdef STARDROID_HD2_RUNTIME
+ #include "../../native/remastered/compositor.h"
++#include "../../native/remastered/terrain.h"
+ #endif
+ 
+ namespace bwgame {
+@@ -1152,6 +1153,16 @@
+ 
+ 	void draw_tiles(uint8_t* data, size_t data_pitch) {
+ 		apply_terrain_images97();
++#ifdef STARDROID_HD2_RUNTIME
++        const auto terrain_pack = std::atomic_load(&stardroid::remastered::live::active_pack);
++        const bool use_hd2_terrain = hd2_palette.ready && terrain_pack && !game_st.eud_enabled95 && !use_new_images;
++        if (use_hd2_terrain) {
++            hd2_terrain.select(terrain_pack->directory, game_st.tileset_index);
++            hd2_terrain.begin_frame(st.current_frame, screen_pos.x, screen_pos.y);
++            hd2_terrain.draw_stars(hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
++        }
++        else hd2_terrain.release();
++#endif
+ 		auto screen_tile = screen_tile_bounds();
+ 
+ 		size_t tile_index = screen_tile.from.y * game_st.map_tile_width + screen_tile.from.x;
+@@ -1189,6 +1196,10 @@
+ 					index = terrain_cv5_megatile97(1,creep_random_tile_indices[tile_x + tile_y * game_st.map_tile_width]);
+ 				}
+ 				draw_tile(tileset_img, index, dst, data_pitch, offset_x, offset_y, width, height);
++#ifdef STARDROID_HD2_RUNTIME
++                if (use_hd2_terrain) hd2_terrain.draw(index, false, screen_x, screen_y, 32, 32,
++                    hd2_details, hd2_palette, tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height));
++#endif
+ 
+ 				if (~tile->flags & tile_t::flag_has_creep) {
+ 					size_t creep_index = 0;
+@@ -1228,6 +1239,11 @@
+ 								width = std::min(width, screen_width - screen_x);
+ 								height = std::min(height, screen_height - screen_y);
+ 
++#ifdef STARDROID_HD2_RUNTIME
++                                if (!use_hd2_terrain || !hd2_terrain.draw(creep_frame - 1, true, screen_x, screen_y,
++                                    32 - int(frame.offset.x), 32 - int(frame.offset.y), hd2_details, hd2_palette,
++                                    tileset_img.wpe.data(), data, data_pitch, int(screen_width), int(screen_height)))
++#endif
+ 								draw_frame(frame, false, dst, data_pitch, offset_x, offset_y, width, height);
+ 							}
+ 						}
+@@ -1275,6 +1291,7 @@
+ #ifdef STARDROID_HD2_RUNTIME
+     stardroid::remastered::live::Palette hd2_palette;
+     stardroid::remastered::live::DetailPlane hd2_details;
++    stardroid::remastered::live::Terrain hd2_terrain;
+     bool hd2_output_requested = false;
+ 
+     void present_hd2(uint8_t* destination, size_t stride, const uint8_t* classic, size_t classic_stride) const {

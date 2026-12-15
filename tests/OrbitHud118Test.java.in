@@ -1,0 +1,119 @@
+package org.openbw.androidtest;
+
+import android.graphics.*;
+import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import javax.imageio.ImageIO;
+import org.json.*;
+
+/** Recorded native query16 -> production campaign decoder -> actual HUD/font/message painter. */
+public class OrbitHud118Test {
+  static int checks;
+  static void check(boolean condition,String why){checks++;if(!condition)throw new AssertionError(why);}
+  static class Controls {int selectionButton=1;boolean controlGroups=true;}
+  final Controls controls=new Controls();
+  NativeHud hud;NativeCampaign campaign;
+  int logicalWidth=1040,descriptionPercent=100,resourcePercent=100,commandPercent=100,touchPercent=100,groupPercent=100,missionCode=-1;
+  @@METHODS@@
+  @@TIMER@@
+  @@HINT@@
+
+  static Bitmap readPpm(java.nio.file.Path path)throws Exception{
+    byte[] data=Files.readAllBytes(path);int at=0;String[] words=new String[4];
+    for(int i=0;i<4;i++){while(at<data.length&&Character.isWhitespace((char)data[at]))at++;int start=at;while(at<data.length&&!Character.isWhitespace((char)data[at]))at++;words[i]=new String(data,start,at-start,StandardCharsets.US_ASCII);}
+    check(words[0].equals("P6")&&words[3].equals("255"),"Expected RGB PPM");
+    int width=Integer.parseInt(words[1]),height=Integer.parseInt(words[2]);at++;
+    check(data.length-at==width*height*3,"Native framebuffer dimensions");
+    int[] rgb=new int[width*height];for(int i=0;i<rgb.length;i++)rgb[i]=0xff000000|(data[at++]&255)<<16|(data[at++]&255)<<8|data[at++]&255;
+    return Bitmap.createBitmap(rgb,width,height,Bitmap.Config.ARGB_8888);
+  }
+  static int visible(Bitmap bitmap){int count=0;for(int y=0;y<bitmap.getHeight();y++)for(int x=0;x<bitmap.getWidth();x++)if((bitmap.getPixel(x,y)>>>24)!=0)count++;return count;}
+  static void save(Bitmap bitmap,java.nio.file.Path path)throws Exception{ImageIO.write(bitmap.image,"png",path.toFile());}
+  GameMessageLayout113 layout(){
+    float inset=controls.selectionButton==0?16:20+44*touchPercent/100f;
+    float left=controls.selectionButton==1?inset:16,right=logicalWidth-(controls.selectionButton==2?inset:16);
+    float top=Math.max(38,10+24*resourcePercent/100f);
+    if(controls.controlGroups)top=Math.max(top,18+(controlGroupRows()*32-2)*controlGroupScale());
+    float bottom=Math.min(NativeHud.WORLD_BOTTOM-16,480-126*commandPercent/100f-10);
+    return GameMessageLayout113.fit(hud.small,campaign.message,left,top,right,bottom,descriptionPercent/100f);
+  }
+  JSONObject capture(Bitmap world,JSONObject metadata,int description,java.nio.file.Path out,String name)throws Exception{
+    descriptionPercent=description;resourcePercent=description;touchPercent=Math.min(description,150);groupPercent=description;commandPercent=Math.min(description,120);
+    hud.resourceScale=resourcePercent/100f;hud.commandScale=commandPercent/100f;hud.descriptionScale=descriptionPercent/100f;
+    Bitmap text=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);drawGameMessage113(new Canvas(text),campaign.message);
+    GameMessageLayout113 layout=layout();List<String> lines=hud.small.lines(campaign.message,layout.width);
+    check(layout.scale>.55f,"Readable message scale (not collapsed by wrapping)");
+    check(layout.left>=0&&layout.left+layout.width*layout.scale<=logicalWidth+.01f,"Complete horizontal layout");
+    check(layout.top>=0&&layout.top+layout.height<=NativeHud.WORLD_BOTTOM+.01f,"Complete vertical layout");
+    Bitmap unclipped=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);Canvas reference=new Canvas(unclipped);
+    reference.translate(layout.left,layout.top);reference.scale(layout.scale,layout.scale);hud.small.draw(reference,campaign.message,0,0,layout.width,0,2,layout.lineHeight);
+    int clippedPixels=0;for(int y=0;y<480;y++)for(int x=0;x<logicalWidth;x++)if(unclipped.getPixel(x,y)!=text.getPixel(x,y))clippedPixels++;
+    check(clippedPixels==0,"Production clip removed authored glyph pixels");
+    JSONArray renderedLines=new JSONArray();int nonempty=0,visibleGlyphs=0;
+    for(int i=0;i<lines.size();i++){
+      String plain=NativeArt.clean(lines.get(i));if(plain.trim().isEmpty())continue;nonempty++;
+      float top=layout.top+i*layout.lineHeight*layout.scale,bottom=top+(hud.small.height+1)*layout.scale;
+      int pixels=0;for(int y=Math.max(0,(int)Math.floor(top));y<Math.min(480,(int)Math.ceil(bottom));y++)for(int x=0;x<logicalWidth;x++)if((text.getPixel(x,y)>>>24)!=0)pixels++;
+      check(pixels>10,"Visible glyph pixels for line: "+plain);visibleGlyphs+=pixels;
+      renderedLines.put(new JSONObject().put("line",plain).put("top",top).put("bottom",bottom).put("pixels",pixels));
+    }
+    check(nonempty>=3&&visibleGlyphs>200,"Actual native HUD has visible lines");
+    Bitmap hint=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);drawHint(new Canvas(hint));int hintPixels=visible(hint);
+    if(!campaign.runtimeHint96.isEmpty()){
+      check(hintPixels>20,"Actual short hint paints readable glyphs");
+      GameMessageLayout113 fit=GameMessageLayout113.fit(hud.small,campaign.runtimeHint96,Math.max(8,logicalWidth-220),24,logicalWidth-12,108,descriptionPercent/100f);
+      Bitmap fullHint=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);Canvas hc=new Canvas(fullHint);hc.translate(fit.left,fit.top);hc.scale(fit.scale,fit.scale);hud.small.draw(hc,campaign.runtimeHint96,0,0,fit.width,0,2,fit.lineHeight);
+      int cropped=0;for(int y=0;y<480;y++)for(int x=0;x<logicalWidth;x++)if(hint.getPixel(x,y)!=fullHint.getPixel(x,y))cropped++;
+      check(cropped==0,"Hint clip removed instruction glyphs");
+    }
+    Bitmap scene=Bitmap.createBitmap(logicalWidth,480,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(scene);
+    canvas.save();canvas.clipRect(0,0,logicalWidth,NativeHud.WORLD_BOTTOM);canvas.drawBitmap(world,null,new RectF(0,0,logicalWidth,480),NativeArt.PIXELS);canvas.restore();
+    // Same layer order as NativeSurface.draw: world, production console, selection control, map text and countdown.
+    hud.draw(canvas,world,logicalWidth,(float)metadata.optDouble("zoom",1),0);
+    hud.selectionButton(canvas,new RectF(8,218,8+44*touchPercent/100f,218+44*touchPercent/100f),false);
+    drawHint(canvas);drawGameMessage113(canvas,campaign.message);drawTimer(canvas);
+    java.nio.file.Path logical=out.resolve(name+"-ui"+description+"-logical.png");save(scene,logical);
+    int pw=1536,ph=709;float physicalScale=Math.min(pw/(float)logicalWidth,ph/480f);
+    Bitmap phone=Bitmap.createBitmap(pw,ph,Bitmap.Config.ARGB_8888);Canvas physical=new Canvas(phone);Paint black=new Paint();black.setColor(0xff000000);physical.drawRect(0,0,pw,ph,black);physical.translate((pw-logicalWidth*physicalScale)/2,(ph-480*physicalScale)/2);physical.scale(physicalScale,physicalScale);physical.drawBitmap(scene,0,0,NativeArt.PIXELS);
+    save(phone,out.resolve(name+"-ui"+description+"-phone.png"));save(text,out.resolve(name+"-ui"+description+"-text.png"));
+    return new JSONObject().put("name",name).put("zoom",metadata.optDouble("zoom",1)).put("descriptionPercent",description).put("logicalWidth",logicalWidth).put("layoutScale",layout.scale).put("fontHeight",hud.small.height).put("physicalGlyphHeight",hud.small.height*layout.scale*physicalScale).put("visibleLines",nonempty).put("visibleGlyphPixels",visibleGlyphs).put("lines",renderedLines).put("message",campaign.message).put("timer",NativeBridge.text(7)).put("hint",campaign.runtimeHint96).put("hintGlyphPixels",hintPixels).put("selectedType",NativeBridge.value(1,0)).put("commandCard",NativeBridge.text(0));
+  }
+  public static void main(String[]args)throws Exception{
+    NativeBridge.root=Paths.get(args[0]);java.nio.file.Path chk=Paths.get(args[1]),manifest=Paths.get(args[2]),out=Paths.get(args[3]);PortText.load(Files.newInputStream(Paths.get(args[4])));PortText.select("en");
+    JSONObject commandMaps=new JSONObject(new String(Files.readAllBytes(Paths.get(args[5])),StandardCharsets.UTF_8));
+    JSONArray fixtures=new JSONArray(new String(Files.readAllBytes(manifest),StandardCharsets.UTF_8)),captures=new JSONArray();
+    boolean heldSeen=false,timerSeen=false,knownHandSeen=false,nextCostSeen=false,hintSeen=false,commandCardSeen=false;int snapshots=0;
+    for(int i=0;i<fixtures.length();i++){
+      JSONObject fixture=fixtures.getJSONObject(i);String name=fixture.getString("name");
+      JSONObject metadata=new JSONObject(new String(Files.readAllBytes(Paths.get(fixture.getString("metadata"))),StandardCharsets.UTF_8));
+      NativeBridge.texts.clear();NativeBridge.values.clear();NativeBridge.texts.put(16,new String(Files.readAllBytes(Paths.get(fixture.getString("wire"))),StandardCharsets.US_ASCII));
+      NativeBridge.texts.put(7,metadata.optString("timer","0:00"));NativeBridge.texts.put(1,metadata.optString("resources","0\t0\t0\t0"));NativeBridge.texts.put(6,"0\t0");
+      NativeBridge.values.put(41,1);NativeBridge.values.put(8,metadata.getInt("frame"));NativeBridge.values.put(13,metadata.optInt("tileset",0));NativeBridge.values.put(32,metadata.optBoolean("timerVisible",false)?1:metadata.optInt("timerVisible",0));NativeBridge.values.put(9,128);NativeBridge.values.put(10,128);
+      JSONObject nativeTexts=metadata.optJSONObject("nativeTexts"),nativeValues=metadata.optJSONObject("nativeValues");
+      if(nativeTexts!=null)for(String key:nativeTexts.keySet())NativeBridge.texts.put(Integer.parseInt(key),nativeTexts.getString(key));
+      if(nativeValues!=null)for(String key:nativeValues.keySet())NativeBridge.values.put(Integer.parseInt(key),nativeValues.getInt(key));
+      OrbitHud118Test h=new OrbitHud118Test();h.logicalWidth=metadata.optInt("logicalWidth",1040);h.campaign=new NativeCampaign(Files.readAllBytes(chk),metadata.optInt("player",0),true);h.campaign.enterMission();h.campaign.poll();
+      String plain=NativeArt.clean(h.campaign.message);for(String label:new String[]{"1:","2:","3:","4:","5:","PLAN:","HULL:","W:"})check(plain.contains(label),"Native HUD missing "+label+" in "+name);
+      nextCostSeen|=java.util.regex.Pattern.compile("DRAW:[0-2]/2 NEXT:[024-]").matcher(plain).find();
+      check(java.util.regex.Pattern.compile("PLAN:(SAFE|RAISE4|REPAIR8)").matcher(plain).find(),"Visible selected plan and cost");
+      for(int card=1;card<=5;card++)check(java.util.regex.Pattern.compile(card+":(?:--|[2-9TJQKA][HDCS])\\*?").matcher(plain).find(),"Readable rank/suit/hold slot "+card);
+      boolean pending=plain.contains("DRAW TO DEAL")||plain.contains("DEALING...");
+      if(plain.contains("DRAW TO DEAL"))for(int card=1;card<=5;card++)check(plain.contains(card+":--"),"Undealt cards must display placeholders");
+      if(!pending&&!plain.contains("1:--")){
+        String displayedRank="";for(String line:plain.split("\n"))if(line.contains("1:")&&line.contains("5:")&&line.contains("|"))displayedRank=line.substring(line.indexOf('|')+1).trim();
+        boolean ranked=false;for(String rank:new String[]{"HIGH CARD","PAIR","TWO PAIR","THREE OF A KIND","STRAIGHT","FLUSH","FULL HOUSE","FOUR OF A KIND","STRAIGHT FLUSH","ROYAL FLUSH"})ranked|=displayedRank.equals(rank);
+        check(ranked,"Current dealt hand rank missing from display");
+      }
+      heldSeen|=plain.contains("*");knownHandSeen|=!pending&&!plain.contains("1:--");timerSeen|=!NativeBridge.text(7).equals("0:00");
+      h.hud=new NativeHud(new NativeArt(),1,commandMaps);check(!h.hud.small.fallback,"Original bitmap font is required");h.hud.scenarioText=h.campaign.strings;
+      hintSeen|=h.campaign.runtimeHint96.contains("HOLD")&&h.campaign.runtimeHint96.contains("DRAW");commandCardSeen|=NativeBridge.value(1,0)==15&&!NativeBridge.text(0).isEmpty();
+      Bitmap world=readPpm(Paths.get(fixture.getString("frame")));check(world.getWidth()==metadata.getInt("worldWidth")&&world.getHeight()==metadata.getInt("worldHeight"),"Metadata/frame binding");
+      for(int size:new int[]{100,125,150})captures.put(h.capture(world,metadata,size,out,name));h.hud.close();snapshots++;
+    }
+    check(heldSeen,"At least one native held-card witness required");check(knownHandSeen,"At least one actual dealt hand required");check(timerSeen,"Actual countdown witness required");check(nextCostSeen,"Current compact HUD next-redraw-cost witness required");check(hintSeen,"First-time HOLD/DRAW hint witness required");check(commandCardSeen,"Native selected Dealer command card witness required");
+    JSONObject briefing=OrbitBriefing118Test.run(Files.readAllBytes(chk),out);
+    JSONObject result=new JSONObject().put("passed",true).put("checks",checks).put("nativeSnapshots",snapshots).put("renders",captures.length()).put("heldMarkerWitness",heldSeen).put("dealtHandWitness",knownHandSeen).put("countdownWitness",timerSeen).put("redrawCostWitness",nextCostSeen).put("firstHintWitness",hintSeen).put("dealerCommandCardWitness",commandCardSeen).put("briefing",briefing).put("captures",captures);
+    Files.write(out.resolve("geometry.json"),result.toString(2).getBytes(StandardCharsets.UTF_8));System.out.println("RESULT "+result.toString());
+  }
+}

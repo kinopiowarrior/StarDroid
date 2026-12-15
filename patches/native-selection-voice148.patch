@@ -1,0 +1,14 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -732,6 +732,11 @@
+         bool same = current_selection.size() == 1 && get_unit_id(u) == ack_unit;
+         if (!same) { ack_unit = get_unit_id(u); ack_count = 0; }
+         const auto now = std::chrono::steady_clock::now();
++        // Annoyance belongs to one burst of repeated clicks, not the unit's
++        // whole time in the selection. A quiet gap starts its normal voices
++        // again even when the player leaves that same unit selected.
++        if (same && now - last_selection_ack >= std::chrono::seconds(5))
++            ack_count = 0;
+         // Retail's ten-tick selection debounce. Suppressed/inaudible clicks
+         // must not silently advance the annoyed sequence.
+         if (same && now - last_selection_ack < std::chrono::milliseconds(420)) { refresh_card(); return; }

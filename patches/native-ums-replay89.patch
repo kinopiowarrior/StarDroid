@@ -1,0 +1,11 @@
+--- a/replay_saver.h
++++ b/replay_saver.h
+@@ -626,7 +626,7 @@
+ 			giw.put<uint32_t>(replay_saver_st.players[i].color);
+ 		}
+ 		for (size_t i = 0; i != 8; ++i) {
+-			giw.put<uint8_t>(0); // create_melee_units_for_player
++			giw.put<uint8_t>(replay_saver_st.setup_info.create_melee_units_for_player[i] ? 1 : 0);
+ 		}
+ 		
+ 		auto rw = data_loading::make_replay_file_writer(w);

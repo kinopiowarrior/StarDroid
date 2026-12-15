@@ -1,0 +1,104 @@
+package org.openbw.androidtest;
+import java.util.*;
+
+/** Actual Surface zoom regions, with host preferences and UI/native boundaries. */
+public final class ZoomSurface196Test {
+  static int checks;
+  static void check(boolean ok,String why){checks++;if(!ok)throw new AssertionError(why);}
+  static void close(float a,float b,String why){check(Math.abs(a-b)<.0001f,why+": "+a);}
+  static final class Prefs {
+    final Map<String,Object> values=new HashMap<>();int writes;
+    Map<String,?> getAll(){return new HashMap<>(values);}
+    float getFloat(String key,float fallback){Object o=values.get(key);return o instanceof Number?((Number)o).floatValue():fallback;}
+    Prefs edit(){return this;}
+    Prefs putFloat(String k,float v){values.put(k,v);return this;}
+    Prefs putInt(String k,int v){values.put(k,v);return this;}
+    Prefs putBoolean(String k,boolean v){values.put(k,v);return this;}
+    Prefs remove(String k){values.remove(k);return this;}
+    void apply(){writes++;}
+  }
+  static final class Row {
+    String text;float x,y,width;int height;Runnable action;
+    Row(String text,float x,float y,float width,int height,Runnable action){
+      this.text=text;this.x=x;this.y=y;this.width=width;this.height=height;this.action=action;
+    }
+  }
+  static final class Hud {Object menuSmall=new Object();}
+  static final class Controls {boolean pinchZoom=true;float pinchSpeed=1;}
+  static final class Info {double zoom;Info(double z){zoom=z;}double optDouble(String k,double fallback){return zoom;}}
+  static final class GamepadControls {static final int ZOOM_IN=1,ZOOM_OUT=2;}
+  static final class Surface {
+    Prefs prefs;Hud hud=new Hud();Controls controls=new Controls();ZoomPolicy196 zoomRange;
+    List<Row> titles=new ArrayList<>(),options=new ArrayList<>();
+    boolean largeGroupIcons,wide,overCamera,showGraphicsSwitch,enhancedEffects=true,smoothGraphics=true,
+      muted,orderLines,nearbyDefenders=true,networkStats;
+    int fps=60,resourcePercent=100,commandPercent=100,groupPercent=100,descriptionPercent=100,touchPercent=100;
+    float speed=42,music=.65f,effects=1,zoom=1,pinchZoom=1,pinchDistance=100;
+    int resizes,dragResets,cursors;
+    Surface(Prefs p){prefs=p;/* LOAD */}
+    void syncAudio(){}void resizeWorld(){resizes++;}void desktopCursor(){cursors++;}void resetGamepadDrag(){dragResets++;}
+    void uiLine(Object c,String text,Object font,float x,float y,int width,int height,int align,int color){titles.add(new Row(PortText.text(text),x,y,width,height,null));}
+    void option(Object c,String text,float x,float y,float width,Runnable action){options.add(new Row(text,x,y,width,28,action));}
+    /* METHODS */
+    void draw(float x,float y){Object c=new Object();titles.clear();options.clear();/* ROW */}
+    void pinch(float d){/* PINCH */}
+    void wheel(float amount){/* WHEEL */}
+    void gamepad(int action){/* GAMEPAD */}
+    void restore(double requested){Info info=new Info(requested);/* RESTORE */resizeWorld();}
+  }
+  static void bound(Surface s,int min,int max){s.setZoomRange(new ZoomPolicy196(min,max));}
+  static void verifyGeometry(Surface s,float x,float y){
+    s.draw(x,y);check(s.titles.size()==2&&s.options.size()==2,"Exactly two zoom controls");
+    Row l=s.titles.get(0),r=s.titles.get(1),lb=s.options.get(0),rb=s.options.get(1);
+    check(l.x+l.width<r.x&&lb.x+lb.width<rb.x,"Side-by-side cells do not overlap");
+    check(l.y==r.y&&lb.y==rb.y,"Each pair shares a horizontal level");
+    check(l.x==lb.x&&r.x==rb.x&&l.width==lb.width&&r.width==rb.width,"Labels align with their values");
+    check(l.y+l.height<=lb.y&&r.y+r.height<=rb.y,"Titles do not overlap buttons");
+    check(l.x>=x+20&&rb.x+rb.width<=x+352&&rb.y+rb.height<=y+212,"Fits the old two rows");
+    check(lb.text.equals(s.zoomRange.minimumPercent+"%")&&rb.text.equals(s.zoomRange.maximumPercent+"%"),"Shown values match live bounds");
+  }
+  public static void main(String[] args)throws Exception{
+    PortText.load(new java.io.FileInputStream(args[0]));
+    for(boolean oldAllowed:new boolean[]{false,true}){
+      Prefs p=new Prefs();p.putBoolean("allow-zoom",oldAllowed).putFloat("zoom",2);
+      Surface s=new Surface(p);
+      check(!p.values.containsKey("allow-zoom")&&!p.values.containsKey("zoom-out"),"Migration removes legacy switches");
+      check(p.values.containsKey(ZoomPolicy196.MIN_KEY)&&p.values.containsKey(ZoomPolicy196.MAX_KEY),"Migration persists both bounds");
+      close(s.zoom,oldAllowed?2:1,"Migration preserves enabled zoom or disabled fixed view");
+      Surface restarted=new Surface(p);close(restarted.zoom,s.zoom,"Migration restart preserves current zoom");
+      check(restarted.zoomRange.minimumPercent==s.zoomRange.minimumPercent&&restarted.zoomRange.maximumPercent==s.zoomRange.maximumPercent,"Migration restart preserves bounds");
+    }
+    Prefs p=new Prefs();Surface s=new Surface(p);s.zoom=1;
+    for(String language:new String[]{"en","ru","de","es","fr","zh","zh-TW","ko","ja"}){
+      PortText.select(language);
+      for(float x:new float[]{136,240,614})verifyGeometry(s,x,4);
+    }
+    PortText.select("en");verifyGeometry(s,136,4);
+    check(s.titles.get(0).text.equals("Minimum zoom")&&s.titles.get(1).text.equals("Maximum zoom"),"Captions identify both controls");
+    int previous=s.resizes;s.options.get(0).action.run();
+    check(s.zoomRange.minimumPercent==75&&s.zoomRange.maximumPercent==300,"Minimum button changes only lower bound");
+    check(s.resizes==previous,"No resize while current zoom remains inside range");
+    check(((Number)p.values.get(ZoomPolicy196.MIN_KEY)).intValue()==75,"Minimum button persisted");
+    s.draw(136,4);s.options.get(1).action.run();
+    check(s.zoomRange.maximumPercent==75,"Maximum cycles back to minimum");
+    close(s.zoom,.75f,"Narrowing range clamps current view immediately");
+    check(s.resizes==previous+1,"Out of range view resized once");
+    Surface restarted=new Surface(p);close(restarted.zoom,.75f,"Changed zoom survived restart");
+    check(restarted.zoomRange.minimumPercent==75&&restarted.zoomRange.maximumPercent==75,"Changed bounds survived restart");
+    bound(s,75,150);
+    s.zoom=1;s.pinchZoom=1;s.pinch(1000);close(s.zoom,1.5f,"Pinch upper bound");
+    s.pinch(1);close(s.zoom,.75f,"Pinch lower bound");
+    s.controls.pinchZoom=false;s.pinch(1000);close(s.zoom,.75f,"Device-specific pinch option retained");s.controls.pinchZoom=true;
+    s.wheel(1000);close(s.zoom,1.5f,"Mouse wheel upper bound");s.wheel(-1000);close(s.zoom,.75f,"Mouse wheel lower bound");
+    for(int i=0;i<20;i++)s.gamepad(GamepadControls.ZOOM_IN);close(s.zoom,1.5f,"Controller upper bound");
+    for(int i=0;i<20;i++)s.gamepad(GamepadControls.ZOOM_OUT);close(s.zoom,.75f,"Controller lower bound");
+    for(double requested:new double[]{0,100,Double.NaN,Double.NEGATIVE_INFINITY,Double.POSITIVE_INFINITY}){
+      s.restore(requested);check(s.zoom>=.75f&&s.zoom<=1.5f,"Save restored inside chosen range");
+    }
+    bound(s,125,125);previous=s.resizes;int writes=p.writes;
+    s.pinch(1000);s.pinch(1);s.wheel(1000);s.wheel(-1000);s.gamepad(GamepadControls.ZOOM_IN);s.gamepad(GamepadControls.ZOOM_OUT);
+    close(s.zoom,1.25f,"Equal bounds fix every zoom input");
+    check(s.resizes==previous&&p.writes==writes,"Fixed zoom input avoids needless allocation or preference writes");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"localeLayoutCases\":27,\"cameraInputKinds\":3}");
+  }
+}

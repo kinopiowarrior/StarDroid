@@ -1,0 +1,165 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -221,6 +221,7 @@
+ 	bool retail_parity239 = true;
+ 	bool retail_parity240 = true;
+ 	bool retail_parity241 = true;
++	bool retail_parity242 = true;
+ 	// A live shared-army session can narrow this roster to its force leaders.
+ 	// Ordinary UMS and replay playback use every active trigger owner.
+ 	std::array<int, 12> trigger_slots195 = all_player_slots;
+@@ -1664,6 +1665,12 @@
+             || ut->id == UnitTypes::Special_Wall_Flame_Trap
+             || ut->id == UnitTypes::Special_Right_Wall_Missile_Trap
+             || ut->id == UnitTypes::Special_Right_Wall_Flame_Trap;
++	}
++
++	// The Floor Missile Trap accepts Hide/Reveal but is absent from the
++	// requirements of TowerAttack and HiddenGun. Keep its automatic orders.
++	bool trap_gun_order_allowed242(const unit_t* u) const {
++		return unit_is_trap(u) && !(stock_rules242() && unit_is(u, UnitTypes::Special_Floor_Missile_Trap));
+ 	}
+ 
+ 	bool unit_is_zerg_building(unit_type_autocast ut) const {
+@@ -4114,11 +4121,14 @@
+ 
+ 	const order_type_t* get_default_gather_order(const unit_t* u, const unit_t* target) const {
+ 		if (ut_flag(target, (unit_type_t::flags_t)0x800)) return get_order_type(Orders::Move);
++		// Resource bits take priority over an additional carried-item flag.
++		const bool may_gather = stock_rules242() ? (!u->carrying_flags || (u->carrying_flags & 3))
++		                                      : (u->carrying_flags & ~3) == 0;
+ 		if (unit_is_mineral_field(target)) {
+-			if ((u->carrying_flags & ~3) == 0) return get_order_type(Orders::MoveToMinerals);
++			if (may_gather) return get_order_type(Orders::MoveToMinerals);
+ 			else return get_order_type(Orders::Move);
+ 		} else if (unit_can_gather_gas(u, target) || unit_is(target, UnitTypes::Resource_Vespene_Geyser)) {
+-			if ((u->carrying_flags & ~3) == 0) return get_order_type(Orders::MoveToGas);
++			if (may_gather) return get_order_type(Orders::MoveToGas);
+ 			else return get_order_type(Orders::Move);
+ 		} else if (unit_is_active_resource_depot(target) && target->owner == u->owner) {
+ 			if (u->carrying_flags & 2) return get_order_type(Orders::ReturnMinerals);
+@@ -4163,7 +4173,10 @@
+ 				if (unit_provides_space(u) && unit_can_load_target(u, target)) return get_order_type(Orders::PickupTransport);
+ 				else if (unit_provides_space(target) && unit_can_load_target(target, u)) return get_order_type(Orders::EnterTransport);
+ 				else if (u_burrowed(target)) return get_order_type(Orders::Move);
+-				else if (unit_is_queen(u) && !u_invincible(target) && unit_can_be_infested(target)) return get_order_type(Orders::CastInfestation);
++				// Default clicks check tech eligibility (00455EDB). The underlying
++				// HP check is also used while resolving an existing order.
++				else if (unit_is_queen(u) && !u_invincible(target) && (!stock_rules242() || !target->stasis_timer)
++					&& unit_can_be_infested(target)) return get_order_type(Orders::CastInfestation);
+ 				else if (unit_is(u, UnitTypes::Terran_Medic)) return get_order_type(Orders::HealMove);
+ 				else return get_order_type(Orders::Follow);
+ 			} else {
+@@ -6948,6 +6961,10 @@
+ 			order_done(u);
+ 		}
+ 	}
++
++    bool stock_rules242() const {
++        return game_st.retail_parity242 && stock_rules241();
++    }
+ 
+     bool stock_rules241() const {
+         return game_st.retail_parity241 && stock_spell_rules240();
+@@ -19341,6 +19358,12 @@
+                 && !unit_unpowered(u) && (!ut_addon(u) || addon_is_attached(u))) return true;
+         return false;
+     }
++	// Normal training requirements read the completed census. Lifting off
++	// transfers the detached add-on to neutral, removing it from the census.
++	bool has_lab_prerequisite242(int owner, UnitTypes type) const {
++		return stock_rules242() ? player_has_completed_unit(owner, type) : player_has_active_tech(owner, type);
++	}
++
+ 	bool player_tech_available(int owner, TechTypes tech_id) const {
+ 		return game_st.tech_available.at(owner).at(tech_id);
+ 	}
+@@ -19382,6 +19405,10 @@
+ 		return ut_building(u) ? u->building.addon : nullptr;
+ 	}
+ 	bool unit_has_addon(const unit_t* u, UnitTypes unit_type_id) const {
++		// The production requirement reads the linked type (0046E36F).
++		// An unfinished job uses current_build_unit and is checked independently.
++		if (stock_rules242()) return u_grounded_building(u) && u->building.addon
++			&& unit_is(u->building.addon, unit_type_id);
+ 		return u_grounded_building(u) && u->building.addon && u->building.addon->owner == u->owner
+             && u_completed(u->building.addon) && !unit_dying(u->building.addon)
+             && unit_is(u->building.addon, unit_type_id);
+@@ -19393,7 +19420,10 @@
+ 		return false;
+ 	}
+ 	bool unit_is_building_protoss_thing(const unit_t* u) const {
+-		if (u->secondary_order_type->id == Orders::PlaceProtossBuilding) {
++		// PlaceProtossBuilding is the primary order (004E4C40).
++		// Only BuildAddon above checks the secondary order.
++		const auto* current = stock_rules242() ? u->order_type : u->secondary_order_type;
++		if (current && current->id == Orders::PlaceProtossBuilding) {
+ 			if (u_grounded_building(u) && u->order_target.unit && !u_completed(u->order_target.unit)) return true;
+ 		}
+ 		return false;
+@@ -19483,7 +19513,7 @@
+ 			if (!unit_is(u, UnitTypes::Terran_Barracks)) return false;
+ 			if (unit_is_building_addon(u) || unit_is_building_protoss_thing(u)) return false;
+ 			if (!u_grounded_building(u)) return false;
+-			if (!player_has_active_tech(owner, UnitTypes::Terran_Covert_Ops)) return false;
++			if (!has_lab_prerequisite242(owner, UnitTypes::Terran_Covert_Ops)) return false;
+ 			if (!player_has_completed_unit(owner, UnitTypes::Terran_Academy)) return false;
+ 			return true;
+ 		case UnitTypes::Terran_Vulture:
+@@ -19531,7 +19561,7 @@
+ 			if (unit_is_building_addon(u) || unit_is_building_protoss_thing(u)) return false;
+ 			if (!u_grounded_building(u)) return false;
+ 			if (!unit_has_addon(u, UnitTypes::Terran_Control_Tower)) return false;
+-			if (!player_has_active_tech(owner, UnitTypes::Terran_Physics_Lab)) return false;
++			if (!has_lab_prerequisite242(owner, UnitTypes::Terran_Physics_Lab)) return false;
+ 			return true;
+ 		case UnitTypes::Terran_Firebat:
+ 			if (!unit_is(u, UnitTypes::Terran_Barracks)) return false;
+@@ -19673,7 +19703,7 @@
+ 			if (!unit_is(u, UnitTypes::Terran_Command_Center)) return false;
+ 			if (unit_addon(u)) return false;
+ 			if (unit_is_constructing(u) || unit_is_researching(u) || unit_is_upgrading(u)) return false;
+-			if (!player_has_active_tech(owner, UnitTypes::Terran_Covert_Ops)) return false;
++			if (!has_lab_prerequisite242(owner, UnitTypes::Terran_Covert_Ops)) return false;
+ 			return true;
+ 		case UnitTypes::Terran_Supply_Depot:
+ 			if (!unit_is(u, UnitTypes::Terran_SCV)) return false;
+@@ -20015,7 +20045,7 @@
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::TowerAttack:
+-			if (!unit_is(u, UnitTypes::Terran_Missile_Turret) && !unit_is(u, UnitTypes::Zerg_Spore_Colony) && !unit_is(u, UnitTypes::Zerg_Sunken_Colony) && !unit_is(u, UnitTypes::Protoss_Photon_Cannon) && !unit_is_trap(u)) return false;
++			if (!unit_is(u, UnitTypes::Terran_Missile_Turret) && !unit_is(u, UnitTypes::Zerg_Spore_Colony) && !unit_is(u, UnitTypes::Zerg_Sunken_Colony) && !unit_is(u, UnitTypes::Protoss_Photon_Cannon) && !trap_gun_order_allowed242(u)) return false;
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::TurretAttack:
+@@ -20128,7 +20158,8 @@
+ 			if (!unit_is(u, UnitTypes::Zerg_Larva)) return false;
+ 			return true;
+ 		case Orders::SpawningLarva:
+-			if (unit_is_hatchery(u)) return false;
++			// This is a permission check only. The automatic spawn timer is separate.
++			if (stock_rules242() != unit_is_hatchery(u)) return false;
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::Harvest1:
+@@ -20182,7 +20213,9 @@
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::PickupIdle:
+-			if (!unit_provides_space(u) && !unit_is(u, UnitTypes::Zerg_Overlord)) return false;
++			// Idle is specific to the Overlord, even before Ventral Sacs.
++			// Transport pickup and unloading still use actual cargo capacity.
++			if (!unit_is(u, UnitTypes::Zerg_Overlord) && (stock_rules242() || !unit_provides_space(u))) return false;
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::PowerupIdle:
+@@ -20270,7 +20303,7 @@
+ 			if (!unit_is_critter(u)) return false;
+ 			return true;
+ 		case Orders::HiddenGun:
+-			if (!unit_is_trap(u)) return false;
++			if (!trap_gun_order_allowed242(u)) return false;
+ 			if (u_hallucination(u)) return false;
+ 			return true;
+ 		case Orders::OpenDoor:

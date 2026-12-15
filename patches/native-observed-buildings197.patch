@@ -1,0 +1,193 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -673,8 +673,23 @@
+     stardroid::ClassicStars157 classic_stars157;
+ 	bool terrain_images_dirty97=false;
+ 	void invalidate_terrain_images97() { terrain_images_dirty97=true; }
++    std::vector<int16_t> minimap_terrain_samples197;
++    uint8_t minimap_terrain_sample197(size_t index) {
++        if (minimap_terrain_samples197.size() != tileset_img.vx4.size())
++            minimap_terrain_samples197.assign(tileset_img.vx4.size(), -1);
++        auto& sample = minimap_terrain_samples197.at(index);
++        if (sample < 0) {
++            const auto image = tileset_img.vx4.at(index).images[0];
++            const auto& bitmap = tileset_img.vr4.at(image / 2).bitmap;
++            const auto word = bitmap[55 / sizeof(vr4_entry::bitmap_t)];
++            sample = uint8_t(word >> (8 * (55 % sizeof(vr4_entry::bitmap_t))));
++        }
++        return uint8_t(sample);
++    }
++
+ 	void apply_terrain_images97() {
+ 		if(!terrain_images_dirty97)return;
++        minimap_terrain_samples197.clear();
+ 		const auto& original=all_tileset_img.at(game_st.tileset_index);
+ 		// Rebuild from the immutable loaded image copy, so erased overlays and
+ 		// save rewind cannot retain pixels from an abandoned future.
+@@ -2246,11 +2261,19 @@
+     // CHK MASK contains terrain the player already knows at mission start.
+     // Seed only its existing structures/resources. Later construction in fog
+     // must still wait to be seen, and mobile units need current vision.
++#include "../../native/observed_buildings197.h"
++
+     void seed_explored_structures() {
+         if(fog_player<0)return;
++        update_observed_buildings197();
+         for(int p=0;p<12;++p)for(auto* u:ptr(st.player_units[p]))
+             if(u->sprite && unit_persists_in_fog(u) && !unit_is_undetected(u,fog_player)
+-                && sprite_position_explored(u->sprite))snapshot_fog_sprite(u->sprite, u);
++                && sprite_position_explored(u->sprite)) {
++                snapshot_fog_sprite(u->sprite, u);
++                if (u_grounded_building(u) || ut_resource(u)) remember_building197(u);
++            }
++        // The initial CHK mask can seed a location in fog. Classify it before drawing.
++        observed_frame197 = -1;
+     }
+ 
+ 	// Draw the frozen snapshot of a fogged structure/resource. Something at an explored
+@@ -2309,6 +2332,7 @@
+ 	virtual void draw_psi_fields(uint8_t*, size_t) {}
+ 
+ 	void prepare_visible_sprites127() {
++        update_observed_buildings197();
+ 
+         ensure_sprite_ui_capacity95();
+ 
+@@ -2683,12 +2707,7 @@
+ 					size_t index;
+ 					if (~st.tiles[ty * tw + tx].flags & tile_t::flag_has_creep) index = st.tiles_mega_tile_index[ty * tw + tx] & 0x7fff;
+ 					else index = terrain_cv5_megatile97(1,creep_random_tile_indices[ty * tw + tx]);
+-					auto* images = &tileset_img.vx4.at(index).images[0];
+-					auto* bitmap = &tileset_img.vr4.at(*images / 2).bitmap[0];
+-					auto val = bitmap[55 / sizeof(vr4_entry::bitmap_t)];
+-					size_t shift = 8 * (55 % sizeof(vr4_entry::bitmap_t));
+-					val >>= shift;
+-					out = (uint8_t)val;
++					out = minimap_terrain_sample197(index);
+ 				} else {
+ 					out = (uint8_t)tileset_img.minimap_flat_color;
+ 				}
+@@ -2699,33 +2718,42 @@
+ 			p += pitch;
+ 		}
+ 
+-		for (size_t i = 12; i != 0;) {
+-			--i;
+-			for (unit_t* u : ptr(st.player_units[i])) {
+-				if (!unit_visble_on_minimap(u)) continue;
+-				if (unit_hidden_by_fog(u)) continue;
+-				int color = minimap_player_color101(u->owner);
+-				if (u->owner == fog_player) color = tileset_img.own_minimap_color;
+-				size_t w = u->unit_type->placement_size.x / 32u;
+-				size_t h = u->unit_type->placement_size.y / 32u;
+-				if (unit_is_mineral_field(u) || unit_is(u, UnitTypes::Resource_Vespene_Geyser)) {
+-					color = tileset_img.resource_minimap_color;
+-				}
+-				if (ut_building(u)) {
+-					if (w > 4) w = 4;
+-					if (h > 4) h = 4;
+-				}
+-				if (w < 2) w = 2;
+-				if (h < 2) h = 2;
+-				w = std::max<size_t>(1, w * mw / tw);
+-				h = std::max<size_t>(1, h * mh / th);
+-				xy tp = (u->sprite->position - u->unit_type->placement_size / 2) / 32;
+-				rect unit_area;
+-				unit_area.from = area.from + xy((int)(int64_t(tp.x) * int64_t(mw) / int64_t(tw)), (int)(int64_t(tp.y) * int64_t(mh) / int64_t(th)));
+-				unit_area.to = unit_area.from + xy(w, h);
+-				fill(unit_area, color);
+-			}
+-		}
++        update_observed_buildings197();
++        auto marker = [&](const unit_type_t* type, xy position, int owner) {
++            int color = minimap_player_color101(owner);
++            if (owner == fog_player) color = tileset_img.own_minimap_color;
++            size_t w = type->placement_size.x / 32u;
++            size_t h = type->placement_size.y / 32u;
++            if (unit_is_mineral_field(type) || unit_is(type, UnitTypes::Resource_Vespene_Geyser)) {
++            	color = tileset_img.resource_minimap_color;
++            }
++            if (ut_building(type)) {
++            	if (w > 4) w = 4;
++            	if (h > 4) h = 4;
++            }
++            if (w < 2) w = 2;
++            if (h < 2) h = 2;
++            w = std::max<size_t>(1, w * mw / tw);
++            h = std::max<size_t>(1, h * mh / th);
++            xy tp = (position - type->placement_size / 2) / 32;
++            rect unit_area;
++            unit_area.from = area.from + xy((int)(int64_t(tp.x) * int64_t(mw) / int64_t(tw)), (int)(int64_t(tp.y) * int64_t(mh) / int64_t(th)));
++            unit_area.to = unit_area.from + xy(w, h);
++            fill(unit_area, color);
++        };
++        for (size_t i = 12; i != 0;) {
++            --i;
++            for (auto* u : ptr(st.player_units[i])) {
++                if (unit_visble_on_minimap(u) && !unit_hidden_by_fog(u) && building_in_sight197(u))
++                    marker(u->unit_type, u->sprite->position, u->owner);
++            }
++        }
++        for (const auto& entry : observed_buildings197) {
++            const auto& building = entry.second;
++            if (!building.seen && !observed_tiles197(building, true))
++                marker(building.type, building.position, building.owner);
++        }
++
+ 
+ 		if (viewport) {
+ 			auto view_rect = minimap_viewport(area);
+@@ -3464,6 +3492,7 @@
+ 
+ 	void set_image_data() {
+ 		tileset_img = all_tileset_img.at(game_st.tileset_index);
++        minimap_terrain_samples197.clear();
+         tileset_img.classic_space169=game_st.tileset_index==1;
+ 		invalidate_terrain_images97();
+ 
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -4106,6 +4106,7 @@
+             return x >= 0 && y >= 0 && x < int(game_st.map_tile_width) && y < int(game_st.map_tile_height);
+         };
+         const int visibility = 1 << my_player;
++        update_observed_buildings197();
+         for (int y = 0; y < result.height; ++y) for (int x = 0; x < result.width; ++x)
+             if (!in_map(tx + x, ty + y)) mark(x, y);
+         if (!in_map(tx, ty)) { result.all_bad = true; return result; }
+@@ -4127,8 +4128,11 @@
+                 if (tile.explored & visibility) mark(x, y);
+                 if (!(tile.visible & visibility)) any_visible = true;
+             }
+-            if (any_visible && !get_building_at_center_position(origin + gas_size / 2,
+-                get_unit_type(UnitTypes::Resource_Vespene_Geyser))) result.all_bad = true;
++            const xy gas_center = origin + gas_size / 2;
++            if (any_visible) {
++                if (!get_building_at_center_position(gas_center, get_unit_type(UnitTypes::Resource_Vespene_Geyser)))
++                    result.all_bad = true;
++            } else if (fog_player != my_player || !remembered_geyser197(gas_center)) result.all_bad = true;
+             return result;
+         }
+         if (ut_requires_psionic_matrix(type) && !is_in_psionic_matrix(my_player, center)) {
+@@ -4151,8 +4155,9 @@
+                 || (check_unk4 && (tile.flags & tile_t::flag_unk4))) {
+                 if (depot) {
+                     const rect area{xy(32 * (mx - 3), 32 * (my - 3)), xy(32 * (mx + 4), 32 * (my + 4))};
++                    if (fog_player == my_player && remembered_resource_near197(mx, my)) mark(x, y);
+                     for (const unit_t* other : find_units_noexpand(area))
+-                        if (ut_resource(other)) { mark(x, y); break; }
++                        if (ut_resource(other) && (other->sprite->visibility_flags & visibility)) { mark(x, y); break; }
+                 }
+             } else mark(x, y);
+             if (!(tile.visible & visibility) && (tile.flags & tile_t::flag_occupied)) {
+@@ -4282,7 +4287,9 @@
+ 		ui_functions::draw_callback(data, data_pitch);
+ 		draw_order_lines(data, data_pitch);
+ 		draw_cursor_marker(data, data_pitch);   // the ring is drawn in draw_sprite (occluded by the unit)
+-		if (!pending_build || mouse_x < 0 || mouse_y < 0 || mouse_x >= screen_width || mouse_y >= screen_height) {
++		if (!pending_build || mouse_x < 0 || mouse_y < 0 || mouse_x >= screen_width || mouse_y >= screen_height ||
++            std::any_of(selection_occlusion113.begin(), selection_occlusion113.end(),
++                [&](const rect& overlay) { return is_in_bounds(xy(mouse_x, mouse_y), overlay); })) {
+             draw_bw_cursor(data, data_pitch);
+             return;
+         }

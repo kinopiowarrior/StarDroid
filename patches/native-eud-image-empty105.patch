@@ -1,0 +1,102 @@
+--- a/data_types.h
++++ b/data_types.h
+@@ -592,6 +592,25 @@
+ 	size_t width;
+ 	size_t height;
+ 	a_vector<frame_t> frames;
++    // Original immutable GRP bytes, independent of the declared frame table.
++    // Undeclared height-zero headers have real geometry but require no pixels.
++    a_vector<uint8_t> source_bytes105;
++    mutable a_unordered_map<size_t,frame_t> empty_frames105;
++    bool has_frame105(size_t index) const {
++        if(index<frames.size())return true;
++        const size_t at=6+index*8;
++        return index<=65535u&&at<=source_bytes105.size()&&source_bytes105.size()-at>=8&&!source_bytes105[at+3];
++    }
++    const frame_t& frame_at105(size_t index) const {
++        if(index<frames.size())return frames[index];
++        // This derived cache is global asset data, never serialized/hashed.
++        // Validation uses original bytes, so cache population order has no effect.
++        if(!has_frame105(index))return frames.at(index);
++        auto found=empty_frames105.find(index);if(found!=empty_frames105.end())return found->second;
++        const auto* header=source_bytes105.data()+6+index*8;frame_t frame{};
++        frame.offset={header[0],header[1]};frame.size={header[2],0};
++        return empty_frames105.emplace(index,std::move(frame)).first->second;
++    }
+ };
+ 
+ }
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -13802,7 +13802,7 @@
+ 
+ 	xy get_image_map_position(const image_t* image) const {
+ 		xy map_pos = image->sprite->position + image->offset;
+-		auto& frame = image->grp->frames.at(image->frame_index);
++		auto& frame = image->grp->frame_at105(image->frame_index);
+ 		if (image->flags & image_t::flag_horizontally_flipped) {
+ 			map_pos.x += int(image->grp->width / 2 - (frame.offset.x + frame.size.x));
+ 		} else {
+@@ -23220,6 +23220,7 @@
+ 		}
+ 		f.data_container.shrink_to_fit();
+ 	}
++    grp.source_bytes105.assign(base_r.ptr,base_r.ptr+base_r.left());
+ 	return grp;
+ }
+ 
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -474,7 +474,7 @@
+ 		for (const image_t* image : ptr(sprite->images)) {
+ 			if (!i_flag(image, image_t::flag_clickable)) continue;
+ 			xy pos = get_image_map_position(image);
+-			auto size = image->grp->frames.at(image->frame_index).size;
++			auto size = image->grp->frame_at105(image->frame_index).size;
+ 			xy to = pos + xy((int)size.x, (int)size.y);
+ 			if (pos.x < r.from.x) r.from.x = pos.x;
+ 			if (pos.y < r.from.y) r.from.y = pos.y;
+@@ -497,7 +497,7 @@
+ 	}
+ 
+ 	bool image_has_data_at(const image_t* image, xy pos) const {
+-		auto& frame = image->grp->frames.at(image->frame_index);
++		auto& frame = image->grp->frame_at105(image->frame_index);
+ 		xy map_pos = get_image_map_position(image);
+ 		int x = pos.x - map_pos.x;
+ 		if (i_flag(image, image_t::flag_horizontally_flipped)) x = image->grp->width - 2 * frame.offset.x - x;
+@@ -1191,6 +1191,10 @@
+ 	a_vector<uint8_t> temporary_cloak_background;
+ 
+ 	void draw_image(const image_t* image, uint8_t* data, size_t data_pitch, size_t color_index, bool cloak_shimmer = false) {
++        const auto& source_frame105=image->grp->frame_at105(image->frame_index);
++        // Retail drawSprites tests the prepared width/height before calling
++        // any image drawing function. Empty source geometry needs no pixels.
++        if(!source_frame105.size.x||!source_frame105.size.y)return;
+ 
+ 		if (is_new_image(image)) {
+ 			image_draw_queue.push_back(image);
+@@ -1204,7 +1208,7 @@
+ 
+ 		if (screen_x >= (int)screen_width || screen_y >= (int)screen_height) return;
+ 
+-		auto& frame = image->grp->frames.at(image->frame_index);
++		auto& frame = image->grp->frame_at105(image->frame_index);
+ 
+ 		size_t width = frame.size.x;
+ 		size_t height = frame.size.y;
+--- a/eud_image105.h
++++ b/eud_image105.h
+@@ -25,9 +25,10 @@
+ }
+ bool eud105_write_image_frame105(uint32_t address,uint32_t value) {
+     auto* image=eud105_image_frame_target105(address);if(!image)return false;
+-    const size_t base=value&65535u,frame=value>>16,count=image->grp->frames.size();
++    const size_t base=value&65535u,frame=value>>16;
+     // Preserve the independent raw values, within the current GRP. The base
+     // must also remain valid when normal heading progress adds its direction.
+-    if(frame>=count||base>=count||image->frame_index_offset>=count-base)return false;
++    if(image->frame_index_offset>65535u-base||!image->grp->has_frame105(frame)||
++       !image->grp->has_frame105(base)||!image->grp->has_frame105(base+image->frame_index_offset))return false;
+     image->frame_index_base=base;image->frame_index=frame;return true;
+ }

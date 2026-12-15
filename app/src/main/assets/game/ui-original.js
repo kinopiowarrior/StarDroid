@@ -70,7 +70,9 @@ globalThis.OpenBWOriginal = (() => {
     step(dt){if(!job)return;const j=job;j.time=Math.min(j.duration,j.time+dt);j.draw(j.time/j.duration);if(j.time===j.duration){job=null;j.resolve();}},
     get running(){return !!job;}
   };}
-  function slide(el,w,amount){const off=w.x+w.width/2<320?-(w.x+w.width):640-w.x;el.style.transform='translateX('+Math.round(off*amount)+'px)';}
+  function slide(el,w,amount,fromBottom=false){
+    if(fromBottom){el.style.transform='translateY('+Math.round((480-w.y)*amount)+'px)';return;}
+    const off=w.x+w.width/2<320?-(w.x+w.width):640-w.x;el.style.transform='translateX('+Math.round(off*amount)+'px)';}
   const soundNames=['mousedown2','mouseover','swishin','swishlock','swishout'];
   function soundFiles(read){const result={};for(const n of [...soundNames,'button','youwin','youlose']){try{const b=read('sound/'+(['button','youwin','youlose'].includes(n)?'misc/':'glue/')+n+'.wav');if(b)result[n]=b;}catch(e){console.info('Optional menu sound:',e.message);}}return result;}
   function sounds(files){let ctx=null,paused=false,closed=false,played=0,lastPlayed='',error='';const buffers=new Map(),sources=new Set();

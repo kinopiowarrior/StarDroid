@@ -1,0 +1,117 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -269,6 +269,8 @@
+ 	bool spectator = false;   // watching a bot-vs-bot: nobody's player (no acks; HUD follows selection)
+     // Local custom-game role; never a fourth race or a participating player.
+     bool observer159 = false;
++    // Local defeated network viewer; unlike observer159 this must accept remote input.
++    bool defeated_observer169 = false;
+     int observer_view159 = -1;
+     unsigned observer_players159() const {
+         unsigned mask=0;
+@@ -691,7 +693,7 @@
+ 	}
+ 
+ 	unit_t* primary_selected() {
+-        if(observer159)for(auto id:current_selection)if(auto* u=get_unit(id))
++        if(observer159 || defeated_observer169)for(auto id:current_selection)if(auto* u=get_unit(id))
+             if(!unit_dying(u)&&!unit_hidden_by_fog(u))return u;
+         // Keep morph buttons available after one selected larva becomes an egg.
+         if(single_larva_morph)for(auto id:current_selection)if(auto* u=get_unit(id))
+@@ -1965,7 +1967,7 @@
+ 		int active_act = u ? order_active_act(u->order_type->id) : -1;   // highlight the current mode
+ 
+ 		const char* title;
+-        if (observer159) {title=unit_name(sel->unit_type->id);menu=0;}
++        if (observer159 || defeated_observer169) {title=unit_name(sel->unit_type->id);menu=0;}
+         else if (playback100.active) {
+             // Authored replay cards remain inspectable for every selected owner.
+             // Only local replay controls and their local submenus survive.
+@@ -2338,10 +2340,35 @@
+ 	// Presentation metadata only. Plain/imported replays may not identify a
+ 	// StarDroid CPU policy; never guess a difficulty for those score rows.
+ 	virtual int score_cpu_difficulty117(int owner) const {return -1;}
++    // Read-only roster queries: results and a defeated network viewer share
++    // this predicate without altering controller, victory flags or lockstep.
++    unsigned match_survivors169() const {
++        unsigned alive=0;
++        for(int p=0;p<8;++p)if(score_player_visible(p)&&!player_defeated(p))
++            for(auto* u:ptr(st.player_units[p]))if(!unit_dying(u)){alive|=1u<<p;break;}
++        return alive;
++    }
++    bool match_opponents169(unsigned alive) const {
++        for(int a=0;a<8;++a)if(alive&(1u<<a))for(int b=a+1;b<8;++b)if(alive&(1u<<b)) {
++            const auto& pa=rep.slot_count>0?rep.players[a]:st.players[a];
++            const auto& pb=rep.slot_count>0?rep.players[b]:st.players[b];
++            bool computers=pa.controller==player_t::controller_computer_game&&pb.controller==player_t::controller_computer_game;
++            bool allied=(game_st.team_game||computers)
++                ? st.alliances[a][b]!=0&&st.alliances[b][a]!=0
++                : st.alliances[a][b]==2&&st.alliances[b][a]==2;
++            if(!allied)return true;
++        }
++        return false;
++    }
+     // A local observer can end when one allied side remains before a trigger
+     // assigns victory_state. Expose the same living-side predicate to results
+     // without changing any result, controller, unit, RNG or synchronized state.
+     unsigned observer_result_mask163() const {
++        if(defeated_observer169) {
++            if(!events_seeded)return 0;
++            unsigned alive=match_survivors169();
++            return match_opponents169(alive)?0:alive;
++        }
+         if(!observer159 || !events_seeded || outcome!=4)return 0;
+         unsigned alive=0;
+         for(int p=0;p<8;++p)if((observer_players159()&(1u<<p))&&!player_defeated(p))
+@@ -2351,13 +2378,13 @@
+         return alive;
+     }
+ 	const char* stats_text() {
+-		stats_out = format("%d\t%d", outcome, (int)st.current_frame);
++		stats_out = format("%d\t%d", defeated_observer169?4:outcome, (int)st.current_frame);
+         // Existing non-observer headers and every player column stay intact.
+-        if(observer159)stats_out += format("\t%u",observer_result_mask163());
++        if(observer159 || defeated_observer169)stats_out += format("\t%u",observer_result_mask163());
+ 		for (int i = 0; i != 8; ++i) {
+ 			if (!score_player_visible(i)) continue;
+ 			stats_out += format("\n%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d",
+-				!observer159 && i == my_player ? 1 : 0, (int)st.players[i].race, st.players[i].color,
++				!observer159 && !defeated_observer169 && i == my_player ? 1 : 0, (int)st.players[i].race, st.players[i].color,
+ 				st.total_non_buildings_ever_completed[i], st.total_buildings_ever_completed[i],
+ 				st.total_minerals_gathered[i], st.total_gas_gathered[i],
+ 				st.unit_score[i] + st.building_score[i]);
+@@ -2814,11 +2841,14 @@
+ 			if (st.players[i].controller == player_t::controller_rescue_passive ||
+ 			    st.players[i].controller == player_t::controller_neutral) continue;
+ 			bool alive = false;
+-			for (unit_t* u : ptr(st.player_units[i])) { (void)u; alive = true; break; }
++			for (unit_t* u : ptr(st.player_units[i])) if(!unit_dying(u)) { alive = true; break; }
+ 			if (alive) player_had_units[i] = 1;
+ 			else if (player_had_units[i] && !player_eliminated[i]) {
+ 				player_eliminated[i] = 1;
+-				post_message(format("%s has been eliminated.", color_name(st.players[i].color)));
++				a_string name=rep.player_names[i];
++                for(char& c:name)if((unsigned char)c<32||c==127)c=' ';
++                if(name.empty())name=format("Player %d",i+1);
++                post_message(format("%s was eliminated.", name));
+ 			}
+ 		}
+ 	}
+@@ -2959,7 +2989,7 @@
+ 	// Execute the command bound to `key` in the current card. Returns false if
+ 	// the key isn't a command (so base key handling can run).
+ 	bool run_command(char key, int command_index = -1) {
+-        if(observer159)return true;
++        if(observer159 || defeated_observer169)return true;
+         for (int index = 0; index < int(card.size()); ++index) {
+             // Menu/build commands can replace card; keep the executing command alive.
+             cmd_t c = card[index];
+@@ -4286,7 +4316,7 @@
+ 
+ 	bool handle_game_input(const native_window::event_t& e) override {
+ 		using ev = native_window::event_t;
+-        if(observer159) {
++        if(observer159 || defeated_observer169) {
+             // Only camera and local inspection may pass to the base UI.
+             if(e.type==ev::type_command_button)return true;
+             if(e.type==ev::type_mouse_button_down&&e.button!=1)return true;

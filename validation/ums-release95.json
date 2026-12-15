@@ -1,0 +1,118 @@
+{
+  "passed": true,
+  "releaseVerificationPassed": true,
+  "allMapCompatibilityChecksPassed": false,
+  "passedMeaning": "Required focused/retained checks, artifact integrity and complete source-stable map inventories verified; this does not mean all maps are runnable.",
+  "versionCode": 95,
+  "productionSourcesUnchanged": true,
+  "apkJavaSourcesUnchanged": true,
+  "historicalValidationUnchanged": true,
+  "productionSnapshotSha256": "ba4599ec5783239ad808d875dd5b4d70bd171d2691c56ed4e43bc50a551e96e9",
+  "productionSourceCount": 768,
+  "apkSha256": "b6e15a137de532c0203b96e35055f0bf3b3288425e45e025916208d057a0fc3d",
+  "reports": {
+    "native-reconstruction95": "74fabce7447c517ae4300cf4b3bbd9960b7986bf83ca61f5d7699678a422ea6b",
+    "native-abis95": "c0ebd8bd19674bc81c9f4dad48c5f7c446b583bd8dda254cd838b6918f1be178",
+    "ums-build95": "5ba6e018d34cbaf4c87f393d24d3b3ef06a95bec44904493df848ea821eb8a8a",
+    "eud-memory95": "5ddd53ea220d4bff3ec13eea4fdaf033161e1c820c4af93177166162dbef0f8a",
+    "eud-unit95": "5bf3b7fe173a8fa919fa0add1df619376a52ada3a33d00b4f0f1a862ca39cee5",
+    "eud-vm95": "9eefc5d84733b683cc17e3bdf08c24429f25c994fb3f4a70663e66e8d6d111c0",
+    "eud-save95": "8505a7ed0d8a39829ee517eaec461fde258ff8f71ccc940bf2e6a4c94649fadc",
+    "eud-input95": "42dc5dc591895b293f0136d497d4c0ccdef0b26afad613840212db43b04c171a",
+    "eud-buttons95": "8cd85bb6903247627195f6f9af68b28efe2c4987a8206fdf4aef321377ee0517",
+    "eud-requirements95": "c1d918c82af0d7459f8798617e152e7eb4fd4f7031a1bb33e740b8ba9a267f7b",
+    "eud-pools95": "8433b3837c9c78844a122ec66ea2f256a349c5dc9d478d1341d25bebd0ad89f9",
+    "eud-camera95": "0226bbaf481c03b12ab5cf5ed7543d3f0660761b5278b66b8c02dd05e6188552",
+    "eud-archive95": "4159002b7e2501e4d55e02cdfb253d571827a3ae8b4729074d9a4bc82ad8fe07",
+    "portrait95": "f3e0dfe7e41309619f074515acb546eee4a8ff03cb602151df1102c83358952c",
+    "desktop-input95": "373543677a4b29288f0e0dcbf8417ef7c914d8701659f63fde37f3028fee9006",
+    "desktop-policy95": "372ac963d2f6adf524a1fb0d6da3a794c3060b6ce595d91c6714086e99b9461e",
+    "capacity95": "98c8b065051fb691410098c4d0678f70fd63fcda635705e79379b8cf57591bab",
+    "owners95": "33b1edcd4000631c63e7b0b71c129f51e2de57f94ed4b2d0896ca5168aeb77ed",
+    "ums-ai95": "239ce562d5f2e33d566cfe28cb3bb7e92b9ceb5e10ddab6658f80546c5369f50",
+    "ums-retained-regressions95": "3a6093f88a96a9171826227aab869508a151db7ad22e191944debe0cf921249b",
+    "ums-retained-integration95": "baf731c33ce6df03cf7d88c35e0beb1b5bad855d35f3c1fc1289377168b8fbdc",
+    "ums-corpus95": "581ed608a02f1b406adae880ae38d300429a13f6f3d030d32d54236243c41a22",
+    "eud-maps95": "2c509b9bcad58ca7a977c0a501e8f94edf0c6d52f7ac0fd896b4394928518e00"
+  },
+  "originalEudMaps": {
+    "total": 6,
+    "runnable": 4,
+    "failed": 2,
+    "classificationCounts": {
+      "runnable_smoke_pass": 4,
+      "unresolved_eud_runtime_gap": 1,
+      "unsupported_eud_capability": 1
+    },
+    "findings": [
+      {
+        "id": "xk9hpy5k",
+        "classification": "unresolved_eud_runtime_gap",
+        "reason": "EUD runtime failure remains unresolved and is not converted into an expected rejection.",
+        "diagnostic": "FAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).",
+        "report": "eud-maps95.json"
+      },
+      {
+        "id": "EndWar2014",
+        "classification": "unsupported_eud_capability",
+        "reason": "Each failure matches an independently inspected unsupported authored capability.",
+        "diagnostic": "FAIL: EUD compatibility: unsupported memory write at 0x005A49DC (trigger 0x10036160, player 8, frame 2).",
+        "report": "eud-maps95.json"
+      }
+    ]
+  },
+  "communityCorpus": {
+    "total": 40,
+    "classificationCounts": {
+      "runnable_smoke_pass": 39,
+      "unresolved_eud_runtime_gap": 1
+    },
+    "findings": [
+      {
+        "id": "xk9hpy5k",
+        "classification": "unresolved_eud_runtime_gap",
+        "reason": "Executed EUD failed; the diagnostic alone does not establish whether the map requires an unsupported capability or the interpreter is incomplete.",
+        "diagnostic": "openbw_init: map '[\ubbf8\uad81]\uc774\ube0c\uc774\uc640 \ud568\uaed8 \ucda4\uc744' 6144x6144, slot 0 of 8, units=0, fog_player=0 FAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).",
+        "report": "ums-corpus95.json"
+      }
+    ]
+  },
+  "knownUnsupportedFindings": [
+    {
+      "id": "EndWar2014",
+      "classification": "unsupported_eud_capability",
+      "reason": "Each failure matches an independently inspected unsupported authored capability.",
+      "diagnostic": "FAIL: EUD compatibility: unsupported memory write at 0x005A49DC (trigger 0x10036160, player 8, frame 2).",
+      "report": "eud-maps95.json"
+    }
+  ],
+  "unresolvedRuntimeFindings": [
+    {
+      "id": "xk9hpy5k",
+      "classification": "unresolved_eud_runtime_gap",
+      "reason": "EUD runtime failure remains unresolved and is not converted into an expected rejection.",
+      "diagnostic": "FAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).",
+      "report": "eud-maps95.json"
+    },
+    {
+      "id": "xk9hpy5k",
+      "classification": "unresolved_eud_runtime_gap",
+      "reason": "Executed EUD failed; the diagnostic alone does not establish whether the map requires an unsupported capability or the interpreter is incomplete.",
+      "diagnostic": "openbw_init: map '[\ubbf8\uad81]\uc774\ube0c\uc774\uc640 \ud568\uaed8 \ucda4\uc744' 6144x6144, slot 0 of 8, units=0, fog_player=0 FAIL: EUD compatibility: unsupported memory read at 0x0051ABCC (trigger 0x1945CB3C, player 1, frame 2).",
+      "report": "ums-corpus95.json"
+    }
+  ],
+  "limitations": [
+    "EUD support is bounded; not every memory address, callback, script or map is implemented.",
+    "Original-map failures remain visible in eud-maps95.json and are not counted as playable.",
+    "Native x86 injection, DLL calls and arbitrary host-memory access are unsupported.",
+    "Local EUD programs are evaluated through synchronized player inputs; arbitrary client-local program memory is not emulated.",
+    "Current-button-set reads project the executing owner's canonical unit/group card. Local submenus, targeting, placement and replay controls are not emulated; portrait-rank-dependent ambiguous groups fail explicitly. Construction cards use documented IDs with the native Cancel/Rally capabilities, not an emulation of the hidden retail initialization helper.",
+    "EUD CUnit addresses retain the classic 1,700-unit pool. Only the validated historical replacement layouts extend bullet/sprite/image/order pools; arbitrary pool sizes and live object layouts are unsupported.",
+    "Execution and memory budgets remain explicit. Replacement pools do not enable arbitrary native pointer writes.",
+    "AI automatic transport handling uses native demand-driven management rather than exact retail quotas or timing. Original-script control-flow coverage is not a completed gameplay test.",
+    "No physical Android or two-phone radio test; no Android Gradle lint.",
+    "Community runs are bounded simulation checks, not complete winning playthroughs.",
+    "All multiplayer peers need build95. Ordinary older saves remain supported; external classic EUD replays without recorded input/archive context are rejected."
+  ]
+}

@@ -1,0 +1,30 @@
+--- a/eud_unit95.h
++++ b/eud_unit95.h
+@@ -301,6 +301,15 @@
+             // an owner here would synthesize a transfer during pending death.
+             if (uint8_t(value) != uint8_t(old)) return false;
+             if (uint8_t(value >> 8) == unsigned(Orders::Die) && uint8_t(value >> 16) != 0) return false;
++        } else if (offset == 0x0dc) {
++            // Gathering is a raw collision predicate, independent of the
++            // worker gather queue. It remains ordinary memory until native
++            // death cleanup detaches this still world/player-linked unit.
++            if ((old ^ value) & ~uint32_t(unit_t::status_flag_gathering)) return false;
++        } else if (offset == 0x0e0) {
++            // The wireframe randomizer is a presentation byte. Its adjacent
++            // carrying, secondary-order and movement bytes remain guarded.
++            if ((old ^ value) & ~0x0000ff00u) return false;
+-        } else if (offset != 0x0a0) return false;
++        } else if (offset != 0x008 && offset != 0x0a0) return false;
+     }
+     if (old == value) return true;
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2987,7 +2987,7 @@
+ 			int frame = u_hallucination(u) ? 31 : ut_hero(u) ? 19 : u->parasite_flags ? 25 : 13;
+ 			wires_text += format("%u\t%s\t%d\t%d\t%d\t%d\t%d\n", (unsigned)get_unit_id(u).raw_value,
+ 				unit_name(u->unit_type->id), u->hp.ceil().integer_part(),
+-				u->unit_type->hitpoints.ceil().integer_part(), steps | (heat << 4) | (shield << 7), (int)u->unit_type->id, frame);
++				u->unit_type->hitpoints.ceil().integer_part(), steps | (heat << 4) | (shield << 7) | ((u->wireframe_randomizer & 3) << 10), (int)u->unit_type->id, frame);
+ 		}
+ 		return wires_text.c_str();
+ 	}

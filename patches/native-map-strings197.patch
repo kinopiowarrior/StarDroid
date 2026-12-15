@@ -1,0 +1,23 @@
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -22764,12 +22764,15 @@
+ 				auto i = chunks.find(tag);
+ 				// Remastered STRx replaces legacy STR independently of file order.
+ 				// A short STRx copy is ignored rather than replacing valid text.
+-				if (tag == tag_t("STR ") && (version == 64 || version == 206 || i == chunks.end())) {
++				if (tag == tag_t("STR ")) {
++					auto has_header = [&](const auto& entry, size_t bytes) {
++						return entry != chunks.end() && std::any_of(entry->second.begin(), entry->second.end(),
++							[&](const auto& chunk) { return chunk.left() >= bytes; });
++					};
+ 					auto extended = chunks.find(tag_t("STRx"));
+-					if (extended != chunks.end()) {
+-						bool usable = false;
+-						for (const auto& chunk : extended->second) if (chunk.left() >= 4) usable = true;
+-						if (usable) { i = extended; tag = tag_t("STRx"); }
++					if ((version == 64 || version == 206 || !has_header(i, 2)) && has_header(extended, 4)) {
++						i = extended;
++						tag = tag_t("STRx");
+ 					}
+ 				}
+ 				if (i == chunks.end()) {

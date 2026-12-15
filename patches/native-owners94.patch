@@ -1,0 +1,245 @@
+--- a/game_types.h
++++ b/game_types.h
+@@ -604,6 +604,9 @@
+ 	};
+ 
+ 	int owner;
++    // Original CHK owner for bounded passive extended-owner compatibility.
++    // Zero means ordinary ownership; 12..255 never index player tables.
++    uint8_t map_owner = 0;
+ 	const order_type_t* order_type;
+ 	int order_state;
+ 	const unit_type_t* order_unit_type;
+--- a/bwgame.h
++++ b/bwgame.h
+@@ -3002,6 +3002,7 @@
+ 		if (u_completed(u)) add_completed_unit(u, -1, false);
+ 		st.player_units[u->owner].remove(*u);
+ 		u->owner = owner;
++        u->map_owner = 0; // A real transfer ends passive map-owner identity.
+ 		st.player_units[owner].push_front(*u);
+ 		increment_unit_counts(u, 1);
+ 		if (u_completed(u)) add_completed_unit(u, 1, increment_score);
+@@ -16236,6 +16237,7 @@
+ 		if (!initialize_flingy(u, unit_type->flingy, pos, owner, 0_dir)) return false;
+ 
+ 		u->owner = owner;
++        u->map_owner = 0;
+ 		u->order_type = get_order_type(Orders::Fatal);
+ 		u->order_state = 0;
+ 		u->order_signal = 0;
+@@ -19388,7 +19390,7 @@
+         // The engine census removes a dying unit on its next simulation update.
+         // Trigger Kill/Remove must disappear from the next count immediately.
+         for (int p = 0; p < 12; ++p) for (const unit_t* u : ptr(st.player_units[p])) {
+-            if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) continue;
++            if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) continue;
+             ++n.unit_counts[p][u->unit_type->id];
+             if (u->unit_type->group_flags & GroupFlags::Factory) ++n.factory_counts[p];
+             if (u->unit_type->group_flags & GroupFlags::Men) ++n.non_building_counts[p];
+@@ -19429,7 +19431,7 @@
+ 		r.completed_building_counts = {};
+ 		r.completed_non_building_counts = {};
+ 		std::function<void(const unit_t*)> add_completed = [&](const unit_t* u) {
+-            if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) return;
++            if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) return;
+ 			++r.completed_unit_counts[u->owner][u->unit_type->id];
+ 			if (unit_provides_space(u)) {
+ 				for (const unit_t* n : loaded_units(u)) add_completed(n);
+@@ -19441,7 +19443,7 @@
+ 			}
+ 			if (ut_worker(u) && u->worker.powerup) {
+ 				if (unit_is(u->worker.powerup, UnitTypes::Powerup_Flag)) add_completed(u->worker.powerup);
+-				else ++r.completed_unit_counts[u->owner][u->worker.powerup->unit_type->id];
++				else if (!u->worker.powerup->map_owner) ++r.completed_unit_counts[u->owner][u->worker.powerup->unit_type->id];
+ 			}
+ 			if (unit_is(u, UnitTypes::Terran_Nuclear_Silo) && u->building.silo.ready) {
+ 				++r.completed_unit_counts[u->owner][UnitTypes::Terran_Nuclear_Missile];
+@@ -19452,7 +19454,7 @@
+ 		};
+         if (loc.area.from.x <= loc.area.to.x && loc.area.from.y <= loc.area.to.y)
+ 		for (const unit_t* u : find_units(loc.area)) {
+-			if (ut_turret(u) || u_hallucination(u) || unit_dying(u)) continue;
++			if (ut_turret(u) || u_hallucination(u) || unit_dying(u) || u->map_owner) continue;
+ 			if (!unit_is_at_elevation_flags(u, loc.elevation_flags)) continue;
+ 
+ 			++r.unit_counts[u->owner][u->unit_type->id];
+@@ -19685,7 +19687,7 @@
+     // action that changes a unit must match that unit itself.
+     bool trigger_unit_self_pred(int owner, const unit_t* u, int player, int uid) const {
+         if (unit_dying(u)) return false;
+-        if (!trigger_players_pred(owner, player, u->owner)) return false;
++        if (u->map_owner || !trigger_players_pred(owner, player, u->owner)) return false;
+         if (uid == 229) return true;
+ 		else if (uid == 230) {
+ 			if (u->unit_type->group_flags & GroupFlags::Men) return true;
+@@ -19824,7 +19826,7 @@
+ 					if (ut_turret(u)) continue;
+ 					if (unit_dying(u)) continue;
+ 
+-					if (u->owner != p) continue;
++					if (u->owner != p || u->map_owner) continue;
+ 					if (uid == 229) trigger_kill_unit(u);
+ 					else if (uid == 230) {
+ 						if (u->unit_type->group_flags & GroupFlags::Men) trigger_kill_unit(u);
+@@ -19846,7 +19848,7 @@
+ 					if (ut_turret(u)) continue;
+ 					if (unit_dying(u)) continue;
+ 
+-					if (u->owner != p) continue;
++					if (u->owner != p || u->map_owner) continue;
+ 					bool ok = false;
+ 					if (uid == 229) ok = true;
+ 					else if (uid == 230) {
+@@ -19884,7 +19886,7 @@
+ 					if (ut_turret(u)) return;
+ 					if (unit_dying(u)) return;
+ 
+-					if (!trigger_players_pred(owner, a.group_n, u->owner)) return;
++					if (u->map_owner || !trigger_players_pred(owner, a.group_n, u->owner)) return;
+ 					bool ok = false;
+ 					if (uid == 229) ok = true;
+ 					else if (uid == 230) {
+@@ -19979,7 +19981,7 @@
+ 			return true;
+ 		case 46: // order
+ 			for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) {
+-				if (!trigger_players_pred(owner, a.group_n, u->owner)) continue;
++				if (u->map_owner || !trigger_players_pred(owner, a.group_n, u->owner)) continue;
+ 				if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) continue;
+ 				if (ut_building(u)) {
+ 					if (u->order_type->id == Orders::BuildingLand || u->order_type->id == Orders::BuildingLiftoff) continue;
+@@ -20016,7 +20018,7 @@
+ 			for (unit_t* u : find_units(st.locations.at(a.location - 1).area)) {
+                 if (unit_dying(u) || !ut_resource(u)) continue;
+                 if (a.num_n && changed >= a.num_n) break;
+-				if (!trigger_players_pred(owner, a.group_n, u->owner)) continue;
++				if (u->map_owner || !trigger_players_pred(owner, a.group_n, u->owner)) continue;
+ 				if (!unit_is_at_elevation_flags(u, st.locations[a.location - 1].elevation_flags)) continue;
+ 				set_unit_resources(u, uint16_t(a.group2_n));
+                 ++changed;
+@@ -22143,6 +22145,19 @@
+ 
+ 		};
+ 
++        // Extended owners are not extra players: retail reads/writes beyond its
++        // twelve player tables. Support only passive authored decorations, with
++        // neutral rendering/physics and a separate identity for trigger filters.
++        // Active units and death/supply-memory exploits remain explicit errors.
++        auto passive_extended_owner = [](UnitTypes id, bool invincible, bool disabled) {
++            int type = int(id);
++            return (type >= 215 && type <= 227 && invincible)
++                || ((type == 116 || type == 125) && (invincible || disabled));
++        };
++        auto require_passive_extended_owner = [&](UnitTypes id, int owner, bool invincible, bool disabled) {
++            if (owner >= 12 && !passive_extended_owner(id, invincible, disabled))
++                error("This map uses extended owner %d on an active unit. Extended-player memory effects are not supported.", owner);
++        };
+ 		bool use_map_settings = setup_info.victory_condition == 0 && setup_info.tournament_mode == 0 && setup_info.starting_units == 0;
+ 
+ 		tag_funcs["THG2"] = [&](data_reader_le r) {
+@@ -22159,19 +22174,32 @@
+ 				// Protection padding is often all 0xff, including this unused byte.
+ 				if (!is_in_map_bounds(xy(x, y))) continue;
+ 				if ((flags & 0x10) && id == 0xffff) continue;
+-				if (owner >= 12) error("THG2: invalid owner %d", owner);
++                // Installation doors always belong to Neutral, regardless of
++                // the editor's owner byte. Do this before extended-owner checks.
++                if (!(flags & 0x10) && (id == int(UnitTypes::Special_Upper_Level_Door)
++                    || id == int(UnitTypes::Special_Right_Upper_Level_Door)
++                    || id == int(UnitTypes::Special_Pit_Door)
++                    || id == int(UnitTypes::Special_Right_Pit_Door))) owner = 11;
++                const int map_owner = owner >= 12 ? owner : 0;
++                if (map_owner && !use_map_settings) continue;
+ 				if (flags & 0x10) {
+ 					const sprite_type_t* sprite_type = get_sprite_type((SpriteTypes)id);
+-					create_thingy(sprite_type, {x, y}, owner);
++					create_thingy(sprite_type, {x, y}, map_owner ? 11 : owner);
+ 				} else {
+ 					auto unit_type = (UnitTypes)id;
++                    if (unit_type == UnitTypes::Special_Start_Location) continue;
++                    require_passive_extended_owner(unit_type, owner, false, flags & 0x80);
++                    if (map_owner) owner = 11;
+ 					if (unit_type == UnitTypes::Special_Upper_Level_Door) owner = 11;
+ 					if (unit_type == UnitTypes::Special_Right_Upper_Level_Door) owner = 11;
+ 					if (unit_type == UnitTypes::Special_Pit_Door) owner = 11;
+ 					if (unit_type == UnitTypes::Special_Right_Pit_Door) owner = 11;
+ 					if (use_map_settings || owner == 11) {
+ 						auto* u=create_initial_unit(get_unit_type(unit_type), xy(x, y), owner);
+-						if (u && (flags & 0x80)) set_doodad_state(u,false,true);
++						if (u) {
++                            u->map_owner = uint8_t(map_owner);
++                            if (flags & 0x80) set_doodad_state(u,false,true);
++                        }
+ 					}
+ 				}
+ 			}
+@@ -22375,7 +22403,7 @@
+ 				(void)id; (void)link; (void)valid_flags; (void)units_in_hangar; (void)flags; (void)related_unit_id;
+ 
+ 				if ((size_t)unit_type_id >= 228) error("UNIT: invalid unit type %d", (int)unit_type_id);
+-				if ((size_t)owner >= 12) error("This map uses extended unit owner %d. Extended-player map compatibility is not available.", owner);
++
+ 
+ 				const unit_type_t* unit_type = get_unit_type(unit_type_id);
+ 
+@@ -22387,6 +22415,17 @@
+ 					// todo: some callback to set initial screen position?
+ 					continue;
+ 				}
++                const int map_owner = owner >= 12 ? owner : 0;
++                if (map_owner) {
++                    if (!use_map_settings || setup_info.create_no_units) continue;
++                    require_passive_extended_owner(unit_type_id, owner,
++                        (valid_flags & flags & 16) != 0, false);
++                    // A dying decoration can be an intentional score/supply
++                    // overflow. Do not turn it into an ordinary neutral death.
++                    if (((valid_properties & 2) && hp_percent == 0) || (valid_flags & flags & 8))
++                        error("This map uses extended owner %d on a dying or temporary unit. Extended-player memory effects are not supported.", owner);
++                    owner = 11;
++                }
+ 				auto should_create_units_for_this_player = [&]() {
+ 					if (setup_info.create_no_units) return false;
+ 					if (owner >= 8) return true;
+@@ -22420,6 +22459,7 @@
+ 				unit_t* u = create_initial_unit(unit_type, {x, y}, owner);
+ 
+                 if (!u) continue;
++                u->map_owner = uint8_t(map_owner);
+                 if (initial_units.count(id)) ambiguous_initial_ids.insert(id);
+                 initial_units[id] = u;
+                 initial_related_ids[id] = related_unit_id;
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -155,6 +155,9 @@
+ 				auto& p = g_ui->st.players[i];
+ 				p.controller = (decltype(p.controller))owners[i];
+ 				p.race = (race_t)races[i];
++                // Non-playable UMS slots sometimes contain editor-only SIDE
++                // bytes. Keep those bytes in the CHK, never in live race indexes.
++                if (use_map_settings && i >= 8 && races[i] >= 3) p.race = race_t::none;
+ 				if (p.controller == player_t::controller_open) p.controller = player_t::controller_occupied;
+ 				if (p.controller == player_t::controller_computer) p.controller = player_t::controller_computer_game;
+                 if(use_map_settings && i<8) {
+--- a/web/campaign.h
++++ b/web/campaign.h
+@@ -135,7 +135,7 @@
+     void on_kill_unit(unit_t* u) override {
+ 
+         play_ui::on_kill_unit(u);
+-        if(u->owner>=12||ut_turret(u)||u_hallucination(u)||us_hidden(u)||(!u_completed(u)&&u->hp!=0_fp8))return;
++        if(u->map_owner||u->owner>=12||ut_turret(u)||u_hallucination(u)||us_hidden(u)||(!u_completed(u)&&u->hp!=0_fp8))return;
+         if(!counted_deaths.insert(get_unit_id(u).raw_value).second)return;
+         scenario_increment_counter(deaths[u->owner][int(u->unit_type->id)]);scenario_increment_counter(deaths[u->owner][229]);
+         scenario_increment_counter(deaths[u->owner][ut_building(u)?231:230]);
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -1971,7 +1971,7 @@
+ 		scored_losses.erase(get_unit_id(u).raw_value);
+ 	}
+ 	void on_kill_unit(unit_t* u) override {
+-		if (u->owner >= 12 || ut_turret(u) || ut_resource(u) || u_hallucination(u) || unit_is_special_beacon(u)) return;
++		if (u->map_owner || u->owner >= 12 || ut_turret(u) || ut_resource(u) || u_hallucination(u) || unit_is_special_beacon(u)) return;
+ 		// Cancellation is not a loss; combat damage sets HP to zero before this callback.
+ 		if (!u_completed(u) && u->hp != 0_fp8) return;
+ 		if (scored_losses.insert(get_unit_id(u).raw_value).second)

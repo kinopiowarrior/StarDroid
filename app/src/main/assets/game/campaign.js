@@ -207,7 +207,8 @@ window.OpenBWCampaign = (() => {
       const key=messages.map(m=>m.value).join('\n');if(key!==messageKey){messageKey=key;missionText($('campaign-subtitle'),key);$('campaign-subtitle').hidden=!key;}
       const [idx,marines,barracks,raynor,alive,locked]=cstr(x.openbw_campaign_status()).split('\t').map(Number);
       const objective=rawStrings[idx]||initialObjectives;if(objective!==objectivesKey){objectivesKey=objective;missionText($('campaign-objectives-text'),objective,220);}
-      const timer=cstr(x.openbw_campaign_timer()),showTimer=timer!=='0:00'||mission===3;
+      const timer = cstr(x.openbw_campaign_timer());
+      const showTimer = timer !== '0:00';
       $('campaign-progress').classList.toggle('original-timer',showTimer);
       if(showTimer&&timer!==timerKey){timerKey=timer;OpenBWOriginal.text($('campaign-progress'),timer,art.font,128,'center');}
       const error=cstr(x.openbw_campaign_ai_error()); $('campaign-ai-warning').hidden=!error; $('campaign-ai-warning').textContent=error ? 'AI stopped: '+error : '';

@@ -1,0 +1,305 @@
+// Exact production placement fills over CPU HD and real Mesa GLES HD.
+#define main retained_gpu132_main
+#include "native_gpu132.cpp"
+#undef main
+#include <fstream>
+#define STARDROID_HD2_RUNTIME 1
+/* INDEXED_WRITES */
+struct Overlay158 {
+    struct xy { int x, y; };
+    struct rect { xy from, to; };
+    struct Pcx { std::vector<uint8_t> data; };
+    struct Tiles { std::array<Pcx,7> light_pcx; std::array<uint8_t,1024> wpe; } tileset_img;
+    struct { bool eud_enabled95 = false; } game_st;
+    int screen_width, screen_height;
+    xy screen_pos;
+    bool hd2_output_requested, use_new_images = false;
+    hd::DetailPlane& hd2_details;
+    hd::Palette& hd2_palette;
+    std::vector<uint8_t> ghost_ok, ghost_bad;
+    std::array<uint8_t,1024> placement_palette158{};
+    std::array<std::array<uint8_t,256>,2> placement_original158{}, placement_lut158{};
+    std::array<bool,2> placement_has_original158{};
+    bool placement_lut_ready158=false;
+    int place_bad_color = 224, place_ok_color = 28;
+    Overlay158(Frame& f,int cx,int cy):screen_width(f.w),screen_height(f.h),screen_pos{cx,cy},
+      hd2_output_requested(f.hdEnabled),hd2_details(f.detail),hd2_palette(palette) {
+        tileset_img.wpe=wpe;
+        // Deliberately arbitrary imported remaps: a hand-derived RGB wash
+        // cannot accidentally pass the check for using the actual PCX table.
+        for(int k:{5,6}) {
+            tileset_img.light_pcx[k].data.resize(256);
+            for(int i=0;i<256;++i)tileset_img.light_pcx[k].data[i]=uint8_t(i*37+(k==5?103:59));
+        }
+        ghost_ok.assign(256,1);ghost_bad.assign(256,2);
+    }
+    void build_ghost_luts(){throw std::runtime_error("Imported remaps unexpectedly bypassed");}
+    /* NEAREST_COLOR */
+    /* BUILD_LUTS */
+    /* TILE_MASK */
+    /* LINE_RECTANGLE */
+    /* DRAW_TILES */
+};
+static unsigned fillChecks158=0, negativeControls158=0, lighterChecks158=0;
+static uint8_t oraclePalette158(int r,int g,int b) {
+    unsigned nearest=0,best=~0u;
+    for(unsigned candidate=0;candidate<256;++candidate) {
+        const int red=int(wpe[candidate*4])-r,green=int(wpe[candidate*4+1])-g,blue=int(wpe[candidate*4+2])-b;
+        const unsigned distance=unsigned(red*red+green*green+blue*blue);
+        if(distance<best){best=distance;nearest=candidate;}
+    }
+    return uint8_t(nearest);
+}
+static uint8_t lighterClassic158(uint8_t source,uint8_t original) {
+    int target[3];for(int c=0;c<3;++c)target[c]=(int(wpe[size_t(source)*4+c])+wpe[size_t(original)*4+c]+1)/2;
+    return oraclePalette158(target[0],target[1],target[2]);
+}
+static Overlay158::PlacementTiles156 mask158(int state) {
+    Overlay158::PlacementTiles156 mask;
+    mask.width=4;mask.height=3;mask.blocked.assign(12,0);
+    if(state==1)mask.blocked[1]=1;
+    if(state==2)mask.blocked[2]=1;
+    if(state==3)mask.all_bad=true;
+    return mask;
+}
+static void ground158(Frame& f,Fixture& terrain,Fixture& ghost) {
+    if(!f.hdEnabled)return;
+    hd::DrawOptions opaque;opaque.opaque_terrain=true;opaque.flat_terrain_lighting=true;
+    for(int y=0;y<f.shown;y+=32)for(int x=0;x<f.w;x+=32)f.draw(terrain.pose,x,y,opaque);
+    hd::DrawOptions translucent;translucent.opacity=144;
+    f.draw(ghost.pose,35,22,translucent);
+    // Actual placement ghosts use this additional wash before the cell fill.
+    // Keep it in the fixture so the transparency oracle sees the complete stack.
+    translucent.effect=hd::SpriteEffect::Solid;translucent.opacity=64;
+    translucent.solid={{40,240,40}};f.draw(ghost.pose,35,22,translucent);
+}
+// Independent screen-to-tile classification: every footprint pixel is filled,
+// including shared edges; no copy of the production loops or clipping math.
+static int cell158(int x,int y,int cx,int cy,const Overlay158::PlacementTiles156& mask) {
+    const int mx=x+cx-32,my=y+cy-32;
+    if(mx<0||my<0||mx>=mask.width*32||my>=mask.height*32)return -1;
+    return mask.all_bad||mask.blocked[size_t(my/32)*mask.width+mx/32]?1:0;
+}
+static bool expected158(const Bytes& base,const Bytes& output,int state,int cx,int cy,bool hdMode,int w=158,int shown=99) {
+    if(base.size()!=output.size())return false;
+    const auto mask=mask158(state);const int scale=hdMode?2:1;
+    for(int y=0;y<shown;++y)for(int x=0;x<w;++x)for(int sy=0;sy<scale;++sy)for(int sx=0;sx<scale;++sx)for(int c=0;c<4;++c) {
+        const size_t at=(size_t(y*scale+sy)*w*scale+x*scale+sx)*4+c;
+        const int cell=cell158(x,y,cx,cy,mask);
+        uint8_t wanted=base[at];
+        if(cell>=0) {
+            if(hdMode) {
+                const unsigned tint=c==3?255u:((cell==1&&c==0)||(cell==0&&c==1)?255u:0u);
+                wanted=c==3?255:uint8_t((tint*64+unsigned(base[at])*191+127)/255);
+            } else {
+                const uint8_t source=uint8_t(x*11+y*19);
+                const uint8_t authored=uint8_t(source*37+(cell==1?103:59));
+                const uint8_t index=lighterClassic158(source,authored);
+                wanted=wpe[size_t(index)*4+c];
+            }
+        }
+        if(output[at]!=wanted)return false;
+    }
+    return true;
+}
+static void heavy157(Overlay158& o,const Overlay158::PlacementTiles156& mask,uint8_t* data,size_t pitch) {
+    static std::array<hd::Texel,64*64> pixels=[] {std::array<hd::Texel,64*64> p;p.fill({255,255,255,255,0});return p;}();
+    static const hd::Pose square{0,0,64,64,64,pixels.data(),nullptr,hd::next_gpu_identity()};
+    for(int y=0;y<mask.height;++y)for(int x=0;x<mask.width;++x) {
+        const int left=32-o.screen_pos.x+x*32,top=32-o.screen_pos.y+y*32;
+        const bool bad=mask.blocked_at(x,y);
+        if(o.hd2_output_requested) {
+            hd::DrawOptions option;option.effect=hd::SpriteEffect::Solid;option.opacity=128;
+            option.solid={{uint8_t(bad?255:0),uint8_t(bad?0:255),0}};
+            const uint8_t white[3]={255,255,255};hd::LightingScope unlit(nullptr);
+            if(o.hd2_details.draw(square,left,top,false,white,o.hd2_palette,o.tileset_img.wpe.data(),data,false,option))continue;
+        }
+        const auto& remap=o.tileset_img.light_pcx[bad?5:6].data;
+        for(int py=std::max(0,top);py<std::min(o.screen_height,top+32);++py)
+            for(int px=std::max(0,left);px<std::min(o.screen_width,left+32);++px) {
+                auto* pixel=data+size_t(py)*pitch+px;put_indexed(pixel,remap[*pixel]);
+            }
+    }
+}
+static void oldOutline158(Overlay158& o,const Overlay158::PlacementTiles156& mask,uint8_t* data,size_t pitch) {
+    // Negative control: the rejected 156 presentation. It must differ from the
+    // independent full-cell oracle even if both backends render it identically.
+    for(int y=0;y<mask.height;++y)for(int x=0;x<mask.width;++x) {
+        const int left=32-o.screen_pos.x+x*32,top=32-o.screen_pos.y+y*32;
+        const bool bad=mask.blocked_at(x,y);const uint8_t color=bad?o.place_bad_color:o.place_ok_color;
+        if(bad)for(int py=std::max(0,top+1);py<std::min(o.screen_height,top+31);++py)
+            for(int px=std::max(0,left+1);px<std::min(o.screen_width,left+31);++px)
+                if(((px^py)&3)==0)put_indexed(data+size_t(py)*pitch+px,color);
+        o.line_rectangle(data,pitch,{{left,top},{left+32,top+32}},color);
+    }
+}
+static Bytes frame158(bool gpuMode,bool hdMode,int state,int cx,int cy,int old,Fixture& terrain,Fixture& ghost) {
+    Frame f(gpuMode,hdMode,158,115,99);
+    ground158(f,terrain,ghost);
+    const Bytes paddingBefore=f.indexed;
+    Overlay158 overlay(f,cx,cy);
+    const auto mask=mask158(state);
+    {
+        hd::ObserveFrame observe(&f.detail);
+        if(old==1)oldOutline158(overlay,mask,f.indexed.data(),f.pitch);
+        else if(old==2)heavy157(overlay,mask,f.indexed.data(),f.pitch);
+        else overlay.draw_placement_tiles156(mask,1,1,f.indexed.data(),f.pitch);
+    }
+    for(int y=0;y<f.h;++y)for(int x=f.w;x<f.pitch;++x)
+        need(f.indexed[size_t(y)*f.pitch+x]==paddingBefore[size_t(y)*f.pitch+x],"Placement wrote row padding");
+    return f.output();
+}
+static void writePpm158(const std::string& path,const Bytes& image,int width,int height) {
+    std::ofstream out(path,std::ios::binary);out<<"P6\n"<<width<<" "<<height<<"\n255\n";
+    for(size_t i=0;i<image.size();i+=4)out.write(reinterpret_cast<const char*>(image.data()+i),3);
+    need(bool(out),"Capture write failed");
+}
+static uint64_t difference158(const Bytes& a,const Bytes& b) {
+    uint64_t sum=0;for(size_t i=0;i<a.size();++i)if(i%4!=3)sum+=unsigned(std::abs(int(a[i])-int(b[i])));return sum;
+}
+static Bytes scene158(bool gpuMode,bool hdMode,bool old) {
+    Frame f(gpuMode,hdMode,240,160,160);
+    auto shade=[](int x,int y) {
+        int level=184+((x*17+y*23)%13)-6;
+        if((x+2*y)%43<3)level-=25;
+        if(x>106&&x<135&&y>18&&y<73)level=56+((x+y)%9);
+        if(x>102&&x<139&&y>31&&y<37)level=38;
+        return level;
+    };
+    for(int y=0;y<f.h;++y)for(int x=0;x<f.w;++x) {
+        const int l=shade(x,y);f.indexed[size_t(y)*f.pitch+x]=oraclePalette158(l,l,l);
+    }
+    if(hdMode) {
+        std::vector<hd::Texel> pixels(size_t(f.w*2)*f.h*2);
+        for(int y=0;y<f.h*2;++y)for(int x=0;x<f.w*2;++x){const int l=shade(x/2,y/2);pixels[size_t(y)*f.w*2+x]={uint8_t(l),uint8_t(l),uint8_t(l),255,0};}
+        const hd::Pose background{0,0,f.w*2,f.h*2,f.w*2,pixels.data(),nullptr,hd::next_gpu_identity()};
+        hd::DrawOptions option;option.opaque_terrain=true;option.flat_terrain_lighting=true;f.draw(background,0,0,option);
+        Fixture ghost(152,true);ghost.pose.left=ghost.pose.top=0;
+        for(int y=0;y<152;++y)for(int x=0;x<152;++x) {
+            auto& p=ghost.pixels[size_t(y)*152+x];
+            const bool body=(x>16&&x<136&&y>28&&y<124)||(x>36&&x<116&&y>8&&y<142);
+            int l=body?87+(x*3+y)%32:0;if(body&&(x%25<4||y%31<4))l+=50;
+            p={uint8_t(l),uint8_t(l+((body)?14:0)),uint8_t(l),uint8_t(body?255:0),0};
+        }
+        option={};option.opacity=144;f.draw(ghost.pose,40,38,option);
+        option.effect=hd::SpriteEffect::Solid;option.opacity=64;option.solid={{40,240,40}};f.draw(ghost.pose,40,38,option);
+    } else {
+        for(int y=38;y<114;++y)for(int x=40;x<116;++x) {
+            const int gx=(x-40)*2,gy=(y-38)*2;
+            const bool body=(gx>16&&gx<136&&gy>28&&gy<124)||(gx>36&&gx<116&&gy>8&&gy<142);
+            if(body&&!((x^y)&1)){int l=87+(gx*3+gy)%32;if(gx%25<4||gy%31<4)l+=50;f.indexed[size_t(y)*f.pitch+x]=oraclePalette158(l/2,(l+240)/2,l/2);}
+        }
+    }
+    Overlay158 overlay(f,0,0);
+    for(int kind=0;kind<2;++kind)for(int i=0;i<256;++i)overlay.tileset_img.light_pcx[kind+5].data[i]=oraclePalette158((wpe[i*4]+(kind?0:255)+1)/2,(wpe[i*4+1]+(kind?255:0)+1)/2,(wpe[i*4+2]+1)/2);
+    auto mask=mask158(0);mask.blocked[2]=mask.blocked[3]=mask.blocked[7]=1;
+    {hd::ObserveFrame observe(&f.detail);if(old)heavy157(overlay,mask,f.indexed.data(),f.pitch);else overlay.draw_placement_tiles156(mask,1,1,f.indexed.data(),f.pitch);}
+    return f.output();
+}
+static unsigned originalSnowCases158=0;
+static Bytes readBytes158(const std::string& path) {
+    std::ifstream stream(path,std::ios::binary);need(bool(stream),"Cannot read private original fixture");
+    return {(std::istreambuf_iterator<char>(stream)),{}};
+}
+struct Snow158 {Bytes ground,red,green;};
+static Snow158 loadSnow158(const std::string& path) {
+    const auto colors=readBytes158(path+"/ice.wpe");need(colors.size()==1024,"Original Ice palette size");
+    std::copy(colors.begin(),colors.end(),wpe.begin());for(size_t i=0;i<256;++i)wpe[i*4+3]=255;palette.prepare(wpe.data());
+    Snow158 snow{readBytes158(path+"/snow-indexed.bin"),readBytes158(path+"/red.map"),readBytes158(path+"/green.map")};
+    need(snow.ground.size()==320*192&&snow.red.size()==256&&snow.green.size()==256,"Original Ice fixture dimensions");
+    // Synthetic preview silhouette only; terrain and tint tables are original.
+    for(int y=80;y<145;++y)for(int x=76;x<154;++x) {
+        const int gx=x-76,gy=y-80;
+        const bool body=(gx>6&&gx<72&&gy>12&&gy<58)||(gx>19&&gx<61&&gy>3&&gy<63);
+        if(body&&!((x^y)&1)){const int l=54+(gx*3+gy)%35;snow.ground[size_t(y)*320+x]=oraclePalette158(l/2,(l+220)/2,l/2);}
+    }
+    for(int y=42;y<117;++y)for(int x=155;x<179;++x)snow.ground[size_t(y)*320+x]=oraclePalette158(35+(x+y)%21,33+(x+y)%21,29+(x+y)%21);
+    return snow;
+}
+static Bytes snowFrame158(const Snow158& snow,bool gpuMode,int style) {
+    Frame f(gpuMode,false,320,192,192);
+    for(int y=0;y<f.h;++y)std::copy_n(snow.ground.data()+size_t(y)*320,320,f.indexed.data()+size_t(y)*f.pitch);
+    if(style!=2) {
+        Overlay158 overlay(f,-32,-32);overlay.tileset_img.light_pcx[5].data=snow.red;overlay.tileset_img.light_pcx[6].data=snow.green;
+        auto mask=mask158(0);mask.blocked[2]=mask.blocked[3]=mask.blocked[7]=1;
+        hd::ObserveFrame observe(&f.detail);
+        if(style==1)heavy157(overlay,mask,f.indexed.data(),f.pitch);
+        else overlay.draw_placement_tiles156(mask,1,1,f.indexed.data(),f.pitch);
+    }
+    return f.output();
+}
+static void originalSnow158(const std::string& path,const std::string& output) {
+    const auto snow=loadSnow158(path);Bytes before,after,base;
+    for(int style:{2,1,0}) {
+        const auto cpu=snowFrame158(snow,false,style),accelerated=snowFrame158(snow,true,style);
+        const std::string label=style==2?"base":style==1?"before157":"after158";
+        compare("original-snow-"+label,cpu,accelerated,0);++originalSnowCases158;
+        writePpm158(output+"/original-snow-"+label+".ppm",cpu,320,192);
+        if(style==2)base=cpu;else if(style==1)before=cpu;else after=cpu;
+    }
+    need(difference158(base,after)<difference158(base,before),"Original snow did not become more transparent");++lighterChecks158;
+    for(int y=0;y<192;++y)for(int x=0;x<320;++x) {
+        const uint8_t source=snow.ground[size_t(y)*320+x];uint8_t expected=source;
+        if(x>=64&&x<192&&y>=64&&y<160) {
+            const int tilex=(x-64)/32,tiley=(y-64)/32;const bool bad=(tiley==0&&tilex>=2)||(tiley==1&&tilex==3);
+            expected=lighterClassic158(source,(bad?snow.red:snow.green)[source]);
+        }
+        for(int c=0;c<4;++c)need(after[(size_t(y)*320+x)*4+c]==wpe[size_t(expected)*4+c],"Original palette independent half-tint oracle mismatch");
+    }
+}
+int main(int argc,char**argv) {try {
+    need(argc==2||argc==3,"Usage: placement-gpu158 OUTPUT_DIRECTORY [PRIVATE_ORIGINAL_SNOW_DIRECTORY]");
+    Gpu132Egl egl;
+    palette.prepare(wpe.data());
+    Fixture terrain(64,false),ghost(87,true);
+    terrain.pose.left=terrain.pose.top=0;for(auto& pixel:terrain.pixels)pixel.team=0;
+    const int views[][2]={{16,24},{45,49},{-115,-65},{184,140}};
+    for(bool hdMode:{false,true})for(const auto& camera:views) {
+        Frame base(false,hdMode,158,115,99);ground158(base,terrain,ghost);const auto baseline=base.output();
+        Bytes first,previous;
+        for(int state:{0,1,2,3,0}) {
+            const auto cpu=frame158(false,hdMode,state,camera[0],camera[1],false,terrain,ghost);
+            const auto gpu=frame158(true,hdMode,state,camera[0],camera[1],false,terrain,ghost);
+            compare("placement-mode"+std::to_string(hdMode)+"-camera"+std::to_string(camera[0])+","+std::to_string(camera[1])+"-mask"+std::to_string(state),cpu,gpu,0);
+            need(expected158(baseline,cpu,state,camera[0],camera[1],hdMode),"CPU placement differs from independent full-cell transparency oracle");++fillChecks158;
+            need(expected158(baseline,gpu,state,camera[0],camera[1],hdMode),"GPU placement differs from independent full-cell transparency oracle");++fillChecks158;
+            if(previous.empty())first=cpu;
+            else if(state==0)need(cpu==first,"Red obstruction remains after mask clears at stationary cursor");
+            else if(camera[0]==16&&camera[1]==24)need(cpu!=previous,"Moving/changed obstruction did not update preview");
+            previous=cpu;
+        }
+    }
+    for(bool gpuMode:{false,true}) {
+        Frame base(false,true,158,115,99);ground158(base,terrain,ghost);const auto baseline=base.output();
+        const auto old=frame158(gpuMode,true,1,16,24,true,terrain,ghost);
+        need(!expected158(baseline,old,1,16,24,true),"Negative control failed to reject old borders/hatching");++negativeControls158;
+    }
+    for(bool hdMode:{false,true})for(bool gpuMode:{false,true}) {
+        Frame base(false,hdMode,157,115,99);ground158(base,terrain,ghost);const auto baseline=base.output();
+        const auto old=frame158(gpuMode,hdMode,1,16,24,2,terrain,ghost);
+        const auto light=frame158(gpuMode,hdMode,1,16,24,0,terrain,ghost);
+        need(!expected158(baseline,old,1,16,24,hdMode),"Negative control failed to reject157 heavy wash");++negativeControls158;
+        need(difference158(baseline,light)<difference158(baseline,old),"New overlay is not more transparent than157");++lighterChecks158;
+        if(!gpuMode) {
+            const std::string mode=hdMode?"hd":"classic";
+            const int scale=hdMode?2:1;
+            writePpm158(std::string(argv[1])+"/"+mode+"-base.ppm",baseline,157*scale,99*scale);
+            writePpm158(std::string(argv[1])+"/"+mode+"-before157.ppm",old,157*scale,99*scale);
+            writePpm158(std::string(argv[1])+"/"+mode+"-after158.ppm",light,157*scale,99*scale);
+        }
+    }
+    for(bool hdMode:{false,true})for(bool old:{true,false}) {
+        const auto cpu=scene158(false,hdMode,old),accelerated=scene158(true,hdMode,old);
+        const std::string mode=hdMode?"hd":"classic", label=old?"before157":"after158";
+        compare("capture-"+mode+"-"+label,cpu,accelerated,0);
+        const int scale=hdMode?2:1;
+        writePpm158(std::string(argv[1])+"/scene-"+mode+"-"+label+".ppm",cpu,240*scale,160*scale);
+    }
+    if(argc==3)originalSnow158(argv[2],argv[1]);
+    const auto stats=gpu::statistics();
+    need(stats.draws>0&&stats.uploads>0,"Real GPU never submitted drawing work");
+    need(glGetError()==GL_NO_ERROR,"GL error after placement frames");
+    gpu::release();
+    std::cout<<"RESULT {\"passed\":"<<(failures?"false":"true")<<",\"checks\":"<<checks<<",\"cases\":"<<cases<<",\"independentFillChecks\":"<<fillChecks158<<",\"originalSnowCases\":"<<originalSnowCases158<<",\"lighterComparisons\":"<<lighterChecks158<<",\"negativeControls\":"<<negativeControls158<<",\"realGLES\":true,\"maxChannelDelta\":0,\"renderer\":\""<<egl.renderer()<<"\",\"glVersion\":\""<<egl.version()<<"\"}\n";
+    return failures?1:0;
+} catch(const std::exception& e) {std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}}

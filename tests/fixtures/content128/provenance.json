@@ -1,0 +1,191 @@
+{
+  "purpose": "Authored synthetic import tests. No StarCraft artwork, audio, maps or other original game data.",
+  "generator": "tests/create_content_import128.py",
+  "payload": "Deterministic random bytes (seed128), short test strings and generated MPQ/ZIP metadata. Mission and asset names come from existing source allowlists. Install.exe is an inert MZ marker followed by generated MPQ data, not executable program code.",
+  "rarWriters": {
+    "RAR5": "Official WinRAR7.30beta2 trial CLI; executable not shipped.",
+    "RAR4": "Official WinRAR6.24 trial CLI with -ma4; executable not shipped."
+  },
+  "files": [
+    {
+      "path": "tests/fixtures/content128/BadMedia.mpq",
+      "bytes": 2978,
+      "sha256": "9f94df68aa35654af935b50592c72e33db56e99ae9cdf03bae70d0c04634f676"
+    },
+    {
+      "path": "tests/fixtures/content128/BrooDat.mpq",
+      "bytes": 50097,
+      "sha256": "eb01604e3b67d5470245cc16e15affee0c2eaf3936838788b4076e960b62eca8"
+    },
+    {
+      "path": "tests/fixtures/content128/Damaged.mpq",
+      "bytes": 2977,
+      "sha256": "e1c1747242fa4817eda308c4fa82364b84c4c9175fd6933383c7a1f1f3b9600a"
+    },
+    {
+      "path": "tests/fixtures/content128/Incomplete.mpq",
+      "bytes": 2961,
+      "sha256": "607d50e8ba0efba64157c756c661119cec0d75dd33a2e0a59b87a7c2fc33092e"
+    },
+    {
+      "path": "tests/fixtures/content128/Install.exe",
+      "bytes": 3497,
+      "sha256": "3fa8b3de1bafbe2c27f92517601c85b4bcd897ce3a61312aedc15a60603159a1"
+    },
+    {
+      "path": "tests/fixtures/content128/NoMedia.mpq",
+      "bytes": 2824,
+      "sha256": "7a34b0bfc279cb56561ee9b517c75bf5014a252ff6be93f7bf470c69eb28ec25"
+    },
+    {
+      "path": "tests/fixtures/content128/Preserve.mpq",
+      "bytes": 2962,
+      "sha256": "08d96ffdfa47f7ecc5eca0ca5b2da8f097677a606032664469bc3d26cbfa9a32"
+    },
+    {
+      "path": "tests/fixtures/content128/StarCraft.mpq",
+      "bytes": 2985,
+      "sha256": "53a62ed47c92cf5b8a739ce76d5eef62305d44f256b169bdfb1d916d9c2d3f10"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDat.mpq",
+      "bytes": 50097,
+      "sha256": "a05c0c1feabd474ff1a4875b24704acc0ff9e155b21e2d16acfb071b768b7a29"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Cinematics-BroodWar.zip",
+      "bytes": 679,
+      "sha256": "d2a79475dd315dbfac3e3707efd080d2eb39e9bbd588ff934fa2cbc117f2a628"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Interface.zip",
+      "bytes": 816,
+      "sha256": "c597c53819d18d9af158c433e93add48ad8a549e9d244186607aa94874c25d1f"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Music-BroodWar.zip",
+      "bytes": 677,
+      "sha256": "81ea53f83757f0410a51e6344087a7b7e226ba0a241aaf474d38c7c8e58166cd"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Music.zip",
+      "bytes": 677,
+      "sha256": "bc22429a49abecd9a3ff444dc7548b6dcf2495c67f1c492d8ed246df6771f61d"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Story.zip",
+      "bytes": 673,
+      "sha256": "bde203ce5e55aeb5980015d685c172af39b6c189c5917937d41a0547cde77596"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Terran01.zip",
+      "bytes": 729,
+      "sha256": "daa393a868861a66d968254ff296bf37aa43aae0ce53a8ae545d28022a658383"
+    },
+    {
+      "path": "tests/fixtures/content128/StarDroid-Zerg01.zip",
+      "bytes": 728,
+      "sha256": "64a657dd5201cad9e8bf90865c41920b1dd962448a5fae7f5918cdacf026b311"
+    },
+    {
+      "path": "tests/fixtures/content128/bad-base.zip",
+      "bytes": 50343,
+      "sha256": "a797d3b5c971ac57488e0eb860ec9bf2c13a2956fa5b76acc11b21676adc451a"
+    },
+    {
+      "path": "tests/fixtures/content128/base-rar4.rar",
+      "bytes": 50592,
+      "sha256": "e9293ec4004b621e48045d549c1331fb86118233050d927e27ada75dabb7d035"
+    },
+    {
+      "path": "tests/fixtures/content128/base-rar5.rar",
+      "bytes": 50606,
+      "sha256": "88ebd7a9810c394f8e8174fa53a974aa15e3ed23c01923f4c5174f3bcc4845bf"
+    },
+    {
+      "path": "tests/fixtures/content128/base.zip",
+      "bytes": 150741,
+      "sha256": "9f379dedc74d27dd8be83fed78b1474cc53d280280ab1a05b90b4bf1a0e991b0"
+    },
+    {
+      "path": "tests/fixtures/content128/broken-mission.zip",
+      "bytes": 578,
+      "sha256": "f142975b815723e993c8d9e4fcc4438e9ecb905eb0afb8c801a1879f8937aa0f"
+    },
+    {
+      "path": "tests/fixtures/content128/cases.json",
+      "bytes": 6370,
+      "sha256": "ec9b5218f38391808fa11902d3bcd3cca02a108c74e3c97762d1c1b0bb112ced"
+    },
+    {
+      "path": "tests/fixtures/content128/complete-game.zip",
+      "bytes": 153530,
+      "sha256": "d2468cfcffe1176e1b29f334f1322e8b7672c22c482366a71290b932655ff6e6"
+    },
+    {
+      "path": "tests/fixtures/content128/duplicate-base.zip",
+      "bytes": 100468,
+      "sha256": "c84780e729708631f22e98a53ccbc404ec31dd1b5b571fa64ff47722841f33a8"
+    },
+    {
+      "path": "tests/fixtures/content128/duplicate-mission.zip",
+      "bytes": 1516,
+      "sha256": "edf4515dd4139d02d3f6bfddbcd19dddd9e61c48819307c71f8449d3b96eb408"
+    },
+    {
+      "path": "tests/fixtures/content128/incomplete-interface.zip",
+      "bytes": 672,
+      "sha256": "f861090743f76e2c4eda603d10366a7038eaaf5931e9c10f89de30ad4993b51e"
+    },
+    {
+      "path": "tests/fixtures/content128/install-wrapped.zip",
+      "bytes": 3048,
+      "sha256": "42bbb33d03dda06506dba1980237a28d3c09deb0d2ed52cd4001b8daa83e0633"
+    },
+    {
+      "path": "tests/fixtures/content128/loose-rar5.rar",
+      "bytes": 3858,
+      "sha256": "1b9bef2f49cc14d033db926e7fbd4bc56e4c6a61adf1ce29f5c6ea3a2bf27401"
+    },
+    {
+      "path": "tests/fixtures/content128/media-wrapped.zip",
+      "bytes": 6893,
+      "sha256": "db6313cab7b1170a121fa22f03795c71e5c958297c95fe7a2308ab49cbbb4986"
+    },
+    {
+      "path": "tests/fixtures/content128/nested.zip",
+      "bytes": 3607,
+      "sha256": "ccb990711f6f1b142ff254c3fae000655356c50a864a40283a3b5bb888ea2222"
+    },
+    {
+      "path": "tests/fixtures/content128/patch_rt.mpq",
+      "bytes": 50097,
+      "sha256": "709c057a09a86360f09dc0491719405e4645d6cf1bb0296e6c1cbdd02148d618"
+    },
+    {
+      "path": "tests/fixtures/content128/prepared-rar5.rar",
+      "bytes": 3330,
+      "sha256": "c28eb7e279fffae3126f6d59ac32ab61bf3d8f128028c02e9b09a68e2236b51e"
+    },
+    {
+      "path": "tests/fixtures/content128/split-rar4.r00",
+      "bytes": 17920,
+      "sha256": "74c5eeaa27d274a327fc27fc4090577bce76084d116cec103653a10f7131914d"
+    },
+    {
+      "path": "tests/fixtures/content128/split-rar4.rar",
+      "bytes": 32768,
+      "sha256": "97b2a267f258c11d679c592e19c0f946fcded93b434e9aa443877e866ca81542"
+    },
+    {
+      "path": "tests/fixtures/content128/split-rar5.part1.rar",
+      "bytes": 32768,
+      "sha256": "617ea5a19aef0a0fb708c5c18919fb22c4040d4a648a252aa96654f73a35c3d1"
+    },
+    {
+      "path": "tests/fixtures/content128/split-rar5.part2.rar",
+      "bytes": 17989,
+      "sha256": "3e909ef7f1952866607a45bb303234c14739e011f75d21530ff0342153887de3"
+    }
+  ]
+}

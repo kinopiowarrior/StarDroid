@@ -1,0 +1,54 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2793,6 +2793,32 @@
+ 	xy u_pos_of_selected() { unit_t* u = primary_selected(); return u ? u->sprite->position : xy(); }
+ 	UnitTypes landing_type() { unit_t* u = primary_selected(); return u ? u->unit_type->id : UnitTypes::None; }
+ 
++    bool selected_command_has_energy125(const cmd_t& command) {
++        for (auto id : current_selection) {
++            auto* caster = get_unit(id);
++            if (!caster || caster->owner != my_player || unit_dying(caster)) continue;
++            if (command.act == C_RECHARGE) {
++                if (unit_is(caster, UnitTypes::Protoss_Shield_Battery)
++                    && u_completed(caster) && !unit_is_disabled(caster) && !unit_unpowered(caster)
++                    && caster->energy >= 1_fp8) return true;
++                continue;
++            }
++            auto tech_id = command.tech;
++            if (command.act == C_CLOAK) {
++                // One cloak packet handles both Ghosts and Wraiths in a mixed group.
++                if (unit_is_wraith(caster)) tech_id = TechTypes::Cloaking_Field;
++                else if (unit_is_ghost(caster) || unit_is(caster, UnitTypes::Hero_Infested_Kerrigan))
++                    tech_id = TechTypes::Personnel_Cloaking;
++                else continue;
++                if (u_requires_detector(caster)) continue;
++            }
++            const auto* tech = get_tech_type(tech_id);
++            if (unit_can_use_tech(caster, tech, my_player)
++                && caster->energy >= fp8::integer(tech->energy_cost)) return true;
++        }
++        return false;
++    }
++
+ 	// Execute the command bound to `key` in the current card. Returns false if
+ 	// the key isn't a command (so base key handling can run).
+ 	bool run_command(char key, int command_index = -1) {
+@@ -2802,14 +2828,11 @@
+             if (command_index >= 0 ? index != command_index : c.key != key) continue;
+ 			if (!c.enabled) return true;
+             validate_eud_command98(c);
+-            if (c.act == C_RECHARGE && primary_selected() && primary_selected()->energy < 1_fp8) {
++            // A command belongs to the whole selected group. The action layer
++            // still checks the target and reserves energy for pending smart casts.
++            if ((c.act == C_RECHARGE || ((c.act == C_SPELL || c.act == C_CLOAK)
++                && c.tech != TechTypes::None)) && !selected_command_has_energy125(c)) {
+                 raise_error(E_ENERGY); return true;
+-            }
+-            if ((c.act == C_SPELL || c.act == C_CLOAK) && c.tech != TechTypes::None) {
+-                auto* caster=primary_selected();
+-                if (caster && caster->energy < fp8::integer(get_tech_type(c.tech)->energy_cost)) {
+-                    raise_error(E_ENERGY); return true;
+-                }
+             }
+ 			// Check construction when its button is pressed and again at placement.
+ 			// Landing an existing building costs nothing.

@@ -1,0 +1,66 @@
+package org.openbw.androidtest;
+import android.graphics.*;import java.io.*;import java.lang.reflect.*;import java.util.*;import java.util.concurrent.*;
+class NativeGlue {
+ /* PRODUCTION_LAYER */
+ static String nextPath="glue/mainmenu/singleon.smk";static boolean classic;
+ String connectionPanelDiagnostics155="";NativeArt art;String name,paletteName="palmm";boolean slide,exiting,selectedStart,presentedStartHot;int hot=-1;double elapsed,animationElapsed;float viewportSide;static final int ENTER_MS=670,EXIT_MS=365;
+ List<Layer> layers=new ArrayList<>(),hdLayers=new ArrayList<>();NativeArt.Dialog layout=new NativeArt.Dialog();NativeArt.PCX background=new NativeArt.PCX();Bitmap campaignFrameLeft,campaignFrameRight;Paint paint=new Paint();Map<Integer,NativeArt.PCX>panels=new HashMap<>();Set<Integer>scaledPanels=new HashSet<>();
+ static class Geometry{float anchorWidth(int id,int w){return w;}boolean rightAnchor(int id){return false;}}Geometry remastered=new Geometry();
+ NativeGlue(NativeArt a,String n,String p,boolean s){art=a;name=n;paletteName=p;slide=s;NativeArt.Widget w=new NativeArt.Widget();w.id=n.equals("glumain")?3:nextPath.contains("proton")?6:nextPath.contains("zergon")?8:7;w.x=78;w.y=190;w.w=283;w.h=178;layout.widgets.add(w);Layer l=new Layer();l.widget=w;l.spec=new NativeArt.Anim();l.spec.name=nextPath;l.spec.flags=12;l.movie=classic?new NativeArt.Movie(new File(RemasteredArt.root,"classic.webm"),null):new NativeArt.Movie(new byte[]{1},nextPath);layers.add(l);hdLayers.add(l);}
+ float slideDistance(NativeArt.Widget w){return 0;}float shift(NativeArt.Widget w){return 0;}NativeArt.Font labelFont(NativeArt.Widget w){return new NativeArt.Font(16);}static int labelWidth(NativeArt.Font f,String s,int w,int h){return w;}
+ void close(){for(Layer l:layers)l.movie.close();layers.clear();}
+ /* PRODUCTION_METHODS */
+ /* PRODUCTION_DRAW */
+}
+public class MenuHover153Harness {
+ static int checks,cases;static Canvas canvas=new Canvas();static Paint paint=new Paint();
+ static void need(boolean b,String why){checks++;if(!b)throw new AssertionError(why);}
+ interface Condition{boolean test()throws Exception;}
+ static void await(Condition c,String why)throws Exception{long end=System.nanoTime()+8_000_000_000L;while(!c.test()&&System.nanoTime()<end)Thread.sleep(2);need(c.test(),why);}
+ static Object field(Object o,String name)throws Exception{Field f=o.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(o);}
+ static void gate(){NativeVideo.entered=new CountDownLatch(1);NativeVideo.gate=new CountDownLatch(1);NativeVideo.block=true;}
+ static void unblock(){NativeVideo.block=false;NativeVideo.gate.countDown();}
+ static void closed()throws Exception{await(()->NativeVideo.paths.isEmpty(),"Decoder leak");}
+ static void draw(NativeArt.Movie m,long time){canvas.last=null;m.drawMenu(canvas,0,0,0,0,time,true,paint);}
+ static void ready(NativeArt.Movie m,long time)throws Exception{await(()->{draw(m,time);return canvas.last!=null&&canvas.last.stamp==time/100*100;},"Frame did not arrive");await(()->!((Boolean)field(field(m,NativeGlue.classic?"classicMovie140":"hdMovie"),"decoding")),"Worker not retired");}
+ static void tick(NativeGlue g,double dt){canvas.last=null;canvas.clip=null;g.draw(canvas,dt,640);}
+ static NativeGlue load(String screen,String path,boolean classic){NativeGlue.nextPath=path;NativeGlue.classic=classic;RemasteredArt.selected=!classic;return new NativeGlue(new NativeArt(),screen,"palmm",false);}
+ static void hover(String screen,String path,boolean classic)throws Exception{
+  NativeGlue g=load(screen,path,classic);NativeGlue.Layer l=g.layers.get(0);g.hot=l.widget.id;
+  gate();tick(g,16);need(NativeVideo.entered.await(5,TimeUnit.SECONDS),"First hover decode missing");
+  for(int i=0;i<10;i++){tick(g,100);need(canvas.last==null&&l.hotTime==0&&l.startingHover153,"First hover skips its entrance during latency");}
+  NativeGlue next=g.refreshGraphics141(new NativeArt());g.close();g=next;l=g.layers.get(0);need(l.startingHover153&&l.hotTime==0,"Refresh lost pending entrance gate");
+  unblock();final NativeGlue initial=g;await(()->{tick(initial,0);return canvas.last!=null;},"First frame missing");need(canvas.last.stamp==0&&!l.startingHover153,"First presented hover is not zero");
+  ready(l.movie,700);l.hotTime=700;g.hot=-1;tick(g,16);need(canvas.last==null,"Hidden hover drawn");g.hot=l.widget.id;gate();tick(g,16);need(canvas.last==null&&l.hotTime==0,"Parked old hover flashed");need(NativeVideo.entered.await(5,TimeUnit.SECONDS),"Reentry did not rewind");
+  g.hot=-1;tick(g,16);g.hot=l.widget.id;tick(g,16);need(canvas.last==null&&l.startingHover153,"Rapid leave/reentry leaked old frame");unblock();final NativeGlue reentry=g;await(()->{tick(reentry,0);return canvas.last!=null;},"Reentry zero missing");need(canvas.last.stamp==0,"Reentry wrong phase");
+  // A worker already decoding a nonzero old frame must finish before start accepts parked zero.
+  ready(l.movie,0);gate();draw(l.movie,600);need(NativeVideo.entered.await(5,TimeUnit.SECONDS),"Inflight race missing");need(!l.movie.prepareMenuStart153(true),"Accepted frame zero while stale worker still in flight");unblock();final NativeArt.Movie racing=l.movie;await(()->racing.prepareMenuStart153(true),"Inflight rewind never reached zero");draw(l.movie,0);need(canvas.last.stamp==0,"Inflight nonzero frame leaked");
+  ready(l.movie,400);l.hotTime=400;g.hot=l.widget.id;l.wasHot=true;l.startingHover153=false;NativeGlue recreated=g.refreshGraphics141(new NativeArt());g.close();g=recreated;l=g.layers.get(0);need(l.hotTime==400&&!l.startingHover153,"Visible refresh reset legitimate playhead");gate();tick(g,0);need(canvas.last==null,"Fresh movie displayed unrelated frame");unblock();final NativeGlue refreshed=g;await(()->{tick(refreshed,0);return canvas.last!=null;},"Refreshed phase missing");need(canvas.last.stamp>=300&&canvas.last.stamp<=400,"Refresh requested unrelated phase");ready(l.movie,400);
+  NativeGlue.classic=!classic;RemasteredArt.selected=classic;NativeGlue switched=g.refreshGraphics141(new NativeArt());g.close();g=switched;need(g.layers.get(0).hotTime==400,"Mode switch reset clock");final NativeGlue mode=g;await(()->{tick(mode,0);return canvas.last!=null;},"Other graphics mode never drew");need(canvas.last.stamp>=300&&canvas.last.stamp<=400,"Mode switch drew unrelated phase");g.close();closed();g=load(screen,path,classic);g.hot=g.layers.get(0).widget.id;final NativeGlue reopened=g;await(()->{tick(reopened,0);return canvas.last!=null;},"Reopen never ready");need(canvas.last.stamp==0,"Reopened menu reused prior phase");g.close();closed();cases++;
+ }
+ static void portraits()throws Exception{
+  NativeGlue.classic=true;RemasteredArt.selected=false;NativeArt.Movie m=new NativeArt.Movie(new File(RemasteredArt.root,"classic.webm"),null);ready(m,300);need(m.hasPortraitFrame151(),"Classic portrait readiness lost");m.holdPortraitFrame151();canvas.last=null;need(m.drawLastPortraitFrame151(canvas,0,0,32,32,paint)&&canvas.last.stamp==300,"Portrait hold no longer retains last frame");m.close();closed();cases++;
+ }
+ static void labels(){
+  NativeGlue g=load("glucmpgn","glue/mainmenu/singleon.smk",false);RemasteredArt.selected=false;
+  int[][]rows={{6,391,7,238,364,93,311,205,361,0x2206218},{7,162,4,356,278,105,235,210,277,0x2206218},{8,5,41,220,330,0,0,219,329,0x4206218}};
+  float[]expected={327,244,338};for(int i=0;i<rows.length;i++){int[]r=rows[i];NativeArt.Widget w=new NativeArt.Widget();w.id=r[0];w.x=r[1];w.y=r[2];w.w=r[3];w.h=r[4];w.tx=r[5];w.ty=r[6];w.rw=r[7];w.rh=r[8];w.flags=r[9];need(g.labelTop153(w,"Race\nEpisode")==expected[i],"Original label alignment "+w.id);g.name="gluexpcmpgn";RemasteredArt.selected=true;need(g.labelTop153(w,"Race\nEpisode")==expected[i]+(w.id==6||w.id==8?4:0),"BW HD label offset "+w.id);g.name="glucmpgn";RemasteredArt.selected=false;}
+  g.close();cases++;
+ }
+ static void clipping()throws Exception{
+  NativeGlue g=load("glumain","glue/mainmenu/multion.smk",true);g.hot=3;NativeGlue.Layer l=g.layers.get(0);l.spec.x=-100;l.spec.y=-100;final NativeGlue clipped=g;await(()->{tick(clipped,0);return canvas.last!=null;},"Classic clip setup");need(canvas.clip!=null&&canvas.clip.left==78&&canvas.clip.top==190&&canvas.clip.right==361&&canvas.clip.bottom==368,"Multiplayer control clip missing");need(canvas.lastRect.left==-22&&canvas.lastRect.top==90,"Oversized source exercised");g.close();closed();
+  g=load("glumain","glue/mainmenu/multion.smk",false);g.hot=3;final NativeGlue hd=g;await(()->{tick(hd,0);return canvas.last!=null;},"HD clip setup");need(canvas.clip==null,"HD canvas clipped to Classic widget");g.close();closed();cases++;
+ }
+ static void resources()throws Exception{
+  NativeGlue g=load("glumain","glue/mainmenu/singleon.smk",false);g.hot=3;Hd2Movie.setMemoryLimits(0,0);long opens=NativeVideo.next.get();
+  for(int i=0;i<20;i++){tick(g,100);need(canvas.last==null&&g.layers.get(0).hotTime==0,"Disabled budget advanced or displayed hover");}
+  need(NativeVideo.next.get()==opens,"Disabled budget opened decoder");Hd2Movie.setMemoryLimits(32L<<20,64L<<20);final NativeGlue resumed=g;await(()->{tick(resumed,0);return canvas.last!=null;},"Budget restore did not resume");need(canvas.last.stamp==0,"Budget restore skipped first frame");g.close();closed();
+  NativeVideo.failOpen=true;g=load("glumain","glue/mainmenu/singleon.smk",false);g.hot=3;final NativeGlue failed=g;await(()->{tick(failed,0);return canvas.last!=null;},"Failed optional decoder did not use Smacker fallback");need(canvas.last==g.layers.get(0).movie.bitmap&&canvas.last.stamp==0,"Failure displayed unrelated fallback");g.close();NativeVideo.failOpen=false;closed();
+  g=load("glumain","glue/missing.smk",false);g.hot=3;tick(g,100);need(canvas.last==g.layers.get(0).movie.bitmap&&canvas.last.stamp==0,"Synchronous original entrance did not start at zero");g.close();cases++;
+ }
+ public static void main(String[]args)throws Exception{
+  RemasteredArt.root=new File(args[0]);
+  for(boolean classic:new boolean[]{false,true})for(String[]group:new String[][]{{"glumain","mainmenu","singleon","multion","exiton","editoron"},{"glucmpgn","campaign","terron","proton","zergon"},{"gluexpcmpgn","expcampaign","xterron","xproton","xzergon"}})for(int i=2;i<group.length;i++)hover(group[0],"glue/"+group[1]+"/"+group[i]+".smk",classic);
+  portraits();labels();clipping();resources();System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"cases\":"+cases+",\"menuPaths\":10,\"asyncFamilies\":2}");
+ }
+}

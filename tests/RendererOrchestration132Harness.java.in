@@ -1,0 +1,318 @@
+package org.openbw.androidtest;
+
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import java.util.*;
+
+final class RendererPreferences132 implements SharedPreferences {
+  final Map<String,Integer> values=new HashMap<>();
+  public int getInt(String key,int fallback){return values.containsKey(key)?values.get(key):fallback;}
+  public Editor edit(){return new Editor(){String key;int value;public Editor putInt(String k,int v){key=k;value=v;return this;}public void apply(){values.put(key,value);}};}
+}
+
+final class RendererActivity132 {
+  int notices;
+  String last="";
+  void rendererUnavailable(String reason){notices++;last=reason;}
+}
+
+final class NativeBridge {
+  static int calls,steps,totalSteps;
+  static double time;
+  static void frame(Bitmap target,int count,double milliseconds){calls++;steps+=count;totalSteps+=count;time=milliseconds;}
+  static void reset(){calls=steps=totalSteps=0;time=-1;GpuPresenter132.calls=GpuPresenter132.steps=GpuPresenter132.errorReads=0;GpuPresenter132.result=true;GpuPresenter132.reason="";GpuPresenter132.fail=null;GpuPresenter132.time=-1;}
+}
+
+final class GpuPresenter132 {
+  static int calls,steps,errorReads;
+  static int opens;
+  static LegacyCanvas132 mustReleaseBeforeOpen;
+  static double time;
+  static boolean result=true;
+  static String reason="";
+  static RuntimeException fail;
+  static RuntimeException openFailure;
+  static GpuPresenter132 current;
+  int locks,unlocks,presents,closes,activations;
+  int worldReleases,worldDeletes;
+  boolean worldResources=true;
+  boolean lastWorld;
+  RuntimeException lockFailure,unlockFailure,presentFailure,closeFailure,activationFailure,releaseFailure;
+  GpuPresenter132(){}
+  GpuPresenter132(Surface display,int width,int height){
+    opens++;
+    if(mustReleaseBeforeOpen!=null && mustReleaseBeforeOpen.closes!=1)throw new AssertionError("Display still owned by menu Canvas");
+    if(openFailure!=null)throw openFailure;
+  }
+  void makeCurrent(){activations++;if(activationFailure!=null)throw activationFailure;current=this;}
+  void releaseWorld(){worldReleases++;if(releaseFailure!=null)throw releaseFailure;if(worldResources){worldResources=false;worldDeletes++;}}
+  Canvas lockCanvas(int width,int height){locks++;if(lockFailure!=null)throw lockFailure;return new Canvas();}
+  void unlockCanvas(Canvas canvas){unlocks++;if(unlockFailure!=null)throw unlockFailure;}
+  void present(boolean world,int logicalWidth,int worldBottom,boolean smooth,boolean grayscale){presents++;lastWorld=world;if(presentFailure!=null)throw presentFailure;}
+  void close(){closes++;if(closeFailure!=null)throw closeFailure;}
+  static boolean frame(int count,double milliseconds){calls++;steps+=count;NativeBridge.totalSteps+=count;time=milliseconds;if(current!=null)current.worldResources=true;if(fail!=null)throw fail;return result;}
+  static String takeRendererError(){errorReads++;String value=reason;reason="";return value;}
+}
+
+final class AppDiagnostics {
+  static int failures;
+  static String last;
+  static void recordFailure(String area,Throwable failure){failures++;last=area+": "+failure.getMessage();}
+}
+
+final class NativeHud {static final int WORLD_BOTTOM=348;}
+
+final class LegacyCanvas132 {
+  static int opens,totalLocks;
+  static RuntimeException openFailure;
+  int locks,unlocks,closes;
+  boolean nullCanvas,postFailure;
+  RuntimeException closeFailure;
+  LegacyCanvas132(Surface surface){opens++;if(openFailure!=null)throw openFailure;}
+  Canvas lockCanvas(){locks++;totalLocks++;return nullCanvas?null:new Canvas();}
+  void unlockCanvas(Canvas canvas){unlocks++;if(postFailure)throw new IllegalStateException("menu post fixture");}
+  void close(){closes++;if(closeFailure!=null)throw closeFailure;}
+}
+
+public final class RendererOrchestration132Harness {
+  static int checks;
+  static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+  final Object surfaceGate=new Object();
+  final Object gate=new Object();
+  final RendererPreferences132 prefs=new RendererPreferences132();
+  final RendererActivity132 activity=new RendererActivity132();
+  final ArrayDeque<Runnable>tasks=new ArrayDeque<>();
+  int rendererMode=RendererSettings.CPU;
+  int surfaceEpoch132,presenterEpoch132=-1,renderedEpoch132=-1;
+  GpuPresenter132 presenter132;
+  LegacyCanvas132 legacyCanvas132;
+  boolean legacySurface132,gpuFrame132,surface;
+  boolean activeGame=true,smoothGraphics=true;
+  int physicalWidth=1280,physicalHeight=720,logicalWidth=853,desktopResets,gamepadResets;
+  String page="game";
+  double clock=120,animationTime;
+  int draws;
+  Bitmap world=new Bitmap();
+  RuntimeException renderFailure;
+  final SurfaceHolder holder=new SurfaceHolder();
+  String activeHd2Directory="same-remastered-pack";
+  SurfaceHolder getHolder(){return holder;}
+  void resetDesktopInput(){desktopResets++;}void resetGamepadInput(){gamepadResets++;}
+  // Input interruption is queued separately from EGL teardown. Detailed
+  // placement preservation is covered by PlacementLifecycle136Harness.
+  void interruptInput136(){enqueue(()->{desktopResets++;gamepadResets++;});}
+  static final class Fps161 {final Counter counter=new Counter();static class Counter{void reset(){}}}
+  final Fps161 fpsOverlay161=new Fps161();
+  int framesPresented;
+  void presentedFrame161(){framesPresented++;} void syncAudio(){}
+  boolean pausedPicture203(){return false;}
+  void drawLegacyFrame203(Canvas canvas,double dt,boolean grayscale){renderCanvas(canvas,dt);}
+  void renderCanvas(Canvas canvas,double dt){if(renderFailure!=null)throw renderFailure;draws++;animationTime+=dt;}
+  void enqueue(Runnable command){tasks.add(command);}
+  void drain(){while(!tasks.isEmpty())tasks.remove().run();}
+  /* PRODUCTION_RENDERER_METHODS */
+
+  void run(){
+    Bitmap target=new Bitmap();
+    check(rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU,"CPU default missing");
+    NativeBridge.reset();renderWorld132(target,4,123.5);
+    check(NativeBridge.calls==1&&NativeBridge.steps==4&&NativeBridge.totalSteps==4&&GpuPresenter132.calls==0,"CPU path did not advance once");
+    check(NativeBridge.time==123.5&&!gpuFrame132,"CPU timing or GPU frame flag wrong");
+    RendererSettings.write(prefs,RendererSettings.GPU);rendererSettingsChanged();
+    check(rendererMode==RendererSettings.CPU&&tasks.size()==1,"App Options changed renderer outside worker");
+    drain();check(rendererMode==RendererSettings.GPU&&RendererSettings.read(prefs)==RendererSettings.GPU,"worker ignored shared GPU preference");
+    check(activeHd2Directory.equals("same-remastered-pack"),"renderer changed graphics style");
+    NativeBridge.reset();renderWorld132(target,3,20);
+    check(NativeBridge.totalSteps==3&&NativeBridge.steps==3&&GpuPresenter132.calls==0,"missing Surface incorrectly entered GPU");
+    check(rendererMode==RendererSettings.GPU&&RendererSettings.read(prefs)==RendererSettings.GPU&&activity.notices==0,"missing Surface reset GPU preference");
+    presenter132=new GpuPresenter132();presenterEpoch132=surfaceEpoch132;NativeBridge.reset();renderWorld132(target,2,21);
+    check(GpuPresenter132.calls==0&&NativeBridge.steps==2,"stale presenter used without Surface");
+    presenter132=null;surface=true;NativeBridge.reset();renderWorld132(target,5,22);
+    check(GpuPresenter132.calls==0&&NativeBridge.steps==5&&rendererMode==RendererSettings.GPU,"Surface without EGL presenter not deferred");
+    presenter132=new GpuPresenter132();NativeBridge.reset();renderWorld132(target,7,23);
+    check(GpuPresenter132.calls==1&&GpuPresenter132.steps==7&&NativeBridge.calls==0&&NativeBridge.totalSteps==7&&gpuFrame132,"GPU success did not advance exactly once");
+    check(GpuPresenter132.time==23&&GpuPresenter132.errorReads==0,"GPU success queried stale error or lost time");
+    check(gpuWorldVisible132(),"successful GPU world not visible");page="title";check(!gpuWorldVisible132(),"GPU world leaked into menu");page="game";activeGame=false;check(!gpuWorldVisible132(),"inactive GPU world visible");activeGame=true;
+    surfaceEpoch132++;NativeBridge.reset();renderWorld132(target,3,23.5);check(GpuPresenter132.calls==0&&NativeBridge.steps==3&&!gpuWorldVisible132(),"stale EGL epoch rendered on replacement Surface");presenterEpoch132=surfaceEpoch132;
+    NativeBridge.reset();GpuPresenter132.result=false;renderWorld132(target,9,24);
+    check(GpuPresenter132.calls==1&&GpuPresenter132.steps==9&&NativeBridge.calls==1&&NativeBridge.steps==0&&NativeBridge.totalSteps==9&&!gpuFrame132,"supported per-frame CPU fallback advanced twice");
+    check(rendererMode==RendererSettings.GPU&&activity.notices==0&&RendererSettings.read(prefs)==RendererSettings.GPU,"unsupported custom frame permanently disabled GPU");
+    check(NativeBridge.time==24&&GpuPresenter132.errorReads==1,"fallback timing/error read wrong");
+    NativeBridge.reset();GpuPresenter132.result=false;GpuPresenter132.reason="shader fixture failure";renderWorld132(target,11,25);
+    check(NativeBridge.totalSteps==11&&NativeBridge.calls==1&&NativeBridge.steps==0,"failed GPU render advanced simulation twice");
+    check(rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU&&!gpuFrame132,"permanent failure did not synchronize CPU state");
+    check(activity.notices==1&&AppDiagnostics.failures==1&&AppDiagnostics.last.contains("shader fixture failure"),"failure not explained/logged once");
+    check(activity.last.equals("GPU rendering is unavailable on this device. Using CPU rendering."),"fallback displayed internal error details");
+    NativeBridge.reset();renderWorld132(target,13,26);rendererFailure132("repeated error");
+    check(NativeBridge.totalSteps==13&&NativeBridge.calls==1&&GpuPresenter132.calls==0&&activity.notices==1&&AppDiagnostics.failures==1,"failed renderer retried/spammed notification");
+    setRendererMode(RendererSettings.GPU);NativeBridge.reset();IllegalStateException original=new IllegalStateException("simulation fixture failure");GpuPresenter132.fail=original;
+    try{renderWorld132(target,2,27);throw new AssertionError("simulation exception swallowed");}catch(IllegalStateException observed){check(observed==original,"simulation exception replaced");}
+    check(GpuPresenter132.calls==1&&NativeBridge.calls==0&&NativeBridge.totalSteps==2&&rendererMode==RendererSettings.GPU,"simulation exception caused duplicate CPU stepping/fallback");
+    NativeBridge.reset();setRendererMode(RendererSettings.CPU);renderWorld132(target,6,28);
+    check(NativeBridge.totalSteps==6&&NativeBridge.calls==1&&GpuPresenter132.calls==0,"CPU selection ignored retained EGL presenter");
+    setRendererMode(999);check(rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU,"invalid renderer selection not normalized");
+    legacySurface132=true;surface=false;setRendererMode(RendererSettings.GPU);
+    check(rendererMode==RendererSettings.GPU&&activity.notices==1,"absent legacy Surface rejected GPU retry");
+    surface=true;setRendererMode(RendererSettings.GPU);
+    check(rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU&&activity.notices==2,"active non-EGL Surface did not fall back cleanly");
+    check(activeHd2Directory.equals("same-remastered-pack"),"GPU lifecycle changed graphics pack");
+  }
+
+  void lifecycle(){
+    setRendererMode(RendererSettings.GPU);int notices=activity.notices,opens=GpuPresenter132.opens;
+    ensurePresenter132();check(GpuPresenter132.opens==opens&&presenter132==null&&RendererSettings.read(prefs)==RendererSettings.GPU,"no Surface attempted EGL or reset preference");
+    surfaceCreated(holder);check(surface&&surfaceEpoch132==1&&presenter132==null,"Surface callback initialized EGL off worker");
+    ensurePresenter132();GpuPresenter132 first=presenter132;check(first!=null&&presenterEpoch132==surfaceEpoch132&&GpuPresenter132.opens==opens+1,"Surface did not create current EGL presenter");
+    ensurePresenter132();check(presenter132==first&&GpuPresenter132.opens==opens+1,"same Surface recreated presenter");
+    gpuFrame132=true;surfaceDestroyed(holder);check(!surface&&first.closes==0&&tasks.size()==2&&desktopResets==0&&gamepadResets==0,"Surface destroy released EGL/input on UI thread");
+    check(!gpuWorldVisible132()&&RendererSettings.read(prefs)==RendererSettings.GPU,"Surface destroy reset preference or retained visible world");
+    // A new Surface may arrive and initialize before an older destroy task runs.
+    surfaceCreated(holder);ensurePresenter132();GpuPresenter132 second=presenter132;
+    check(first.closes==1&&second!=first&&presenterEpoch132==surfaceEpoch132&&!gpuFrame132,"replacement Surface did not retire old context/frame");
+    drain();check(presenter132==second&&second.closes==0,"delayed old destroy closed the new context");
+    check(activity.notices==notices&&RendererSettings.read(prefs)==RendererSettings.GPU,"ordinary replacement reported failure");
+    surfaceDestroyed(holder);drain();check(second.closes==1&&presenter132==null&&RendererSettings.read(prefs)==RendererSettings.GPU,"ordinary teardown did not release exactly once/retain preference");
+    check(desktopResets==2&&gamepadResets==2,"destroy did not cancel input state");
+    surfaceCreated(holder);GpuPresenter132.openFailure=new IllegalStateException("unsupported fixture");ensurePresenter132();
+    check(presenter132==null&&legacySurface132&&rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU,"unsupported EGL did not select CPU");
+    check(activity.notices==notices+1,"unsupported EGL explanation missing");opens=GpuPresenter132.opens;ensurePresenter132();check(GpuPresenter132.opens==opens,"failed Surface retried EGL every frame");
+    drawSurface132(10);LegacyCanvas132 legacy=legacyCanvas132;check(legacy!=null&&legacy.locks==1&&legacy.unlocks==1&&holder.locks==0,"CPU fallback did not own a separate wrapper");
+    GpuPresenter132.openFailure=null;surfaceDestroyed(holder);drain();surfaceCreated(holder);ensurePresenter132();
+    check(legacy.closes==1&&legacyCanvas132==null,"Surface teardown leaked legacy Canvas wrapper");
+    check(presenter132!=null&&!legacySurface132&&rendererMode==RendererSettings.CPU,"new Surface did not recover presentation while retaining CPU choice");
+    presenter132.closeFailure=new IllegalStateException("cleanup fixture");GpuPresenter132 cleanup=presenter132;legacyCanvas132=new LegacyCanvas132(holder.getSurface());LegacyCanvas132 cleanupLegacy=legacyCanvas132;cleanupLegacy.closeFailure=new IllegalStateException("legacy cleanup fixture");closePresenter132();check(presenter132==null&&cleanup.closes==1&&legacyCanvas132==null&&cleanupLegacy.closes==1,"cleanup exception leaked presenter/wrapper");
+  }
+
+  void presentation(){
+    surface=true;presenterEpoch132=surfaceEpoch132;setRendererMode(RendererSettings.GPU);presenter132=new GpuPresenter132();gpuFrame132=true;
+    GpuPresenter132 good=presenter132;drawSurface132(12);
+    check(good.locks==1&&good.unlocks==1&&good.presents==1&&good.lastWorld&&draws==1&&animationTime==12&&holder.locks==0,"successful GPU presentation used CPU/doubled animations");
+    for(int kind=0;kind<3;kind++){
+      legacySurface132=false;setRendererMode(RendererSettings.GPU);presenter132=new GpuPresenter132();GpuPresenter132 broken=presenter132;
+      RuntimeException problem=new IllegalStateException("display fixture "+kind);
+      if(kind==0)broken.lockFailure=problem;else if(kind==1)broken.unlockFailure=problem;else broken.presentFailure=problem;
+      gpuFrame132=true;double before=animationTime;int drawnBefore=draws,notices=activity.notices;NativeBridge.reset();drawSurface132(14);
+      check(animationTime==before+14&&draws==drawnBefore+(kind==0?1:2),"display fallback doubled animation time");
+      check(broken.closes==1&&presenter132==null&&legacySurface132&&rendererMode==RendererSettings.CPU&&activity.notices==notices+1,"display failure did not fall back once");
+      check(NativeBridge.calls==1&&NativeBridge.steps==0&&NativeBridge.totalSteps==0,"display fallback advanced simulation");
+    }
+    legacySurface132=false;setRendererMode(RendererSettings.GPU);presenter132=new GpuPresenter132();GpuPresenter132 live=presenter132;
+    RuntimeException original=new IllegalStateException("UI fixture failure");renderFailure=original;int cpuLocks=LegacyCanvas132.totalLocks,notices=activity.notices;
+    try{drawSurface132(10);throw new AssertionError("UI drawing failure swallowed");}catch(RuntimeException observed){check(observed==original,"UI drawing failure replaced");}
+    check(live.unlocks==1&&live.closes==0&&LegacyCanvas132.totalLocks==cpuLocks&&activity.notices==notices&&rendererMode==RendererSettings.GPU,"UI error mistaken for display failure");
+    renderFailure=null;closePresenter132();legacyCanvas132=new LegacyCanvas132(holder.getSurface());legacyCanvas132.nullCanvas=true;int drawnBefore=draws;drawSurface132(7);check(draws==drawnBefore&&legacyCanvas132.unlocks==0,"missing fallback Canvas rendered UI or posted null");
+    closePresenter132();RuntimeException unavailable=new IllegalStateException("invalid CPU display fixture");LegacyCanvas132.openFailure=unavailable;
+    try{drawSurface132(7);throw new AssertionError("CPU wrapper creation failure swallowed");}catch(RuntimeException observed){check(observed==unavailable&&legacyCanvas132==null,"CPU wrapper failure replaced/leaked");}finally{LegacyCanvas132.openFailure=null;}
+  }
+
+  void epochRedraw(){
+    setRendererMode(RendererSettings.GPU);surfaceCreated(holder);ensurePresenter132();NativeBridge.reset();renderWorld132(world,4,clock);int consumed=NativeBridge.totalSteps;
+    check(gpuFrame132&&renderedEpoch132==surfaceEpoch132,"initial world epoch not recorded");
+    surfaceDestroyed(holder);surfaceCreated(holder);ensurePresenter132();int gpuCalls=GpuPresenter132.calls;drawSurface132(13);
+    check(GpuPresenter132.calls==gpuCalls+1&&NativeBridge.totalSteps==consumed&&GpuPresenter132.steps==4&&renderedEpoch132==surfaceEpoch132&&gpuWorldVisible132(),"replacement Surface did not redraw world at zero steps");
+    check(presenter132.lastWorld&&NativeBridge.calls==0,"replacement Surface flickered to old CPU world");
+    gpuCalls=GpuPresenter132.calls;drawSurface132(13);check(GpuPresenter132.calls==gpuCalls,"same Surface needlessly redrew world");
+    GpuPresenter132 current=presenter132;drain();check(presenter132==current&&current.closes==0,"delayed destroy closed new frame");
+    surfaceDestroyed(holder);surfaceCreated(holder);ensurePresenter132();setRendererMode(RendererSettings.CPU);int cpuCalls=NativeBridge.calls;drawSurface132(5);
+    check(NativeBridge.calls==cpuCalls+1&&NativeBridge.totalSteps==consumed&&!presenter132.lastWorld,"CPU mode missed epoch redraw or advanced time");
+  }
+
+  void activationFailure(){
+    for(String graphics:new String[]{"","same-remastered-pack"}){
+      RendererOrchestration132Harness h=new RendererOrchestration132Harness();h.activeHd2Directory=graphics;
+      h.setRendererMode(RendererSettings.GPU);h.surfaceCreated(h.holder);h.ensurePresenter132();GpuPresenter132 unavailable=h.presenter132;
+      unavailable.activationFailure=new IllegalStateException("make-current fixture");NativeBridge.reset();h.renderWorld132(h.world,8,22.5);
+      check(unavailable.activations==1&&GpuPresenter132.calls==0&&NativeBridge.calls==1&&NativeBridge.steps==8&&NativeBridge.totalSteps==8,"pre-frame context failure did not run original steps exactly once");
+      check(unavailable.closes==1&&h.presenter132==null&&h.legacySurface132&&h.rendererMode==RendererSettings.CPU&&RendererSettings.read(h.prefs)==RendererSettings.CPU,"context failure did not retire/fall back to CPU");
+      check(h.activity.notices==1&&h.activeHd2Directory.equals(graphics)&&NativeBridge.time==22.5,"context fallback changed graphics/time or missed notice");
+      NativeBridge.reset();h.renderWorld132(h.world,2,23);check(NativeBridge.totalSteps==2&&GpuPresenter132.calls==0&&h.activity.notices==1,"context fallback repeated failure/steps");
+    }
+  }
+
+  void releaseWorld(){
+    setRendererMode(RendererSettings.GPU);surfaceCreated(holder);ensurePresenter132();GpuPresenter132 retained=presenter132;renderWorld132(world,0,clock);NativeBridge.reset();
+    setRendererMode(RendererSettings.CPU);
+    check(retained.worldReleases==1&&retained.worldDeletes==1&&!retained.worldResources&&retained.closes==0&&presenter132==retained,"CPU choice did not release world while retaining UI context");
+    check(NativeBridge.calls==0&&GpuPresenter132.calls==0&&NativeBridge.totalSteps==0&&RendererSettings.read(prefs)==RendererSettings.CPU&&!gpuFrame132,"CPU release advanced simulation or lost preference");
+    check(activity.notices==0&&activeHd2Directory.equals("same-remastered-pack"),"CPU release changed graphics/notified failure");
+    setRendererMode(RendererSettings.CPU);check(retained.worldDeletes==1&&retained.closes==0,"repeated CPU choice deleted GPU resources twice");
+    setRendererMode(RendererSettings.GPU);renderWorld132(world,0,clock);
+    check(presenter132==retained&&retained.worldResources&&GpuPresenter132.calls==1&&NativeBridge.totalSteps==0&&RendererSettings.read(prefs)==RendererSettings.GPU,"GPU reselection recreated context or failed to resume");
+    int releases=retained.worldReleases;surface=false;setRendererMode(RendererSettings.CPU);check(retained.worldReleases==releases,"CPU choice released resources with no Surface");
+    surface=true;surfaceEpoch132++;setRendererMode(RendererSettings.CPU);check(retained.worldReleases==releases,"CPU choice released stale Surface resources");
+    presenterEpoch132=surfaceEpoch132;retained.releaseFailure=new IllegalStateException("world release fixture");NativeBridge.reset();setRendererMode(RendererSettings.CPU);
+    check(presenter132==null&&retained.closes==1&&legacySurface132&&rendererMode==RendererSettings.CPU&&RendererSettings.read(prefs)==RendererSettings.CPU,"world cleanup failure did not retain CPU fallback");
+    check(activity.notices==0&&NativeBridge.calls==0&&GpuPresenter132.calls==0&&NativeBridge.totalSteps==0,"world cleanup failure advanced simulation or misleadingly notified GPU selection");
+  }
+
+  static void coldMenuAndMatch(){
+    for(int mode:new int[]{RendererSettings.CPU,RendererSettings.GPU}){
+      for(String graphics:new String[]{"","remastered"}){
+        RendererOrchestration132Harness h=new RendererOrchestration132Harness();
+        h.surfaceCreated(h.holder);h.activeGame=false;h.page="main";h.activeHd2Directory=graphics;
+        h.setRendererMode(mode);
+        int opens=GpuPresenter132.opens;
+        h.ensurePresenter132();h.drawSurface132(0);h.ensurePresenter132();h.drawSurface132(16);
+        if(mode==RendererSettings.GPU){
+          GpuPresenter132 early=h.presenter132;
+          check(early!=null&&h.legacyCanvas132==null&&GpuPresenter132.opens==opens+1&&h.framesPresented==2,"Explicit GPU lost its menu context");
+          h.page="game";h.activeGame=true;NativeBridge.reset();h.renderWorld132(h.world,2,h.clock);
+          h.ensurePresenter132();h.drawSurface132(0);
+          check(h.presenter132==early&&h.presenter132.lastWorld&&NativeBridge.totalSteps==2,"Explicit GPU handoff changed its context");
+          h.closePresenter132();continue;
+        }
+        LegacyCanvas132 menu=h.legacyCanvas132;
+        check(menu!=null&&menu.unlocks==2&&h.framesPresented==2&&GpuPresenter132.opens==opens,
+            "Main menu did not present directly on the display Canvas");
+        check(!h.legacySurface132&&h.rendererMode==mode&&h.activity.notices==0,"Deferred EGL changed renderer preference");
+
+        h.surfaceDestroyed(h.holder);h.surfaceCreated(h.holder);h.ensurePresenter132();h.drawSurface132(0);
+        LegacyCanvas132 restored=h.legacyCanvas132;
+        h.drain();check(menu.closes==1&&restored!=menu&&restored.closes==0&&h.framesPresented==3,
+            "Delayed Surface destroy released the restored menu producer");
+        h.page="brief";h.ensurePresenter132();h.drawSurface132(16);
+        check(h.legacyCanvas132==restored&&GpuPresenter132.opens==opens,"Briefing started a second compositor");
+
+        // A queued game launch can render the initial world before the next vsync.
+        h.page="game";h.activeGame=true;NativeBridge.reset();h.renderWorld132(h.world,3,h.clock);
+        GpuPresenter132.mustReleaseBeforeOpen=restored;
+        try{h.ensurePresenter132();}finally{GpuPresenter132.mustReleaseBeforeOpen=null;}
+        h.ensurePresenter132();h.drawSurface132(0);
+        check(restored.closes==1&&h.legacyCanvas132==null&&GpuPresenter132.opens==opens+1&&h.presenter132.presents==1,
+            "Match failed to take the display from the menu exactly once");
+        check(NativeBridge.totalSteps==3&&h.presenter132.lastWorld==(mode==RendererSettings.GPU)&&h.rendererMode==mode,
+            "First battlefield used a stale frame or stepped twice");
+        h.activeGame=false;h.page="main";h.ensurePresenter132();h.drawSurface132(16);
+        check(h.presenter132.presents==2&&GpuPresenter132.opens==opens+1&&h.activeHd2Directory.equals(graphics),
+            "Returning to menu recreated the display or changed the installed art");
+        h.closePresenter132();
+      }
+    }
+  }
+
+  static void directMenuUnavailable(){
+    for(boolean failAtPost:new boolean[]{false,true}){
+      RendererOrchestration132Harness h=new RendererOrchestration132Harness();
+      h.activeGame=false;h.page="main";h.setRendererMode(RendererSettings.CPU);
+      h.surfaceCreated(h.holder);h.ensurePresenter132();
+      if(failAtPost){h.legacyCanvas132=new LegacyCanvas132(h.holder.getSurface());h.legacyCanvas132.postFailure=true;}
+      else LegacyCanvas132.openFailure=new IllegalStateException("direct menu fixture");
+      try{h.drawSurface132(0);}finally{LegacyCanvas132.openFailure=null;}
+      check(h.presenter132!=null&&h.framesPresented==0&&h.rendererMode==RendererSettings.CPU&&h.activity.notices==0,
+          "Direct display failure did not switch transparently to EGL");
+      h.ensurePresenter132();h.drawSurface132(0);check(h.framesPresented==1&&h.presenter132.presents==1,"Fallback never posted a ready menu");
+      h.closePresenter132();
+    }
+    RendererOrchestration132Harness h=new RendererOrchestration132Harness();
+    h.activeGame=false;h.page="main";h.surfaceCreated(h.holder);h.ensurePresenter132();
+    h.renderFailure=new IllegalArgumentException("menu draw fixture");
+    try{h.drawSurface132(0);throw new AssertionError("menu draw error swallowed");}
+    catch(IllegalArgumentException ex){check(ex==h.renderFailure&&h.presenter132==null&&h.framesPresented==0,"menu bug mislabeled as display failure");}
+    h.closePresenter132();
+  }
+
+  public static void main(String[]args){new RendererOrchestration132Harness().run();new RendererOrchestration132Harness().lifecycle();new RendererOrchestration132Harness().presentation();new RendererOrchestration132Harness().epochRedraw();new RendererOrchestration132Harness().activationFailure();new RendererOrchestration132Harness().releaseWorld();coldMenuAndMatch();directMenuUnavailable();System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"exactlyOnceStepping\":true,\"workerPreferenceUpdate\":true,\"surfaceContextGating\":true,\"singleFailureNotice\":true,\"surfaceEpochSafety\":true,\"singleAnimationAdvance\":true,\"replacementSurfaceRedraw\":true,\"directMenuAndMatchHandoff\":true,\"ownedCpuCanvas\":true,\"preFrameContextFallback\":true,\"gpuWorldReleaseOnCpu\":true}");}
+}

@@ -1,0 +1,105 @@
+package org.openbw.androidtest;
+import java.util.*;
+
+public class RenderOptions162Test {
+  static int checks;
+  static void check(boolean v,String why){checks++;if(!v)throw new AssertionError(why);}
+  static class Prefs {
+    final Map<String,Boolean> values=new HashMap<>();int writes;
+    boolean getBoolean(String key,boolean fallback){return values.getOrDefault(key,fallback);}
+    Prefs edit(){return this;}Prefs putBoolean(String key,boolean v){values.put(key,v);writes++;return this;}void apply(){}
+  }
+  static class NativeBridge {
+    static final List<Boolean> flags=new ArrayList<>();static int effects,commands;
+    static void setOptimizationTest162(boolean v){flags.add(v);}
+    static void setRemasteredEffects(boolean v){effects++;}
+    static void command(int a,int b,int c,int d,int e){commands++;}
+    static int value(int a,int b){return 0;}
+  }
+  static class NativeArt {static Object PIXELS=new Object();static void setSmoothGraphics(boolean v){}}
+  static class RemasteredArt {static void draw(Canvas c,Object b,float x,float y,Object p){}}
+  static class Canvas {void drawCircle(float a,float b,float d,Paint p){}void drawRect(float a,float b,float d,float e,Paint p){}void drawLine(float a,float b,float d,float e,Paint p){}}
+  static class Paint {enum Style{STROKE,FILL}void setColor(int c){}void setStyle(Style s){}void setStrokeWidth(float w){}}
+  static class RectF {final float left,top,right,bottom;RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}boolean contains(float x,float y){return x>=left&&x<right&&y>=top&&y<bottom;}}
+  static class Control {RectF rect;String label;Runnable action;Control(RectF r,String l,Runnable a){rect=r;label=l;action=a;}}
+  static class Font {void draw(Canvas c,String s,float x,float y,int w,int a,int b,int d){}}
+  static class Hud {Font menuSmall=new Font();Object panel(int w,int h,boolean a,boolean b){return null;}}
+  static class Counter {int resets;void reset(){resets++;}}
+  static class Fps {Counter counter=new Counter();}
+  static class RendererSettings {static int CPU=0,GPU=1;}
+  static class ZoomPolicy113 {static double limit(boolean a,double z){return z;}static double next(double z){return .5;}}
+  static class LinearLayout {}
+  static class AppButton {String label;Runnable action;boolean enabled=true;AppButton(String l,Runnable a){label=l;action=a;}void setEnabled(boolean e){enabled=e;}void click(){if(enabled)action.run();}}
+  static class Surface {
+    /* PREFERENCE_KEY */
+    Prefs prefs;boolean renderTest162,smoothGraphics,enhancedEffects,showFpsOverlay161;
+    final ArrayDeque<Runnable> queue=new ArrayDeque<>();Fps fpsOverlay161=new Fps();String modal="video";int logicalWidth=640;
+    boolean startupTips,orderLines,wide,overCamera,allowZoom=true,showGraphicsSwitch=true,largeGroupIcons;double zoom=1;int fps=60,rendererMode=1;
+    String preparedHd2Directory="test";Hud hud=new Hud();Paint paint=new Paint();Control pressed;String lastLabel="",bodyText="";
+    List<Control> controls=new ArrayList<>();Surface(Prefs p){prefs=p;}
+    void enqueue(Runnable r){queue.add(r);}void drain(){while(!queue.isEmpty())queue.remove().run();}
+    /* SETTINGS_METHODS */
+    void setFpsOverlayEnabled161(boolean v){showFpsOverlay161=v;}
+    void setRendererMode(int v){rendererMode=v;}void setWideMode(int v){}void saveSettings(){}void resizeWorld(){}
+    void uiLine(Canvas c,String label,Font f,float x,float y,int w,int h,int align,int color){lastLabel=label;}
+    void add(RectF r,Runnable a,boolean enabled){if(enabled)controls.add(new Control(r,lastLabel,a));}
+    void queueMenuButton(RectF r,Runnable a,boolean e,String label,boolean n,java.util.function.Consumer<String> draw){draw.accept(label);if(e)controls.add(new Control(r,label,a));}
+    void body(Canvas c,String s,float x,float y,int w,int h){bodyText=s;}
+    void menuButton(Canvas c,String s,float x,float y,int w,int h,Runnable a,boolean e){if(e)controls.add(new Control(new RectF(x,y,x+w,y+h),s,a));}
+    /* CONTROL_METHODS */
+    void page(){
+      Canvas c=new Canvas();controls.clear();boolean sheet=true;float x=(logicalWidth-368)/2f,y=modal.equals("video")?4:32;final float left=x;
+      if(modal.equals("video")){
+        /* VIDEO_BODY */
+      }else if(modal.equals("renderer-test162")){
+        /* TEST_BODY */
+      }
+      /* FOOTER */
+    }
+    /* BACK_METHOD */
+    Control get(String label){for(Control c:controls)if(c.label.equals(label))return c;throw new AssertionError("Missing "+label);}
+    void checkGeometry(){
+      for(Control c:controls){check(c.rect.left>=0&&c.rect.right<=logicalWidth&&c.rect.top>=0&&c.rect.bottom<=480,"Out of bounds "+c.label);
+        for(Control other:controls)if(c!=other)check(!(c.rect.left<other.rect.right&&c.rect.right>other.rect.left&&c.rect.top<other.rect.bottom&&c.rect.bottom>other.rect.top),"Overlap: "+c.label+" / "+other.label);
+      }
+    }
+  }
+  static class NativeSurface extends Surface {NativeSurface(Prefs p){super(p);}}
+  static class Activity {
+    Surface game;Prefs settings;boolean isBusy;int redraws;AppButton test;String explanation;
+    Activity(Prefs p){settings=p;}boolean busy(){return isBusy;}void showHome(){redraws++;}
+    AppButton button(LinearLayout p,String label,Runnable action){return test=new AppButton(label,action);}
+    void text(LinearLayout p,String label,int size,int color){explanation=label;}
+    void options(){LinearLayout panel=new LinearLayout();
+      /* APP_BODY */
+    }
+  }
+  public static void main(String[] args){
+    Prefs prefs=new Prefs();Surface s=new Surface(prefs);NativeBridge.flags.clear();s.loadGraphicsSettings();
+    check(!s.renderTest162&&NativeBridge.flags.equals(Arrays.asList(false)),"Default must be off");
+    int resets=s.fpsOverlay161.counter.resets;
+    s.setRenderTestEnabled162(true);check(prefs.getBoolean(Surface.RENDER_TEST_KEY162,false),"Immediate preference");
+    check(!s.renderTest162&&NativeBridge.flags.size()==1,"JNI mutated outside render queue");s.drain();
+    check(s.renderTest162&&NativeBridge.flags.equals(Arrays.asList(false,true)),"Queued application");check(s.fpsOverlay161.counter.resets==resets+1,"FPS interval not reset");
+    for(int i=0;i<20;i++)s.setRenderTestEnabled162(i%2==0);check(!prefs.getBoolean(Surface.RENDER_TEST_KEY162,true),"Last preference wins before drain");s.drain();
+    check(!s.renderTest162&&!NativeBridge.flags.get(NativeBridge.flags.size()-1),"Last queued choice wins");
+    check(s.fpsOverlay161.counter.resets==resets+21,"Each transition resets FPS");
+    s.setRenderTestEnabled162(true);s.drain();Surface restarted=new Surface(prefs);restarted.loadGraphicsSettings();check(restarted.renderTest162,"Preference lost on restart");
+    for(int width:new int[]{640,853,1040}){
+      s.logicalWidth=width;s.modal="video";s.page();s.checkGeometry();Control test=s.get("Test optimizations");Control fps=s.get("Show FPS");
+      check(test.rect.left>=fps.rect.right,"Video FPS/test buttons overlap");test.action.run();check(s.modal.equals("renderer-test162"),"Test button navigation");
+      s.page();s.checkGeometry();check(s.bodyText.contains("GPU rendering only")&&s.bodyText.contains("resolution is reduced")&&s.bodyText.contains("HUD stay sharp"),"Quality tradeoff unexplained");
+      boolean old=s.renderTest162;s.get("Enable test optimizations").action.run();check(s.renderTest162==old,"Option changes render state immediately");s.drain();check(s.renderTest162!=old,"Test page toggle failed");
+      boolean beforeRapid=s.renderTest162;s.get("Enable test optimizations").action.run();s.get("Enable test optimizations").action.run();
+      check(s.renderTest162==beforeRapid,"Rapid clicks skipped render queue");s.drain();check(s.renderTest162==beforeRapid,"Two rapid clicks did not cancel each other");
+      s.get("Show FPS").action.run();check(s.showFpsOverlay161,"Comparison FPS toggle failed");s.showFpsOverlay161=false;
+      s.get("Previous").action.run();check(s.modal.equals("video"),"Test Previous target");s.modalBack();check(s.modal.equals("options"),"Video Previous target");s.modalBack();check(s.modal.equals("menu"),"Options Previous target");
+    }
+    Prefs ap=new Prefs();Activity a=new Activity(ap);a.options();check(a.test.label.endsWith("Off")&&a.test.enabled,"App default");a.test.click();check(ap.getBoolean(Surface.RENDER_TEST_KEY162,false)&&a.redraws==1,"No-game app preference");
+    check(a.explanation.contains("GPU only")&&a.explanation.contains("resolution")&&a.explanation.contains("HUD sharp"),"App tradeoff unexplained");
+    a.game=new Surface(ap);a.game.loadGraphicsSettings();a.options();check(a.test.label.endsWith("On"),"App reflects persisted setting");a.test.click();check(!ap.getBoolean(Surface.RENDER_TEST_KEY162,true)&&a.game.queue.size()==1,"Running-game app callback");a.game.drain();check(!a.game.renderTest162,"Running-game callback not applied");
+    a.isBusy=true;a.options();check(!a.test.enabled,"Busy button active");int before=ap.writes;a.test.click();check(before==ap.writes,"Busy button mutated preference");
+    check(NativeBridge.commands==0,"Rendering preference issued gameplay command");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+",\"widths\":3,\"simulationCommands\":"+NativeBridge.commands+"}");
+  }
+}

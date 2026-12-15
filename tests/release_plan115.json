@@ -1,0 +1,27 @@
+{
+  "build": 115,
+  "reports": [
+    "validation/ai-stall115.json",
+    "validation/ai-teams115.json",
+    "validation/fog115.json",
+    "validation/save-compatibility115.json",
+    "validation/ai-difficulty115.json",
+    "validation/ums-regression115.json"
+  ],
+  "corpora": [],
+  "validationScope": {
+    "kind": "targeted",
+    "fullCorpusRevalidated": false,
+    "historicalCorpusBuild": 105,
+    "description": "Reported Terran skirmish army stalls and fog-of-war sprite leakage: focused before/after regressions, long native team simulations, actual sprite rendering, genuine delivered114 save migration, protocol/replay version checks and retained CPU-policy/UMS regressions."
+  },
+  "limits": [
+    "Long team scenarios use real native economy, production and combat on generated maps. They do not reproduce the reporter's unavailable exact map, save, device or command history.",
+    "Renderer comparisons use actual original game sprites and native framebuffer output. Physical Android rendering and two-phone radio tests are not claimed.",
+    "Existing schema22 saves retain their state and continue using the corrected AI. Exact future behavior is intentionally different where an old AI bug applied.",
+    "Simulation changes require engine115 replays and updated multiplayer peers (Nearby115/Room83). Earlier StarDroid replay footers are rejected; those recordings require their original app build.",
+    "Campaign, UMS and Original CPU policies retain their authored AI paths. Regression coverage is targeted, not full campaign or community-map playthrough coverage.",
+    "The test111 community collection is unchanged and is not newly playthrough-tested in this cycle.",
+    "Previously documented EUD limits, Windows/DLL execution, arbitrary native callbacks and the skipped Keys Movement/Bounce Ball maps remain outside this cycle."
+  ]
+}

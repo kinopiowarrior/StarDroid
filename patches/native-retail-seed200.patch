@@ -1,0 +1,41 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -34,12 +34,16 @@
+ // initial state (which is what lockstep depends on).
+ template<typename load_data_file_F>
+ void setup_melee_slots(state& st, load_data_file_F&& load_data_file, const mp_slot* slots, size_t n,
+-                       uint32_t* seed_at_setup = nullptr) {
++                       uint32_t* seed_at_setup = nullptr, const uint32_t* retail_seed200 = nullptr) {
+ 	game_load_functions game_load(st);
+ 	game_load.load_map(std::forward<load_data_file_F>(load_data_file), [&]() {
+ 		// The RNG seed as of this exact point is what a replay must record: the replay
+ 		// reader restores it here too, before melee units are placed (which advances it).
+-		if (seed_at_setup) *seed_at_setup = st.lcg_rand_state;
++		if (retail_seed200) {
++            st.lcg_rand_state = *retail_seed200;
++            game_load.setup_info.extended_unit_limits = true;
++        }
++        if (seed_at_setup) *seed_at_setup = st.lcg_rand_state;
+ 		// Melee, NOT "use map settings". The engine derives use_map_settings from these
+ 		// three being zero (bwgame.h), so leaving victory_condition at 0 silently ran the
+ 		// map's own trigger set — which on a melee map shares vision between players and
+--- a/web/wasm_main.cpp
++++ b/web/wasm_main.cpp
+@@ -208,7 +208,7 @@
+ 
+ // Build the game with `n` occupied slots. Every peer must pass an identical slot list (and
+ // the same map) or their initial states differ and lockstep is broken from frame 0.
+-static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr, bool observer159 = false) {
++static void init_game(int width, int height, int my_slot, const mp_slot* slots, size_t n, bool campaign = false, int original_ai_slot = -1, unsigned ai_mask = 0, bool free_for_all = false, bool use_map_settings = false, const int* configured_controllers = nullptr, bool observer159 = false, const uint32_t* retail_seed200 = nullptr) {
+     if(original_ai_slot>=0)ai_mask|=1u<<original_ai_slot;
+ 	g_loader = new loader_t(data_loading::data_files_directory<loader_t>(""));
+ 
+@@ -304,7 +304,7 @@
+ 		a_string low;
+ 		for (char c : fn) low += (char)std::tolower((unsigned char)c);
+ 		if (low.find("scenario.chk") != a_string::npos) g_ui->rep_map = out;
+-	}, slots, n, &rep_seed0);
++	}, slots, n, &rep_seed0, retail_seed200);
+ 	}
+ 
+     // Freeze-protected EUD payloads derive their key from the original MPQ
