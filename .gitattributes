@@ -1,1 +1,2 @@
-distribution/ export-ignore
+docs/archive/distribution export-ignore
+docs/archive/distribution/** export-ignore

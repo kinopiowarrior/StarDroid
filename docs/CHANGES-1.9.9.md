@@ -7,4 +7,4 @@ Retains the Remastered graphics fixes through 1.9.8, the minimum/maximum zoom se
 
 Install over your current app without uninstalling. **Data imported since 1.9 remains valid; no reimport is needed.**
 
-See [validation](../VALIDATION.md) for tested scope and device-testing limits.
+See [validation](archive/VALIDATION.md) for tested scope and device-testing limits.

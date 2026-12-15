@@ -11,4 +11,4 @@ Retains the import fixes from 1.9.9, Remastered graphics fixes, minimum/maximum 
 
 Install the APK over your current app without uninstalling. **Valid data imported since 1.9 remains usable; no reimport is needed.** The developer source ZIP is not game data.
 
-See [validation](../VALIDATION.md) for tested scope and device-testing limits.
+See [validation](archive/VALIDATION.md) for tested scope and device-testing limits.

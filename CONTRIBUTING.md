@@ -1,12 +1,12 @@
 # Contributing to StarDroid
 
-Start with the [build guide](docs/BUILDING.md) and the [validation record](VALIDATION.md).
+Start with the [build guide](docs/BUILDING.md) and the [validation record](docs/archive/VALIDATION.md).
 
 ## Reporting a problem
 
 Open a GitHub issue with:
 
-- Device model, Android version, and the APK release/build. The visible version is 1.0, so an APK checksum is useful when comparing builds.
+- Device model, Android version, StarDroid version and build number.
 - Campaign or custom/multiplayer mode; mission/map name; races, difficulty, teams, and Hero Mode setting.
 - Steps to reproduce, expected behavior, and what happened instead.
 - For multiplayer: which device hosted, number of devices/computers, connection mode, and whether the issue began before or after the match started.
@@ -22,4 +22,4 @@ Engine changes belong in the patch/preparation workflow, with native libraries r
 
 Follow the classic interface's fonts, normal/hover colors, and rounded borders. Check text wrapping, touch targets, overlays, and clipping at more than one interface size. New controls should be usable on touch devices without a mouse or keyboard.
 
-This release stays at **version 1.0**. Coordinate internal version-code, protocol, and save-format changes with the maintainer. See [THIRD_PARTY.md](THIRD_PARTY.md) before adding external code or assets.
+Coordinate internal version-code, protocol, and save-format changes with the maintainer. See [THIRD_PARTY.md](THIRD_PARTY.md) before adding external code or assets.

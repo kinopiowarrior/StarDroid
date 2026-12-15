@@ -4,7 +4,7 @@ Large map packs (10,000 maps / 8 GiB), optional one-larva-per-press morphing,
 five-language UI, and campaign/custom-game transport AI for Dropships,
 Shuttles and upgraded Overlords. Save schema 4 reads older saves and stores
 active airlifts. Nearby multiplayer requires build 78 on all devices.
-See [release notes](docs/RELEASE-1.0.8.md) and [validation](VALIDATION.md).
+See [release notes](../RELEASE-1.0.8.md) and [validation](VALIDATION.md).
 
 # 1.0.7 · build 77
 
@@ -12,7 +12,7 @@ Campaign object pickup, protected mission speech, original larvae selection,
 widescreen over the camera cutout, Russian data/text decoding and five interface
 languages. Keeps the encrypted StarDat fonts, clean menus and Credits diagnostics.
 Both native ABIs rebuilt; multiplayer build 77 required. See
-[release notes](docs/RELEASE-1.0.7.md) and [validation](VALIDATION.md).
+[release notes](../RELEASE-1.0.7.md) and [validation](VALIDATION.md).
 
 # OpenBW Android 0.61
 
@@ -26,7 +26,7 @@ and defaults to On. Allow zoom out also defaults to On; saved preferences remain
 Install **OpenBW-Android-0.61.apk** over the existing app without uninstalling.
 The native engine and multiplayer protocol are unchanged from 0.59/0.60.
 
-See [0.61 changes](docs/FIXES-0.61.md) and [validation](VALIDATION.md).
+See [0.61 changes](../FIXES-0.61.md) and [validation](VALIDATION.md).
 Physical-device testing remains pending.
 
 # Historical revision: 0.60
@@ -40,7 +40,7 @@ Install **OpenBW-Android-0.60.apk** over the current app without uninstalling.
 Imports, preferences and saves are retained. This interface update uses the same
 native engine and multiplayer protocol as 0.59; those two versions can connect.
 
-See [0.60 changes](docs/FIXES-0.60.md) and [validation](VALIDATION.md).
+See [0.60 changes](../FIXES-0.60.md) and [validation](VALIDATION.md).
 Automated checks pass; physical-device touch testing remains pending.
 
 # Historical revision: 0.59
@@ -54,7 +54,7 @@ Install **OpenBW-Android-0.59.apk** over the current app on **all devices**.
 Do not uninstall. Existing imports, preferences and saves are retained.
 Older multiplayer builds are rejected before map transfer.
 
-See [0.59 changes](docs/FIXES-0.59.md) and [validation](VALIDATION.md).
+See [0.59 changes](../FIXES-0.59.md) and [validation](VALIDATION.md).
 Level 3 Zerg air attack/armor requires a Hive, and can be researched at either
 an ordinary Spire or a Greater Spire. This original rule is unchanged.
 
@@ -69,8 +69,8 @@ Install **OpenBW-Android-0.58.apk** over the current app on **all devices**.
 Do not uninstall. Imports, preferences and saves are retained. Older multiplayer
 simulation versions are rejected before map transfer.
 
-See [0.58 changes](docs/FIXES-0.58.md), [validation](VALIDATION.md) and the
-[Hero Mode roster and costs](docs/campaign-heroes.json). Choose Teams under Game
+See [0.58 changes](../FIXES-0.58.md), [validation](VALIDATION.md) and the
+[Hero Mode roster and costs](../campaign-heroes.json). Choose Teams under Game
 Type and tap T1–T8 beside slots to assign allies. Hero Mode is above the map name.
 Campaign build orders and hero statistics are unchanged. Physical-device input,
 listening and radio checks remain pending.
@@ -80,7 +80,7 @@ listening and radio checks remain pending.
 Added unpowered building feedback, attached-add-on requirements, selection sound
 debouncing, a Pylon icon and ToadWarrior's credit. The powered-tech prerequisite
 rule from this version is reverted to retail behavior in 0.58.
-See [0.57 changes](docs/FIXES-0.57.md).
+See [0.57 changes](../FIXES-0.57.md).
 
 # Historical revision: 0.56
 
@@ -100,8 +100,8 @@ Install **OpenBW-Android-0.56.apk** over the existing app on **all devices**.
 Do not uninstall. Imports, preferences and saves are preserved. Older multiplayer
 simulation versions are rejected before map transfer.
 
-See [0.56 changes](docs/FIXES-0.56.md), [validation](VALIDATION.md) and
-[campaign hero comparison data](docs/campaign-heroes.json). Hero prices are
+See [0.56 changes](../FIXES-0.56.md), [validation](VALIDATION.md) and
+[campaign hero comparison data](../campaign-heroes.json). Hero prices are
 proposals only. Physical-device installation, radio, touch and listening checks
 remain pending.
 
@@ -119,7 +119,7 @@ races in the lobby. Tap a player and then a destination slot to move them.
 Install **OpenBW-Android-0.55.apk** over the existing app on **all devices**.
 Do not uninstall. Existing imports, preferences and saves are preserved.
 
-See [0.55 changes and setup](docs/FIXES-0.55.md) and [validation](VALIDATION.md).
+See [0.55 changes and setup](../FIXES-0.55.md) and [validation](VALIDATION.md).
 Automated checks pass; physical-device installation, radio and keyboard testing
 remain pending. Actual simultaneous connections depend on device radio support.
 
@@ -136,7 +136,7 @@ matches; **Multiplayer → Load Saved Game** hosts a saved match for later play.
 Bluetooth and Wi-Fi Direct work without Google Play services or internet access.
 Existing imports, settings and single-player saves are preserved.
 
-See [0.54 changes and setup](docs/FIXES-0.54.md). Automated native, protocol,
+See [0.54 changes and setup](../FIXES-0.54.md). Automated native, protocol,
 pacing and menu-rendering checks pass; physical-phone confirmation is pending.
 
 # Historical revision: 0.53
@@ -153,7 +153,7 @@ if desired. Existing imports, settings and saves are kept.
 
 Automated transport, permission, map, pacing and package checks pass. Physical
 phone discovery, pairing, radio handover and performance remain unverified.
-See [0.53 changes and setup](docs/FIXES-0.53.md).
+See [0.53 changes and setup](../FIXES-0.53.md).
 
 # Historical revision: 0.52
 
@@ -165,7 +165,7 @@ for the reproduced timing bug. Game speed and input buffering stay unchanged.
 Install over the existing app on both phones. Network diagnostics now include
 frame spacing and pacing recovery, and the diagnostic heading shows the actual
 build version. The reproduced host bursts disappear in automated tests;
-physical-phone confirmation remains pending. See [0.52 fixes and validation](docs/FIXES-0.52.md).
+physical-phone confirmation remains pending. See [0.52 fixes and validation](../FIXES-0.52.md).
 
 # Historical revision: 0.51
 
@@ -178,7 +178,7 @@ Install over the existing app on both phones. During a multiplayer match, open
 **Game Menu → Options → Network** for the optional overlay and detailed timing
 report. Automated synchronization, latency, transport and package checks pass;
 physical two-phone performance remains untested. See [0.51 changes and measured
-test results](docs/FIXES-0.51.md).
+test results](../FIXES-0.51.md).
 
 # Historical revision: 0.50
 
@@ -188,7 +188,7 @@ app with Precise location enabled, and allow Nearby devices. Existing imports,
 saves and settings stay in place. No background location permission is requested.
 
 Permission and protocol regression tests pass. Physical two-phone testing is
-still pending. See [0.50 changes](docs/FIXES-0.50.md).
+still pending. See [0.50 changes](../FIXES-0.50.md).
 
 # Historical revision: 0.49
 
@@ -199,7 +199,7 @@ allow Nearby permissions and confirm matching pairing codes.
 
 Game speed remains Fastest. This build restores the Google networking backend;
 it does not claim a frame-rate or latency improvement. Physical two-phone
-radio and installation testing remain pending. See [0.49 changes](docs/FIXES-0.49.md).
+radio and installation testing remain pending. See [0.49 changes](../FIXES-0.49.md).
 
 # Historical revision: 0.47
 
@@ -215,7 +215,7 @@ and AI slots are not included in this first two-player build.
 
 Desktop synchronization and protocol checks passed. Physical two-phone radio
 and Android interaction testing remain pending.
-See [0.47 changes and build instructions](docs/FIXES-0.47.md) and
+See [0.47 changes and build instructions](../FIXES-0.47.md) and
 [validation scope](VALIDATION.md).
 
 # Historical revision: 0.46
@@ -223,7 +223,7 @@ See [0.47 changes and build instructions](docs/FIXES-0.47.md) and
 Polished original-art victory/defeat score screens with corrected text and
 slide-in/out transitions. Custom Game also slides in/out and applies the selected
 StarCraft/Brood War rules to both players and the AI. Includes an original Wraith
-wireframe launcher icon. See [0.46 changes](docs/FIXES-0.46.md) and
+wireframe launcher icon. See [0.46 changes](../FIXES-0.46.md) and
 [validation scope](VALIDATION.md).
 
 Install over the existing app to keep imports and saves. Local multiplayer is
@@ -233,7 +233,7 @@ feasible but is not included; the change notes describe the remaining work.
 
 Zerg is available as a skirmish opponent using the original Brood War AI scripts.
 Easy, Medium and Hard apply to all three computer races, including Terran.
-See [the 0.45 changes](docs/FIXES-0.45.md) and the current validation record below.
+See [the 0.45 changes](../FIXES-0.45.md) and the current validation record below.
 
 # OpenBW Android 0.44
 
@@ -248,7 +248,7 @@ its original restrictions: Queens allowed, offensive air and transports disabled
 
 Install over the existing app to retain imports and compatible saves. Both
 ARM64 and x86_64 are included, with the same package ID and update certificate.
-See [0.44 changes](docs/FIXES-0.44.md) and [validation scope](VALIDATION.md).
+See [0.44 changes](../FIXES-0.44.md) and [validation scope](VALIDATION.md).
 
 # Historical revision: 0.43
 
@@ -264,7 +264,7 @@ old external Zerg-bot skirmish saves are rejected with a clear message before
 replacing the running game.
 
 Install over the existing app to preserve imports and compatible saves.
-See [0.43 changes](docs/FIXES-0.43.md) and [validation scope](VALIDATION.md).
+See [0.43 changes](../FIXES-0.43.md) and [validation scope](VALIDATION.md).
 
 # Historical revision: 0.42
 
@@ -272,7 +272,7 @@ Fixes cloaked-enemy visibility, initial mission fog snapshots, group Carrier/Rea
 
 Adds the original title screen, target/placement feedback, resource icons in tooltips, a cleaner skirmish layout and persistent interface-size controls. Terran skirmish AI expands its economy and trains advanced and support units with normal resources.
 
-See [0.42 changes](docs/FIXES-0.42.md) and [validation scope](VALIDATION.md). This build keeps the existing package ID, signing key and save format.
+See [0.42 changes](../FIXES-0.42.md) and [validation scope](VALIDATION.md). This build keeps the existing package ID, signing key and save format.
 
 # Historical revision: 0.41
 
@@ -290,7 +290,7 @@ Medium and Hard campaign scripts, with Hard selected for a new game. Its manager
 reserves add-on space and keeps training from interrupting add-on construction.
 
 Install this APK over the existing app to retain imports and saves. Start a new
-Terran match to select another difficulty. See [0.41 changes](docs/FIXES-0.41.md)
+Terran match to select another difficulty. See [0.41 changes](../FIXES-0.41.md)
 and [validation](VALIDATION.md) for the checks and remaining limits.
 
 # Historical revision: 0.40
@@ -303,7 +303,7 @@ button sits above the selection cursor and follows its chosen side.
 
 Custom Game now offers a first **Terran Easy** opponent using the original
 Brood War campaign Easy AI script. Tap the computer's race to switch between
-Terran and the existing Zerg opponent. See [0.40 changes](docs/FIXES-0.40.md)
+Terran and the existing Zerg opponent. See [0.40 changes](../FIXES-0.40.md)
 for controls, checks, AI scope and remaining limits.
 
 Install over the existing app to keep imports and saves. Restart Emperor's
@@ -322,7 +322,7 @@ selection, tap to recall, and double tap to center the camera. Groups are saved
 with the game. Existing custom cursor-side choices are preserved.
 
 Install over the existing app to keep imports and saves. See
-[0.39 fixes and validation](docs/FIXES-0.39.md) for checks and remaining limits.
+[0.39 fixes and validation](../FIXES-0.39.md) for checks and remaining limits.
 
 # Historical revision: 0.38
 
@@ -336,7 +336,7 @@ reach their original victory triggers in assisted diagnostic checks. These are
 not unassisted human playthroughs.
 
 Install over the existing app to preserve imports and saves. Use a fresh mission
-when checking corrected opening sequences. See [the 0.38 notes](docs/FIXES-0.38.md)
+when checking corrected opening sequences. See [the 0.38 notes](../FIXES-0.38.md)
 and VALIDATION.md for test results and remaining limits.
 
 # Historical revision: 0.37
@@ -346,7 +346,7 @@ cleanup, and scripted unit-removal crashes. Adds resource-error feedback,
 configurable touch controls, larger green mission text, and local base defense.
 
 Install over the existing app to preserve imports and saves. Restart Eye of the
-Storm to get its corrected opening base. See [the 0.37 notes](docs/FIXES-0.37.md)
+Storm to get its corrected opening base. See [the 0.37 notes](../FIXES-0.37.md)
 and VALIDATION.md for exact changes, test assistance and remaining limits.
 
 # Historical revision: 0.36
@@ -358,7 +358,7 @@ Patriot's Blood entrance alliances, and doors that could not close/reopen.
 
 Install over the existing app to preserve imports and saves. The 0.35 sparse
 map save fix and Duran's bottom-left Cloak/bottom-centre Lockdown are retained.
-See [the 0.36 notes](docs/FIXES-0.36.md) for fixes and the limits of these tests.
+See [the 0.36 notes](../FIXES-0.36.md) for fixes and the limits of these tests.
 
 # Historical revision: 0.35
 
@@ -366,7 +366,7 @@ Save/load now accepts sparse mission archives and every catalogued campaign ID.
 Samir Duran and Infested Duran use bottom-left Cloak/Decloak and bottom-centre
 Lockdown. Install this signed APK over the existing app to keep imports and saves.
 
-See [the 0.35 notes](docs/FIXES-0.35.md) for the save-format compatibility and the
+See [the 0.35 notes](../FIXES-0.35.md) for the save-format compatibility and the
 64-map audit, including limits on full playthrough verification.
 
 # OpenBW Android 0.34 — Save/load and Zerg morph sounds

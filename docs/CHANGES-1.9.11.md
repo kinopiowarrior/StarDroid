@@ -8,4 +8,4 @@ The tested Poker Defense maps use protected MPQ layouts that the game engine can
 
 Install the APK over your current app without uninstalling, and use the same release on every multiplayer device. **Valid game data imported since 1.9 remains usable; no reimport is needed.** All normal-build fixes through 1.9.10 remain included.
 
-See [validation](../VALIDATION.md) for tested scope and device-testing limits.
+See [validation](archive/VALIDATION.md) for tested scope and device-testing limits.

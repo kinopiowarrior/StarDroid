@@ -8,4 +8,4 @@ Includes all fixes and player statistics from 1.9.5.
 
 Install over your current app without uninstalling. **Data imported since 1.9 remains valid; no reimport is needed.**
 
-See [validation](../VALIDATION.md) for tested scope and device-testing limits.
+See [validation](archive/VALIDATION.md) for tested scope and device-testing limits.

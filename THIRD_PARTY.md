@@ -15,4 +15,4 @@ StarDroid is an unofficial Android adaptation. StarCraft and Brood War are Blizz
 
 The pinned OpenBW archive does not contain a top-level engine license file. This repository does not assign a new license to that upstream code or claim that one blanket license covers every component. Existing notices and their scope are preserved. Upstream's license discussion is tracked in [OpenBW/openbw issue 17](https://github.com/OpenBW/openbw/issues/17).
 
-See [REFERENCES.md](REFERENCES.md) for historical implementation references. References are not included game assets. See [docs/BUILDING.md](docs/BUILDING.md) for rebuilding the native app and replacing the decoder library.
+See [REFERENCES.md](docs/archive/REFERENCES.md) for historical implementation references. References are not included game assets. See [docs/BUILDING.md](docs/BUILDING.md) for rebuilding the native app and replacing the decoder library.

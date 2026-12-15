@@ -68,4 +68,4 @@ orders table and affected image match the English originals byte for byte.
 These are bounded host tests, not full campaign playthroughs. Physical Android
 touch/audio/camera-cutout testing remains pending. The Russian BroodWar campaign
 archive did not transfer, so its campaign content has not been verified. Russian
-BrooDat core data was tested. See [validation](../VALIDATION.md) for reports.
+BrooDat core data was tested. See [validation](archive/VALIDATION.md) for reports.

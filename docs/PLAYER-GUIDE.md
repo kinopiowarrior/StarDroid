@@ -18,7 +18,7 @@ If the patch line says **Developer test data — import StarCraft game files**, 
 
 Importing copies content into the selected app storage. Keep the original archives elsewhere: uninstalling StarDroid or clearing Android app data removes local imports, settings, statistics and saves, including app-specific SD-card files. Android backup is disabled for this app. Update by installing the matching signed APK over the existing app.
 
-Use **Import** in the custom-game or host map selector for `.scm`, `.scx`, ZIP and RAR map collections. Campaign bundles belong in **Import game files**. The replay browser also accepts `.rep` files, ZIPs and RARs. Select every part together for a split RAR. See [archive import instructions](IMPORTING-ARCHIVES.md). The included community map is **Weave**; additional game maps are not bundled.
+Use **Import** in the custom-game or host map selector for `.scm`, `.scx`, ZIP and RAR map collections. Campaign bundles belong in **Import game files**. The replay browser also accepts `.rep` files, ZIPs and RARs. Select every part together for a split RAR. See [large map pack limits](#large-map-packs). The included community map is **Weave**; additional game maps are not bundled.
 
 ## Battlefield audio and warnings
 
@@ -237,7 +237,7 @@ Heroes still require their relevant technology. Infested Duran needs a Lair or H
 | Wi-Fi Direct connection fails | Retry with Bluetooth-only mode on the devices. |
 | APK update rejected | Check architecture and signing identity. Avoid uninstalling while troubleshooting if you need saved data. |
 
-For unresolved problems, [report a bug](../../../issues/new/choose) with the device, Android version, release build, map or mission, settings, and steps. Do not attach MPQs or installation archives.
+For unresolved problems, [report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) with the device, Android version, release build, map or mission, settings, and steps. Do not attach MPQs or installation archives.
 
 ## Reporting an unexpected close
 

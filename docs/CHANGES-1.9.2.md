@@ -16,4 +16,4 @@ Hold a control-group button for half a second to replace it with your current se
 
 Install over the current app without uninstalling. Existing imports, maps, profiles, progress, saves and replays are retained. **Data imported since 1.9 does not need to be imported again.** Local Bluetooth/Wi-Fi Direct multiplayer remains available.
 
-Only Weave is bundled. Owned StarCraft game data and other maps must be imported separately. See [validation](../VALIDATION.md) for tested scope and device-testing limits.
+Only Weave is bundled. Owned StarCraft game data and other maps must be imported separately. See [validation](archive/VALIDATION.md) for tested scope and device-testing limits.

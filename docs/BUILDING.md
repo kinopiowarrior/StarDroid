@@ -2,7 +2,15 @@
 
 [Back to the project](../README.md)
 
-## Supported build environment
+## Build the latest release
+
+Download the **developer source ZIP** from the [latest release](https://github.com/kinopiowarrior/StarDroid/releases/latest). Extract it and follow the versioned build instructions in its top folder. For 1.9.78, use [StarDroid-1.9.78-source.zip](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-source.zip) and open `BUILD-1.9.78.txt`.
+
+## Build the repository checkout
+
+The Android project on `main` targets **1.1.1 (build 88)**. The instructions below cover that checkout. [Archived build notes and reports](archive/README.md) cover earlier releases.
+
+### Supported build environment
 
 The supplied scripts target **x86-64 Linux**. Windows users can use an x86-64 Linux environment such as WSL2; native Windows and macOS builds are not covered by these scripts.
 
@@ -16,7 +24,7 @@ Install these prerequisites:
 
 The pinned toolchain is Android platform 35, Build Tools 35.0.0, NDK r27d, Gradle 8.9, and Android Gradle Plugin 8.7.3. Downloaded tool archives are checksum-checked by the build scripts. Review the Android SDK/NDK terms when using those tools.
 
-## Build the APK
+### Build the APK
 
 From the repository root:
 
@@ -31,11 +39,11 @@ Outputs:
 - `dist/StarDroid-1.1.1.apk`
 - `dist/SHA256SUMS.txt`
 
-The current source version is **1.1.1**, with Android version code **88**. The checked-in ARM64 and x86-64 native libraries match the current engine source and retain build 86/87 gameplay fixes. See `validation/release111.json` and [release verification](QA-1.1.1.md). The application ID remains `org.openbw.androidtest` for compatibility with existing installations and JNI bindings. The installed app name is **StarDroid**.
+The checked-in ARM64 and x86-64 native libraries match the current engine source and retain build 86/87 gameplay fixes. See `validation/release111.json` and [release verification](QA-1.1.1.md). The application ID remains `org.openbw.androidtest` for compatibility with existing installations and JNI bindings. The installed app name is **StarDroid**.
 
 Use `STARDROID_ANDROID_TOOLS` to select a tool-cache directory. The historical `OPENBW_ANDROID_TOOLS` variable is still accepted. The default is `.tools/` in the repository. The helper writes a local `local.properties` pointing Gradle at the staged SDK.
 
-## Signing
+### Signing
 
 A checkout does **not** include the distributed APK's signing key. With no signing variables set, the release build uses Android's local development signing configuration so contributors can install their own build.
 
@@ -53,7 +61,7 @@ All four required variables must be supplied together. Supply credentials locall
 
 Android only permits in-place updates with the same application ID and signing identity. A contributor's development-signed APK cannot update the distributed APK. Use a separate test device/emulator when preserving an existing installation's imports and saves matters. Published updates retain the project's established release signing identity.
 
-## Faster rebuilds
+### Faster rebuilds
 
 After the initial toolchain setup, reuse the supplied/current native libraries when only Java, Android resources, or documentation changed:
 
@@ -74,7 +82,7 @@ python3 scripts/build_nearby.py --skip-engine --lint
 
 Run `prepare_native.py` once before building both ABIs. The generated `native-engine/` tree is disposable; change the patch sources instead of editing that tree alone. libsmacker is rebuilt as a separate shared library, so it can be modified and replaced along with a rebuilt app.
 
-## Tests and validation
+### Tests and validation
 
 `tests/` contains focused Java and native harnesses. Many historic runners require local classic MPQs, extracted fixtures, or previously built helper programs; they are not a single self-contained test suite. Those game-data fixtures are intentionally not distributed.
 
@@ -130,11 +138,11 @@ an existing build 69 APK after assembly:
 python3 tests/check_scroll70_package.py /path/to/build-69.apk
 ```
 
-Read the runner and its prerequisites before running a data-dependent harness. Reports in `validation/`, `NATIVE-BUILD.json`, and [VALIDATION.md](../VALIDATION.md) record the inputs and scope of the development checks. Historical reports describe their original build, not an assertion that every old runner runs on a clean machine.
+Read the runner and its prerequisites before running a data-dependent harness. The [validation reports](../validation/), [1.0.8 native build record](archive/NATIVE-BUILD.json) and [validation notes](archive/VALIDATION.md) describe the inputs and scope of each historical check.
 
 For a change, run checks relevant to that change and test on a real device where needed. Multiplayer needs checks on more than one physical device. Do not commit imported MPQs, extracted original artwork/audio, keystores, or local build outputs.
 
-## Source layout
+### Source layout
 
 | Path | Purpose |
 | --- | --- |
@@ -150,7 +158,7 @@ For a change, run checks relevant to that change and test on a real device where
 
 The pinned engine revision and archive hash are in [UPSTREAM.json](../UPSTREAM.json). Third-party attribution is in [THIRD_PARTY.md](../THIRD_PARTY.md).
 
-## Earlier regression checks
+### Earlier regression checks
 
 Build 77 introduced `patches/native-polish77.patch`; build 78 applied
 `native-polish78.patch` after it. The current stack also includes the campaign,
@@ -160,7 +168,7 @@ Nearby simulation version 87 rejects incompatible older builds. UI strings are i
 `app/src/main/assets/native/ui-languages.tsv` file. Imported game strings use
 Windows-1251 for the detected Russian installation and Windows-1252 otherwise.
 
-See [VALIDATION.md](../VALIDATION.md) for actual results and limitations. With your
+See [VALIDATION.md](archive/VALIDATION.md) for actual results and limitations. With your
 own game archives, run:
 
 ```sh
@@ -182,7 +190,7 @@ The tests use external game files only; never add their extracted output to a
 source or APK package. Language preview images use a desktop Canvas shim and
 omit animated menu layers. They are not Android screenshots.
 
-## Build 78 regression checks
+### Build 78 regression checks
 
 `tests/Maps78Test.java` exercises the production disk importer with 2,501 distinct
 map scenarios, reimport deduplication, progress and rejection/cleanup limits.
