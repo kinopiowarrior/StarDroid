@@ -4,7 +4,7 @@
 
 Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graphics.
 
-**[Download the latest APK](https://github.com/kinopiowarrior/StarDroid/releases/latest)** · [Release notes](docs/CHANGES-1.9.79.md) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
+**[Download 1.9.79 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.79/StarDroid-1.9.79.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.79) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
 
 Android 8.0+ · ARM64 and x86-64 · Build 260 · Requires your own StarCraft files
 
@@ -47,7 +47,7 @@ For a first install, open **App Options → Import game files** and choose your 
 
 ## Source and support
 
-[Source and SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[1.9.79 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.79/StarDroid-1.9.79-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.79/StarDroid-1.9.79-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
 [Build from source](docs/BUILDING.md) using this repository. Game data is supplied separately.
 
