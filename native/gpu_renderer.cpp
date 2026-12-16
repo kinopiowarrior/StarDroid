@@ -251,7 +251,8 @@ std::string heat_sprite_shader165(bool field) {
  vec2 displaced=vec2(p)+vec2(cos(noise.r/255.*3.14+time*.5)*1.9,sin(noise.g/255.*3.14+time*.5)*.5);
  float distortion=min(amount,waterSample164(auxiliaryTex,displaced,false).r/255.);
  vec3 shifted=waterSample164(diffuseTex,displaced,false).rgb;
- distortion*=shifted.r<=51.?0.:min(shifted.r*2.4/255.,1.);
+ // Match TerrainWater::apply at fractional mask boundaries.
+ distortion*=clamp(shifted.r-51.,0.,1.)*min(shifted.r*2.4/255.,1.);
  vec3 value=src.rgb+(shifted-src.rgb)*distortion;
 )GLSL");
   return source;

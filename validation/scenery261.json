@@ -1,0 +1,457 @@
+{
+  "version": "1.9.80",
+  "versionCode": 261,
+  "previousCommit": "4c073ef3cc90aa1d9332acb9eeef8cdbe90f391b",
+  "apkSha256": "8a6e9ac23749a772153d5c47574303bf2f41b5fa3c4b01303b2b3396d72ece6f",
+  "passed": true,
+  "summary": {
+    "tilesets": 8,
+    "styles": 3,
+    "renderers": 2,
+    "combinations": 48,
+    "stockMegatiles": 27255,
+    "overlayPlacements": 321,
+    "distinctOverlayImages": 201,
+    "additionalBoundaryCopies": 16,
+    "maskStatesPerTile": 4,
+    "stockTileStateSamples": 654120,
+    "fullMatrixCaptures": 46956,
+    "styleSwitchChecks": 160,
+    "heatComparisonPairs": 42840
+  },
+  "results": [
+    {
+      "name": "Badlands",
+      "placements": 58,
+      "switchChecks": 20,
+      "tiles": 3534,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1300,
+          "terrainPagePairs": 180,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "7734472105796465995",
+          "partialRevealPairs": 481,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1300,
+          "terrainPagePairs": 180,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "1830362851103169081",
+          "partialRevealPairs": 481,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "eac2f237d7a76798519334f50b7d54fef64afd0b72d750ba96038dc0eefbee6b"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1300,
+          "terrainPagePairs": 180,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "5947624510898166638",
+          "partialRevealPairs": 481,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "658994f173a96f5a0b5915b597c0ad47f57c85fffebbf9b89ca98c28d3fa82f3"
+        }
+      }
+    },
+    {
+      "name": "Space Platform",
+      "placements": 57,
+      "switchChecks": 20,
+      "tiles": 2978,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1252,
+          "terrainPagePairs": 152,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "1951415593654629971",
+          "partialRevealPairs": 472,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1252,
+          "terrainPagePairs": 152,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "11458428858554462227",
+          "partialRevealPairs": 472,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "eeb0077a1b66b010afd1f13df7374d0fec699650c6ea5cd3c561cc08e696b6ab"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1252,
+          "terrainPagePairs": 152,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "2583369607168869555",
+          "partialRevealPairs": 472,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "35f8161cef999370c1b7b6cc563799a15df3d6d9bbd60edc24f3aca795905447"
+        }
+      }
+    },
+    {
+      "name": "Installation",
+      "placements": 8,
+      "switchChecks": 20,
+      "tiles": 1347,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 274,
+          "terrainPagePairs": 68,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "16111279884004175067",
+          "partialRevealPairs": 74,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 274,
+          "terrainPagePairs": 68,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "14036108678272348840",
+          "partialRevealPairs": 74,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "5e6d53adf74fad843536302ae229862573106063b94b10f317af2f77976c6006"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 274,
+          "terrainPagePairs": 68,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "989271889879823366",
+          "partialRevealPairs": 74,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "f20f268181586596bce5cb3c53aa416e42a40f0d2f0371a2c43f1a79da6259d2"
+        }
+      }
+    },
+    {
+      "name": "Ashworld",
+      "placements": 29,
+      "switchChecks": 20,
+      "tiles": 2260,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 786,
+          "terrainPagePairs": 116,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "4871104430812927367",
+          "partialRevealPairs": 279,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 786,
+          "terrainPagePairs": 116,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "7540889296878931440",
+          "partialRevealPairs": 279,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "dd40c7e34bf09d7dc31b0db279f2f679ab6a7042c77bcd49ddd5dcad22cd0237"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 786,
+          "terrainPagePairs": 116,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "17480623279908576495",
+          "partialRevealPairs": 279,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "2d717bfe1bfba8bd53e710b2ad0edc08396f1bea9db3c156918cbafd9fdc69c2"
+        }
+      }
+    },
+    {
+      "name": "Jungle",
+      "placements": 53,
+      "switchChecks": 20,
+      "tiles": 3838,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1214,
+          "terrainPagePairs": 192,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "15841766428965078938",
+          "partialRevealPairs": 437,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1214,
+          "terrainPagePairs": 192,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "16910139851337962886",
+          "partialRevealPairs": 437,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "6ce8685d8077fce88ee915a1918abe414679efa23446ee8d8742c50223d8cc28"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1214,
+          "terrainPagePairs": 192,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "6794993706739278869",
+          "partialRevealPairs": 437,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "b39bdd1ebd70f19117d61693431230b87e2c2ca9ce1d543bb7dc4886d5899eb7"
+        }
+      }
+    },
+    {
+      "name": "Desert",
+      "placements": 49,
+      "switchChecks": 20,
+      "tiles": 4669,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1182,
+          "terrainPagePairs": 236,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "17602291859966540916",
+          "partialRevealPairs": 403,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1182,
+          "terrainPagePairs": 236,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "7596388527152304117",
+          "partialRevealPairs": 403,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "eae464386dcb384546756f141a4bb1195956cbaa96632dcfaa396b202d790dad"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1182,
+          "terrainPagePairs": 236,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "3361397109333372506",
+          "partialRevealPairs": 403,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "bccbd339f14c48d6a2a15361929b4d0cd21c4e52d8f3705c414e3037d516c0cb"
+        }
+      }
+    },
+    {
+      "name": "Ice",
+      "placements": 45,
+      "switchChecks": 20,
+      "tiles": 4095,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1126,
+          "terrainPagePairs": 208,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "7178008869257788783",
+          "partialRevealPairs": 390,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1126,
+          "terrainPagePairs": 208,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "11011978629770638047",
+          "partialRevealPairs": 390,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "650d05587e89121985527505cb1ce843a05ce73d37a59b04ed5ad8e45f85e4db"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 1126,
+          "terrainPagePairs": 208,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "4406369014965706789",
+          "partialRevealPairs": 390,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "f2828f7e329d1bcfc6a4b29b702f92016b3d0b3818322e8da16700de410627f5"
+        }
+      }
+    },
+    {
+      "name": "Twilight",
+      "placements": 22,
+      "switchChecks": 20,
+      "tiles": 4534,
+      "styles": {
+        "classic": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 692,
+          "terrainPagePairs": 228,
+          "terrainPeakChannelDifference": 0,
+          "terrainSignature": "6364154220949948030",
+          "partialRevealPairs": 189,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0
+        },
+        "remastered": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 692,
+          "terrainPagePairs": 228,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "16846869710356244155",
+          "partialRevealPairs": 189,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "accf8e4f89bbebbf8a65b1841398b8231220832b82dc400d1325a025a3fbded1"
+        },
+        "carbot": {
+          "cpu": "pass",
+          "gles": "pass",
+          "capturesPerRenderer": 692,
+          "terrainPagePairs": 228,
+          "terrainPeakChannelDifference": 1,
+          "terrainSignature": "5256461849248011785",
+          "partialRevealPairs": 189,
+          "bottomSpriteListed": true,
+          "hiddenUnitPixels": 0,
+          "tileFileSha256": "fdd83767b38c3432ce7f19306fb4b5b363159592aa06d600f12f1cce9f561b83"
+        }
+      }
+    }
+  ],
+  "environment": {
+    "host": "Linux x86-64",
+    "gpu": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "graphicsApi": "OpenGL ES",
+    "classic": "1.16.1",
+    "hd": "1.23.10.13515",
+    "art": "Original game files supplied separately at runtime. HD views contain the relevant terrain, effects and scenery assets.",
+    "physicalAndroidTest": false
+  },
+  "comparisons": {
+    "initial": {
+      "bottomRowMissing": 48,
+      "panningDifferences": 192,
+      "heatPeakChannelDelta": 8
+    },
+    "cpuAndGpu": {
+      "tolerancePerRGBChannel": 1,
+      "overTolerance": 0,
+      "fullDarknessExact": true,
+      "maskStates": [
+        "visible",
+        "remembered",
+        "partial reveal",
+        "unexplored"
+      ],
+      "cameraDirections": 4,
+      "cameraOffsets": 2,
+      "classicBaseDuplicates": 22
+    },
+    "ashworld": {
+      "heatTiles": 714,
+      "animationPhases": 30,
+      "styles": [
+        "remastered",
+        "carbot"
+      ],
+      "maxChannelDelta": 1
+    },
+    "countdown": {
+      "styles": [
+        "classic",
+        "remastered",
+        "carbot"
+      ],
+      "renderers": [
+        "CPU",
+        "GLES"
+      ],
+      "views": 2,
+      "neighboringGroundDifferences": 0
+    },
+    "fog115": {
+      "build": 115,
+      "passed": true,
+      "baseline": false,
+      "checks": 1506,
+      "afterimagesObserved": 175,
+      "leakedFrames": 0,
+      "leakedPixels": 0,
+      "visibleTransitionFrames": 45,
+      "hiddenTransitionFrames": 155
+    },
+    "pc1161": {
+      "footprints": 3210,
+      "placementDecisions": 25680,
+      "otherRectangles": 976,
+      "otherDecisions": 7808,
+      "classifiedSpriteIds": 517,
+      "differences": 0,
+      "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46"
+    }
+  },
+  "sourceSha256": {
+    "scripts/prepare_native.py": "5eb959b411dfab579aef7b49f0e1af26e0869e4da10ecf9cced60fad1fca1573",
+    "patches/native-terrain-edges261.patch": "a3d761732c46c9cfe2689515574052964c0619b05d9fd3c68cadda8471133ebc",
+    "native/gpu_renderer.cpp": "8789e58c5a8422a4bab18f1a1330747a91ca25fca85a654fa59d43c0a70e05d3",
+    "native/remastered/terrain.h": "f6c83c054d9257fa3c80a6122ad433471945a9efd3d548bac78a32616766e844",
+    "tests/compare_scenery261.py": "d3679f7f70552b102493171a0caa86ab8e6b987e1898bb99136fa83860024b94",
+    "tests/run_scenery261.py": "61ca693d66e40624ec636de3aab182e3f66f2190e41f4963aabd1a5522806828",
+    "tests/scenery261.h": "85387348691629ab2c2ca6a7326bcece7ef005f522baf65a4fa32d2f354a83a1",
+    "tests/native_scenery261.cpp": "0186dc0fa940c5a8debe661f3b1a592e2d8bdd6379554b7ca4d7077897fb56cf",
+    "tests/native_scenery_switch261.cpp": "bfd6f51b8bd71cf5e93bef6f570aed9fe561ba94802e14385c89710ef4a2f9cd",
+    "tests/native_heat261.cpp": "c690b060b20ec2337a6893485531790b7769eef887f2e56b1a8c4443af71a6a0"
+  },
+  "limits": [
+    "The GPU test uses Mesa software GLES. Physical phones and vendor drivers were outside the test.",
+    "PC comparison covers the unfiltered exploration decision. The mobile fog blur and all rendered images were checked separately.",
+    "The controlled maps exercise terrain and each stock overlay placement. They do not cover every campaign frame or custom artwork."
+  ]
+}

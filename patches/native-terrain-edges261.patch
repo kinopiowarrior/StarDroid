@@ -1,0 +1,51 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -1113,12 +1113,14 @@
+ 		uint8_t mask = fog_player>=0 ? (uint8_t)(1 << fog_player) : 0;
+ 		const uint8_t* dark = tileset_img.dark_pcx.data.data();
+ 
+-		// Build a level grid covering the visible tiles plus a one-tile border,
+-		// so the bilinear taps (tile and tile+1) never read out of bounds.
+-		auto tb = screen_tile_bounds();
+-		int base_tx = (int)tb.from.x - 1, base_ty = (int)tb.from.y - 1;
+-		int gw = (int)(tb.to.x - tb.from.x) + 3;
+-		int gh = (int)(tb.to.y - tb.from.y) + 3;
++        // Bilinear sampling can reach one tile past the viewport. Supply
++        // the full blur kernel there too, so panning never changes a world
++        // pixel's brightness. Only the map boundary clamps the source data.
++        const auto tb = screen_tile_bounds();
++        const int pad = 1 + fog_blur_radius;
++        const int base_tx = int(tb.from.x) - pad, base_ty = int(tb.from.y) - pad;
++        const int gw = int(tb.to.x - tb.from.x) + 2 * pad;
++        const int gh = int(tb.to.y - tb.from.y) + 2 * pad;
+         const size_t cells = size_t(gw) * gh;
+         bool changed = fog_filtered_width198 != gw || fog_raw_levels198.size() != cells || fog_filtered_radius198 != fog_blur_radius;
+         fog_raw_levels198.resize(cells);
+@@ -1144,7 +1146,7 @@
+ 		// Soften the per-tile levels with a small separable box blur before interpolating,
+ 		// so the vision boundary is a smooth curve instead of tracing the 32px tile grid
+ 		// (hides the "block structure"). Uniform interior regions are left unchanged, so
+-		// only boundaries feather. Clamped at the grid edge (a tile off-screen).
++		// only boundaries feather. The outer padding is never displayed.
+         // The filtered levels depend only on this grid and the kernel. Camera
+         // subpixels stay in the sampling uniforms and never invalidate the blur.
+         if (changed) fog_level_grid = fog_raw_levels198;
+@@ -2558,13 +2560,11 @@
+ 
+ 		auto screen_tile = screen_tile_bounds();
+ 
+-		size_t from_y = screen_tile.from.y;
+-		if (from_y < 4) from_y = 0;
+-		else from_y -= 4;
+-		size_t to_y = screen_tile.to.y;
+-		if (to_y >= game_st.map_tile_height - 4) to_y = game_st.map_tile_height - 1;
+-		else to_y += 4;
+-		for (size_t y = from_y; y != to_y; ++y) {
++        // Both the tile bounds and the remembered-building pass use an
++        // exclusive end. The last row is a valid sprite anchor.
++        const size_t from_y = screen_tile.from.y < 4 ? 0 : screen_tile.from.y - 4;
++        const size_t to_y = std::min<size_t>(game_st.map_tile_height, screen_tile.to.y + 4);
++        for (size_t y = from_y; y < to_y; ++y) {
+ 			for (auto* sprite : ptr(st.sprites_on_tile_line.at(y))) {
+ 				if (s_hidden(sprite)) continue;
+ 				sorted_sprites.emplace_back(sprite_depth_order(sprite), sprite);

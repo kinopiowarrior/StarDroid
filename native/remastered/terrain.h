@@ -3,6 +3,7 @@
 
 #include "compositor.h"
 #include "star_occlusion162.h"
+#include <algorithm>
 #include <list>
 #include <unordered_map>
 #include <cmath>
@@ -272,7 +273,13 @@ public:
                 const float dest_mask=std::min(amount,sample(mask,sx,sy,false)[0]/255.f);
                 const auto displaced=sample_tile(pixels,sx,sy);
                 float distortion=dest_mask;
-                if(heat_)distortion*=displaced[0]<=51.f?0.f:std::min(displaced[0]*2.4f/255.f,1.f);
+                if(heat_){
+                    // A filtered red sample can land on opposite sides of 51 on
+                    // CPU and GLES. Interpolate across that one channel step,
+                    // preserving the heat strength at every integral value.
+                    const float fadeIn=std::clamp(displaced[0]-51.f,0.f,1.f);
+                    distortion*=fadeIn*std::min(displaced[0]*2.4f/255.f,1.f);
+                }
                 auto channel=[&](unsigned a,float b){
                     // The water shader blends both the displaced sample and
                     // the specular term back through the source/destination masks.
