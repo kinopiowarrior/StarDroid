@@ -12,6 +12,8 @@ Install the StarDroid **APK**. Import files from your own StarCraft installation
 
 For an original Classic installation, select `StarDat.mpq`, `BrooDat.mpq` and `Patch_rt.mpq`; add the original `StarCraft.mpq` and `BroodWar.mpq` campaign archives when available. For Remastered, select the installation folder or a ZIP/RAR containing both `Data` and its matching `.build.info`. Existing valid imports from 1.9 onward remain usable without reimporting.
 
+Check **App Options → Installed content → Radio Free Zerg** for the hidden track. If it’s missing, import your original `BroodWar.mpq` or a Remastered installation that includes the song. During a single-player Brood War game as Zerg, open **Miscellaneous → Cheats → Radio Free Zerg** or type `radio free zerg`. Toggle it again to return to the regular Zerg music.
+
 The **Game-data patch** line is a version diagnostic. “Invalid or unsupported patch” means the version checker could not read or identify that patch. This is separate from the importer and does not by itself establish whether the game can run. If you imported files from the developer source download, use your actual StarCraft installation instead. Keep your existing app data and saves.
 
 If the patch line says **Developer test data — import StarCraft game files**, it has identified a known test file from the developer source. Import your actual StarCraft game files through **Import game files**; you do not need to uninstall the app.

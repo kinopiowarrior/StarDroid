@@ -26,8 +26,9 @@ class NativeBridge {
     active = clip != null; position = 0; starts++;
   }
   static boolean lastFade,ducking,localZerg;
-  static boolean radioAvailable223(){return localZerg;}
-  static void music223(byte[] clip,boolean loop,boolean fade){lastFade=fade;sound(clip,63,loop);}
+  static boolean radioInstalled;
+  static boolean radioAvailable223(){return localZerg && radioInstalled;}
+  static void music224(byte[] clip,boolean loop,boolean fade,boolean fadePrevious){lastFade=fade;sound(clip,63,loop);}
   static void soundOptions223(int flags,boolean duck,boolean muted){ducking=duck;}
   static boolean playing(int ch) {return ch == 62 ? speaking : active;}
   static int value(int id,int n) {return id==79 && mutedSpeech ? 1 : 0;}
@@ -73,7 +74,7 @@ public class MusicChecks {
   int musicMissionCode, missionCode, missionRace, musicIndex, musicThemeBoundary;
   String musicPhase="", currentMusicPath="", page="main", modal="", failure="";
   float effects=.2f, music=.125f;
-  boolean radioFreeZerg223;int soundFlags223=7;
+  boolean radioFreeZerg223,radioUnreadable262;int soundFlags223=7;
   static class Room {boolean closed;} Room nearby; Object scrClient200;
   Map<String,Integer> musicThemeStarts = new HashMap<>();
   Map<String,Boolean> separateMusicThemes140 = new HashMap<>();
@@ -162,12 +163,31 @@ public class MusicChecks {
       h.muted=true;h.syncAudio();need(NativeBridge.settingsMusic==0 && NativeBridge.settingsEffects==0,"Mute");
       System.out.println("PASS saved first gains, title and menu continuity, 64 campaign rows in two layouts, natural/manual follow, campaign mute and unmute");
       h.muted=false;h.page="game";h.expansion=true;h.missionRace=0;h.music("game");NativeBridge.localZerg=true;
+      int normalStarts=NativeBridge.starts;
+      String normalTrack=h.currentMusicPath;
+      need(!h.canRadio223(),"Local Zerg radio available without its track");
+      h.toggleRadio223();
+      need(!h.radioFreeZerg223 && NativeBridge.starts==normalStarts && h.currentMusicPath.equals(normalTrack),
+          "Stale toggle interrupted ordinary music");
+      NativeBridge.radioInstalled=true;
       need(h.canRadio223(),"Local Zerg Brood War radio unavailable");
+      NativeBridge.missingExpansion=true;
       h.toggleRadio223();need(h.currentMusicPath.equals("music/radiofreezerg.wav"),"Radio Free Zerg did not select the hidden track");
       h.toggleRadio223();need(h.currentMusicPath.equals("music/zerg1.wav"),"Radio toggle did not return to Zerg 1");
+      NativeBridge.missingExpansion=false;
+      h.toggleRadio223();h.finish();
+      need(!h.radioFreeZerg223 && h.currentMusicPath.equals("music/zerg1.wav"),"Radio did not finish on Zerg 1");
+      h.nearby=new Room();need(!h.canRadio223(),"Nearby radio leaked");h.nearby=null;
       NativeBridge.localZerg=false;need(!h.canRadio223(),"Non-Zerg radio leaked");NativeBridge.localZerg=true;
       h.expansion=false;need(!h.canRadio223(),"Original campaign radio leaked");
       h.expansion=true;h.scrClient200=new Object();need(!h.canRadio223(),"Network radio leaked");h.scrClient200=null;
+      NativeBridge.missingAll=true;
+      normalStarts=NativeBridge.starts;
+      normalTrack=h.currentMusicPath;
+      h.toggleRadio223();
+      need(!h.canRadio223() && !h.radioFreeZerg223 && h.currentMusicPath.equals(normalTrack)
+          && NativeBridge.starts==normalStarts && NativeBridge.active,"Missing payload interrupted ordinary theme");
+      NativeBridge.missingAll=false;
       for(int race=0;race<3;race++){h.missionRace=race;h.music("briefing");need(NativeBridge.lastFade,"Missing briefing fade");
          h.music("victory");need(NativeBridge.lastFade==(race!=2),"Victory fade race");
          h.music("defeat");need(NativeBridge.lastFade==(race==0),"Defeat fade race");}

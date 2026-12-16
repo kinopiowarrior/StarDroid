@@ -221,6 +221,7 @@ with tempfile.TemporaryDirectory(prefix='openbw-native-source-') as temp:
     apply_source_patch(fresh, 'native-campaign-defence258.patch')
     apply_source_patch(fresh, 'native-scenery-fog260.patch')
     apply_source_patch(fresh, 'native-terrain-edges261.patch')
+    apply_source_patch(fresh, 'native-supply-hud262.patch')
     for header in (ROOT/'native/rules').glob('*.h'):
         shutil.copyfile(header, fresh/header.name)
     for source in fresh.rglob('*'):

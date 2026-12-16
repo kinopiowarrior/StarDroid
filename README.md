@@ -4,27 +4,22 @@
 
 Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graphics.
 
-**[Download 1.9.80 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.80/StarDroid-1.9.80.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.80) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
+**[Download 1.9.81 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.81) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-Android 8.0+ · ARM64 and x86-64 · Build 261 · Requires your own StarCraft files
+Android 8.0+ · ARM64 and x86-64 · Build 262 · Requires your own StarCraft files
 
-## What’s new in 1.9.80
+## What’s new in 1.9.81
 
-- Trees and other scenery now appear on the bottom row of the map.
-- Fog brightness stays steady at the edges of the screen as you scroll.
-- Ashworld’s heat shimmer looks more consistent between CPU and GPU rendering.
+- **[Unlimited supply](https://github.com/kinopiowarrior/StarDroid/issues/33)** now shows your race’s counter. Extra counters appear only when another race uses or provides supply. The cap stays the same.
+- **Radio Free Zerg** appears in Cheats only if you imported the song. Check **App Options → Installed content** to see if you have it. The typed cheat uses the same check.
 
-All eight tilesets passed in Classic, Remastered and Carbot on both rendering paths. [Test results and limitations](docs/CHANGES-1.9.80.md#how-to-verify)
+[Update details and tests](docs/CHANGES-1.9.81.md)
 
-## What’s new in 1.9.79
+## Earlier fixes
 
-Fixed trees and other scenery appearing cut in half at the edge of fog. The canopy now fades in with the ground beneath it. Unit sight and targeting are unchanged.
-
-[Scenery fix and PC comparison](docs/CHANGES-1.9.79.md)
-
-## What’s new in 1.9.78
-
-Fixed [excess debris on tarmac](https://github.com/kinopiowarrior/StarDroid/issues/29). Paper piles now appear less often and farther apart on Remastered Badlands and Space Platform maps.
+- **[1.9.80](docs/CHANGES-1.9.80.md)** restored scenery on the bottom row, stabilized fog while scrolling and matched Ashworld heat shimmer more closely across CPU and GPU rendering.
+- **[1.9.79](docs/CHANGES-1.9.79.md)** fixed trees appearing cut in half at the edge of fog.
+- **[1.9.78](https://github.com/kinopiowarrior/StarDroid/issues/29)** reduced excess debris on Remastered Badlands and Space Platform maps.
 
 ## What’s new in 1.9.77
 
@@ -37,7 +32,7 @@ Fixed [excess debris on tarmac](https://github.com/kinopiowarrior/StarDroid/issu
 
 ## Install
 
-**Updating from 1.9.79?** Install the APK over the existing app. Your saves and imported files carry over.
+**Updating from 1.9.80?** Install the APK over the existing app. Your saves and imported files carry over.
 
 For a first install, open **App Options → Import game files** and choose your game data.
 
@@ -55,7 +50,7 @@ For a first install, open **App Options → Import game files** and choose your 
 
 ## Source and support
 
-[1.9.80 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.80/StarDroid-1.9.80-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.80/StarDroid-1.9.80-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[1.9.81 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
 [Build from source](docs/BUILDING.md) using this repository. Game data is supplied separately.
 

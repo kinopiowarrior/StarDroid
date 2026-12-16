@@ -288,6 +288,21 @@ static bwgame::a_vector<uint8_t> read_asset(int index,const std::string& filenam
  }
  return data;
 }
+// The Cheats menu can redraw every frame. Check the mounted music tables
+// in playback order without extracting or decoding the song until requested.
+static bool has_radio_track262() {
+ for (int slot : {6, 5}) {
+  if (!readers[slot]) continue;
+  const auto& mpq = readers[slot]->mpq;
+  const auto* entry = mpq.find_hash_table_entry("music/radiofreezerg.wav");
+  if (!entry || entry->block_index >= mpq.block_table.size()) continue;
+  const auto& block = mpq.block_table[entry->block_index];
+  if ((block.flags & 0x80000000u) && block.size && block.size <= naudio::max_audio_bytes &&
+      block.compressed_size && uint64_t(block.data_offset) + block.compressed_size <= archives[slot].size)
+   return true;
+ }
+ return false;
+}
 static const char* text_query(int id){
  if(id==22)return g_campaign&&!(net_active&&g_ui&&g_ui->observer159)?g_campaign->eud_chat_rows203():"";
  if(id==20){static std::string report;report=native_diagnostics159::recorder().report();return report.c_str();}
@@ -876,7 +891,8 @@ JNI(sound) jint JNICALL Java_org_openbw_androidtest_NativeBridge_sound(JNIEnv* e
  return host_clip223(e,a,channel,loop,false);
  }catch(const std::exception& x){fail(e,x);return 0;}}
 JNI(radioAvailable223) jboolean JNICALL Java_org_openbw_androidtest_NativeBridge_radioAvailable223(JNIEnv*,jclass){
- return g_ui && !g_ui->spectator && !native_replay::is_active() && g_ui->my_race==bwgame::race_t::zerg;
+ return g_ui && !g_ui->spectator && !native_replay::is_active() && g_ui->my_race==bwgame::race_t::zerg
+     && has_radio_track262();
 }
 JNI(music224) void JNICALL Java_org_openbw_androidtest_NativeBridge_music224(JNIEnv* e,jclass,jbyteArray a,jboolean loop,jboolean fade,jboolean fade_previous){try{
  host_clip223(e,a,63,loop,fade,fade_previous);

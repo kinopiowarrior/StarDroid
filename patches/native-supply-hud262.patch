@@ -1,0 +1,23 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -2644,9 +2644,18 @@
+         if (ri < 0 || ri >= 3) ri = unsigned(my_race) < 3 ? int(my_race) : 0;
+         resources_text = format("%u\t%u\t%d\t%d", unsigned(st.current_minerals[owner]), unsigned(st.current_gas[owner]),
+             hud_supply224(st.supply_used[owner][ri]), hud_available_supply224(owner, ri));
++        // The local cheat gives every race a virtual cap. Only real providers
++        // or units should add another race to the player's resource strip.
++        const bool local_cheat = test_unlimited_supply && owner == my_player &&
++            !spectator && !observer159 && !playback100.active;
+         int mask = 0;
+-        for (int race = 0; race < 3; ++race)
+-            if (available_supply(owner, race) != fp1::zero()) mask |= 1 << race;
++        for (int race = 0; race < 3; ++race) {
++            const bool show = local_cheat
++                ? race == ri || st.supply_used[owner][race] > fp1::zero() ||
++                    st.supply_available[owner][race] > fp1::zero()
++                : available_supply(owner, race) != fp1::zero();
++            if (show) mask |= 1 << race;
++        }
+         resources_text += format("\t%d", mask);
+         for (int race = 0; race < 3; ++race) resources_text += format("\t%d\t%d",
+             hud_supply224(st.supply_used[owner][race]), hud_available_supply224(owner, race));

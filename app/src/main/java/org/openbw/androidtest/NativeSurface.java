@@ -234,7 +234,7 @@ final class NativeSurface extends SurfaceView
   private String commandError = "";
   private double commandErrorUntil;
   private String musicPhase = "", currentMusicPath = "";
-  private boolean currentMusicExpansion,radioFreeZerg223;
+  private boolean currentMusicExpansion,radioFreeZerg223,radioUnreadable262;
   private int soundFlags223=7;
   private int musicMissionCode;
   private int musicThemeBoundary;
@@ -1358,6 +1358,8 @@ final class NativeSurface extends SurfaceView
       campaignTitles192.clear();missionTitles192.clear();
       musicThemeStarts.clear();
       separateMusicThemes140.clear();
+      radioUnreadable262 = false;
+      radioFreeZerg223 = false;
     }
     String savedText=prefs.getString("ui-language","en");
     String textPreference149=prefs.getBoolean("ui-language-auto",savedText.equals("en"))?"auto":savedText;
@@ -2346,11 +2348,32 @@ final class NativeSurface extends SurfaceView
                         ? prefix + "vict"
                         : phase.equals("defeat") ? prefix + "defeat" : race + musicTrack140(musicIndex, expansion, separate))
             + ".wav";
-    if(phase.equals("game") && radioFreeZerg223)name="music/radiofreezerg.wav";
+    boolean radio = phase.equals("game") && radioFreeZerg223;
+    if (radio) name = "music/radiofreezerg.wav";
     // The title track continues across front-end expansion changes. Other
     // phases still reload the matching game's archive, even for the same path.
     if (name.equals(currentMusicPath) && (phase.equals("title") || expansion == currentMusicExpansion)
         && NativeBridge.playing(63)) return;
+    // The table lookup is cheap. Only read the actual track when selected.
+    // Keep the normal theme and its position if neither bundle can play it.
+    if (radio) {
+      for (int slot : new int[]{6, 5}) {
+        try {
+          byte[] track = NativeBridge.asset(slot, name);
+          if (track == null || track.length == 0) continue;
+          NativeBridge.music224(track, false, false, false);
+          currentMusicPath = name;
+          currentMusicExpansion = expansion;
+          musicThemeBoundary = 0;
+          return;
+        } catch (RuntimeException unreadable) {
+          // An unreadable Brood War copy need not block a valid base copy.
+        }
+      }
+      radioFreeZerg223 = false;
+      radioUnreadable262 = true;
+      return;
+    }
     currentMusicPath = name;
     currentMusicExpansion = expansion;
     musicThemeBoundary = 0;
@@ -2400,9 +2423,10 @@ final class NativeSurface extends SurfaceView
 
   private boolean canRadio223() {
     return page.equals("game") && expansion && scrClient200==null && (nearby==null || nearby.closed)
-        && NativeBridge.radioAvailable223();
+        && !radioUnreadable262 && NativeBridge.radioAvailable223();
   }
   private void toggleRadio223() {
+    if (!radioFreeZerg223 && !canRadio223()) return;
     radioFreeZerg223=!radioFreeZerg223;
     if(!radioFreeZerg223)musicIndex=Boolean.TRUE.equals(separateMusicThemes140.get("zerg"))?1:0;
     music("game");

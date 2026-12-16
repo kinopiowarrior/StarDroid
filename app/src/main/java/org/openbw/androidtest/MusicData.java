@@ -9,6 +9,16 @@ import org.json.*;
 /** Music stays private on this device, separate from the campaign import. */
 final class MusicData {
     static final String NAME = "StarDroid-Music.zip";
+    enum Contents { ABSENT, MUSIC, WITH_RADIO, DAMAGED }
+
+    // Inspect the same manifest and packed entries as the importer. A music
+    // bundle can contain ordinary themes without the optional radio track.
+    static Contents inspect(File file) {
+        if (!file.isFile()) return Contents.ABSENT;
+        try { return contents(file); }
+        catch (IOException | SecurityException unreadable) { return Contents.DAMAGED; }
+    }
+
     static List<String> names() {
         ArrayList<String> names = new ArrayList<String>();
         for (String race : new String[]{"terran", "protoss", "zerg"})
@@ -22,6 +32,9 @@ final class MusicData {
         Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
     static void validate(File file) throws IOException {
+        contents(file);
+    }
+    private static Contents contents(File file) throws IOException {
         try (ZipFile zip = new ZipFile(file)) {
             if (file.length() > 160L*1024*1024 || zip.size() > 32) throw new IOException("Music import is too large.");
             ZipEntry me = zip.getEntry("manifest.json");
@@ -40,6 +53,7 @@ final class MusicData {
             JSONArray entries = m.getJSONArray("entries");
             if (entries.length() < 1 || entries.length() > names().size()) throw new IOException("Invalid music entries.");
             Set<String> allowed = new HashSet<String>(names()); Set<Integer> blocks = new HashSet<Integer>(); long total = 0;
+            boolean radio = false;
             for (int i=0;i<entries.length();i++) {
                 JSONObject e = entries.getJSONObject(i);int block = e.getInt("block");
                 if (!allowed.contains(e.getString("name").toLowerCase(Locale.ROOT)) || block<0 || block>524287 || !blocks.add(block)) throw new IOException("Invalid music entry.");
@@ -47,7 +61,12 @@ final class MusicData {
                 ZipEntry packed = zip.getEntry("blocks/"+block+".bin");
                 if (size<1 || size>64L*1024*1024 || unpacked<1 || unpacked>64L*1024*1024 || packed==null || packed.getSize()!=size) throw new IOException("Damaged music entry.");
                 total+=size;if(total>128L*1024*1024)throw new IOException("Music import is too large.");
+                if ("music\\radiofreezerg.wav".equalsIgnoreCase(e.getString("name"))) {
+                    JSONArray slots = e.optJSONArray("hashSlots");
+                    radio |= slots != null && slots.length() > 0 && (e.optLong("flags") & 0x80000000L) != 0;
+                }
             }
+            return radio ? Contents.WITH_RADIO : Contents.MUSIC;
         } catch (JSONException e) { throw new IOException("Invalid music manifest.", e); }
     }
 }

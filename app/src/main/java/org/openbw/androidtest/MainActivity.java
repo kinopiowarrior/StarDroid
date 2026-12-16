@@ -674,11 +674,8 @@ public final class MainActivity extends Activity {
           14,
           0xffc5cfeb);
     }
-    text(
-        installed,
-        InterfaceData.installedSummary(interfaceFile()) + " · " + (musicFile().exists() ? "✓ " : "○ ") + "Music",
-        14,
-        0xffc5cfeb);
+    text(installed, InterfaceData.installedSummary(interfaceFile()), 14, 0xffc5cfeb);
+    showInstalledMusic262(installed);
     java.util.Set<String> availableMovies = StoryData.installedMovies(gameDataDir());
     availableMovies.addAll(ClassicMovies140.installedCinematics(extras.selection.directory));
     for (boolean expansion : new boolean[] {false, true}) {
@@ -690,6 +687,33 @@ public final class MainActivity extends Activity {
       text(installed, (expansion ? "Brood War" : "StarCraft") + " · " + have + " / " + total
           + " movies", 14, have == total ? 0xffa6c8ac : 0xffe0c782);
     }
+  }
+
+  private void showInstalledMusic262(LinearLayout parent) {
+    final File directory = gameDataDir();
+    final long request = patchVersionRequest118;
+    boolean available = GameDataStorage.available(this);
+    String pending = PortText.text(!available ? "Unavailable" : busy() ? "Updating…" : "Checking…");
+    TextView music = text(parent, PortText.text("Music") + " · " + pending, 14, 0xffc5cfeb);
+    TextView radio = text(parent, "Radio Free Zerg · " + pending, 14, 0xffc5cfeb);
+    if (!available || busy()) return;
+    io.execute(() -> {
+      MusicData.Contents bw = MusicData.inspect(ProjectFiles.existing(directory, "StarDroid-Music-BroodWar.zip"));
+      MusicData.Contents sc = MusicData.inspect(ProjectFiles.existing(directory, MusicData.NAME));
+      boolean hasRadio = bw == MusicData.Contents.WITH_RADIO || sc == MusicData.Contents.WITH_RADIO;
+      boolean hasMusic = hasRadio || bw == MusicData.Contents.MUSIC || sc == MusicData.Contents.MUSIC;
+      boolean damaged = bw == MusicData.Contents.DAMAGED || sc == MusicData.Contents.DAMAGED;
+      runOnUiThread(() -> {
+        if (isDestroyed() || !optionsVisible || request != patchVersionRequest118 || busy()
+            || !GameDataStorage.available(this) || !directory.equals(gameDataDir())) return;
+        music.setText((hasMusic ? "✓ " : "○ ") + PortText.text("Music"));
+        music.setTextColor(hasMusic ? 0xffa6c8ac : 0xffe0c782);
+        String status = hasRadio ? PortText.text("Installed")
+            : PortText.text(damaged ? "Check music files" : "Not installed");
+        radio.setText((hasRadio ? "✓ " : "○ ") + "Radio Free Zerg · " + status);
+        radio.setTextColor(hasRadio ? 0xffa6c8ac : 0xffe0c782);
+      });
+    });
   }
 
   private void showInstalledExtra(LinearLayout parent, String label, int have, int total, boolean imported) {
@@ -1001,10 +1025,6 @@ public final class MainActivity extends Activity {
 
   private File movieFile() {
     return ProjectFiles.existing(gameDataDir(), StoryData.MOVIES);
-  }
-
-  private File musicFile() {
-    return ProjectFiles.existing(gameDataDir(), MusicData.NAME);
   }
 
   private File interfaceFile() {
