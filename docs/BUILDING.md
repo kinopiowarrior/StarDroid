@@ -1,8 +1,8 @@
-# Build StarDroid 1.9.78
+# Build StarDroid 1.9.79
 
-[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.78.md)
+[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.79.md)
 
-The Android project on `main` builds **1.9.78 (259)** for ARM64 and x86-64. The debris fix changes rendering only. The simulation, replay and network versions remain at 258 for compatibility.
+The Android project on `main` builds **1.9.79 (260)** for ARM64 and x86-64. The scenery fix changes rendering only. The simulation, replay and network versions remain at 258 for compatibility.
 
 ## Build from a clean checkout
 
@@ -12,9 +12,9 @@ Run these commands at the repository root.
 
 ```sh
 python3 scripts/setup_toolchain161.py
-python3 scripts/build_test259.py --build-native --jobs 2
+python3 scripts/build_test260.py --build-native --jobs 2
 python3 scripts/package_android_offline.py --java-home .tools/jdk-17.0.21+9 \
-  --output dist/StarDroid-1.9.78-unsigned.apk
+  --output dist/StarDroid-1.9.79-unsigned.apk
 ```
 
 The setup script checks the downloads for JDK 17, Android platform 35, Build Tools 35.0.0 and NDK r27d. Use `--jobs 1` to compile one architecture at a time on low-memory machines.
@@ -31,7 +31,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 python3 scripts/build_nearby.py --skip-engine
 ```
 
-The resulting file is `dist/StarDroid-1.9.78.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
+The resulting file is `dist/StarDroid-1.9.79.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
 
 ## Working on the engine
 
@@ -39,7 +39,23 @@ The native build prepares the pinned engine under `native-engine/` and generates
 
 For a source-only check, run `python3 scripts/prepare_native.py`. This regenerates the engine without compiling the APK.
 
-## Check the debris fix
+## Check scenery at the fog edge
+
+Prepare the engine first. On Linux with Mesa EGL, OpenGL ES 3, libGL and a C++17 compiler, use your own directory containing `StarDat.mpq`, `BrooDat.mpq` and `patch_rt.mpq`. The test builds an Ice map in a temporary folder.
+
+```sh
+python3 tests/run_scenery260.py /path/to/core
+```
+
+The optional PC comparison uses the Python packages `pefile` and `unicorn`. It checks the executable’s SHA-256 before running the isolated scenery decision against synthetic tile masks.
+
+```sh
+python3 tests/compare_scenery260.py /path/to/StarCraft.exe
+```
+
+[Scenery test results](../validation/scenery260.json) cover Android build 260. The tests use a desktop renderer.
+
+## Check the 1.9.78 debris fix
 
 Install development headers for Mesa EGL and OpenGL ES 3, then run the following tests. They generate their own terrain textures.
 
@@ -54,6 +70,6 @@ Some older test suites need separate inputs. The checkout omits compressed PC co
 
 ## Verify a release
 
-The [Android build record](../validation/android-default259.json) lists source and APK payload hashes. The [native build record](../validation/android-native259.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
+The [Android build record](../validation/android-default260.json) lists source and APK payload hashes. The [native build record](../validation/android-native260.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
 
-The [developer ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-source.zip) also contains historical test reports and the original package manifests. For older releases, see the [archive](archive/README.md).
+The [release downloads](https://github.com/kinopiowarrior/StarDroid/releases) include the signed APK, source ZIP and SHA-256 checksums. See the [archive](archive/README.md) for older build notes.

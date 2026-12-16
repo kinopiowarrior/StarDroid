@@ -1,0 +1,57 @@
+--- a/ui/ui.h
++++ b/ui/ui.h
+@@ -7,6 +7,7 @@
+ #include "native_sound.h"
+ #include "../../native/classic_stars157.h"
+ #include "../../native/doodad_fog216.h"
++#include "../../native/scenery_fog260.h"
+ #ifdef STARDROID_HD2_RUNTIME
+ #include "../../native/remastered/compositor.h"
+ #include "../../native/remastered/terrain.h"
+@@ -1220,6 +1221,21 @@
+ 	// black unexplored area.) True when fog is off.
+ 	bool sprite_position_explored(const sprite_t* sprite) const {
+         return fog_position_explored(sprite->position);
++    }
++    // Drawing and HD prefetch must agree. Never extend the exploration
++    // footprint of units, trap covers, afterimages or projectiles.
++    bool sprite_drawable260(const sprite_t* sprite) {
++        if (fog_player < 0) return true;
++        if (live_unit_sprite115[sprite->index]) return sprite_position_explored(sprite);
++        const uint8_t viewer = uint8_t(1u << fog_player);
++        if (!(sprite->visibility_flags & viewer)) return false;
++        if (!sprite_is_doodad(sprite->sprite_type)) return sprite_position_explored(sprite);
++        // Compose static art wherever the terrain can contribute through
++        // StarDroid's box blur and bilinear tap. The final fog pass shades
++        // both parts of the scenery, including pixels in complete darkness.
++        return scenery_explored260(st.tiles, int(game_st.map_tile_width), int(game_st.map_tile_height),
++            sprite->position.x, sprite->position.y, int(sprite->width), int(sprite->height),
++            viewer, fog_blur_radius + 1);
+     }
+     bool fog_position_explored(xy pos) const {
+         if (fog_player < 0) return true;
+@@ -2641,8 +2657,7 @@
+         for(int prediction=0;prediction!=2;++prediction)for(const auto& v:sorted_sprites){
+             const auto* sprite=v.second;const size_t index=sprite->index;
+             if(trap_cover_index122[index]||fog_hidden_sprite[index]||fog_frozen_sprite[index])continue;
+-            if(fog_player>=0&&(!sprite_position_explored(sprite)||
+-               (!live_unit_sprite115[index]&&!(sprite->visibility_flags&(1u<<fog_player)))))continue;
++            if (!sprite_drawable260(sprite)) continue;
+             for(const auto* image:ptr(sprite->images)){
+                 if(i_flag(image,image_t::flag_hidden)||image->iscript_state.raw_mode98||image->modifier==11||image->modifier==15||image->modifier>17)continue;
+                 const unsigned id=unsigned(image->image_type->id);
+@@ -2725,13 +2740,7 @@
+                     if (!fog_snapshots[v.second->index].observed.type) draw_fog_snapshot(v.second,data,data_pitch);
+                     continue;
+                 }
+-                if (!sprite_position_explored(v.second)) continue;
+-                // Unit bodies have the ownership/detection/snapshot rules above.
+-                // Iscript afterimages, projectiles and dying sprites have no live
+-                // unit entry. Exploration alone must not expose their movement.
+-                // Doodads retain native all-player visibility in explored terrain.
+-                if(!live_unit_sprite115[v.second->index]
+-                    && !(v.second->visibility_flags & (1u<<fog_player)))continue;
++                if (!sprite_drawable260(v.second)) continue;
+ 			}
+ 			draw_sprite(v.second, data, data_pitch);
+         }

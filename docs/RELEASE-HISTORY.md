@@ -1,6 +1,6 @@
 # StarDroid 1.9 release history
 
-[Current version](../README.md) · [1.9.77 improvements](CHANGES-1.9.77.md) · [All GitHub releases](https://github.com/kinopiowarrior/StarDroid/releases)
+[Current version](../README.md) · [1.9.79 scenery](CHANGES-1.9.79.md) · [1.9.78 debris](CHANGES-1.9.78.md) · [1.9.77 improvements](CHANGES-1.9.77.md) · [All GitHub releases](https://github.com/kinopiowarrior/StarDroid/releases)
 
 ## 1.9.40
 

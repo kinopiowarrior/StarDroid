@@ -4,9 +4,15 @@
 
 Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graphics.
 
-**[Download 1.9.78 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.78) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
+**[Download the latest APK](https://github.com/kinopiowarrior/StarDroid/releases/latest)** · [Release notes](docs/CHANGES-1.9.79.md) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-Android 8.0+ · ARM64 and x86-64 · Build 259 · Requires your own StarCraft files
+Android 8.0+ · ARM64 and x86-64 · Build 260 · Requires your own StarCraft files
+
+## What’s new in 1.9.79
+
+Fixed trees and other scenery appearing cut in half at the edge of fog. The canopy now fades in with the ground beneath it. Unit sight and targeting are unchanged.
+
+[Scenery fix and PC comparison](docs/CHANGES-1.9.79.md)
 
 ## What’s new in 1.9.78
 
@@ -23,7 +29,7 @@ Fixed [excess debris on tarmac](https://github.com/kinopiowarrior/StarDroid/issu
 
 ## Install
 
-**Updating from 1.9.77?** Install the APK over the existing app. Your saves and imported files carry over.
+**Updating from 1.9.78?** Install the APK over the existing app. Your saves and imported files carry over.
 
 For a first install, open **App Options → Import game files** and choose your game data.
 
@@ -41,9 +47,9 @@ For a first install, open **App Options → Import game files** and choose your 
 
 ## Source and support
 
-[Full 1.9.78 developer source](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.78/StarDroid-1.9.78-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[Source and SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
-[Build from source](docs/BUILDING.md) using this repository. The developer ZIP also includes historical test reports. Game data is supplied separately.
+[Build from source](docs/BUILDING.md) using this repository. Game data is supplied separately.
 
 ---
 

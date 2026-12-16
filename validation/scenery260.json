@@ -1,0 +1,118 @@
+{
+  "version": "1.9.79",
+  "versionCode": 260,
+  "previousCommit": "8fc7d83d121fe48f5c213288efdd54da5bbe9eec",
+  "apkSha256": "e269f85d456f5f530726986ad4a7ba54fa1e5c93bc5b0094d1a5b4163791ef59",
+  "checksums": {
+    "native/scenery_fog260.h": "c10ab2d3f6d31cde889b8253e51bacd4acad019da89fb7bdadd00f050523a311",
+    "patches/native-scenery-fog260.patch": "0117a77a0d783af31089fa74b6f70f71c709efec0ce046b76f9e7c418f18e0a0",
+    "tests/native_scenery260.cpp": "5aa72233124fed3f827682a6720c05b16f0a0dd92e222ee77fee362d3eacafa6",
+    "tests/run_scenery260.py": "855158c41a677fcb6cd591abf3ad9202d29aaa8e68415eea6a53846ca3cd96e9",
+    "tests/compare_scenery260.py": "f589bd21bede147eeb4f2d5f089b0c5607a3a97e41e79d39c11d34dbd1ed1a52",
+    "tests/scenery_mask260.cpp": "2f0af68e003537acf9dae1da5424cceecd31b3d475b9ac05bdd9113a4af92d86"
+  },
+  "pc": {
+    "version": "1.16.1",
+    "executableSha256": "ad6b58b27b8948845ccfa69bcfcc1b10d6aa7a27a371ee3e61453925288c6a46",
+    "spriteIds": 517,
+    "rectangles": 976,
+    "playerDecisions": 7808,
+    "mismatches": 0,
+    "scope": "Isolated PC exploration routine against the zero-margin scenery mask. The Android drawing pass also includes the fog filter support."
+  },
+  "classic": {
+    "map": "Synthetic Ice map, sprite 417, 128 by 224 canvas, terrain group 1137",
+    "renderers": [
+      "software",
+      "Mesa EGL/GLES llvmpipe"
+    ],
+    "metric": "Pixels above the terrain base changed by drawing the sprite. Both renderers gave identical counts.",
+    "previous": [
+      {
+        "exposedColumns": 32,
+        "canopyPixels": 0
+      },
+      {
+        "exposedColumns": 33,
+        "canopyPixels": 5010
+      }
+    ],
+    "current": [
+      {
+        "exposedColumns": 0,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 0
+      },
+      {
+        "exposedColumns": 28,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 0
+      },
+      {
+        "exposedColumns": 29,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 474
+      },
+      {
+        "exposedColumns": 30,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 2533
+      },
+      {
+        "exposedColumns": 31,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 4440
+      },
+      {
+        "exposedColumns": 32,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 4961
+      },
+      {
+        "exposedColumns": 32,
+        "exploredOnly": true,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 4814
+      },
+      {
+        "exposedColumns": 33,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 5010
+      },
+      {
+        "exposedColumns": 64,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": false,
+        "canopyPixels": 5052
+      },
+      {
+        "exposedColumns": 32,
+        "exploredOnly": false,
+        "suppressedByPlayerMask": true,
+        "canopyPixels": 0
+      }
+    ]
+  },
+  "visibilityRegression": {
+    "build": 115,
+    "passed": true,
+    "baseline": false,
+    "checks": 1506,
+    "afterimagesObserved": 175,
+    "leakedFrames": 0,
+    "leakedPixels": 0,
+    "visibleTransitionFrames": 45,
+    "hiddenTransitionFrames": 155
+  },
+  "countdown": "Passed on both camera positions and renderers, zero mismatched ground pixels.",
+  "foliage": "Passed",
+  "debrisChecks": 17226,
+  "limits": "Desktop tests only. No physical Android, Remastered art, or full PC screen comparison."
+}
