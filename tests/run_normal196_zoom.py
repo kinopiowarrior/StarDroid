@@ -48,6 +48,7 @@ def main():
       'pinchRestartsAfterOneFingerLift':'Arrays.asList("tap", "pan", "box", "place", "aim", "pinch").contains(gesture)' in s,
       'saveRestoreResizes':'zoom=zoomRange.limit((float)info.optDouble("zoom",1));' in s and 'resizeWorld();NativeBridge.command(6,1,0,0,0);' in s,
       'nativeViewportMathRetained':'Math.round(logicalWidth / zoom)' in method(s,'resizeWorld') and 'Math.round(480 / zoom)' in method(s,'resizeWorld'),
+      'zoomResizeKeepsSimulationTime':'accumulator = 0;' not in method(s,'resizeWorld'),
     }
     assert all(routing.values()),routing
     assert all(sha(ROOT/p)==digest for p,digest in before.items()),'Sources changed during verification'
