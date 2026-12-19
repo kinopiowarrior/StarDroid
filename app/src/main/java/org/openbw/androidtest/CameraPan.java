@@ -19,6 +19,11 @@ final class CameraPan {
     dragX -= dx; dragY -= dy;
   }
 
+  /** Map-pixel shift that keeps an anchored screen point fixed across a zoom change. */
+  static double zoomDelta(double anchor, double previousZoom, double nextZoom) {
+    return previousZoom > 0 && nextZoom > 0 ? anchor * (1 / previousZoom - 1 / nextZoom) : 0;
+  }
+
   void edge(double milliseconds, double x, double y, double width, double bottom,
       double zoom, double speed) {
     dx = dy = 0;
