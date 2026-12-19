@@ -66,6 +66,11 @@ public final class CameraPanTest {
       check(x == sign * 125 && y == sign * 375, "Small drag movements lost or rounded asymmetrically");
       pan.reset(); pan.drag(0, 0); check(pan.dx == 0 && pan.dy == 0, "New gesture retained old fractional movement");
     }
+    check(CameraPan.zoomDelta(320, 1, 2) == 160 && CameraPan.zoomDelta(240, 1, 2) == 120,
+        "Zoom in did not keep the anchor fixed");
+    check(CameraPan.zoomDelta(320, 2, 1) == -160, "Zoom out did not keep the anchor fixed");
+    check(CameraPan.zoomDelta(320, 1, 1) == 0 && CameraPan.zoomDelta(320, 0, 2) == 0
+        && CameraPan.zoomDelta(320, 2, 0) == 0, "Unchanged or invalid zoom moved the camera");
     int[] baseline = travel(60, 640, 180, 1, 1);
     pan.reset(); int irregular = 0; double time = 0;
     double[] intervals = {8, 9, 12, 22, 33, 16};

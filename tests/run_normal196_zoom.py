@@ -12,14 +12,14 @@ OUT=ROOT/'build-native/normal196-zoom'
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
-    paths=[SRC/'ZoomPolicy196.java',SRC/'NativeSurface.java',SRC/'PortText.java',ROOT/'app/src/main/assets/native/ui-languages.tsv',Path(__file__),ROOT/'tests/ZoomPolicy196Test.java',ROOT/'tests/ZoomSurface196Test.java.in',ROOT/'tests/run_lobby_ui94.py']
+    paths=[SRC/'ZoomPolicy196.java',SRC/'NativeSurface.java',SRC/'CameraPan.java',SRC/'PortText.java',ROOT/'app/src/main/assets/native/ui-languages.tsv',Path(__file__),ROOT/'tests/ZoomPolicy196Test.java',ROOT/'tests/ZoomSurface196Test.java.in',ROOT/'tests/run_lobby_ui94.py']
     before={p.relative_to(ROOT).as_posix():sha(p) for p in paths}
     s=(SRC/'NativeSurface.java').read_text()
     start=s.index('    Map<String, ?> savedZoomSettings = prefs.getAll();')
     load=s[start:s.index('    getHolder().addCallback(this);',start)]
     start=s.index('      uiLine(c, "Minimum zoom"')
     row=s[start:s.index('      option(c, "Frame rate:',start)]
-    pinch=re.search(r'float z =\s*zoomRange.limit\([^;]+;\s*if \(controls.pinchZoom && Math.abs\(z - zoom\) > .01\) \{[^}]+\}',s).group()
+    pinch=re.search(r'float z =\s*zoomRange.limit\([^;]+;\s*float previousZoom = zoom;\s*if \(controls.pinchZoom && Math.abs\(z - zoom\) > .01\) \{[^}]+\}',s).group()
     wheel=re.search(r'float next=zoomRange.limit\(zoom\+amount\*\.1f\);\s*if\(next!=zoom\)\{[^}]+\}',s).group()
     gamepad=re.search(r'float next=zoomRange.limit\(zoom\+\(action==GamepadControls.ZOOM_IN\?\.25f:-\.25f\)\);.*?resizeWorld\(\);saveSettings\(\);',s,re.S).group()
     restore=re.search(r'zoom=zoomRange.limit\(\(float\)info.optDouble\("zoom",1\)\);',s).group()
@@ -29,7 +29,7 @@ def main():
     h=OUT/'ZoomSurface196Test.java';h.write_text(harness)
     stub=OUT/'GameLocales149.java';stub.write_text('package org.openbw.androidtest; final class GameLocales149 { static String installedText(String text){return null;} }\n')
     java=ROOT/'.tools/jdk-17.0.21+9/bin'
-    files=[SRC/'ZoomPolicy196.java',SRC/'PortText.java',ROOT/'tests/ZoomPolicy196Test.java',h,stub]
+    files=[SRC/'ZoomPolicy196.java',SRC/'CameraPan.java',SRC/'PortText.java',ROOT/'tests/ZoomPolicy196Test.java',h,stub]
     compiled=subprocess.run([str(java/'javac'),'--release','8','-encoding','UTF-8','-d',str(OUT/'classes'),*map(str,files)],capture_output=True,text=True)
     (OUT/'compile.log').write_text(compiled.stdout+compiled.stderr);compiled.check_returncode()
     results={}
@@ -45,6 +45,7 @@ def main():
       'wheelRetainsDeviceAndEditorGuards':'desktopSettings.wheelZoom&&!profileEditing&&!chatEditing&&gamepadWorld(desktopX,desktopY)&&desktop.buttons==0' in method(s,'desktopWheel'),
       'pinchPanningRetained':s.index('panCamera((lastX - midX)')<s.index(pinch),
       'guideReflectsFixedRange':'zoomRange.canZoom() && controls.pinchZoom' in s,
+      'pinchRestartsAfterOneFingerLift':'Arrays.asList("tap", "pan", "box", "place", "aim", "pinch").contains(gesture)' in s,
       'saveRestoreResizes':'zoom=zoomRange.limit((float)info.optDouble("zoom",1));' in s and 'resizeWorld();NativeBridge.command(6,1,0,0,0);' in s,
       'nativeViewportMathRetained':'Math.round(logicalWidth / zoom)' in method(s,'resizeWorld') and 'Math.round(480 / zoom)' in method(s,'resizeWorld'),
     }

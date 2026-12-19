@@ -7442,7 +7442,9 @@ final class NativeSurface extends SurfaceView
         && e.getPointerCount() > 1
         && page.equals("game")
         && modal.isEmpty()
-        && Arrays.asList("tap", "pan", "box", "place", "aim").contains(gesture)) {
+        && Arrays.asList("tap", "pan", "box", "place", "aim", "pinch").contains(gesture)) {
+      // A finger can be lifted and put back while the other stays down. Re-baseline
+      // distance, zoom and midpoint so the next pinch continues from the current view.
       cameraPan.reset();eudDesktopScroll102.reset();eudTouchScroll102.reset();eudPadScroll102.reset();
       gesture = "pinch";
       oneShotSelect = false;
@@ -7462,9 +7464,12 @@ final class NativeSurface extends SurfaceView
         lastX = midX; lastY = midY;
         float z =
             zoomRange.limit((float) (pinchZoom * Math.pow(d / Math.max(1, pinchDistance), controls.pinchSpeed)));
+        float previousZoom = zoom;
         if (controls.pinchZoom && Math.abs(z - zoom) > .01) {
           zoom = z;
           resizeWorld();
+          panCamera(CameraPan.zoomDelta(midX, previousZoom, zoom),
+              CameraPan.zoomDelta(midY, previousZoom, zoom));
         }
       }
       if (action == MotionEvent.ACTION_UP) {
@@ -8193,7 +8198,9 @@ final class NativeSurface extends SurfaceView
       if(box!=null&&box.rect().contains(desktopX,desktopY)){briefManual=Math.max(0,Math.min(briefScrollLimit(box),briefScroll-amount*57));briefScroll=briefManual;briefManualUntil=clock+2500;}
     }else if(desktopSettings.wheelZoom&&!profileEditing&&!chatEditing&&gamepadWorld(desktopX,desktopY)&&desktop.buttons==0){
       float next=zoomRange.limit(zoom+amount*.1f);
-      if(next!=zoom){zoom=next;resizeWorld();saveSettings();desktopCursor();}
+      if(next!=zoom){float previousZoom=zoom;zoom=next;resizeWorld();
+        panCamera(CameraPan.zoomDelta(desktopX,previousZoom,zoom),CameraPan.zoomDelta(desktopY,previousZoom,zoom));
+        saveSettings();desktopCursor();}
     }
   }
 
