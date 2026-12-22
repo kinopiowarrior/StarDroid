@@ -4,23 +4,21 @@
 
 Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graphics.
 
-**[Download 1.9.81 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.81) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
+**[Download 1.9.82 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.82) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-Android 8.0+ · ARM64 and x86-64 · Build 262 · Requires your own StarCraft files
+Android 8.0+ · ARM64 and x86-64 · Build 263 · Requires your own StarCraft files
 
-## Camera update in 1.9.82
+## What’s new in 1.9.82
 
-[Build 263](docs/CHANGES-1.9.82.md) improves slow pinches, lets you lift and replace a finger without losing your zoom, and keeps mouse zoom centered on the pointer. Thanks to [nl-saw for #35](https://github.com/kinopiowarrior/StarDroid/pull/35).
+- **Pinch zoom** keeps the spot between your fingers in place. Lift one finger and put it back to continue at the same zoom level.
+- **Slow pinches** stay on target. Zooming out near the bottom or right map edge no longer causes an extra camera jump.
+- **Mouse wheel** zooms around the pointer.
 
-## What’s new in 1.9.81
-
-- **[Unlimited supply](https://github.com/kinopiowarrior/StarDroid/issues/33)** now shows your race’s counter. Extra counters appear only when another race uses or provides supply. The cap stays the same.
-- **Radio Free Zerg** appears in Cheats only if you imported the song. Check **App Options → Installed content** to see if you have it. The typed cheat uses the same check.
-
-[Update details and tests](docs/CHANGES-1.9.81.md)
+[Update details and tests](docs/CHANGES-1.9.82.md) · Thanks to [nl-saw for #35](https://github.com/kinopiowarrior/StarDroid/pull/35)
 
 ## Earlier fixes
 
+- **[1.9.81](docs/CHANGES-1.9.81.md)** fixed extra supply counters and made Radio Free Zerg available only when the song is installed. Check **App Options → Installed content** for the song.
 - **[1.9.80](docs/CHANGES-1.9.80.md)** restored scenery on the bottom row, stabilized fog while scrolling and matched Ashworld heat shimmer more closely across CPU and GPU rendering.
 - **[1.9.79](docs/CHANGES-1.9.79.md)** fixed trees appearing cut in half at the edge of fog.
 - **[1.9.78](https://github.com/kinopiowarrior/StarDroid/issues/29)** reduced excess debris on Remastered Badlands and Space Platform maps.
@@ -36,7 +34,7 @@ Android 8.0+ · ARM64 and x86-64 · Build 262 · Requires your own StarCraft fil
 
 ## Install
 
-**Updating from 1.9.80?** Install the APK over the existing app. Your saves and imported files carry over.
+**Updating?** Install the APK over your current version to keep your saves, imported files and settings.
 
 For a first install, open **App Options → Import game files** and choose your game data.
 
@@ -54,7 +52,7 @@ For a first install, open **App Options → Import game files** and choose your 
 
 ## Source and support
 
-[1.9.81 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.81/StarDroid-1.9.81-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[1.9.82 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
 [Build from source](docs/BUILDING.md) using this repository. Game data is supplied separately.
 
