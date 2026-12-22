@@ -1,0 +1,66 @@
+{
+  "passed": true,
+  "version": "1.9.82",
+  "build": 263,
+  "sourceSha256": {
+    "app/build.gradle": "09353309c527163bc84026bece11721623e41cddf680549c3e0788d8f6f428c6",
+    "app/src/main/java/org/openbw/androidtest/ZoomPolicy196.java": "2a34b2a3e6e2ef8dc369fcc39394a8dec0305e18bad007e79a893d51e9df37d0",
+    "app/src/main/java/org/openbw/androidtest/NativeSurface.java": "2e1f7979cbc049b70ebcef1ceb95451f7772974dd90548eaf8b8a65b0ce0a835",
+    "app/src/main/java/org/openbw/androidtest/CameraPan.java": "68c960beb4d49a056a996e978fa6b5c745513729893d7c2168aed4cec2672cd4",
+    "app/src/main/java/org/openbw/androidtest/PortText.java": "0751905cd7cfdc2d82594a045a80d46c7d486fe478c3955d24fffd6d032efbb1",
+    "app/src/main/assets/native/ui-languages.tsv": "de041e20d9b553b37fd8db2fa681aef8bfbbe5bd6a565b847f6c5a6cef3e2fc0",
+    "tests/run_normal196_zoom.py": "e68d95876eb38592700011a8519df2c3d73a6afae2e65b4160e350c17a705a76",
+    "tests/ZoomPolicy196Test.java": "fc87f4296a5a6762ff2962316009160eb8f390ebb0bc7572c3ca6f1c832f39c0",
+    "tests/ZoomSurface196Test.java.in": "c2f25c305140efc5dce1e518795456eb4a7950023a1042c66f28b31f9111c4e4",
+    "tests/ZoomGestureTest.java.in": "a38f167716075b149297940344e625dd6fd13c21ae068d02c69bc541240319c4",
+    "tests/run_lobby_ui94.py": "20f6fb2893b5811a4373bd1d3748145948a121fe265fae1370a57e3f925304ba"
+  },
+  "sourcesUnchangedDuringRun": true,
+  "results": {
+    "ZoomPolicy196Test": {
+      "passed": true,
+      "checks": 4120,
+      "validRangePairs": 66,
+      "languages": 9
+    },
+    "ZoomSurface196Test": {
+      "passed": true,
+      "checks": 233,
+      "localeLayoutCases": 27,
+      "cameraInputKinds": 3
+    },
+    "ZoomGestureTest": {
+      "passed": true,
+      "checks": 236
+    }
+  },
+  "sourceRoutingChecks": {
+    "retiredUiAbsent": true,
+    "retiredRuntimeGateAbsent": true,
+    "wheelRetainsDeviceAndEditorGuards": true,
+    "pinchPanningRetained": true,
+    "guideReflectsFixedRange": true,
+    "pinchRestartsAfterOneFingerLift": true,
+    "saveRestoreResizes": true,
+    "nativeViewportMathRetained": true,
+    "zoomResizeKeepsSimulationTime": true
+  },
+  "testedRegionSha256": {
+    "LOAD": "e60d84b5be18b8b7efa2b87ef3f504560826c7941a042ea0a9176129cdad1a5c",
+    "ROW": "f3c66f0b860f48909c43f412d6210f8955af913d2d8a5cef26dae5a44d03efc6",
+    "METHODS": "6e756338b4bed768561c9d65734b0e90c13b09c7c4a808b7794edd94434280ce",
+    "PINCH": "611904bc165376a136b2425ff545889dcecdc921b6b960ebf63e81f049598291",
+    "WHEEL": "774acb07452c90e7068e2acb35057361c359a1c8a0562a0a8c75dcc6dbb53be1",
+    "GAMEPAD": "4a92a6426a03e670458f12b820445d0c0cb8a36d55707e11614c036d970763a0",
+    "RESTORE": "c3e0f23580934d67d78e56ff2bd1aa010f7d53810f32ff6c7f0342c2bc713122",
+    "TOUCH": "fa1a54a7baabdf9fdd1fa8d7ba8afbbc7a76d31e5b1f661bafd83eb8f967fab2",
+    "CAMERA": "c4947c4e7527c9065b92a8d95c7775d13b0a4ca7b7b5501af44e67f3e89cef7d"
+  },
+  "physicalAndroidTested": false,
+  "renderedPixels": false,
+  "limits": [
+    "Production policy and translation loader execute directly on Java 8-compatible host bytecode.",
+    "Actual Surface loading, saving, settings row, callbacks, pinch zoom, wheel zoom, controller zoom and save zoom restoration execute with recorded preference/UI/native boundaries. Full Android event dispatch and graphics rendering are not exercised.",
+    "No phone, GPU, touchscreen, mouse hardware or controller hardware test was performed."
+  ]
+}

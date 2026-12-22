@@ -8,6 +8,10 @@ Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graph
 
 Android 8.0+ · ARM64 and x86-64 · Build 262 · Requires your own StarCraft files
 
+## Camera update in 1.9.82
+
+[Build 263](docs/CHANGES-1.9.82.md) improves slow pinches, lets you lift and replace a finger without losing your zoom, and keeps mouse zoom centered on the pointer. Thanks to [nl-saw for #35](https://github.com/kinopiowarrior/StarDroid/pull/35).
+
 ## What’s new in 1.9.81
 
 - **[Unlimited supply](https://github.com/kinopiowarrior/StarDroid/issues/33)** now shows your race’s counter. Extra counters appear only when another race uses or provides supply. The cap stays the same.

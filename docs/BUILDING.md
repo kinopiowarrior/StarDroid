@@ -1,8 +1,8 @@
-# Build StarDroid 1.9.81
+# Build StarDroid 1.9.82
 
-[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.81.md)
+[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.82.md)
 
-This source snapshot builds **1.9.81 (262)** for ARM64 and x86-64. The simulation, replay and network versions remain at 258 for compatibility.
+This source snapshot builds **1.9.82 (263)** for ARM64 and x86-64. The simulation, replay and network versions remain at 258 for compatibility.
 
 ## Build from a clean checkout
 
@@ -12,9 +12,9 @@ Run these commands at the repository root.
 
 ```sh
 python3 scripts/setup_toolchain161.py
-python3 scripts/build_test262.py --build-native --jobs 2
+python3 scripts/build_test263.py --build-native --jobs 2
 python3 scripts/package_android_offline.py --java-home .tools/jdk-17.0.21+9 \
-  --output dist/StarDroid-1.9.81-unsigned.apk
+  --output dist/StarDroid-1.9.82-unsigned.apk
 ```
 
 The setup script checks the downloads for JDK 17, Android platform 35, Build Tools 35.0.0 and NDK r27d. Use `--jobs 1` to compile one architecture at a time on low-memory machines.
@@ -31,13 +31,26 @@ export PATH="$JAVA_HOME/bin:$PATH"
 python3 scripts/build_nearby.py --skip-engine
 ```
 
-The resulting file is `dist/StarDroid-1.9.81.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
+The resulting file is `dist/StarDroid-1.9.82.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
 
 ## Working on the engine
 
 The native build prepares the pinned engine under `native-engine/` and generates three shared libraries per architecture in `native-libs/`. Edit [native](../native), the [patches](../patches), or the corresponding source in [vendor](../vendor) and [third_party](../third_party). Rebuild after native changes. To replace the separate libsmacker decoder, edit [its source](../vendor/libsmacker) and repeat the native build and packaging steps.
 
 For a source-only check, run `python3 scripts/prepare_native.py`. This regenerates the engine without compiling the APK.
+
+## Test camera zoom
+
+Run these checks from the repository root after the toolchain setup. They use simulated input and a bounded map on the host. No imported game files are required.
+
+```sh
+python3 tests/run_normal196_zoom.py
+classes=build-native/normal196-zoom/classes
+.tools/jdk-17.0.21+9/bin/javac --release 8 -cp "$classes" -d "$classes" tests/CameraPanTest.java
+.tools/jdk-17.0.21+9/bin/java -cp "$classes" org.openbw.androidtest.CameraPanTest
+```
+
+The [zoom tests](../validation/normal196-zoom.json) cover slow pinches, lifting and replacing a finger, mouse wheel input, zoom limits and camera movement at map edges. See [1.9.82 verification](CHANGES-1.9.82.md#verification).
 
 ## Test the supply HUD and Radio Free Zerg
 
@@ -93,6 +106,6 @@ Some older test suites need separate inputs. The checkout omits compressed PC co
 
 ## Verify a release
 
-The [Android build record](../validation/android-default262.json) lists source and APK payload hashes. The [native build record](../validation/android-native262.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
+The [Android build record](../validation/android-default263.json) lists source and APK payload hashes. The [native build record](../validation/android-native263.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
 
 The [release downloads](https://github.com/kinopiowarrior/StarDroid/releases) include the signed APK, source ZIP and SHA-256 checksums. See the [archive](archive/README.md) for older build notes.

@@ -1,0 +1,118 @@
+package org.openbw.androidtest;
+
+import java.util.Arrays;
+
+/** Run the real gesture handler, camera accumulator and resize logic with a bounded map. */
+public final class ZoomGestureTest {
+  static int checks;
+  static void check(boolean ok, String why) {
+    checks++;
+    if (!ok) throw new AssertionError(why);
+  }
+  static final class MotionEvent {
+    static final int ACTION_UP=1, ACTION_MOVE=2, ACTION_POINTER_DOWN=5, ACTION_POINTER_UP=6;
+    final float x, y, d;
+    MotionEvent(float x,float y,float d) { this.x=x; this.y=y; this.d=d; }
+    float getX(int i) { return x+(i==0 ? -d/2 : d/2); }
+    float getY(int i) { return y; }
+    int getPointerCount() { return d==0 ? 1 : 2; }
+  }
+  static final class NativeBridge {
+    static int x,y,w,h,inset;
+    static void resize(int width,int height,double z) { w=width; h=height; }
+    static void command(int cmd,int a,int b,int c,int d) {
+      if(cmd==3) { x+=a; y+=b; }
+      if(cmd==21) inset=a;
+      if(cmd==3 || cmd==21) {
+        x=Math.max(0,Math.min(x,4096-w));
+        y=Math.max(0,Math.min(y,4096-Math.max(1,h-inset)));
+      }
+    }
+  }
+  static final class NativeHud { static final int WORLD_BOTTOM=376; }
+  static final class Controls {
+    boolean pinchZoom=true;
+    float pinchSpeed=1,panSpeed=1;
+    float panFactor(){ return panSpeed; }
+  }
+  final Controls controls=new Controls();
+  final CameraPan cameraPan=new CameraPan(), eudDesktopScroll102=new CameraPan(),
+    eudTouchScroll102=new CameraPan(), eudPadScroll102=new CameraPan();
+  String page="game",modal="",gesture="tap";
+  boolean placement,oneShotSelect,interruptedPlacement136,wide;
+  ZoomPolicy196 zoomRange=new ZoomPolicy196(50,300);
+  float zoom,pinchDistance,pinchZoom,lastX,lastY,desktopX,desktopY;
+  int logicalWidth,worldWidth,worldHeight,physicalWidth,physicalHeight,writes;
+  void saveSettings(){ writes++; }
+  void syncControls(){} void allocateWorldBitmap(){} void parkWorldPointer137(){} void desktopCursor(){}
+  /* METHODS */
+  void handle(int action,MotionEvent e) {
+    /* TOUCH */
+  }
+  void wheel(float amount) { /* WHEEL */ }
+  ZoomGestureTest(int width,int height,float z,int x,int y) {
+    physicalWidth=width; physicalHeight=height; wide=true; zoom=z;
+    NativeBridge.x=x; NativeBridge.y=y;
+    resizeWorld();
+  }
+  void at(double x,double y,double tolerance,String why) {
+    check(Math.abs(NativeBridge.x-x)<=tolerance && Math.abs(NativeBridge.y-y)<=tolerance,
+      why+" expected "+x+","+y+" got "+NativeBridge.x+","+NativeBridge.y);
+  }
+  void pinch(float x,float y,float start,float end,int steps) {
+    handle(5,new MotionEvent(x,y,start));
+    for(int i=1;i<=steps;i++) handle(2,new MotionEvent(x,y,start+(end-start)*i/steps));
+  }
+  void run(int steps) {
+    float x=physicalWidth/2f,y=physicalHeight*5/12f;
+    double anchorX=lx(x),anchorY=ly(y);
+    pinch(x,y,100,200,steps);
+    check(Math.abs(zoom-2)<=.010001f,"final zoom");
+    at(1000+anchorX*(1-1.0/zoom),1000+anchorY*(1-1.0/zoom),1.0001,"pinch "+steps);
+    if(physicalWidth==640 && steps==50) {
+      System.out.println("50-step zoom screen drift "+((1320-NativeBridge.x)*zoom-320)+","+((1200-NativeBridge.y)*zoom-200));
+    }
+    float savedZoom=zoom;
+    int oldX=NativeBridge.x,oldY=NativeBridge.y;
+    handle(6,new MotionEvent(x,y,200));
+    handle(2,new MotionEvent(x+40,y+15,0));
+    handle(5,new MotionEvent(x+40,y+15,110));
+    handle(2,new MotionEvent(x+40,y+15,110));
+    check(zoom==savedZoom,"rejoining finger changed zoom");
+    at(oldX,oldY,0,"rejoining finger moved camera");
+    handle(2,new MotionEvent(x+40,y+15,132));
+    check(Math.abs(zoom-savedZoom*1.2)<.0001,"pinch failed to resume");
+    handle(1,new MotionEvent(x,y,0));
+    check(gesture.isEmpty() && writes==1,"pinch release and save");
+  }
+  public static void main(String[] args) {
+    for(int n:new int[]{1,10,25,50,85,100,250}) {
+      for(int[] size:new int[][]{{640,480},{1920,1080},{2400,1080},{3120,1440},{3200,960}}) {
+        new ZoomGestureTest(size[0],size[1],1,1000,1000).run(n);
+      }
+      ZoomGestureTest s=new ZoomGestureTest(640,480,2,3600,3800);
+      s.pinch(320,200,200,100,n);
+      s.at(3760-320.0/s.zoom,3900-200.0/s.zoom,1.0001,"near bottom right "+n);
+      if(n==1) System.out.println("edge x="+NativeBridge.x+", y="+NativeBridge.y);
+      s=new ZoomGestureTest(640,480,2,3776,3908);
+      s.pinch(320,200,200,100,n);
+      s.at(4096-s.worldWidth,4096-s.worldHeight+NativeBridge.inset,1,"corner "+n);
+      s=new ZoomGestureTest(640,480,2,0,0);
+      s.pinch(320,200,200,100,n);
+      s.at(0,0,0,"top left "+n);
+    }
+    ZoomGestureTest s=new ZoomGestureTest(640,480,2,3600,3800);
+    s.desktopX=320; s.desktopY=200; s.wheel(-10);
+    s.at(3440,3700,0,"wheel zoom out"); s.wheel(10);
+    s.at(3600,3800,0,"wheel zoom in");
+    s=new ZoomGestureTest(640,480,1,1000,1000);
+    s.handle(5,new MotionEvent(200,180,100));
+    s.handle(2,new MotionEvent(300,200,200));
+    s.at(1050,1080,0,"pan and zoom");
+    s.controls.pinchZoom=false;
+    s.handle(2,new MotionEvent(260,240,120));
+    s.at(1070,1060,0,"pan while zoom disabled");
+    check(s.zoom==2,"disabled zoom");
+    System.out.println("RESULT {\"passed\":true,\"checks\":"+checks+"}");
+  }
+}

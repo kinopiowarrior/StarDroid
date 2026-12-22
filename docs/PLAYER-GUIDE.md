@@ -64,7 +64,8 @@ Selection hold, double-tap and drag tolerances are grouped under **Timing & accu
 
 ### Camera
 
-- Two fingers always pan, even when pinch zoom is disabled.
+- Pinch around the unit or building you want to keep in view. You can lift one finger and put it back to continue at the current zoom level.
+- Drag with two fingers to pan, even when pinch zoom is disabled. The camera stops at the map boundary.
 - **Video → Minimum zoom / Maximum zoom** sets the allowed zoom range, from 50% to 300%. These two controls sit side by side. Set both to the same percentage for a fixed view.
 - Touch pinch, mouse wheel and controller zoom all respect that range. Pinch and wheel controls retain their individual input settings. Existing disabled zoom becomes 100%–100%; other existing zoom preferences are retained within the allowed range.
 - Tap or drag the minimap to move the camera. **Minimap hold issues orders** is off by default in 1.0.1, including when applying a preset. Enable it in **Camera settings** if you want holding to issue an order; its default hold duration is about 450 ms. Updating preserves any existing saved choice.
@@ -115,7 +116,7 @@ Open **Controls → Mouse & keyboard** for settings. Its guide is under **Contro
 
 - **Left click** selects a unit; drag a selection box to select several. **Double-click** or **Ctrl-click** selects units of the same type. **Shift-click** adds to the selection.
 - **Right click** gives a context-sensitive move, attack, gather or interaction order. Hold **Shift** to queue orders. Left click confirms a targeted command or building placement; right click or **Escape** cancels it.
-- Moving the pointer to a screen edge or dragging with the **middle mouse button** moves the camera. The **wheel** zooms the battlefield and scrolls menu lists.
+- Moving the pointer to a screen edge or dragging with the **middle mouse button** moves the camera. The **wheel** zooms around the pointer on the battlefield and scrolls menu lists.
 - Choose **Original** command hotkeys or **Grid** keys: **Q W E** across the top row, **A S D** across the middle, and **Z X C** across the bottom. Tooltips show the active hotkey in brackets, with the key highlighted. **Arrow keys** move the camera. **Ctrl+0–9** assigns a control group; **Shift+0–9** adds the current selection to it; **0–9** recalls it. Press the same number twice quickly to center the camera on that group.
 - **Space** jumps to the latest alert; **Tab** toggles minimap terrain. Hover over or hold the terrain button to see its description; unit markers remain visible when terrain is hidden. **Escape** cancels or goes back; **F10** opens the game menu. **Enter** opens Nearby multiplayer chat.
 - Menu navigation buttons, including those in-game, show a highlighted letter or a key in brackets. Press it to open another menu, go back or switch screens. Settings, speed choices, lobby slots and race choices, imports/exports, Save Replay and in-place replay controls have no menu shortcut or letter highlight. App Options and the battlefield MENU button keep their normal labels. The briefing room’s **Replay** button also has its original highlighted shortcut (**R** in English). Navigation shortcuts stay the same in Original and Grid command modes; gameplay command hotkeys are unchanged. Tooltip borders match your race: Terran blue, Zerg red or Protoss yellow.
