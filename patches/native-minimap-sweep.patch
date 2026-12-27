@@ -1,0 +1,29 @@
+--- a/web/sandbox.h
++++ b/web/sandbox.h
+@@ -4750,2 +4750,5 @@
+-
++
++    // Reuse one indexed frame so even a sweep clipped on opposite sides
++    // can be drawn without placing the sprite origin outside the bitmap.
++    std::vector<uint8_t> minimap_sweep_pixels;
+     // A warning follows the damaged unit. Its sweep stays at the impact site.
+@@ -4803,5 +4806,16 @@
+             if(start.x>=end.x || start.y>=end.y)continue;
+-            draw_frame(f,false,data+size_t(start.y)*data_pitch+start.x,data_pitch,
+-                start.x-origin.x,start.y-origin.y,end.x-start.x,end.y-start.y,
+-                [&](uint8_t c,uint8_t old){return c<8?img.blink_colors[row*8+c]:old;});
++            // draw_frame expects source end coordinates, not visible lengths.
++            // Decode at the real origin, then copy only the intersection. 255
++            // is outside the eight-color ramp and preserves transparent pixels.
++            minimap_sweep_pixels.assign(f.size.x*f.size.y,255);
++            draw_frame(f,false,minimap_sweep_pixels.data(),f.size.x,0,0,f.size.x,f.size.y,
++                [](uint8_t c,uint8_t){return c;});
++            for(int y=start.y;y<end.y;++y) {
++                const auto* src=minimap_sweep_pixels.data()+size_t(y-origin.y)*f.size.x+(start.x-origin.x);
++                auto* dst=data+size_t(y)*data_pitch+start.x;
++                for(int x=0;x<end.x-start.x;++x) {
++                    const uint8_t c=src[x];
++                    if(c<8)put_indexed(dst+x,img.blink_colors[row*8+c]);
++                }
++            }
+         }

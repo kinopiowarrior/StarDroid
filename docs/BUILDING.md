@@ -1,8 +1,8 @@
-# Build StarDroid 1.9.82
+# Build StarDroid 1.9.83
 
-[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.82.md)
+[Project](../README.md) · [Android version](../app/build.gradle) · [Release notes](CHANGES-1.9.83.md)
 
-This source snapshot builds **1.9.82 (263)** for ARM64 and x86-64. The simulation, replay and network versions remain at 258 for compatibility.
+This source snapshot builds **1.9.83 (264)** for ARM64 and x86-64. The simulation, replay and network versions remain at 258 for compatibility.
 
 ## Build from a clean checkout
 
@@ -12,9 +12,9 @@ Run these commands at the repository root.
 
 ```sh
 python3 scripts/setup_toolchain161.py
-python3 scripts/build_test263.py --build-native --jobs 2
+python3 scripts/build_test264.py --build-native --jobs 2
 python3 scripts/package_android_offline.py --java-home .tools/jdk-17.0.21+9 \
-  --output dist/StarDroid-1.9.82-unsigned.apk
+  --output dist/StarDroid-1.9.83-unsigned.apk
 ```
 
 The setup script checks the downloads for JDK 17, Android platform 35, Build Tools 35.0.0 and NDK r27d. Use `--jobs 1` to compile one architecture at a time on low-memory machines.
@@ -31,13 +31,23 @@ export PATH="$JAVA_HOME/bin:$PATH"
 python3 scripts/build_nearby.py --skip-engine
 ```
 
-The resulting file is `dist/StarDroid-1.9.82.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
+The resulting file is `dist/StarDroid-1.9.83.apk`. See [app/build.gradle](../app/build.gradle) for the optional signing variables. Keep all signing material outside this repository.
 
 ## Working on the engine
 
 The native build prepares the pinned engine under `native-engine/` and generates three shared libraries per architecture in `native-libs/`. Edit [native](../native), the [patches](../patches), or the corresponding source in [vendor](../vendor) and [third_party](../third_party). Rebuild after native changes. To replace the separate libsmacker decoder, edit [its source](../vendor/libsmacker) and repeat the native build and packaging steps.
 
 For a source-only check, run `python3 scripts/prepare_native.py`. This regenerates the engine without compiling the APK.
+
+## Test minimap alerts
+
+Use your own `StarDat.mpq`, `BrooDat.mpq`, `patch_rt.mpq` and `BroodWar.mpq` in a single directory. Run this Linux host test from the repository root.
+
+```sh
+bash tests/run_korhal_minimap.sh /path/to/data
+```
+
+The test loads Brood War Zerg mission 4 twice. The first run tries a blocked build site before placing a Spawning Pool on a valid tile. The second run goes straight to the valid site. Both runs check that construction finishes and the game keeps running. Each run also compares all 20 alert frames at nine positions, in three colors and six minimap shapes.
 
 ## Test camera zoom
 
@@ -106,6 +116,6 @@ Some older test suites need separate inputs. The checkout omits compressed PC co
 
 ## Verify a release
 
-The [Android build record](../validation/android-default263.json) lists source and APK payload hashes. The [native build record](../validation/android-native263.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
+The [Android build record](../validation/android-default264.json) lists source and APK payload hashes. The [native build record](../validation/android-native264.json) covers the prepared engine and all six libraries. The build scripts refresh local records, so keep the committed copies for comparison. Native binaries can embed the absolute source directory in assertion messages.
 
 The [release downloads](https://github.com/kinopiowarrior/StarDroid/releases) include the signed APK, source ZIP and SHA-256 checksums. See the [archive](archive/README.md) for older build notes.

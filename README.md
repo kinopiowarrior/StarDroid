@@ -4,20 +4,20 @@
 
 Play StarCraft and Brood War on Android with Classic, Remastered or Carbot graphics.
 
-**[Download 1.9.82 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.82) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
+**[Download 1.9.83 APK](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.83/StarDroid-1.9.83.apk)** · [Release notes](https://github.com/kinopiowarrior/StarDroid/releases/tag/v1.9.83) · [Player guide](docs/PLAYER-GUIDE.md) · [Discord](https://discord.gg/F2FnjUrtQ)
 
-Android 8.0+ · ARM64 and x86-64 · Build 263 · Requires your own StarCraft files
+Android 8.0+ · ARM64 and x86-64 · Build 264 · Requires your own StarCraft files
 
-## What’s new in 1.9.82
+## What’s new in 1.9.83
 
-- **Pinch zoom** keeps the spot between your fingers in place. Lift one finger and put it back to continue at the same zoom level.
-- **Slow pinches** stay on target. Zooming out near the bottom or right map edge no longer causes an extra camera jump.
-- **Mouse wheel** zooms around the pointer.
+- **The Liberation of Korhal** — A blocked building placement or a Spawning Pool completion alert could send you back to the title screen with a `vector` error. Both cases are fixed.
+- **Minimap alerts** now stay inside the map, even on very wide or tall maps.
 
-[Update details and tests](docs/CHANGES-1.9.82.md) · Thanks to [nl-saw for #35](https://github.com/kinopiowarrior/StarDroid/pull/35)
+[Update details and tests](docs/CHANGES-1.9.83.md)
 
 ## Earlier fixes
 
+- **[1.9.82](docs/CHANGES-1.9.82.md)** fixed pinch zoom drift, camera jumps at map edges and mouse wheel zoom. Thanks to [nl-saw for #35](https://github.com/kinopiowarrior/StarDroid/pull/35).
 - **[1.9.81](docs/CHANGES-1.9.81.md)** fixed extra supply counters and made Radio Free Zerg available only when the song is installed. Check **App Options → Installed content** for the song.
 - **[1.9.80](docs/CHANGES-1.9.80.md)** restored scenery on the bottom row, stabilized fog while scrolling and matched Ashworld heat shimmer more closely across CPU and GPU rendering.
 - **[1.9.79](docs/CHANGES-1.9.79.md)** fixed trees appearing cut in half at the edge of fog.
@@ -52,7 +52,7 @@ For a first install, open **App Options → Import game files** and choose your 
 
 ## Source and support
 
-[1.9.82 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.82/StarDroid-1.9.82-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+[1.9.83 source ZIP](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.83/StarDroid-1.9.83-source.zip) · [SHA-256 checksums](https://github.com/kinopiowarrior/StarDroid/releases/download/v1.9.83/StarDroid-1.9.83-SHA256SUMS.txt) · [Report a bug](https://github.com/kinopiowarrior/StarDroid/issues/new/choose) · [Contribute](CONTRIBUTING.md)
 
 [Build from source](docs/BUILDING.md) using this repository. Game data is supplied separately.
 
